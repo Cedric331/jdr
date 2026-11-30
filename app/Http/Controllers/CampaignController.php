@@ -6,15 +6,18 @@ namespace App\Http\Controllers;
 
 use App\Enums\AiUsage;
 use App\Enums\CampaignStatus;
+use App\Enums\ImageStatus;
 use App\Jobs\RecapSeanceJob;
 use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Ruleset;
+use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\TurnService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -123,6 +126,10 @@ class CampaignController extends Controller
                 'regles' => $partie->ruleset->nomComplet(),
                 'estHote' => $utilisateur->estHoteDe($partie),
                 'minuteur' => (int) $partie->reglage('minuteur_secondes'),
+                // Le bouton « Illustrer » n'apparait que si le module est
+                // reellement en mesure de servir.
+                'imagesActivees' => app(ImageProvider::class)
+                    ->estActif($partie),
             ],
             'tour' => $tour === null ? null : [
                 'id' => $tour->id,
@@ -175,6 +182,22 @@ class CampaignController extends Controller
                     'content' => $e->content,
                     'statut' => $e->status,
                     'attitude' => $e->attitude(),
+                ]),
+
+            'images' => $partie->images()
+                ->where('status', ImageStatus::Generee)
+                ->latest('id')
+                ->limit(20)
+                ->get()
+                ->reverse()
+                ->values()
+                ->map(fn ($i) => [
+                    'id' => $i->id,
+                    'tourId' => $i->turn_id,
+                    'url' => Storage::disk(
+                        config('jdr.images.disque', 'public'),
+                    )->url($i->path),
+                    'prompt' => $i->prompt,
                 ]),
 
             'jets' => $partie->diceRolls()

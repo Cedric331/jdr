@@ -19,6 +19,7 @@ use App\Models\JournalEntry;
 use App\Models\Message;
 use App\Models\Turn;
 use App\Models\User;
+use App\Services\Jeu\ImageService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -36,6 +37,7 @@ class TurnOutcomeApplier
 {
     public function __construct(
         private readonly CompactLineBuilder $lignesCompactes,
+        private readonly ImageService $images,
     ) {}
 
     /**
@@ -68,6 +70,16 @@ class TurnOutcomeApplier
 
             if (($cloture['fin_de_scene'] ?? false) === true) {
                 $sceneTerminee = $this->terminerLaScene($tour);
+            }
+
+            // Le champ n'existe dans le schema que si le module est allume :
+            // s'il arrive quand meme, le service le refusera.
+            if (filled($cloture['demande_image'] ?? null)) {
+                $this->images->demander(
+                    campagne: $campagne,
+                    prompt: (string) $cloture['demande_image'],
+                    tour: $tour,
+                );
             }
         });
 

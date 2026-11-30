@@ -109,7 +109,18 @@ return [
     'images' => [
         'enabled' => (bool) env('IMAGES_ENABLED', false),
         'quota_seance' => (int) env('IMAGES_QUOTA_SEANCE', 5),
+
+        // Budget SEPARE de celui de la narration : une image ne doit jamais
+        // empecher un tour de se resoudre, ni l'inverse. A zero, seul le
+        // quota limite.
         'budget_usd' => (float) env('IMAGES_BUDGET_USD', 0),
+
+        // Taille et qualite basses par defaut : une illustration est un
+        // agrement, pas le jeu.
+        'modele' => env('IMAGES_MODELE', 'gpt-image-1'),
+        'taille' => env('IMAGES_TAILLE', '1024x1024'),
+        'qualite' => env('IMAGES_QUALITE', 'low'),
+        'disque' => env('IMAGES_DISQUE', 'public'),
     ],
 
     /*

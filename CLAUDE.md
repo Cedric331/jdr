@@ -161,14 +161,36 @@ L'**écriture** tient en un seul appel final à `cloturer_tour` :
 `messages_prives`, `modifications_personnages`, `journal`, `fin_de_scene`,
 et `demande_image` **uniquement si le module images est actif**.
 
-### Modèles
+### Modèles — registre en base, pas dans le code
 
-| Tâche | Modèle |
+Les modèles vivent dans la table **`ai_models`**, pilotable depuis Filament.
+Changer de modèle, en activer un nouveau ou basculer le défaut d'un usage sont
+des gestes d'administration, **pas des déploiements**.
+
+| Tâche | Modèle par défaut |
 |---|---|
 | Narration du MJ | Sonnet (`claude-sonnet-5`) |
 | Création des fiches (une fois) | Sonnet |
 | Résumés, compactage | Haiku (`claude-haiku-4-5`) |
 | Récapitulatif de fin de séance | Haiku via l'**API Batch** (−50 %) |
+
+Le registre porte aussi les caractéristiques techniques qui évitent les erreurs
+coûteuses : minimum cacheable, et surtout `reflexion_active_par_defaut`. Opus 5
+est présent mais **éteint** (nettement plus cher).
+
+`AiModel::moinsCherPour()` permet à `CostGuard` de basculer automatiquement vers
+un modèle moins cher quand le budget approche. Option **éteinte par défaut** :
+changer de modèle change aussi le ton du récit.
+
+### Commande vocale — coût zéro
+
+La dictée et la lecture à voix haute utilisent l'**API Web Speech du
+navigateur** : gratuite, sans clé, sans un token ajouté au coût d'un tour. Une
+transcription côté serveur se facturerait à la minute.
+
+Le texte dicté s'ajoute à la saisie mais **n'est jamais envoyé seul** : le
+joueur relit et valide. L'interface `TranscriptionProvider` est posée, comme
+pour les images, si un service payant devenait nécessaire.
 
 ### Mesure et plafonds
 
@@ -239,23 +261,18 @@ la consigne d'illustration de la §10 des règles est **exclue du `core_prompt`*
 | **3. Mémoire et confort** | Compactage, résumés de scène et de campagne, journal consultable, messages privés, récap de séance (Batch), mobile, tableau de bord des coûts, chronique | Cache > 60 % de l'entrée, campagne cohérente sur plusieurs séances |
 | **4. Images (option)** | `OpenAiImageProvider`, interrupteurs activés, quotas | — |
 
-**État : phase 1 terminée, en attente de validation.** 138 tests, 10 527
-assertions. Aucune ligne de code n'appelle l'API Anthropic à ce stade.
+**État : phases 1 à 4 écrites.** 258 tests, 10 786 assertions. Aucun test
+n'appelle la vraie API : `FakeNarrationProvider` et `FakeSummaryProvider` sont
+liés en test et tant que `ANTHROPIC_API_KEY` est vide.
 
-### Ce qui reste à faire en phase 2
+**Ce qui reste à vérifier avec une vraie clé :**
 
-Les fondations sont posées, il reste à les relier :
+1. Le coût réel d'un tour et le taux de lecture du cache, visibles dans le
+   tableau de bord Filament dès les premiers tours.
+2. La diffusion token par token. Elle est aujourd'hui faite par découpage de la
+   réponse reçue : le rendu est le même, le gain de latence pas encore. Le point
+   de bascule est isolé dans `AnthropicNarrationProvider::diffuser()`.
+3. L'API Batch pour le récapitulatif de séance (le drapeau est posé et mesuré).
+4. Les tarifs d'`ai_prices`, à confronter à la facture réelle.
 
-- `ContextBuilder` : assembler les cinq blocs dans l'ordre et poser les
-  quatre points de cache. `PromptBlock` existe déjà.
-- `AnthropicNarrationProvider` : implémenter `NarrationProvider` avec le SDK
-  officiel. **Penser à `thinking: ['type' => 'disabled']`** — c'est le
-  piège n°1.
-- `FakeNarrationProvider` : à lier dans l'environnement de test, pour que
-  jamais un test ne touche la vraie API.
-- `ToolRegistry` : les quatre outils de lecture. `DiceRoller` et la
-  recherche FULLTEXT sont prêts et testés.
-- `TurnOutcomeApplier` : valider et appliquer `cloturer_tour`.
-- `CostGuard` + `CostCalculator` : estimer avant, mesurer après, écrire dans
-  `ai_calls`. `TokenEstimator` et `ai_prices` sont prêts.
-- `ResoudreTourJob` : le verrou de `TurnService::verrouiller()` l'attend.
+

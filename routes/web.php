@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\CampaignController;
+use App\Http\Controllers\ImageController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\ProfileController;
@@ -60,6 +61,11 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/tour/passer', [TurnController::class, 'passer'])->name('parties.tour.passer');
         Route::post('/tour/devalider', [TurnController::class, 'devalider'])->name('parties.tour.devalider');
         Route::post('/tour/forcer', [TurnController::class, 'forcer'])->name('parties.tour.forcer');
+
+        // Soumis au meme quota et au meme budget que les demandes du MJ.
+        Route::post('/illustrer', [ImageController::class, 'store'])
+            ->middleware('throttle:messages')
+            ->name('parties.illustrer');
 
         Route::post('/pause', [CampaignController::class, 'pause'])->name('parties.pause');
         Route::post('/reprendre', [CampaignController::class, 'reprendre'])->name('parties.reprendre');

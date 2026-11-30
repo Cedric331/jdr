@@ -16,6 +16,8 @@ const props = defineProps({
     messages: Array,
     maFiche: Object,
     journal: { type: Array, default: () => [] },
+    jets: { type: Array, default: () => [] },
+    images: { type: Array, default: () => [] },
 });
 
 const page = usePage();
@@ -85,6 +87,13 @@ const inviter = () =>
         },
     );
 
+const illustrer = () =>
+    router.post(
+        route('parties.illustrer', props.partie.slug),
+        {},
+        { preserveScroll: true },
+    );
+
 const copier = async () => {
     await navigator.clipboard.writeText(lienInvitation.value);
     copie.value = true;
@@ -135,6 +144,16 @@ const copier = async () => {
                     @click="voix.basculer"
                 >
                     {{ voix.active.value ? '🔊' : '🔈' }} Voix
+                </button>
+
+                <button
+                    v-if="partie.imagesActivees"
+                    type="button"
+                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100"
+                    title="Demander une illustration de la scène"
+                    @click="illustrer"
+                >
+                    Illustrer
                 </button>
 
                 <button

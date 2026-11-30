@@ -161,6 +161,12 @@ class Campaign extends Model
         return $this->hasMany(AiCall::class);
     }
 
+    /** @return HasMany<Image, $this> */
+    public function images(): HasMany
+    {
+        return $this->hasMany(Image::class);
+    }
+
     /** @return HasMany<Invitation, $this> */
     public function invitations(): HasMany
     {

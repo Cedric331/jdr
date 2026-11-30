@@ -16,6 +16,7 @@ use App\Services\Ai\Fake\FakeNarrationProvider;
 use App\Services\Ai\Fake\FakeSummaryProvider;
 use App\Services\Ai\Null\NullImageProvider;
 use App\Services\Ai\Null\NullTranscriptionProvider;
+use App\Services\Ai\OpenAi\OpenAiImageProvider;
 use App\Services\Gm\ToolRegistry;
 use App\Services\Gm\Tools\ConsulterFiche;
 use App\Services\Gm\Tools\ConsulterRegle;
@@ -34,7 +35,18 @@ class AppServiceProvider extends ServiceProvider
         // Le module images est ETEINT : c'est l'implementation inerte qui est
         // liee. Elle ne genere rien, n'appelle rien, et ne coute rien. La
         // phase 4 remplacera cette liaison par OpenAiImageProvider.
-        $this->app->bind(ImageProvider::class, NullImageProvider::class);
+        // Le module images ne s'allume que si l'interrupteur GLOBAL est
+        // actif ET qu'une cle existe. Sinon c'est l'implementation inerte :
+        // elle ne genere rien, n'appelle rien, et ne coute rien.
+        $this->app->bind(ImageProvider::class, function ($app) {
+            $cle = config('services.openai.key');
+
+            if (! config('jdr.images.enabled') || ! is_string($cle) || $cle === '') {
+                return new NullImageProvider;
+            }
+
+            return new OpenAiImageProvider;
+        });
 
         // La dictee se fait dans le navigateur, gratuitement : rien n'a
         // besoin d'arriver jusqu'au serveur. L'interface existe pour
