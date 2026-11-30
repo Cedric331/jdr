@@ -49,6 +49,12 @@ return [
 
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
+
+        // Cle d'ADMINISTRATION, distincte de la precedente. Elle ne sert
+        // qu'a lire la depense reelle de l'organisation, pour la confronter
+        // a notre estimation. Facultative : sans elle, le tableau de bord
+        // se contente de `ai_prices`.
+        'admin_key' => env('ANTHROPIC_ADMIN_KEY'),
     ],
 
     'openai' => [

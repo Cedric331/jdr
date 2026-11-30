@@ -211,6 +211,14 @@ pour les images, si un service payant devenait nécessaire.
 - `CostGuard` s'exécute **avant** l'appel : il estime le coût à partir du
   prompt assemblé et de `max_tokens`, le compare aux plafonds (mois, séance)
   et refuse au-delà. Après l'appel, il écrit le coût réel.
+- **La dépense RÉELLE se vérifie.** `AnthropicCostReport` interroge
+  `/v1/organizations/analytics/cost` et confronte le chiffre d'Anthropic à
+  notre estimation. Sans ce garde-fou, un tarif mal recopié dans `ai_prices`
+  fausserait tout en silence, ce qui est précisément arrivé avec Sonnet 5.
+  Demande `ANTHROPIC_ADMIN_KEY`, distincte de la clé de jeu, et une
+  organisation. Facultatif : sans la clé, le tableau de bord se contente de
+  l'estimation. **Les montants de cette API sont en CENTIMES**, en chaîne, à
+  six décimales ; les lire en dollars donnerait cent fois trop.
 - Indicateur principal : **taux de lecture depuis le cache > 60 %** des tokens
   d'entrée.
 - `max_tokens` est borné par partie (défaut 900).
