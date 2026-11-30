@@ -28,6 +28,8 @@ store.initialiser({
     messages: props.messages,
     tour: props.tour,
     joueurs: props.joueurs,
+    jets: props.jets,
+    images: props.images,
 });
 
 // Inertia remplace les props à chaque navigation : le store doit suivre,
@@ -39,6 +41,8 @@ watch(
         messages,
         tour: props.tour,
         joueurs: props.joueurs,
+        jets: props.jets,
+        images: props.images,
     }),
 );
 watch(() => props.tour, (tour) => store.majTour(tour));
@@ -71,9 +75,9 @@ const lancer = () =>
     );
 
 watch(
-    () => store.fil.length,
+    () => store.messagesDuFil.length,
     () => {
-        const dernier = store.fil[store.fil.length - 1];
+        const dernier = store.messagesDuFil[store.messagesDuFil.length - 1];
 
         if (dernier?.auteurType === 'mj') {
             voix.lire(dernier.contenu);
@@ -263,7 +267,7 @@ const copier = async () => {
                 <TurnBanner :tour="store.tour" :partie="partie" />
 
                 <StoryFeed
-                    :messages="store.fil"
+                    :entrees="store.fil"
                     :narration-en-cours="store.narrationEnCours"
                     :mj-ecrit="store.mjEcrit"
                 />

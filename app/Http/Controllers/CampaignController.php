@@ -215,6 +215,7 @@ class CampaignController extends Controller
                         config('jdr.images.disque', 'public'),
                     )->url($i->path),
                     'prompt' => $i->prompt,
+                    'date' => $i->created_at->toIso8601String(),
                 ]),
 
             'jets' => $partie->diceRolls()
@@ -224,9 +225,14 @@ class CampaignController extends Controller
                 ->get()
                 ->reverse()
                 ->values()
+                // Meme forme que l'evenement `des.lances` : le fil doit
+                // afficher de la meme facon un jet recu en direct et un jet
+                // relu au rechargement de la page.
                 ->map(fn ($j) => [
                     'id' => $j->id,
                     'expression' => $j->expression,
+                    'des' => array_merge(...array_column($j->results, 'resultats')),
+                    'modificateur' => $j->modifier,
                     'total' => $j->total,
                     'difficulte' => $j->difficulty,
                     'reussi' => $j->estReussi(),
@@ -234,6 +240,7 @@ class CampaignController extends Controller
                     'echecCritique' => $j->critical_failure,
                     'personnage' => $j->character?->name,
                     'raison' => $j->reason,
+                    'date' => $j->created_at->toIso8601String(),
                 ]),
         ]);
     }
