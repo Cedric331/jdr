@@ -38,30 +38,70 @@ class RulesImporter
      */
     public function importer(
         string $cheminRegles,
-        string $cheminCorePrompt,
+        ?string $cheminCorePrompt = null,
         string $slug = 'terre-du-milieu',
         string $label = 'Terre du Milieu',
         bool $publier = true,
     ): Ruleset {
-        $regles = $this->lire($cheminRegles);
-        $corePrompt = trim($this->lire($cheminCorePrompt));
+        return $this->importerDepuisContenu(
+            regles: $this->lire($cheminRegles),
+            corePrompt: $cheminCorePrompt === null ? null : $this->lire($cheminCorePrompt),
+            slug: $slug,
+            label: $label,
+            publier: $publier,
+            source: $cheminRegles,
+        );
+    }
 
+    /**
+     * Meme chose, a partir du CONTENU des fichiers.
+     *
+     * C'est par la que passe l'import depuis l'administration : un fichier
+     * televerse n'a pas de chemin stable dans le depot, et le faire
+     * transiter par un fichier temporaire pour le relire aussitot n'aurait
+     * aucun interet.
+     *
+     * `corePrompt` est facultatif. Laisse vide, la nouvelle version HERITE
+     * du prompt condense de la precedente : on fait souvent evoluer les
+     * regles detaillees sans toucher au resume, et le reclamer a chaque fois
+     * obligerait a le conserver quelque part a la main.
+     */
+    public function importerDepuisContenu(
+        string $regles,
+        ?string $corePrompt = null,
+        string $slug = 'terre-du-milieu',
+        string $label = 'Terre du Milieu',
+        bool $publier = true,
+        ?string $source = null,
+    ): Ruleset {
         $sections = $this->decouper($regles);
 
         if ($sections === []) {
             throw new RuntimeException(
-                "Aucune section trouvee dans {$cheminRegles} : le document doit etre decoupe par des titres de niveau 2 (## )."
+                'Aucune section trouvee : le document doit etre decoupe par des '
+                .'titres de niveau 2 (## ).'
             );
         }
 
-        return DB::transaction(function () use (
-            $sections, $corePrompt, $cheminRegles, $slug, $label, $publier
-        ): Ruleset {
-            $precedente = Ruleset::query()
-                ->where('slug', $slug)
-                ->orderByDesc('version')
-                ->first();
+        $precedente = Ruleset::query()
+            ->where('slug', $slug)
+            ->orderByDesc('version')
+            ->first();
 
+        $corePrompt = trim((string) ($corePrompt ?? $precedente?->core_prompt ?? ''));
+
+        if ($corePrompt === '') {
+            throw new RuntimeException(
+                'Aucun prompt condense : fournissez-en un, ou importez sous un '
+                .'slug qui en possede deja une version.'
+            );
+        }
+
+        $cheminRegles = $source ?? 'televerse';
+
+        return DB::transaction(function () use (
+            $sections, $corePrompt, $cheminRegles, $slug, $label, $publier, $precedente
+        ): Ruleset {
             $ruleset = Ruleset::create([
                 'slug' => $slug,
                 'version' => ($precedente?->version ?? 0) + 1,

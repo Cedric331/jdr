@@ -99,6 +99,15 @@ seulement** : zéro token par tour.
 
 **Un import ne modifie jamais un `ruleset` : il en crée une nouvelle version.**
 
+L'import se fait **depuis l'administration**, en téléversant le Markdown :
+Règles → « Importer des règles ». Le fichier est archivé sous son nom
+d'origine dans `storage/app/regles/`, renommé en `-2`, `-3` si le nom est
+déjà pris. Rien n'est supprimé automatiquement : le ménage est manuel, et
+ces fichiers sont une archive, pas une dépendance — le contenu vit en base.
+Le prompt condensé est **facultatif** : sans lui, la nouvelle version hérite
+de celui de la précédente. `regles:importer` reste disponible en ligne de
+commande.
+
 - `campaigns.ruleset_id` épingle une version précise. Une partie en cours
   n'est **jamais** perturbée par une évolution des règles.
 - L'hôte est averti qu'une version plus récente existe, avec le diff des

@@ -1,57 +1,112 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Rulesets\Tables;
 
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
+use App\Models\Ruleset;
+use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Notifications\Notification;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 
+/**
+ * Les versions de regles.
+ *
+ * Un import n'en modifie jamais une : il en cree une nouvelle. Cette table
+ * montre donc une histoire, pas un etat, et ce qui compte a l'oeil est le
+ * poids du prompt condense, paye a chaque tour, et le nombre de parties
+ * encore accrochees a chaque version.
+ */
 class RulesetsTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            ->defaultSort('id', 'desc')
             ->columns([
-                TextColumn::make('slug')
-                    ->searchable(),
-                TextColumn::make('version')
-                    ->numeric()
-                    ->sortable(),
                 TextColumn::make('label')
-                    ->searchable(),
+                    ->label('Système')
+                    ->searchable()
+                    ->description(fn (Ruleset $record) => $record->slug),
+                TextColumn::make('version')
+                    ->label('Version')
+                    ->formatStateUsing(fn ($state) => "v{$state}")
+                    ->sortable(),
+                TextColumn::make('sections_count')
+                    ->label('Sections')
+                    ->counts('sections'),
                 TextColumn::make('core_prompt_tokens')
-                    ->numeric()
+                    ->label('Prompt condensé')
+                    ->formatStateUsing(fn ($state) => number_format((int) $state, 0, ',', ' ').' tokens')
+                    // Il part dans CHAQUE tour : au-dela, le cout de chaque
+                    // ecriture en cache grimpe.
+                    ->color(fn ($state) => (int) $state > 3500 ? 'warning' : 'gray')
                     ->sortable(),
+                TextColumn::make('campaigns_count')
+                    ->label('Parties')
+                    ->counts('campaigns')
+                    ->description('épinglées à cette version'),
+                IconColumn::make('published_at')
+                    ->label('Publiée')
+                    ->boolean()
+                    ->getStateUsing(fn (Ruleset $record) => $record->published_at !== null),
                 TextColumn::make('source_path')
-                    ->searchable(),
-                TextColumn::make('source_hash')
-                    ->searchable(),
-                TextColumn::make('parent.id')
-                    ->searchable(),
-                TextColumn::make('published_at')
-                    ->dateTime()
-                    ->sortable(),
+                    ->label('Fichier source')
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('updated_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->label('Importée')
+                    ->dateTime('d/m/Y H:i')
+                    ->sortable(),
             ])
             ->filters([
-                //
+                TernaryFilter::make('published_at')
+                    ->label('Publiée')
+                    ->placeholder('Toutes')
+                    ->trueLabel('Publiées')
+                    ->falseLabel('Brouillons')
+                    ->queries(
+                        true: fn ($query) => $query->whereNotNull('published_at'),
+                        false: fn ($query) => $query->whereNull('published_at'),
+                    ),
             ])
             ->recordActions([
                 EditAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
+                Action::make('publier')
+                    ->label(fn (Ruleset $record) => $record->published_at === null
+                        ? 'Publier'
+                        : 'Dépublier')
+                    ->icon(fn (Ruleset $record) => $record->published_at === null
+                        ? 'heroicon-m-check-badge'
+                        : 'heroicon-m-eye-slash')
+                    ->color(fn (Ruleset $record) => $record->published_at === null ? 'success' : 'gray')
+                    ->requiresConfirmation()
+                    ->modalDescription(fn (Ruleset $record) => $record->published_at === null
+                        ? 'La version deviendra disponible pour les nouvelles parties.'
+                        : 'Les parties déjà épinglées à cette version ne sont pas '
+                            .'touchées : elles continuent de l\'utiliser.')
+                    ->action(function (Ruleset $record): void {
+                        $record->update([
+                            'published_at' => $record->published_at === null ? now() : null,
+                        ]);
+
+                        Notification::make()
+                            ->title($record->published_at === null ? 'Dépubliée.' : 'Publiée.')
+                            ->success()
+                            ->send();
+                    }),
+                DeleteAction::make()
+                    // Supprimer une version qu'une partie utilise la priverait
+                    // de ses regles en pleine seance.
+                    ->disabled(fn (Ruleset $record) => $record->campaigns()->exists())
+                    ->tooltip(fn (Ruleset $record) => $record->campaigns()->exists()
+                        ? 'Des parties sont épinglées à cette version.'
+                        : null),
             ]);
     }
 }
