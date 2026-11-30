@@ -11,6 +11,7 @@ use App\Models\AiCall;
 use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Turn;
+use App\Services\Ai\Fake\FakeNarrationProvider;
 use App\Services\Ai\NarrationResult;
 use App\Services\Ai\Pricing\CostCalculator;
 use App\Services\Ai\PromptContext;
@@ -196,9 +197,19 @@ class CostGuard
      */
     public function enregistrer(AiCall $trace, NarrationResult $resultat): AiCall
     {
-        $cout = $this->calculateur->cout(
+        // Un appel servi par le faux fournisseur ne coute rien, et doit se
+        // voir. Sans cette distinction, une cle ajoutee apres le demarrage
+        // du worker donnerait des reponses toutes faites, facturees au nom
+        // du vrai modele — le pire des deux mondes : rien ne marche, et
+        // rien ne le dit.
+        $faux = $resultat->modele === FakeNarrationProvider::NOM;
+
+        // On facture d'apres le modele DEMANDE, pas celui qui a repondu :
+        // l'API sert parfois un identifiant date (`...-20260101`) qui n'a
+        // pas de ligne dans `ai_prices`, ce qui donnerait un cout nul.
+        $cout = $faux ? 0.0 : $this->calculateur->cout(
             provider: $trace->provider,
-            modele: $resultat->modele ?? $trace->model,
+            modele: $trace->model,
             inputTokens: $resultat->inputTokens,
             cacheWriteTokens: $resultat->cacheWriteTokens,
             cacheReadTokens: $resultat->cacheReadTokens,
@@ -216,6 +227,9 @@ class CostGuard
             'cost_usd' => $cout,
             'latency_ms' => $resultat->latenceMs,
             'status' => AiCallStatus::Ok,
+            // Le modele qui a REELLEMENT repondu, quand il differe de celui
+            // qu'on a demande.
+            'served_model' => $resultat->modele,
         ])->save();
 
         return $trace;

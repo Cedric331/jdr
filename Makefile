@@ -7,7 +7,7 @@ RUN     := $(COMPOSE) run --rm --no-deps app
 
 .DEFAULT_GOAL := help
 .PHONY: help install up down restart logs shell mysql redis pma fresh seed \
-        regles test lint stan check build assets clear
+        regles test lint stan check build assets clear cle
 
 help: ## Affiche cette aide
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -70,6 +70,13 @@ lint: ## Formate le code (Pint + Prettier)
 
 stan: ## Analyse statique
 	$(RUN) ./vendor/bin/phpstan analyse
+
+cle: ## A lancer APRES avoir renseigne ANTHROPIC_API_KEY dans le .env
+	$(APP) php artisan config:clear
+	$(COMPOSE) up -d --force-recreate app queue scheduler reverb
+	@echo ""
+	@echo "Cle prise en compte. Verifiez-le sur http://localhost:8095/admin :"
+	@echo "le panneau « Etat du fournisseur » doit annoncer le modele reel."
 
 check: lint stan test ## Formate, analyse et teste
 

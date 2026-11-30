@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property ?int $ruleset_id
  * @property string $provider
  * @property string $model
+ * @property ?string $served_model
  * @property AiPurpose $purpose
  * @property ?string $prompt_version
  * @property int $input_tokens
@@ -45,7 +46,7 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $updated_at
  */
 #[Fillable([
-    'campaign_id', 'turn_id', 'ruleset_id', 'provider', 'model', 'purpose',
+    'campaign_id', 'turn_id', 'ruleset_id', 'provider', 'model', 'served_model', 'purpose',
     'prompt_version', 'input_tokens', 'cache_write_tokens',
     'cache_read_tokens', 'output_tokens', 'images', 'estimated_cost_usd',
     'cost_usd', 'latency_ms', 'cache_ttl', 'batched', 'status',

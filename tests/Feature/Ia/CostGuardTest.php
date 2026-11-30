@@ -8,6 +8,7 @@ use App\Enums\AiUsage;
 use App\Models\AiCall;
 use App\Models\AiModel;
 use App\Models\Campaign;
+use App\Services\Ai\Fake\FakeNarrationProvider;
 use App\Services\Ai\NarrationResult;
 use App\Services\Ai\Pricing\CostCalculator;
 use App\Services\Ai\PromptBlock;
@@ -319,4 +320,78 @@ it('trace une erreur d appel sans la confondre avec un refus', function (): void
     $this->guard->enregistrerErreur($decision->trace, 'Surcharge temporaire.');
 
     expect($decision->trace->fresh()->status)->toBe(AiCallStatus::Erreur);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Le faux fournisseur ne doit jamais passer pour le vrai
+|--------------------------------------------------------------------------
+|
+| Le piege : on renseigne ANTHROPIC_API_KEY sans redemarrer le worker. Celui-ci
+| garde en memoire la configuration lue a son demarrage, continue de servir des
+| reponses toutes faites, et rien ne le signale. On joue une seance entiere en
+| croyant parler au MJ.
+|
+*/
+
+it('n impute aucun cout a un appel servi par le faux fournisseur', function (): void {
+    $campagne = Campaign::factory()->create(['session_started_at' => now()]);
+    $modele = AiModel::factory()
+        ->pour(AiUsage::Narration)
+        ->avecPrix(3, 15)
+        ->create(['model_id' => 'modele-test']);
+
+    $decision = app(CostGuard::class)->verifierSimple(
+        campagne: $campagne,
+        modele: $modele,
+        tokensEntree: 5_000,
+        maxTokensSortie: 900,
+        objet: AiPurpose::Narration,
+    );
+
+    $trace = app(CostGuard::class)->enregistrer(
+        $decision->trace,
+        new NarrationResult(
+            narration: 'Rien ne se passe.',
+            inputTokens: 5_000,
+            outputTokens: 400,
+            modele: FakeNarrationProvider::NOM,
+        ),
+    );
+
+    expect((float) $trace->cost_usd)->toBe(0.0)
+        // Le nom demandé reste lisible, mais la trace dit qui a répondu.
+        ->and($trace->model)->toBe('modele-test')
+        ->and($trace->served_model)->toBe(FakeNarrationProvider::NOM);
+});
+
+it('facture d apres le modele demande, pas l identifiant date renvoye', function (): void {
+    // L'API sert parfois « claude-sonnet-5-20260101 », qui n'a pas de ligne
+    // dans `ai_prices`. Facturer d'apres ce nom donnerait un cout nul.
+    $campagne = Campaign::factory()->create(['session_started_at' => now()]);
+    $modele = AiModel::factory()
+        ->pour(AiUsage::Narration)
+        ->avecPrix(3, 15)
+        ->create(['model_id' => 'modele-test']);
+
+    $decision = app(CostGuard::class)->verifierSimple(
+        campagne: $campagne,
+        modele: $modele,
+        tokensEntree: 5_000,
+        maxTokensSortie: 900,
+        objet: AiPurpose::Narration,
+    );
+
+    $trace = app(CostGuard::class)->enregistrer(
+        $decision->trace,
+        new NarrationResult(
+            narration: 'Le vent se lève.',
+            inputTokens: 5_000,
+            outputTokens: 400,
+            modele: 'modele-test-20260101',
+        ),
+    );
+
+    expect((float) $trace->cost_usd)->toBeGreaterThan(0)
+        ->and($trace->served_model)->toBe('modele-test-20260101');
 });

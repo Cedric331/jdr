@@ -157,7 +157,11 @@ it('mesure le compactage dans ai_calls', function (): void {
         // Le compactage passe par le modele bon marche, pas par celui de
         // narration.
         ->and($appel->model)->toBe('resumeur')
-        ->and((float) $appel->cost_usd)->toBeGreaterThan(0);
+        ->and((int) $appel->input_tokens)->toBeGreaterThan(0)
+        // Sans cle, c'est le faux resumeur qui a repondu : la trace le dit,
+        // et rien n'est facture.
+        ->and($appel->served_model)->toBe('faux-fournisseur')
+        ->and((float) $appel->cost_usd)->toBe(0.0);
 });
 
 /**

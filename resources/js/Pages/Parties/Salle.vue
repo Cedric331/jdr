@@ -54,6 +54,27 @@ watch(
 onMounted(() => store.ecouter(page.props.auth.user.id));
 onUnmounted(() => store.arreter());
 
+/**
+ * La mise en place se termine toute seule.
+ *
+ * `enMiseEnPlace`, `peutLancer` et `sansFiche` sont calculés côté serveur :
+ * sans ce rafraîchissement, l'hôte ne verrait jamais apparaître le bouton
+ * « Lancer la partie » quand le dernier joueur finit sa fiche, et le bandeau
+ * de mise en place resterait affiché après l'ouverture de la scène. Il
+ * faudrait recharger à la main — exactement ce qu'on veut éviter.
+ *
+ * On ne recharge que pendant la mise en place : une fois la partie lancée,
+ * le temps réel suffit et aucune requête de plus n'est faite.
+ */
+const rafraichirLaMiseEnPlace = () => {
+    if (!props.partie.enMiseEnPlace) return;
+
+    router.reload({ only: ['partie', 'tour', 'joueurs', 'maFiche'] });
+};
+
+watch(() => store.fiches, rafraichirLaMiseEnPlace, { deep: true });
+watch(() => store.tour?.id, rafraichirLaMiseEnPlace);
+
 // Lecture à voix haute de la narration : synthèse native du navigateur,
 // donc gratuite. Éteinte par défaut — on ne déclenche pas du son chez
 // quelqu'un sans qu'il l'ait demandé.

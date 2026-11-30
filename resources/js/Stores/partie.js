@@ -108,8 +108,34 @@ export const usePartieStore = defineStore('partie', {
             this.messages.push(message);
         },
 
+        /**
+         * Les diffusions temps réel ne portent pas `monStatut` : il est
+         * propre à chaque joueur et n'a rien à faire dans un canal partagé.
+         * On le conserve donc tant qu'il s'agit du MÊME tour — sinon la
+         * validation d'un voisin ferait repasser mon bouton à « pas encore
+         * joué » alors que le serveur me sait validé.
+         */
         majTour(tour) {
-            this.tour = tour;
+            if (!tour) {
+                this.tour = null;
+                return;
+            }
+
+            const memeTour = this.tour && this.tour.id === tour.id;
+
+            this.tour = {
+                ...tour,
+                monStatut: memeTour ? this.tour.monStatut : 'en_attente',
+            };
+        },
+
+        /** Ma propre validation, qui elle me concerne. */
+        majMonStatut({ joueur, statut, tour }, moi) {
+            this.majTour(tour);
+
+            if (joueur?.id === moi && this.tour) {
+                this.tour.monStatut = statut;
+            }
         },
 
         /**
@@ -186,7 +212,7 @@ export const usePartieStore = defineStore('partie', {
                     this.ajouterMessage(e.message);
                 })
                 .listen('.tour.change', (e) => this.majTour(e.tour))
-                .listen('.joueur.pret', (e) => this.majTour(e.tour))
+                .listen('.joueur.pret', (e) => this.majMonStatut(e, userId))
                 .listen('.narration.morceau', (e) => this.ajouterMorceau(e))
                 .listen('.des.lances', (e) => this.ajouterJet(e.jet))
                 .listen('.image.prete', (e) => this.ajouterImage(e.image))

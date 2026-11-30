@@ -106,9 +106,12 @@ it('resout un tour de bout en bout', function (): void {
 });
 
 it('mesure l appel dans ai_calls', function (): void {
+    // Le faux fournisseur repond SOUS LE NOM du vrai modele : c'est la
+    // seule facon de parcourir le calcul de cout sans appeler l'API.
     $this->mj->repondra(
         narration: 'Le vent tombe.',
         inputTokens: 1_200, cacheReadTokens: 7_800, outputTokens: 640,
+        modele: 'modele-test',
     );
 
     resoudre($this->tour->id, $this->mj);

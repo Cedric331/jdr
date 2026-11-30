@@ -20,6 +20,9 @@ use App\Services\Ai\PromptContext;
  */
 class FakeNarrationProvider implements NarrationProvider
 {
+    /** Ce nom apparait dans `ai_calls.model`. Il doit se remarquer. */
+    public const NOM = 'faux-fournisseur';
+
     /** @var array<int, NarrationResult> */
     private array $reponses = [];
 
@@ -45,6 +48,11 @@ class FakeNarrationProvider implements NarrationProvider
         int $cacheWriteTokens = 0,
         int $outputTokens = 600,
         ?string $stopReason = 'end_turn',
+        // Par defaut le faux fournisseur se nomme. Un test qui verifie la
+        // facturation peut lui demander de repondre SOUS LE NOM d'un vrai
+        // modele : c'est la seule facon de parcourir le calcul de cout sans
+        // appeler l'API.
+        ?string $modele = null,
     ): self {
         $this->reponses[] = new NarrationResult(
             narration: $narration,
@@ -54,6 +62,11 @@ class FakeNarrationProvider implements NarrationProvider
             cacheReadTokens: $cacheReadTokens,
             outputTokens: $outputTokens,
             latenceMs: 1234,
+            // Se nommer dans `ai_calls` : un tour joue par le faux
+            // fournisseur ne doit JAMAIS ressembler a un tour reel. Sans
+            // cela, une cle ajoutee apres le demarrage du worker donnerait
+            // des reponses toutes faites sous le nom du vrai modele.
+            modele: $modele ?? self::NOM,
             stopReason: $stopReason,
         );
 
@@ -94,6 +107,7 @@ class FakeNarrationProvider implements NarrationProvider
             inputTokens: 100,
             cacheReadTokens: 900,
             outputTokens: 50,
+            modele: self::NOM,
             stopReason: 'end_turn',
         );
 

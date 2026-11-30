@@ -48,7 +48,9 @@ class FakeSummaryProvider implements SummaryProvider
             inputTokens: 4000,
             outputTokens: 200,
             latenceMs: 800,
-            modele: $modele->model_id,
+            // Comme pour la narration : un resume fabrique ici ne doit pas
+            // se faire passer pour un resume du vrai modele.
+            modele: FakeNarrationProvider::NOM,
             stopReason: 'end_turn',
         );
     }
