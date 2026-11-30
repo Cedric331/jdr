@@ -182,7 +182,11 @@ class SheetPromptBuilder
         `rendre_fiche`. Le champ `resume` est ce que le joueur lira : deux
         phrases, en francais, a la deuxieme personne. Le champ `appearance`
         est en anglais, une seule phrase, et sert a garder les illustrations
-        coherentes.
+        coherentes. Le champ `message_au_joueur` est ce que tu lui dis de
+        vive voix en lui remettant la fiche.
+
+        N'emploie jamais le tiret cadratin. Une virgule, deux points ou une
+        parenthese font le meme travail.
         TXT;
     }
 

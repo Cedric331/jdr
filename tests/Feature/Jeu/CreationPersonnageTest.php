@@ -735,3 +735,41 @@ it('refuse de valider une fiche qui n est pas prete', function (): void {
         ->post(route('parties.personnage.valider', $this->partie))
         ->assertSessionHas('erreur');
 });
+
+it('nomme la vraie cause quand c est le faux fournisseur qui a repondu', function (): void {
+    // Le piege : une cle ajoutee au .env sans redemarrer les conteneurs. Le
+    // worker garde sa configuration en memoire et sert des reponses toutes
+    // faites. Le message generique ne permettait pas de le deviner.
+    $this->mj->repondra(narration: 'Rien ne se passe.', cloture: []);
+
+    $personnage = Character::factory()->enAttente()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->joueur->id,
+    ]);
+
+    (new CreerFicheJob($personnage->id))->handle(...dependances());
+
+    expect($personnage->fresh()->sheet['erreur_creation'])
+        ->toContain('faux fournisseur')
+        ->toContain('make cle');
+});
+
+it('distingue une reponse coupee d une fiche manquante', function (): void {
+    $this->mj->repondra(
+        narration: 'Le forgeron...',
+        cloture: [],
+        stopReason: 'max_tokens',
+        modele: 'modele-test',
+    );
+
+    $personnage = Character::factory()->enAttente()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->joueur->id,
+    ]);
+
+    (new CreerFicheJob($personnage->id))->handle(...dependances());
+
+    expect($personnage->fresh()->sheet['erreur_creation'])
+        ->toContain('coupee')
+        ->toContain('max_tokens');
+});

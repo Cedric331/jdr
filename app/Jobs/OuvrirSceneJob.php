@@ -14,6 +14,7 @@ use App\Models\Campaign;
 use App\Models\Message;
 use App\Models\Scene;
 use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Ai\Fake\FakeNarrationProvider;
 use App\Services\Ai\NarrationResult;
 use App\Services\Gm\CostGuard;
 use App\Services\Gm\ScenePromptBuilder;
@@ -89,7 +90,12 @@ class OuvrirSceneJob implements ShouldQueue
             $garde->enregistrer($decision->trace, $resultat);
 
             if (trim($resultat->narration) === '') {
-                $this->prevenir($campagne, 'Le MJ n\'a pas ecrit de scene d\'ouverture.');
+                $this->prevenir($campagne, $resultat->modele === FakeNarrationProvider::NOM
+                    // Meme piege que pour les fiches : cle presente dans le
+                    // .env, mais worker demarre avant.
+                    ? 'Aucune cle d\'API active dans le worker : c\'est le faux '
+                        .'fournisseur qui a repondu. Lancez `make cle`, puis relancez.'
+                    : 'Le MJ n\'a pas ecrit de scene d\'ouverture.');
 
                 return;
             }

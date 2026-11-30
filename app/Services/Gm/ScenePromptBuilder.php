@@ -146,6 +146,9 @@ class ScenePromptBuilder
 
         Ne lance aucun de. Rien ne se joue encore.
 
+        N'emploie jamais le tiret cadratin. Une virgule, deux points ou une
+        parenthese font le meme travail.
+
         Termine par l'outil `ouvrir_scene`, qui enregistre le titre de la
         scene et ce qu'elle installe. Mets au journal le lieu, les PNJ et
         l'accroche : tu pourras les relire ensuite par outil, sans les

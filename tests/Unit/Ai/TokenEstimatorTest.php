@@ -16,9 +16,12 @@ it('estime un texte francais dans un ordre de grandeur credible', function (): v
     // 100 caracteres de francais pesent entre 20 et 35 tokens environ.
     $texte = str_repeat('Le hobbit traverse la Comte. ', 4); // ~112 caracteres
 
+    // Bornes recalees sur la mesure faite contre l'API : 2,15 caracteres
+    // par token sur Sonnet 5, et non 3,6 comme on le croyait. L'estimateur
+    // surevalue legerement, a dessein.
     expect($this->estimateur->estimer($texte))
-        ->toBeGreaterThan(20)
-        ->toBeLessThan(45);
+        ->toBeGreaterThan(40)
+        ->toBeLessThan(70);
 });
 
 /**
@@ -41,4 +44,21 @@ it('refuse de poser un point de cache sous le minimum du modele', function (): v
         ->and($this->estimateur->estCacheable(2000, 4096))->toBeFalse()
         ->and($this->estimateur->estCacheable(500, 1024))->toBeFalse()
         ->and($this->estimateur->estCacheable(5000, 0))->toBeFalse();
+});
+
+/**
+ * Le calibrage, verrouille sur une mesure reelle.
+ *
+ * Le 30 novembre 2026, un appel de creation de fiche a envoye 11 768
+ * caracteres et l'API en a compte 5 468 tokens d'entree. C'est le seul
+ * chiffre dur dont on dispose : si quelqu'un retouche la constante, ce
+ * test doit l'arreter.
+ */
+it('reste fidele a la seule mesure reelle dont on dispose', function (): void {
+    $estime = $this->estimateur->estimer(str_repeat('a', 11_768));
+
+    // Entre la mesure et 15 % au-dessus. En dessous, on sous-evalue, et
+    // c'est le sens dangereux : un plafond franchi sans qu'on le voie.
+    expect($estime)->toBeGreaterThanOrEqual(5_468)
+        ->and($estime)->toBeLessThan(6_300);
 });

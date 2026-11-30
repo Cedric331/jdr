@@ -20,13 +20,26 @@ namespace App\Services\Ai;
 class TokenEstimator
 {
     /**
-     * Caracteres par token pour du francais avec le tokeniseur de Claude.
+     * Caracteres par token, MESURE contre l'API.
      *
-     * Mesure empirique : le francais tourne autour de 3,7 a 3,9 caracteres
-     * par token, un peu moins que l'anglais a cause des accents et des mots
-     * plus longs. On retient 3,6 pour rester du cote prudent.
+     * La valeur precedente, 3,6, venait d'un ordre de grandeur sur les
+     * anciens modeles. Le premier vrai appel l'a dementie : 11 768
+     * caracteres ont produit 5 468 tokens d'entree sur Sonnet 5, soit
+     * 2,15 caracteres par token. Nous sous-evaluions de 37 %, et c'est le
+     * sens dangereux : un plafond peut etre franchi sans que le garde-fou
+     * le voie venir.
+     *
+     * Deux raisons a l'ecart. Les modeles recents utilisent un tokeniseur
+     * qui produit environ 30 % de tokens de plus a texte egal. Et les
+     * schemas JSON des outils sont denses en ponctuation, donc bien plus
+     * couteux que de la prose.
+     *
+     * On retient 2,2, legerement sous la mesure, pour surevaluer plutot que
+     * l'inverse. Affiner par modele serait possible, les anciens modeles
+     * etant moins gourmands, mais surevaluer Haiku n'a pas de consequence :
+     * il est bon marche et ne sert qu'a des taches ponctuelles.
      */
-    private const CARACTERES_PAR_TOKEN = 3.6;
+    private const CARACTERES_PAR_TOKEN = 2.2;
 
     /** Marge de securite supplementaire. */
     private const MARGE = 1.05;
@@ -35,6 +48,15 @@ class TokenEstimator
      * Surcout de structure d'un message dans l'API (role, balises).
      */
     private const SURCOUT_PAR_MESSAGE = 4;
+
+    /**
+     * Ce que l'API ajoute d'elle-meme des qu'un outil est declare.
+     *
+     * Anthropic insere un prompt systeme d'activation des outils, compte
+     * entre 286 et 500 tokens selon le modele. Il ne figure nulle part dans
+     * ce qu'on envoie, mais il est facture.
+     */
+    public const SURCOUT_OUTILS = 500;
 
     public function estimer(string $texte): int
     {

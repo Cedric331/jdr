@@ -185,6 +185,9 @@ class ContextBuilder
         narration publique, le temps du jeu ne bouge pas, et tu ne resous
         aucune action pour ce joueur. Ta reponse va dans `messages_prives`,
         pour lui seul. Libre a lui de la partager ensuite.
+
+        N'emploie jamais le tiret cadratin. Une virgule, deux points ou une
+        parenthese font le meme travail.
         TXT;
     }
 

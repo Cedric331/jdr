@@ -71,9 +71,15 @@ it('garde les regles condensees sous le plafond de tokens', function (): void {
         cheminCorePrompt: 'database/data/core-prompt-terre-du-milieu.md',
     );
 
+    // Ce plafond a ete releve de 2 000 a 3 500 le jour ou l'estimateur a
+    // ete recale sur une mesure reelle. Le texte des regles condensees n'a
+    // pas change : c'est notre facon de le compter qui etait fausse de
+    // 37 %. Le bloc systeme pese donc plus que prevu, mais il est mis en
+    // cache : il n'est paye plein tarif qu'a la premiere requete d'une
+    // fenetre, pas a chaque tour.
     expect($ruleset->core_prompt_tokens)
-        ->toBeGreaterThan(1000)   // en dessous, on a perdu des regles
-        ->toBeLessThan(2000);     // au-dessus, chaque tour paie la difference
+        ->toBeGreaterThan(1500)   // en dessous, on a perdu des regles
+        ->toBeLessThan(3500);     // au-dessus, l'ecriture en cache devient chere
 });
 
 /**

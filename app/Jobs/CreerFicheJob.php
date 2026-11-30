@@ -9,6 +9,8 @@ use App\Enums\SheetStatus;
 use App\Events\CharacterUpdated;
 use App\Models\Character;
 use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Ai\Fake\FakeNarrationProvider;
+use App\Services\Ai\NarrationResult;
 use App\Services\Gm\CompactLineBuilder;
 use App\Services\Gm\CostGuard;
 use App\Services\Gm\SheetPromptBuilder;
@@ -76,10 +78,7 @@ class CreerFicheJob implements ShouldQueue
             $garde->enregistrer($decision->trace, $resultat);
 
             if ($resultat->estTronquee() || $resultat->cloture === []) {
-                $this->echouer(
-                    $personnage,
-                    'Le MJ n\'a pas rendu de fiche complete. Vous pouvez relancer.',
-                );
+                $this->echouer($personnage, $this->raisonDeLEchec($resultat));
 
                 return;
             }
@@ -187,6 +186,32 @@ class CreerFicheJob implements ShouldQueue
         $fiche['resume'] = trim((string) ($rendu['resume'] ?? '')) ?: null;
 
         return $fiche;
+    }
+
+    /**
+     * Pourquoi la fiche n'est pas arrivee, dit au joueur.
+     *
+     * « Le MJ n'a pas rendu de fiche » n'aide personne : on ne sait ni quoi
+     * corriger, ni si relancer servira a quelque chose. Les deux causes
+     * reelles sont identifiables, et l'une d'elles est invisible autrement.
+     */
+    private function raisonDeLEchec(NarrationResult $resultat): string
+    {
+        // Le piege : une cle ajoutee au .env sans redemarrer les conteneurs.
+        // Le worker garde la configuration lue a son demarrage et continue
+        // de servir des reponses toutes faites. Rien ne le signalait.
+        if ($resultat->modele === FakeNarrationProvider::NOM) {
+            return 'Aucune cle d\'API active dans le worker : c\'est le faux '
+                .'fournisseur qui a repondu. Renseignez ANTHROPIC_API_KEY dans '
+                .'le .env puis lancez `make cle`, et relancez la creation.';
+        }
+
+        if ($resultat->estTronquee()) {
+            return 'La reponse du MJ a ete coupee avant la fin. Augmentez '
+                .'`max_tokens` dans les reglages de la partie, puis relancez.';
+        }
+
+        return 'Le MJ n\'a pas rendu de fiche complete. Vous pouvez relancer.';
     }
 
     private function echouer(Character $personnage, string $raison): void
