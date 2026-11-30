@@ -35,4 +35,24 @@ return [
         ],
     ],
 
+    /*
+    |---------------------------------------------------------------------
+    | Fournisseurs d'IA
+    |---------------------------------------------------------------------
+    |
+    | Les cles vivent UNIQUEMENT dans le .env. Elles ne sont jamais ecrites
+    | en base, jamais saisies dans Filament, jamais envoyees au navigateur.
+    | Tant qu'elles sont vides, les implementations inertes prennent le
+    | relais et l'application reste utilisable.
+    |
+    */
+
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+    ],
+
+    'openai' => [
+        'key' => env('OPENAI_API_KEY'),
+    ],
+
 ];

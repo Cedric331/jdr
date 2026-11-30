@@ -9,6 +9,7 @@ use App\Enums\TurnParticipationStatus;
 use App\Enums\TurnStatus;
 use App\Events\PlayerReady;
 use App\Events\TurnStatusChanged;
+use App\Jobs\ResoudreTourJob;
 use App\Models\Campaign;
 use App\Models\Scene;
 use App\Models\Turn;
@@ -113,7 +114,29 @@ class TurnService
 
         // Le bandeau « on attend encore... » se met a jour chez tout le
         // monde sans que personne n'ait a rafraichir.
-        PlayerReady::dispatch($tour->fresh(), $joueur, $statut);
+        $tour = $tour->fresh();
+
+        PlayerReady::dispatch($tour, $joueur, $statut);
+
+        $this->resoudreSiNecessaire($tour);
+    }
+
+    /**
+     * Declenche la resolution quand les conditions sont reunies.
+     *
+     * L'appel part TOUJOURS en file d'attente, jamais dans la requete HTTP
+     * du joueur qui vient de valider : il n'a pas a attendre que le MJ
+     * reflechisse, et un echec reseau ne doit pas casser sa soumission.
+     */
+    public function resoudreSiNecessaire(Turn $tour): bool
+    {
+        if (! $tour->doitEtreResolu()) {
+            return false;
+        }
+
+        ResoudreTourJob::dispatch($tour->id);
+
+        return true;
     }
 
     /**

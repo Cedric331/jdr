@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Ai\Anthropic;
+
+use Anthropic\Client;
+use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Ai\NarrationResult;
+use App\Services\Ai\PromptContext;
+use RuntimeException;
+
+/**
+ * Acces reel a l'API Anthropic.
+ *
+ * La construction de la requete vit dans PayloadBuilder, qui est pur et
+ * teste sans cle. Cette classe ne fait que porter l'appel et la boucle
+ * d'outils.
+ *
+ * NOTE SUR LA DIFFUSION EN DIRECT
+ * L'affichage au fil de l'ecriture est fait ici par decoupage de la reponse
+ * recue, et non par consommation du flux SSE token par token. Le rendu est
+ * le meme pour les joueurs, mais le gain de latence reel ne sera acquis
+ * qu'en branchant `createStream()` — ce qui demande de verifier la forme
+ * exacte des evenements contre l'API vivante. Tant qu'aucune cle n'existe,
+ * ecrire ce decodage reviendrait a deviner. Le point de bascule est
+ * volontairement isole dans `diffuser()`.
+ */
+class AnthropicNarrationProvider implements NarrationProvider
+{
+    /** Garde-fou : une boucle d'outils qui s'emballe coute cher. */
+    private const MAX_ALLERS_RETOURS = 8;
+
+    /** Taille des morceaux diffuses aux joueurs. */
+    private const TAILLE_MORCEAU = 60;
+
+    public function __construct(
+        private readonly Client $client,
+        private readonly PayloadBuilder $payloads,
+    ) {}
+
+    public function narrer(
+        PromptContext $contexte,
+        ?callable $surMorceau = null,
+        ?callable $executerOutil = null,
+    ): NarrationResult {
+        $debut = microtime(true);
+
+        $historique = [];
+        $narration = '';
+        $cloture = [];
+        $appelsOutils = [];
+
+        $input = $cacheWrite = $cacheRead = $output = 0;
+        $stopReason = null;
+        $modeleServi = null;
+
+        for ($tour = 0; $tour < self::MAX_ALLERS_RETOURS; $tour++) {
+            $reponse = $this->client->messages->create(
+                ...$this->payloads->construire($contexte, $historique),
+            );
+
+            // Les compteurs s'additionnent sur tous les allers-retours : le
+            // prompt est relu depuis le cache a chaque fois, donc ils sont
+            // bon marche, mais ils ne sont pas gratuits.
+            $usage = $reponse->usage ?? null;
+            $input += (int) ($usage->inputTokens ?? 0);
+            $cacheWrite += (int) ($usage->cacheCreationInputTokens ?? 0);
+            $cacheRead += (int) ($usage->cacheReadInputTokens ?? 0);
+            $output += (int) ($usage->outputTokens ?? 0);
+
+            $stopReason = $reponse->stopReason ?? null;
+            $modeleServi = $reponse->model ?? $contexte->modele->model_id;
+
+            [$texte, $demandes] = $this->depouiller($reponse);
+
+            if ($texte !== '') {
+                $this->diffuser($texte, $surMorceau);
+                $narration .= ($narration === '' ? '' : "\n\n").$texte;
+            }
+
+            if ($demandes === []) {
+                break;
+            }
+
+            $resultats = [];
+
+            foreach ($demandes as $demande) {
+                if ($demande['nom'] === 'cloturer_tour') {
+                    // La sortie d'ecriture termine le tour. On rend un
+                    // accuse de reception pour que la conversation reste
+                    // valide, mais on ne rappelle pas l'IA.
+                    $cloture = $demande['entree'];
+                    $resultats[] = $this->resultatOutil($demande['id'], ['ok' => true]);
+
+                    continue;
+                }
+
+                $appelsOutils[] = ['nom' => $demande['nom'], 'entree' => $demande['entree']];
+
+                $resultat = $executerOutil !== null
+                    ? $executerOutil($demande['nom'], $demande['entree'])
+                    : ['erreur' => 'Aucun executeur d\'outil fourni.'];
+
+                $resultats[] = $this->resultatOutil($demande['id'], $resultat);
+            }
+
+            $historique[] = ['role' => 'assistant', 'content' => $reponse->content];
+            $historique[] = ['role' => 'user', 'content' => $resultats];
+
+            if ($cloture !== []) {
+                break;
+            }
+        }
+
+        return new NarrationResult(
+            narration: trim($narration),
+            cloture: $cloture,
+            appelsOutils: $appelsOutils,
+            inputTokens: $input,
+            cacheWriteTokens: $cacheWrite,
+            cacheReadTokens: $cacheRead,
+            outputTokens: $output,
+            latenceMs: (int) round((microtime(true) - $debut) * 1000),
+            modele: $modeleServi,
+            stopReason: $stopReason,
+        );
+    }
+
+    /**
+     * Separe le texte des demandes d'outils dans une reponse.
+     *
+     * @return array{0: string, 1: array<int, array{id: string, nom: string, entree: array<string, mixed>}>}
+     */
+    private function depouiller(mixed $reponse): array
+    {
+        $texte = '';
+        $demandes = [];
+
+        foreach ($reponse->content ?? [] as $bloc) {
+            $type = $bloc->type ?? null;
+
+            if ($type === 'text') {
+                $texte .= $bloc->text;
+
+                continue;
+            }
+
+            if ($type === 'tool_use') {
+                $demandes[] = [
+                    'id' => $bloc->id,
+                    'nom' => $bloc->name,
+                    'entree' => (array) $bloc->input,
+                ];
+            }
+        }
+
+        return [trim($texte), $demandes];
+    }
+
+    /**
+     * @param  array<string, mixed>  $resultat
+     * @return array<string, mixed>
+     */
+    private function resultatOutil(string $id, array $resultat): array
+    {
+        return [
+            'type' => 'tool_result',
+            'toolUseID' => $id,
+            'content' => json_encode($resultat, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                ?: '{"erreur":"Resultat illisible."}',
+        ];
+    }
+
+    /**
+     * Point de bascule vers la diffusion token par token.
+     *
+     * @param  callable(string): void|null  $surMorceau
+     */
+    private function diffuser(string $texte, ?callable $surMorceau): void
+    {
+        if ($surMorceau === null) {
+            return;
+        }
+
+        foreach (mb_str_split($texte, self::TAILLE_MORCEAU) as $morceau) {
+            $surMorceau($morceau);
+        }
+    }
+
+    /**
+     * Construit le client a partir de la cle du .env.
+     *
+     * La cle n'est lue qu'ici, cote serveur, et n'est jamais stockee en base
+     * ni envoyee au navigateur.
+     */
+    public static function depuisLaConfiguration(PayloadBuilder $payloads): self
+    {
+        $cle = config('services.anthropic.key');
+
+        if (! is_string($cle) || $cle === '') {
+            throw new RuntimeException(
+                'ANTHROPIC_API_KEY absente. Renseignez-la dans le .env, ou laissez '
+                .'le faux fournisseur prendre le relais.'
+            );
+        }
+
+        return new self(new Client(apiKey: $cle), $payloads);
+    }
+}

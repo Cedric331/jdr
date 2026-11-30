@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 use App\Enums\CampaignRole;
 use App\Enums\MessageChannel;
+use App\Jobs\ResoudreTourJob;
 use App\Models\Campaign;
 use App\Models\Message;
 use App\Models\User;
 use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\TurnService;
+use Illuminate\Support\Facades\Bus;
 
 beforeEach(function (): void {
+    // Ces tests verifient la DECISION de resoudre, pas la resolution
+    // elle-meme : un test dedie couvre le tour complet.
+    Bus::fake([ResoudreTourJob::class]);
+
     $this->hote = User::factory()->create();
     $this->joueur = User::factory()->create();
 
@@ -169,4 +175,44 @@ it('interdit d ecrire dans une partie dont on n est pas membre', function (): vo
             'canal' => 'public',
         ])
         ->assertForbidden();
+});
+
+it('envoie le tour en resolution des que tout le monde a joue', function (): void {
+    $this->actingAs($this->joueur)->post(route('parties.tour.valider', $this->partie));
+
+    Bus::assertNotDispatched(ResoudreTourJob::class);
+
+    $this->actingAs($this->hote)->post(route('parties.tour.valider', $this->partie));
+
+    Bus::assertDispatched(
+        ResoudreTourJob::class,
+        fn (ResoudreTourJob $job) => $job->turnId === $this->tour->id,
+    );
+});
+
+it('envoie le tour en resolution quand l hote force', function (): void {
+    $this->actingAs($this->hote)->post(route('parties.tour.forcer', $this->partie));
+
+    Bus::assertDispatched(ResoudreTourJob::class);
+});
+
+/**
+ * Un tour ou personne n'a encore joue n'expire jamais : aucun appel
+ * facture ne peut partir dans le dos des joueurs.
+ */
+it('n envoie rien quand personne n a encore joue', function (): void {
+    $this->artisan('jdr:resoudre-tours-expires')->assertSuccessful();
+
+    Bus::assertNotDispatched(ResoudreTourJob::class);
+});
+
+it('envoie le tour en resolution quand le minuteur a expire', function (): void {
+    $this->actingAs($this->joueur)->post(route('parties.tour.valider', $this->partie));
+
+    $this->tour->fresh()->forceFill(['first_ready_at' => now()->subMinutes(10)])->save();
+
+    Bus::fake([ResoudreTourJob::class]);
+    $this->artisan('jdr:resoudre-tours-expires')->assertSuccessful();
+
+    Bus::assertDispatched(ResoudreTourJob::class);
 });

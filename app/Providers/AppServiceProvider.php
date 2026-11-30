@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Services\Ai\Anthropic\AnthropicNarrationProvider;
+use App\Services\Ai\Anthropic\PayloadBuilder;
 use App\Services\Ai\Contracts\ImageProvider;
+use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Ai\Fake\FakeNarrationProvider;
 use App\Services\Ai\Null\NullImageProvider;
 use App\Services\Gm\ToolRegistry;
 use App\Services\Gm\Tools\ConsulterFiche;
@@ -25,6 +29,22 @@ class AppServiceProvider extends ServiceProvider
         // liee. Elle ne genere rien, n'appelle rien, et ne coute rien. La
         // phase 4 remplacera cette liaison par OpenAiImageProvider.
         $this->app->bind(ImageProvider::class, NullImageProvider::class);
+
+        // Sans cle d'API, et en test, c'est le faux fournisseur qui repond.
+        // L'application reste donc entierement utilisable et verifiable sans
+        // depenser un centime — et aucun test ne peut appeler la vraie API
+        // par inadvertance.
+        $this->app->singleton(NarrationProvider::class, function ($app) {
+            $cle = config('services.anthropic.key');
+
+            if ($app->environment('testing') || ! is_string($cle) || $cle === '') {
+                return new FakeNarrationProvider;
+            }
+
+            return AnthropicNarrationProvider::depuisLaConfiguration(
+                $app->make(PayloadBuilder::class),
+            );
+        });
 
         // Les outils de lecture sont declares ici, dans un ordre qui n'a pas
         // a etre stable : ToolRegistry les trie lui-meme avant de les

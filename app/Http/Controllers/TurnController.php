@@ -60,7 +60,11 @@ class TurnController extends Controller
             ]);
         }
 
-        return back()->with('succes', 'Tour force : les joueurs manquants sont passes.');
+        // Forcer, c'est declencher un appel facture : l'hote en est
+        // informe sans ambiguite.
+        $this->tours->resoudreSiNecessaire($tour->fresh());
+
+        return back()->with('succes', 'Tour force : le MJ resout sans attendre les retardataires.');
     }
 
     private function marquer(Campaign $partie, TurnParticipationStatus $statut): RedirectResponse

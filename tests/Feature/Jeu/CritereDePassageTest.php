@@ -6,8 +6,10 @@ use App\Events\MessagePosted;
 use App\Events\PlayerReady;
 use App\Models\Campaign;
 use App\Models\Invitation;
+use App\Jobs\ResoudreTourJob;
 use App\Models\Ruleset;
 use App\Models\User;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 
 /**
@@ -20,6 +22,12 @@ use Illuminate\Support\Facades\Event;
  */
 it('fait jouer deux joueurs ensemble, de l invitation a l echange', function (): void {
     Event::fake([MessagePosted::class, PlayerReady::class]);
+
+    // La phase 2 branche la resolution au bout du tour. Ce test couvre le
+    // critere de la phase 1 : on verifie que la resolution est DECLENCHEE,
+    // sans la jouer — elle a ses propres tests.
+    Bus::fake([ResoudreTourJob::class]);
+
     Ruleset::factory()->create();
 
     // 1. L'hote cree sa partie.
@@ -110,6 +118,8 @@ it('fait jouer deux joueurs ensemble, de l invitation a l echange', function ():
     Event::assertDispatchedTimes(MessagePosted::class, 3); // le prive a son propre canal
     Event::assertDispatchedTimes(PlayerReady::class, 2);
 
-    // 8. Et aucun appel a l'API n'a eu lieu : la phase 1 ne coute rien.
+    // 8. Le tour part en resolution, et rien n'a encore ete facture.
+    Bus::assertDispatched(ResoudreTourJob::class);
+
     expect($partie->aiCalls()->count())->toBe(0);
 });
