@@ -86,7 +86,7 @@ class AnthropicNarrationProvider implements NarrationProvider
             $resultats = [];
 
             foreach ($demandes as $demande) {
-                if ($demande['nom'] === 'cloturer_tour') {
+                if ($demande['nom'] === $contexte->sortie) {
                     // La sortie d'ecriture termine le tour. On rend un
                     // accuse de reception pour que la conversation reste
                     // valide, mais on ne rappelle pas l'IA.

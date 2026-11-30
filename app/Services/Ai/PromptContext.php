@@ -28,6 +28,13 @@ final readonly class PromptContext
         public string $cacheTtl,
         public string $promptVersion,
         public array $tokensParBloc = [],
+        /**
+         * Nom de l'outil qui tient lieu de SORTIE : l'IA le remplit pour
+         * rendre sa decision, et le fournisseur s'arrete des qu'il arrive.
+         * La narration cloture un tour ; la creation de fiche rend une
+         * fiche. Le reste du chemin est le meme.
+         */
+        public string $sortie = 'cloturer_tour',
     ) {}
 
     /**

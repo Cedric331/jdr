@@ -8,6 +8,7 @@ use App\Enums\AuthorType;
 use App\Enums\CharacterStatus;
 use App\Enums\MemoryLevel;
 use App\Enums\MessageChannel;
+use App\Enums\SheetStatus;
 use App\Enums\TurnStatus;
 use App\Models\AiModel;
 use App\Models\Campaign;
@@ -254,6 +255,9 @@ class ContextBuilder
     {
         $fiches = $campagne->playerCharacters()
             ->where('status', CharacterStatus::Vivant)
+            // Une fiche encore en fabrication n'a pas de caracteristiques :
+            // l'envoyer ferait payer une ligne vide a chaque tour.
+            ->where('sheet_status', SheetStatus::Prete)
             ->orderBy('name')
             ->get()
             ->map(fn (Character $pj) => '- '.($pj->compact_line ?: $this->ligneCompacte($pj)))

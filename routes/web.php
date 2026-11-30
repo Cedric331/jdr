@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\CampaignController;
+use App\Http\Controllers\CharacterController;
 use App\Http\Controllers\ImageController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MessageController;
@@ -43,6 +44,18 @@ Route::middleware('auth')->group(function (): void {
 
     Route::prefix('/parties/{partie:slug}')->group(function (): void {
         Route::get('/', [CampaignController::class, 'show'])->name('parties.show');
+
+        // Creation du personnage. Les des sont lances par le serveur a la
+        // premiere demande, et ne sont plus jamais relances : la limitation
+        // de debit protege le budget, pas le hasard.
+        Route::get('/personnage', [CharacterController::class, 'show'])
+            ->name('parties.personnage');
+        Route::post('/personnage', [CharacterController::class, 'store'])
+            ->middleware('throttle:messages')
+            ->name('parties.personnage.store');
+        Route::post('/personnage/retoucher', [CharacterController::class, 'retoucher'])
+            ->middleware('throttle:messages')
+            ->name('parties.personnage.retoucher');
 
         Route::post('/invitations', [InvitationController::class, 'store'])
             ->name('parties.invitations.store');

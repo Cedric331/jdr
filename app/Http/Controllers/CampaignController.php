@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Enums\AiUsage;
 use App\Enums\CampaignStatus;
 use App\Enums\ImageStatus;
+use App\Enums\SheetStatus;
 use App\Jobs\RecapSeanceJob;
 use App\Models\AiModel;
 use App\Models\Campaign;
@@ -130,6 +131,9 @@ class CampaignController extends Controller
                 // reellement en mesure de servir.
                 'imagesActivees' => app(ImageProvider::class)
                     ->estActif($partie),
+                // Sans personnage, un joueur ne peut rien faire d'autre que
+                // bavarder : la salle le renvoie vers la creation.
+                'lienPersonnage' => route('parties.personnage', $partie),
             ],
             'tour' => $tour === null ? null : [
                 'id' => $tour->id,
@@ -165,8 +169,11 @@ class CampaignController extends Controller
                     'horsFiction' => $m->estHorsFiction(),
                     'date' => $m->created_at->toIso8601String(),
                 ]),
+            // Une fiche en cours de generation n'a pas de caracteristiques :
+            // l'afficher montrerait un personnage vide.
             'maFiche' => $partie->characters()
                 ->where('user_id', $utilisateur->id)
+                ->where('sheet_status', SheetStatus::Prete)
                 ->first()?->only(['id', 'name', 'sheet', 'compact_line']),
 
             // Le journal est deja en base : l'afficher ne coute aucun token.

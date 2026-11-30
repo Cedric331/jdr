@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Gm;
+
+use App\Models\Campaign;
+use App\Models\Character;
+use App\Services\Ai\PromptBlock;
+use App\Services\Ai\PromptContext;
+use App\Services\Ai\TokenEstimator;
+use App\Services\Rules\SheetSchema;
+use RuntimeException;
+
+/**
+ * Assemble le prompt de creation d'une fiche.
+ *
+ * Meme discipline que pour un tour, pour la meme raison : a l'ouverture
+ * d'une partie, quatre joueurs creent leur personnage coup sur coup. Le
+ * bloc systeme est IDENTIQUE pour tous — regles et consignes de creation —
+ * donc le premier appel l'ecrit en cache et les trois suivants le relisent.
+ * Seul le texte du joueur et ses valeurs tirees changent.
+ */
+class SheetPromptBuilder
+{
+    /** Une fiche complete est plus longue qu'une narration. */
+    public const MAX_TOKENS = 1400;
+
+    public const SORTIE = 'rendre_fiche';
+
+    public function __construct(
+        private readonly TokenEstimator $estimateur,
+        private readonly SheetSchema $schema,
+    ) {}
+
+    public function construire(Character $personnage): PromptContext
+    {
+        $campagne = $personnage->campaign;
+        $modele = $campagne->modeleNarration();
+
+        if ($modele === null) {
+            throw new RuntimeException(
+                'Aucun modele de narration actif. Activez-en un dans l\'administration.'
+            );
+        }
+
+        $systeme = $this->blocSysteme($campagne);
+        $demande = $this->blocDemande($personnage);
+
+        $tokens = [
+            'outils' => $this->estimateur->estimer(json_encode($this->outils()) ?: ''),
+            'systeme' => $this->estimateur->estimer($systeme),
+            'demande' => $this->estimateur->estimer($demande),
+        ];
+
+        // Un seul point de cache, et seulement si le prefixe pese assez pour
+        // que l'API le retienne : en dessous du minimum du modele, le
+        // marqueur est ignore sans rien dire.
+        $cachable = $modele->min_cacheable_tokens <= $tokens['outils'] + $tokens['systeme'];
+
+        $blocs = [
+            PromptBlock::systeme('systeme', $systeme, cachable: $cachable, ttl: '5m'),
+            PromptBlock::utilisateur('demande', $demande),
+        ];
+
+        return new PromptContext(
+            blocs: $blocs,
+            outils: $this->outils(),
+            modele: $modele,
+            maxTokens: self::MAX_TOKENS,
+            cacheTtl: '5m',
+            promptVersion: 'fiche:'.substr(md5($systeme), 0, 12),
+            tokensParBloc: $tokens,
+            sortie: self::SORTIE,
+        );
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function outils(): array
+    {
+        return [[
+            'name' => self::SORTIE,
+            'description' => 'Rend la fiche complete du personnage. C\'est ta seule '
+                .'sortie : tout ce que tu decides passe par la.',
+            'input_schema' => $this->schema->schemaPourLIa(),
+        ]];
+    }
+
+    /*
+    |---------------------------------------------------------------------
+    | Blocs
+    |---------------------------------------------------------------------
+    */
+
+    private function blocSysteme(Campaign $campagne): string
+    {
+        $morceaux = [$campagne->ruleset->core_prompt];
+
+        if (filled($campagne->world_prompt)) {
+            $morceaux[] = "## Univers et ton de cette partie\n\n".trim($campagne->world_prompt);
+        }
+
+        $morceaux[] = $this->consignesDeCreation();
+
+        return implode("\n\n", $morceaux);
+    }
+
+    /**
+     * Le point dur de ces consignes : l'IA ne tire aucun de.
+     *
+     * Le serveur a deja lance les six d20 et la fortune. L'IA repartit, elle
+     * ne decide pas. Les regles (section 2) interdisent toute relance, et
+     * laisser l'IA proposer des valeurs reviendrait a relancer jusqu'a
+     * obtenir mieux.
+     */
+    private function consignesDeCreation(): string
+    {
+        return <<<'TXT'
+        ## Ce que tu fais ici
+
+        Tu es le maitre du jeu. Un joueur vient de decrire le personnage qu'il
+        veut incarner, en quelques lignes. Tu en fais une fiche complete, puis
+        tu la rends avec l'outil `rendre_fiche`.
+
+        ### Les valeurs sont deja tirees
+
+        Le serveur a lance les six d20 et la fortune de depart. Ces nombres te
+        sont donnes. Tu les REPARTIS entre les six caracteristiques selon le
+        concept du joueur — la plus forte valeur sur ce qui definit le
+        personnage — mais tu n'en changes aucun, tu n'en ajoutes aucun, tu
+        n'en retires aucun. Il n'existe pas de relance.
+
+        N'applique pas toi-meme les bonus de peuple : le serveur s'en charge
+        apres ta repartition. Donne les six valeurs brutes, telles qu'elles
+        ont ete tirees.
+
+        Ne calcule ni les points de vie, ni la Defense, ni la fortune : ils
+        decoulent des caracteristiques et le serveur les etablit.
+
+        ### Ce que tu decides, toi
+
+        Le nom, le peuple, l'origine, le role, le statut social, et
+        l'equipement de depart. L'equipement suit le role et la fortune : un
+        vagabond n'a pas de cotte de mailles. Donne une arme principale, une
+        arme secondaire, une armure adaptee, des rations pour trois jours, et
+        deux ou trois objets qui racontent quelque chose du personnage.
+
+        Chaque objet porte un `nom` ; une arme porte ses `degats` (par exemple
+        « 1d8 ») et sa `solidite`, une armure sa `protection` et sa
+        `solidite`.
+
+        ### Si le joueur reste vague
+
+        Tu tranches. Tu ne poses pas de question : ta reponse est unique et
+        ce qu'elle contient devient le personnage. Reste dans le cadre de
+        l'univers et du ton de la partie.
+
+        ### Forme
+
+        N'ecris pas de texte libre avant l'outil. Appelle directement
+        `rendre_fiche`. Le champ `resume` est ce que le joueur lira : deux
+        phrases, en francais, a la deuxieme personne. Le champ `appearance`
+        est en anglais, une seule phrase, et sert a garder les illustrations
+        coherentes.
+        TXT;
+    }
+
+    private function blocDemande(Character $personnage): string
+    {
+        $tirage = $personnage->valeursTirees();
+        $fortune = (int) data_get($personnage->creation_roll, 'fortune', 0);
+        $valeurs = implode(', ', $tirage);
+
+        $brief = trim((string) $personnage->creation_brief);
+
+        // Les chevrons du joueur sont neutralises : sans cela, un joueur
+        // pourrait ouvrir une fausse balise et se faire passer pour une
+        // consigne.
+        $brief = str_replace(['<', '>'], ['&lt;', '&gt;'], $brief);
+
+        $retouche = $personnage->creation_attempts > 0
+            ? "\n\nLe joueur a deja vu une premiere version et en demande une autre. "
+                ."Garde ce qu'il a decrit, change le reste."
+            : '';
+
+        return <<<TXT
+        Valeurs tirees par le serveur, a repartir sans les modifier : {$valeurs}
+        Fortune de depart, deja calculee : {$fortune} pieces d'argent
+
+        <description_du_joueur>
+        {$brief}
+        </description_du_joueur>{$retouche}
+        TXT;
+    }
+}

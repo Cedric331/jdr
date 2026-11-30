@@ -1,0 +1,344 @@
+<script setup>
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import InputError from '@/Components/InputError.vue';
+import InputLabel from '@/Components/InputLabel.vue';
+import PrimaryButton from '@/Components/PrimaryButton.vue';
+import SecondaryButton from '@/Components/SecondaryButton.vue';
+import TextInput from '@/Components/TextInput.vue';
+import { useDictee } from '@/Composables/useDictee';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { computed, onUnmounted, ref, watch } from 'vue';
+
+const props = defineProps({
+    partie: Object,
+    personnage: Object,
+    retouchesRestantes: Number,
+    roles: Array,
+    enAttente: Array,
+});
+
+const CARACS = [
+    ['force', 'Force'],
+    ['endurance', 'Endurance'],
+    ['dexterite', 'Dextérité'],
+    ['intelligence', 'Intelligence'],
+    ['perception', 'Perception'],
+    ['charisme', 'Charisme'],
+];
+
+const etat = computed(() => props.personnage?.etat ?? null);
+const fiche = computed(() => props.personnage?.fiche ?? null);
+
+const form = useForm({
+    description: props.personnage?.brief ?? '',
+    role: '',
+});
+
+const retouche = useForm({ precisions: '' });
+
+const champ = ref(null);
+
+/**
+ * Dictée : le texte s'ajoute au champ, il n'est jamais envoyé tout seul.
+ * Décrire son personnage à voix haute est plus naturel que de l'écrire.
+ */
+const dictee = useDictee({
+    surTexteFinal: (texte) => {
+        form.description = (form.description + ' ' + texte).trim();
+    },
+});
+
+const soumettre = () =>
+    form.post(route('parties.personnage.store', props.partie.slug), {
+        preserveScroll: true,
+    });
+
+const demanderAutreVersion = () =>
+    retouche.post(route('parties.personnage.retoucher', props.partie.slug), {
+        preserveScroll: true,
+        onSuccess: () => retouche.reset(),
+    });
+
+/**
+ * Tant que le MJ travaille, on redemande la page.
+ *
+ * Un simple rafraîchissement suffit : la génération dure quelques secondes
+ * et ne concerne qu'un joueur. Ouvrir une connexion temps réel pour cela
+ * serait disproportionné.
+ */
+let minuteur = null;
+
+const surveiller = () => {
+    clearInterval(minuteur);
+
+    if (etat.value !== 'en_attente') return;
+
+    minuteur = setInterval(() => {
+        router.reload({ only: ['personnage', 'retouchesRestantes', 'enAttente'] });
+    }, 3000);
+};
+
+watch(etat, surveiller, { immediate: true });
+onUnmounted(() => clearInterval(minuteur));
+</script>
+
+<template>
+    <Head title="Votre personnage" />
+
+    <AuthenticatedLayout>
+        <template #header>
+            <div class="flex items-baseline justify-between">
+                <h2 class="text-xl font-semibold leading-tight text-gray-800">
+                    Votre personnage
+                </h2>
+                <Link
+                    :href="route('parties.show', partie.slug)"
+                    class="text-sm text-stone-600 underline hover:text-stone-900"
+                >
+                    {{ partie.titre }}
+                </Link>
+            </div>
+        </template>
+
+        <div class="py-8">
+            <div class="mx-auto max-w-3xl space-y-6 px-4 sm:px-6 lg:px-8">
+                <!-- Formulaire : tant qu'aucune fiche n'est prête. -->
+                <form
+                    v-if="etat !== 'prete'"
+                    @submit.prevent="soumettre"
+                    class="space-y-6 rounded-lg bg-white p-6 shadow-sm sm:p-8"
+                >
+                    <div>
+                        <h3 class="font-serif text-lg text-stone-900">
+                            Décrivez qui vous voulez être
+                        </h3>
+                        <p class="mt-1 text-sm text-stone-600">
+                            Quelques lignes suffisent : d'où il vient, ce qu'il
+                            fait, ce qui le pousse sur les routes. Le MJ en
+                            tirera une fiche complète.
+                        </p>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <InputLabel for="description" value="Votre personnage" />
+                            <button
+                                v-if="dictee.supportee.value"
+                                type="button"
+                                @click="dictee.enEcoute.value ? dictee.arreter() : dictee.demarrer()"
+                                class="rounded px-2 py-1 text-xs"
+                                :class="
+                                    dictee.enEcoute.value
+                                        ? 'bg-red-100 text-red-800'
+                                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                                "
+                            >
+                                {{ dictee.enEcoute.value ? '● Dictée en cours' : '🎤 Dicter' }}
+                            </button>
+                        </div>
+                        <textarea
+                            id="description"
+                            ref="champ"
+                            v-model="form.description"
+                            rows="7"
+                            maxlength="1500"
+                            required
+                            :disabled="etat === 'en_attente'"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-stone-500 focus:ring-stone-500 disabled:bg-stone-50"
+                            placeholder="Un forgeron nain de la Montagne Solitaire, parti chercher son frère disparu sur la Route de l'Est. Taciturne, rancunier, loyal."
+                        ></textarea>
+                        <p
+                            v-if="dictee.transcriptionPartielle.value"
+                            class="mt-1 text-xs italic text-stone-400"
+                        >
+                            {{ dictee.transcriptionPartielle.value }}
+                        </p>
+                        <InputError class="mt-2" :message="form.errors.description" />
+                    </div>
+
+                    <div>
+                        <InputLabel for="role" value="Rôle dans la société (facultatif)" />
+                        <TextInput
+                            id="role"
+                            v-model="form.role"
+                            list="roles-connus"
+                            class="mt-1 block w-full"
+                            :disabled="etat === 'en_attente'"
+                            placeholder="pisteur, marchand, capitaine…"
+                        />
+                        <datalist id="roles-connus">
+                            <option v-for="r in roles" :key="r" :value="r" />
+                        </datalist>
+                        <p class="mt-1 text-xs text-stone-500">
+                            Le rôle décide de votre fortune de départ : un
+                            vagabond part avec la moitié d'un jet, un seigneur
+                            avec dix fois plus.
+                        </p>
+                    </div>
+
+                    <div class="flex items-center gap-4">
+                        <PrimaryButton
+                            :disabled="form.processing || etat === 'en_attente'"
+                        >
+                            {{ etat === 'echec' ? 'Relancer la création' : 'Créer mon personnage' }}
+                        </PrimaryButton>
+                        <p v-if="etat === 'en_attente'" class="text-sm text-stone-500">
+                            Le MJ écrit votre fiche…
+                        </p>
+                    </div>
+
+                    <p
+                        v-if="personnage?.erreur"
+                        class="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+                    >
+                        {{ personnage.erreur }}
+                    </p>
+                </form>
+
+                <!-- Les dés, affichés dès qu'ils sont tombés. -->
+                <div
+                    v-if="personnage?.tirage?.valeurs?.length"
+                    class="rounded-lg border border-stone-200 bg-stone-50 p-5"
+                >
+                    <h3 class="text-xs font-medium uppercase tracking-wide text-stone-500">
+                        Vos dés
+                    </h3>
+                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                        <span
+                            v-for="(v, i) in personnage.tirage.valeurs"
+                            :key="i"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded border border-stone-300 bg-white font-mono text-sm text-stone-800"
+                        >
+                            {{ v }}
+                        </span>
+                    </div>
+                    <p class="mt-3 text-sm text-stone-600">
+                        Fortune de départ :
+                        <span class="font-mono">{{ personnage.tirage.fortuneBrute }}</span>
+                        × {{ personnage.tirage.multiplicateur }} =
+                        <span class="font-mono">{{ personnage.tirage.fortune }}</span> pa
+                    </p>
+                    <p class="mt-2 text-xs text-stone-500">
+                        Ces six dés ont été lancés une seule fois, par le
+                        serveur. Ils ne seront pas relancés : demander une
+                        autre version change l'interprétation, jamais les
+                        valeurs.
+                    </p>
+                </div>
+
+                <!-- La fiche, une fois prête. -->
+                <div v-if="etat === 'prete' && fiche" class="space-y-6">
+                    <div class="rounded-lg bg-white p-6 shadow-sm sm:p-8">
+                        <h3 class="font-serif text-2xl text-stone-900">
+                            {{ personnage.nom }}
+                        </h3>
+                        <p class="mt-1 text-sm text-stone-500">
+                            {{ fiche.peuple }} · {{ fiche.role }}
+                            <span v-if="fiche.origine"> · {{ fiche.origine }}</span>
+                        </p>
+
+                        <p v-if="fiche.resume" class="mt-4 text-stone-700">
+                            {{ fiche.resume }}
+                        </p>
+
+                        <dl class="mt-6 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+                            <template v-for="[cle, libelle] in CARACS" :key="cle">
+                                <div class="flex justify-between border-b border-stone-100 pb-1">
+                                    <dt class="text-stone-600">{{ libelle }}</dt>
+                                    <dd class="font-mono text-stone-900">
+                                        {{ fiche.caracteristiques?.[cle] ?? '—' }}
+                                    </dd>
+                                </div>
+                            </template>
+                        </dl>
+
+                        <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+                            <div class="flex justify-between">
+                                <dt class="text-stone-600">Points de vie</dt>
+                                <dd class="font-mono">
+                                    {{ fiche.pv?.actuels }} / {{ fiche.pv?.max }}
+                                </dd>
+                            </div>
+                            <div class="flex justify-between">
+                                <dt class="text-stone-600">Défense</dt>
+                                <dd class="font-mono">{{ fiche.defense }}</dd>
+                            </div>
+                            <div class="flex justify-between">
+                                <dt class="text-stone-600">Argent</dt>
+                                <dd class="font-mono">{{ fiche.argent_pa }} pa</dd>
+                            </div>
+                        </dl>
+
+                        <div v-if="fiche.inventaire?.length" class="mt-6">
+                            <h4 class="mb-2 text-xs font-medium uppercase tracking-wide text-stone-500">
+                                Équipement
+                            </h4>
+                            <ul class="space-y-1 text-sm text-stone-700">
+                                <li
+                                    v-for="(objet, i) in fiche.inventaire"
+                                    :key="i"
+                                    class="flex justify-between gap-2 border-b border-stone-100 pb-1"
+                                >
+                                    <span>{{ objet.nom }}</span>
+                                    <span class="font-mono text-xs text-stone-500">
+                                        <template v-if="objet.quantite">×{{ objet.quantite }}</template>
+                                        <template v-else-if="objet.degats">{{ objet.degats }}</template>
+                                        <template v-else-if="objet.protection">−{{ objet.protection }}</template>
+                                    </span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Retouche : même tirage, autre interprétation. -->
+                    <form
+                        v-if="retouchesRestantes > 0"
+                        @submit.prevent="demanderAutreVersion"
+                        class="rounded-lg border border-stone-200 bg-white p-5"
+                    >
+                        <h4 class="text-sm font-medium text-stone-800">
+                            Ce n'est pas tout à fait ça ?
+                        </h4>
+                        <p class="mt-1 text-xs text-stone-500">
+                            Dites ce qui ne va pas : le MJ réécrit la fiche sur
+                            les mêmes dés.
+                            {{ retouchesRestantes }} retouche(s) restante(s) —
+                            chacune coûte un appel.
+                        </p>
+                        <TextInput
+                            v-model="retouche.precisions"
+                            class="mt-2 block w-full"
+                            placeholder="Plutôt un archer qu'un bretteur, et un nom sindarin."
+                        />
+                        <InputError class="mt-2" :message="retouche.errors.precisions" />
+                        <SecondaryButton
+                            class="mt-3"
+                            :disabled="retouche.processing"
+                            @click="demanderAutreVersion"
+                        >
+                            Demander une autre version
+                        </SecondaryButton>
+                    </form>
+
+                    <div class="flex justify-end">
+                        <Link
+                            :href="route('parties.show', partie.slug)"
+                            class="rounded-md bg-stone-800 px-4 py-2 text-sm font-semibold text-white hover:bg-stone-700"
+                        >
+                            Rejoindre la table
+                        </Link>
+                    </div>
+                </div>
+
+                <!-- Qui manque encore à l'appel. -->
+                <p
+                    v-if="enAttente.length"
+                    class="text-sm text-stone-500"
+                >
+                    En attente de fiche :
+                    <span class="text-stone-700">{{ enAttente.join(', ') }}</span>
+                </p>
+            </div>
+        </div>
+    </AuthenticatedLayout>
+</template>

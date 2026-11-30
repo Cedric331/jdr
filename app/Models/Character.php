@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\CharacterKind;
 use App\Enums\CharacterStatus;
+use App\Enums\SheetStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -21,7 +22,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 #[Fillable([
     'campaign_id', 'user_id', 'kind', 'name', 'sheet', 'compact_line',
-    'appearance', 'status', 'version',
+    'appearance', 'status', 'version', 'sheet_status', 'creation_brief',
+    'creation_roll', 'creation_attempts',
 ])]
 class Character extends Model
 {
@@ -32,7 +34,9 @@ class Character extends Model
         return [
             'kind' => CharacterKind::class,
             'status' => CharacterStatus::class,
+            'sheet_status' => SheetStatus::class,
             'sheet' => 'array',
+            'creation_roll' => 'array',
         ];
     }
 
@@ -63,6 +67,29 @@ class Character extends Model
     public function estPj(): bool
     {
         return $this->kind === CharacterKind::Pj;
+    }
+
+    /**
+     * La fiche est-elle utilisable en jeu ?
+     *
+     * Une fiche en attente de generation existe en base mais n'a pas encore
+     * de caracteristiques : elle ne doit entrer ni dans le prompt, ni dans
+     * le panneau lateral.
+     */
+    public function estPrete(): bool
+    {
+        return $this->sheet_status === SheetStatus::Prete;
+    }
+
+    /**
+     * Les six valeurs tirees a la creation, telles que le serveur les a
+     * sorties. Elles ne changent jamais.
+     *
+     * @return array<int, int>
+     */
+    public function valeursTirees(): array
+    {
+        return array_map('intval', (array) data_get($this->creation_roll, 'valeurs', []));
     }
 
     /**

@@ -6,6 +6,7 @@ namespace Database\Factories;
 
 use App\Enums\CharacterKind;
 use App\Enums\CharacterStatus;
+use App\Enums\SheetStatus;
 use App\Models\Campaign;
 use App\Models\Character;
 use App\Models\User;
@@ -60,7 +61,23 @@ class CharacterFactory extends Factory
             ],
             'compact_line' => null,
             'version' => 1,
+            'sheet_status' => SheetStatus::Prete,
         ];
+    }
+
+    /** Fiche demandee, pas encore ecrite par le MJ. */
+    public function enAttente(): static
+    {
+        return $this->state(fn () => [
+            'sheet_status' => SheetStatus::EnAttente,
+            'sheet' => ['caracteristiques' => []],
+            'creation_brief' => 'Un forgeron nain parti chercher son frere.',
+            'creation_roll' => [
+                'valeurs' => [14, 12, 11, 9, 16, 8],
+                'fortune' => 42,
+                'jets' => ['caracteristiques' => [14, 12, 11, 9, 16, 8], 'fortune_brute' => 42, 'multiplicateur' => 1.0],
+            ],
+        ]);
     }
 
     public function pnj(): static

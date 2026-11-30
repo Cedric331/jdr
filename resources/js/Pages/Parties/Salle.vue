@@ -240,7 +240,11 @@ const copier = async () => {
                     </button>
                 </div>
 
-                <CharacterSheet v-if="ongletActif === 'fiche'" :fiche="maFiche" />
+                <CharacterSheet
+                    v-if="ongletActif === 'fiche'"
+                    :fiche="maFiche"
+                    :lien-creation="partie.lienPersonnage"
+                />
 
                 <JournalPanel
                     v-else-if="ongletActif === 'journal'"

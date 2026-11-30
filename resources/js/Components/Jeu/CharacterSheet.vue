@@ -3,6 +3,7 @@ import { computed } from 'vue';
 
 const props = defineProps({
     fiche: Object,
+    lienCreation: String,
 });
 
 const sheet = computed(() => props.fiche?.sheet ?? {});
@@ -109,7 +110,14 @@ const gravementBlesse = computed(
         </div>
     </div>
 
-    <p v-else class="p-4 text-sm text-stone-500">
-        Vous n'avez pas encore de personnage dans cette partie.
-    </p>
+    <div v-else class="space-y-3 p-4 text-sm text-stone-500">
+        <p>Vous n'avez pas encore de personnage dans cette partie.</p>
+        <a
+            v-if="lienCreation"
+            :href="lienCreation"
+            class="inline-block rounded-md bg-stone-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-stone-700"
+        >
+            Créer mon personnage
+        </a>
+    </div>
 </template>
