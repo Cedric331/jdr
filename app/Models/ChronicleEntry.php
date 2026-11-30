@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\ChronicleFate;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Chronique du monde (regles, section 12).
+ *
+ * La seule table qui franchit la frontiere d'une partie : ce que les anciens
+ * personnages ont fait reste vrai pour les suivants.
+ *
+ * Injectee tres condensee dans le `world_prompt` a la CREATION d'une partie
+ * seulement. Zero token par tour.
+ */
+#[Fillable([
+    'character_id', 'campaign_id', 'name', 'people', 'era', 'rank', 'acts',
+    'fate', 'world_changes', 'published',
+])]
+class ChronicleEntry extends Model
+{
+    use HasFactory;
+
+    protected function casts(): array
+    {
+        return [
+            'fate' => ChronicleFate::class,
+            'published' => 'boolean',
+        ];
+    }
+
+    /** @return BelongsTo<Character, $this> */
+    public function character(): BelongsTo
+    {
+        return $this->belongsTo(Character::class);
+    }
+
+    /** @return BelongsTo<Campaign, $this> */
+    public function campaign(): BelongsTo
+    {
+        return $this->belongsTo(Campaign::class);
+    }
+
+    /** @param Builder<ChronicleEntry> $query */
+    public function scopePubliee(Builder $query): void
+    {
+        $query->where('published', true);
+    }
+
+    /**
+     * Forme condensee injectee dans le world_prompt.
+     *
+     * Volontairement sur une ligne : la Chronique ne doit jamais devenir un
+     * poste de cout.
+     */
+    public function ligneCondensee(): string
+    {
+        $parties = array_filter([
+            $this->name,
+            $this->people,
+            $this->rank,
+            $this->fate->libelle(),
+            $this->acts,
+        ]);
+
+        return implode(' — ', $parties);
+    }
+}

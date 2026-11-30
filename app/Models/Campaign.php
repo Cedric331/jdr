@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\CampaignStatus;
+use App\Enums\CharacterKind;
+use App\Enums\MemoryLevel;
+use App\Enums\SceneStatus;
+use App\Enums\TurnStatus;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+#[Fillable([
+    'title', 'slug', 'ruleset_id', 'owner_id', 'status', 'world_prompt',
+    'settings', 'last_played_at',
+])]
+class Campaign extends Model
+{
+    use HasFactory;
+
+    /**
+     * Reglages par defaut d'une partie.
+     *
+     * Les TARIFS n'apparaissent pas ici : ils vivent dans `ai_prices`. On ne
+     * stocke que des choix de jeu et des garde-fous.
+     *
+     * @var array<string, mixed>
+     */
+    public const REGLAGES_PAR_DEFAUT = [
+        'modele_narration' => 'claude-sonnet-5',
+        'modele_resume' => 'claude-haiku-4-5',
+        'longueur_narration' => 'moyen',   // court | moyen | long
+        'max_tokens' => 900,
+        'minuteur_secondes' => 180,
+        'cache_ttl' => '5m',               // bascule en 1h si les tours trainent
+        'seuil_compactage_tokens' => 6000,
+        'budget_seance_usd' => 2.0,
+        'budget_mensuel_usd' => 10.0,
+        'bascule_haiku' => false,
+        'images_enabled' => false,
+        'images_quota_seance' => 5,
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => CampaignStatus::class,
+            'settings' => 'array',
+            'last_played_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * Lecture d'un reglage, avec repli sur la valeur par defaut.
+     */
+    public function reglage(string $cle, mixed $defaut = null): mixed
+    {
+        return data_get($this->settings, $cle)
+            ?? self::REGLAGES_PAR_DEFAUT[$cle]
+            ?? $defaut;
+    }
+
+    /** @return BelongsTo<Ruleset, $this> */
+    public function ruleset(): BelongsTo
+    {
+        return $this->belongsTo(Ruleset::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    /** @return BelongsToMany<User, $this> */
+    public function members(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class)
+            ->withPivot(['role', 'active', 'last_seen_at'])
+            ->withTimestamps();
+    }
+
+    /**
+     * Joueurs dont on attend l'action pour resoudre un tour.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function activeMembers(): BelongsToMany
+    {
+        return $this->members()->wherePivot('active', true);
+    }
+
+    /** @return HasMany<Character, $this> */
+    public function characters(): HasMany
+    {
+        return $this->hasMany(Character::class);
+    }
+
+    /** @return HasMany<Character, $this> */
+    public function playerCharacters(): HasMany
+    {
+        return $this->characters()->where('kind', CharacterKind::Pj);
+    }
+
+    /** @return HasMany<Scene, $this> */
+    public function scenes(): HasMany
+    {
+        return $this->hasMany(Scene::class);
+    }
+
+    /** @return HasMany<Turn, $this> */
+    public function turns(): HasMany
+    {
+        return $this->hasMany(Turn::class);
+    }
+
+    /** @return HasMany<Message, $this> */
+    public function messages(): HasMany
+    {
+        return $this->hasMany(Message::class);
+    }
+
+    /** @return HasMany<JournalEntry, $this> */
+    public function journalEntries(): HasMany
+    {
+        return $this->hasMany(JournalEntry::class);
+    }
+
+    /** @return HasMany<MemorySummary, $this> */
+    public function memorySummaries(): HasMany
+    {
+        return $this->hasMany(MemorySummary::class);
+    }
+
+    /** @return HasMany<DiceRoll, $this> */
+    public function diceRolls(): HasMany
+    {
+        return $this->hasMany(DiceRoll::class);
+    }
+
+    /** @return HasMany<AiCall, $this> */
+    public function aiCalls(): HasMany
+    {
+        return $this->hasMany(AiCall::class);
+    }
+
+    public function sceneCourante(): ?Scene
+    {
+        return $this->scenes()
+            ->where('status', SceneStatus::EnCours)
+            ->orderByDesc('number')
+            ->first();
+    }
+
+    public function tourCourant(): ?Turn
+    {
+        return $this->turns()
+            ->whereIn('status', [TurnStatus::Ouvert, TurnStatus::EnResolution])
+            ->orderByDesc('number')
+            ->first();
+    }
+
+    public function resumeCampagne(): ?MemorySummary
+    {
+        return $this->memorySummaries()
+            ->where('level', MemoryLevel::Campagne)
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * Le module images demande DEUX interrupteurs actifs : le global et celui
+     * de la partie. Eteint, il n'ajoute pas un token au prompt.
+     */
+    public function imagesActivees(): bool
+    {
+        return (bool) config('jdr.images.enabled')
+            && (bool) $this->reglage('images_enabled', false);
+    }
+}

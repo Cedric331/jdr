@@ -1,25 +1,29 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\CampaignRole;
 use Database\Factories\UserFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     protected function casts(): array
@@ -27,6 +31,63 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_admin' => 'boolean',
         ];
+    }
+
+    /**
+     * L'administration est reservee aux comptes marques administrateurs.
+     *
+     * Les cles d'API n'y sont jamais saisies : elles restent dans le .env du
+     * serveur.
+     */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $this->is_admin;
+    }
+
+    /** @return BelongsToMany<Campaign, $this> */
+    public function campaigns(): BelongsToMany
+    {
+        return $this->belongsToMany(Campaign::class)
+            ->withPivot(['role', 'active', 'last_seen_at'])
+            ->withTimestamps();
+    }
+
+    /** @return HasMany<Campaign, $this> */
+    public function ownedCampaigns(): HasMany
+    {
+        return $this->hasMany(Campaign::class, 'owner_id');
+    }
+
+    /** @return HasMany<Character, $this> */
+    public function characters(): HasMany
+    {
+        return $this->hasMany(Character::class);
+    }
+
+    /** @return HasMany<Message, $this> */
+    public function messages(): HasMany
+    {
+        return $this->hasMany(Message::class);
+    }
+
+    public function estHoteDe(Campaign $campaign): bool
+    {
+        if ($campaign->owner_id === $this->id) {
+            return true;
+        }
+
+        $role = $campaign->relationLoaded('members')
+            ? $campaign->members->firstWhere('id', $this->id)?->pivot?->role
+            : $campaign->members()->where('users.id', $this->id)->first()?->pivot?->role;
+
+        return $role === CampaignRole::Hote->value;
+    }
+
+    public function participeA(Campaign $campaign): bool
+    {
+        return $campaign->owner_id === $this->id
+            || $campaign->members()->whereKey($this->id)->exists();
     }
 }

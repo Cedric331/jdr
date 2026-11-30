@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Reglages globaux du jeu et garde-fous de cout.
+ *
+ * Aucun TARIF ici : les prix vivent dans la table `ai_prices`, modifiable
+ * dans Filament. Ce fichier ne porte que des choix et des plafonds.
+ *
+ * Aucune CLE d'API ici non plus : elles restent dans le .env et ne sont lues
+ * que par les fournisseurs, cote serveur.
+ */
+return [
+
+    /*
+    |---------------------------------------------------------------------
+    | Modeles par defaut
+    |---------------------------------------------------------------------
+    |
+    | Sonnet pour ce qui demande de la qualite de recit, Haiku pour les
+    | taches simples. Surchargeable par partie dans `campaigns.settings`.
+    |
+    */
+    'modeles' => [
+        'narration' => env('AI_MODEL_NARRATION', 'claude-sonnet-5'),
+        'resume' => env('AI_MODEL_RESUME', 'claude-haiku-4-5'),
+    ],
+
+    /*
+    |---------------------------------------------------------------------
+    | Garde-fous de cout
+    |---------------------------------------------------------------------
+    |
+    | Verifies par CostGuard AVANT chaque appel. Au-dela, l'appel est refuse
+    | et trace dans `ai_calls` avec le statut `refuse`.
+    |
+    */
+    'budget' => [
+        'mensuel_usd' => (float) env('AI_BUDGET_MENSUEL_USD', 10),
+        'seance_usd' => (float) env('AI_BUDGET_SEANCE_USD', 2),
+        'alerte_pourcent' => (int) env('AI_ALERTE_POURCENT', 80),
+        'bascule_haiku' => (bool) env('AI_BASCULE_HAIKU', false),
+    ],
+
+    /*
+    |---------------------------------------------------------------------
+    | Assemblage du prompt
+    |---------------------------------------------------------------------
+    |
+    | L'ordre des blocs va du plus stable au plus changeant, et au plus
+    | quatre points de cache sont poses. Les cibles servent a alerter quand
+    | un bloc deborde, pas a tronquer : on prefere savoir.
+    |
+    */
+    'prompt' => [
+        'max_tokens' => (int) env('AI_MAX_TOKENS', 900),
+
+        // La reflexion etendue est desactivee par defaut. Attention : sur
+        // Sonnet 5 elle est ACTIVE si le parametre est omis, il faut donc
+        // l'eteindre explicitement.
+        'reflexion_etendue' => false,
+
+        // low | medium | high. Non precise, l'API retient `high`.
+        'effort' => env('AI_EFFORT', 'low'),
+
+        'cibles_tokens' => [
+            'outils' => 800,
+            'systeme' => 3000,
+            'memoire' => 1500,
+            'tours_recents' => 6000,
+            'tour_courant' => 800,
+        ],
+
+        // Au-dela, un job de compactage resume le bloc des tours recents.
+        'seuil_compactage' => 6000,
+
+        // Le cache d'une heure coute deux fois l'ecriture mais survit aux
+        // pauses : il est active quand les joueurs mettent plus de 5 minutes
+        // entre deux tours.
+        'bascule_cache_1h_apres_secondes' => 300,
+
+        // Prefixe minimum cacheable, par modele. En dessous, poser un point
+        // de cache ne sert a rien : l'API l'ignore sans prevenir.
+        'minimum_cacheable' => [
+            'claude-sonnet-5' => 1024,
+            'claude-haiku-4-5' => 4096,
+        ],
+    ],
+
+    /*
+    |---------------------------------------------------------------------
+    | Deroule d'un tour
+    |---------------------------------------------------------------------
+    */
+    'tour' => [
+        // Part de la PREMIERE validation, pas de l'ouverture du tour.
+        'minuteur_secondes' => (int) env('JDR_MINUTEUR_SECONDES', 180),
+
+        // Limitation de debit par joueur.
+        'messages_par_minute' => (int) env('JDR_MESSAGES_PAR_MINUTE', 10),
+    ],
+
+    /*
+    |---------------------------------------------------------------------
+    | Module images (OpenAI)
+    |---------------------------------------------------------------------
+    |
+    | Interrupteur GLOBAL. Le second est dans `campaigns.settings` : les deux
+    | doivent etre actifs. Eteint, le module n'ajoute aucun token au prompt.
+    |
+    */
+    'images' => [
+        'enabled' => (bool) env('IMAGES_ENABLED', false),
+        'quota_seance' => (int) env('IMAGES_QUOTA_SEANCE', 5),
+        'budget_usd' => (float) env('IMAGES_BUDGET_USD', 0),
+    ],
+
+    /*
+    |---------------------------------------------------------------------
+    | Systeme de regles par defaut
+    |---------------------------------------------------------------------
+    */
+    'ruleset_par_defaut' => env('JDR_RULESET', 'terre-du-milieu'),
+
+];

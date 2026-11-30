@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\AiCallStatus;
+use App\Enums\AiPurpose;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * Mesure d'un appel a une API d'IA.
+ *
+ * Ecrite deux fois : par CostGuard avant l'appel (statut `estime`, ou
+ * `refuse` si un plafond est atteint), puis completee avec les compteurs
+ * reels apres la reponse.
+ */
+#[Fillable([
+    'campaign_id', 'turn_id', 'ruleset_id', 'provider', 'model', 'purpose',
+    'prompt_version', 'input_tokens', 'cache_write_tokens',
+    'cache_read_tokens', 'output_tokens', 'images', 'estimated_cost_usd',
+    'cost_usd', 'latency_ms', 'cache_ttl', 'batched', 'status',
+    'error_payload',
+])]
+class AiCall extends Model
+{
+    use HasFactory;
+
+    protected function casts(): array
+    {
+        return [
+            'purpose' => AiPurpose::class,
+            'status' => AiCallStatus::class,
+            'error_payload' => 'array',
+            'batched' => 'boolean',
+            'estimated_cost_usd' => 'decimal:6',
+            'cost_usd' => 'decimal:6',
+        ];
+    }
+
+    /** @return BelongsTo<Campaign, $this> */
+    public function campaign(): BelongsTo
+    {
+        return $this->belongsTo(Campaign::class);
+    }
+
+    /** @return BelongsTo<Turn, $this> */
+    public function turn(): BelongsTo
+    {
+        return $this->belongsTo(Turn::class);
+    }
+
+    /** @return BelongsTo<Ruleset, $this> */
+    public function ruleset(): BelongsTo
+    {
+        return $this->belongsTo(Ruleset::class);
+    }
+
+    /**
+     * Total des tokens d'entree, cache compris.
+     */
+    public function tokensEntree(): int
+    {
+        return $this->input_tokens
+            + $this->cache_write_tokens
+            + $this->cache_read_tokens;
+    }
+
+    /**
+     * Part de l'entree servie depuis le cache.
+     *
+     * C'est l'indicateur principal du projet : on vise plus de 60 %.
+     */
+    public function tauxCacheLecture(): float
+    {
+        $total = $this->tokensEntree();
+
+        return $total > 0 ? $this->cache_read_tokens / $total : 0.0;
+    }
+
+    /**
+     * Appels reellement factures.
+     *
+     * Un appel `refuse` n'a jamais atteint l'API : il ne compte pas dans un
+     * budget, mais reste visible pour comprendre pourquoi un tour a bloque.
+     *
+     * @param  Builder<AiCall>  $query
+     */
+    public function scopeFacture(Builder $query): void
+    {
+        $query->whereIn('status', [AiCallStatus::Ok, AiCallStatus::Erreur]);
+    }
+
+    /**
+     * Depense d'une partie depuis une date donnee.
+     */
+    public static function depenseCampagne(int $campaignId, ?Carbon $depuis = null): float
+    {
+        return (float) self::query()
+            ->where('campaign_id', $campaignId)
+            ->when($depuis, fn (Builder $q) => $q->where('created_at', '>=', $depuis))
+            ->facture()
+            ->sum('cost_usd');
+    }
+
+    /**
+     * Depense globale du mois en cours, tous fournisseurs confondus.
+     */
+    public static function depenseMois(?Carbon $mois = null): float
+    {
+        $mois ??= now();
+
+        return (float) self::query()
+            ->whereBetween('created_at', [
+                $mois->copy()->startOfMonth(),
+                $mois->copy()->endOfMonth(),
+            ])
+            ->facture()
+            ->sum('cost_usd');
+    }
+}
