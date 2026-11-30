@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'title', 'slug', 'ruleset_id', 'owner_id', 'status', 'world_prompt',
-    'settings', 'last_played_at',
+    'settings', 'last_played_at', 'session_started_at',
 ])]
 class Campaign extends Model
 {
@@ -49,7 +49,10 @@ class Campaign extends Model
         'seuil_compactage_tokens' => 6000,
         'budget_seance_usd' => 2.0,
         'budget_mensuel_usd' => 10.0,
-        'bascule_haiku' => false,
+        // Finir la seance sur un modele moins cher plutot que de
+        // s'arreter net quand le budget approche. Eteint par defaut :
+        // changer de modele change aussi le ton du recit.
+        'bascule_modele_moins_cher' => false,
         'images_enabled' => false,
         'images_quota_seance' => 5,
     ];
@@ -60,6 +63,7 @@ class Campaign extends Model
             'status' => CampaignStatus::class,
             'settings' => 'array',
             'last_played_at' => 'datetime',
+            'session_started_at' => 'datetime',
         ];
     }
 

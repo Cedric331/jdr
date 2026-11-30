@@ -1,0 +1,322 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\AiCallStatus;
+use App\Enums\AiPurpose;
+use App\Enums\AiUsage;
+use App\Models\AiCall;
+use App\Models\AiModel;
+use App\Models\Campaign;
+use App\Services\Ai\NarrationResult;
+use App\Services\Ai\Pricing\CostCalculator;
+use App\Services\Ai\PromptBlock;
+use App\Services\Ai\PromptContext;
+use App\Services\Gm\CostGuard;
+
+beforeEach(function (): void {
+    $this->modele = AiModel::factory()
+        ->pour(AiUsage::Narration)
+        ->defautPour(AiUsage::Narration)
+        ->avecPrix(3, 15)
+        ->create(['model_id' => 'modele-cher', 'label' => 'Cher']);
+
+    $this->partie = Campaign::factory()->create([
+        'settings' => [
+            ...Campaign::REGLAGES_PAR_DEFAUT,
+            'budget_seance_usd' => 1.0,
+            'max_tokens' => 1000,
+        ],
+        'session_started_at' => now(),
+    ]);
+
+    $this->guard = app(CostGuard::class);
+    $this->calculateur = app(CostCalculator::class);
+});
+
+/** Contexte minimal : 10 000 tokens d'entree dont 8 000 cachables. */
+function contexteDe(AiModel $modele, int $entree = 10_000, int $cachable = 8_000, int $sortie = 1_000): PromptContext
+{
+    return new PromptContext(
+        blocs: [
+            new PromptBlock('systeme', 'systeme', 'system', true),
+            new PromptBlock('tour_courant', 'actions', 'user'),
+        ],
+        outils: [],
+        modele: $modele,
+        maxTokens: $sortie,
+        cacheTtl: '5m',
+        promptVersion: 'test',
+        tokensParBloc: [
+            'outils' => 0,
+            'systeme' => $cachable,
+            'tour_courant' => $entree - $cachable,
+        ],
+    );
+}
+
+/*
+|--------------------------------------------------------------------------
+| Calcul du cout
+|--------------------------------------------------------------------------
+*/
+
+it('chiffre un appel depuis la grille tarifaire', function (): void {
+    // 1 M de tokens d'entree a 3 $, 1 M de sortie a 15 $.
+    $cout = $this->calculateur->cout(
+        provider: 'anthropic',
+        modele: 'modele-cher',
+        inputTokens: 1_000_000,
+        outputTokens: 1_000_000,
+    );
+
+    expect($cout)->toBe(18.0);
+});
+
+it('fait payer l ecriture d une heure plus cher que celle de cinq minutes', function (): void {
+    $cinqMinutes = $this->calculateur->cout('anthropic', 'modele-cher', cacheWriteTokens: 1_000_000, cacheTtl: '5m');
+    $uneHeure = $this->calculateur->cout('anthropic', 'modele-cher', cacheWriteTokens: 1_000_000, cacheTtl: '1h');
+
+    // x1,25 contre x2 : le cache long ne se justifie que s'il survit assez
+    // longtemps pour etre relu.
+    expect($cinqMinutes)->toBe(3.75)
+        ->and($uneHeure)->toBe(6.0);
+});
+
+it('rend la lecture de cache dix fois moins chere que l entree', function (): void {
+    $entree = $this->calculateur->cout('anthropic', 'modele-cher', inputTokens: 1_000_000);
+    $cache = $this->calculateur->cout('anthropic', 'modele-cher', cacheReadTokens: 1_000_000);
+
+    expect($cache)->toBe(round($entree * 0.1, 6));
+});
+
+it('applique la remise de l API Batch', function (): void {
+    $normal = $this->calculateur->cout('anthropic', 'modele-cher', outputTokens: 1_000_000);
+    $lot = $this->calculateur->cout('anthropic', 'modele-cher', outputTokens: 1_000_000, batch: true);
+
+    expect($lot)->toBe($normal / 2);
+});
+
+/**
+ * Mieux vaut un cout manquant, visible dans les totaux, qu'un cout invente.
+ */
+it('ne devine aucun tarif pour un modele inconnu', function (): void {
+    expect($this->calculateur->cout('anthropic', 'modele-fantome', inputTokens: 1_000_000))
+        ->toBe(0.0);
+});
+
+/**
+ * L'estimation d'avant appel suppose le PIRE : que tout le prefixe cachable
+ * sera a reecrire. Un plafond ne doit jamais etre franchi parce qu'on avait
+ * vu trop optimiste.
+ */
+it('estime au pire, en supposant le cache a reecrire', function (): void {
+    $estime = $this->calculateur->estimer(
+        provider: 'anthropic',
+        modele: 'modele-cher',
+        tokensEntree: 10_000,
+        tokensCachables: 8_000,
+        maxTokensSortie: 1_000,
+    );
+
+    $siToutEtaitRelu = $this->calculateur->cout(
+        'anthropic', 'modele-cher',
+        inputTokens: 2_000, cacheReadTokens: 8_000, outputTokens: 1_000,
+    );
+
+    expect($estime)->toBeGreaterThan($siToutEtaitRelu);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Plafonds
+|--------------------------------------------------------------------------
+*/
+
+it('autorise un appel sous les plafonds et trace l estimation', function (): void {
+    $decision = $this->guard->verifier(
+        $this->partie, contexteDe($this->modele), AiPurpose::Narration,
+    );
+
+    expect($decision->autorise)->toBeTrue()
+        ->and($decision->raison)->toBeNull()
+        ->and($decision->trace->status)->toBe(AiCallStatus::Estime)
+        ->and((float) $decision->trace->estimated_cost_usd)->toBeGreaterThan(0);
+});
+
+it('refuse un appel qui ferait depasser le plafond de seance', function (): void {
+    // Une depense deja proche du plafond d'un dollar.
+    AiCall::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'cost_usd' => 0.99,
+        'status' => AiCallStatus::Ok,
+    ]);
+
+    $decision = $this->guard->verifier(
+        $this->partie, contexteDe($this->modele), AiPurpose::Narration,
+    );
+
+    expect($decision->autorise)->toBeFalse()
+        ->and($decision->raison)->toContain('Plafond de seance')
+        ->and($decision->trace->status)->toBe(AiCallStatus::Refuse)
+        ->and((float) $decision->trace->cost_usd)->toBe(0.0);
+});
+
+it('refuse un appel qui ferait depasser le plafond mensuel', function (): void {
+    config()->set('jdr.budget.mensuel_usd', 0.001);
+
+    $decision = $this->guard->verifier(
+        $this->partie, contexteDe($this->modele), AiPurpose::Narration,
+    );
+
+    expect($decision->autorise)->toBeFalse()
+        ->and($decision->raison)->toContain('Plafond mensuel');
+});
+
+/**
+ * Un appel refuse n'a jamais atteint l'API : il ne doit pas gonfler les
+ * totaux, mais il doit rester visible pour qu'on comprenne le blocage.
+ */
+it('ne compte pas un appel refuse dans la depense', function (): void {
+    config()->set('jdr.budget.mensuel_usd', 0.001);
+
+    $this->guard->verifier($this->partie, contexteDe($this->modele), AiPurpose::Narration);
+
+    expect(AiCall::count())->toBe(1)
+        ->and($this->guard->depenseSeance($this->partie))->toBe(0.0);
+});
+
+/**
+ * Le plafond de seance a besoin d'un point de depart : sans lui, il se
+ * confondrait avec le mensuel des la deuxieme soiree.
+ */
+it('ne compte que la depense de la seance en cours', function (): void {
+    AiCall::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'cost_usd' => 5.0,
+        'status' => AiCallStatus::Ok,
+        'created_at' => now()->subDays(3),
+    ]);
+
+    expect($this->guard->depenseSeance($this->partie))->toBe(0.0);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Bascule vers un modele moins cher
+|--------------------------------------------------------------------------
+*/
+
+it('bascule sur un modele moins cher quand l alerte est franchie', function (): void {
+    AiModel::factory()->pour(AiUsage::Narration)->avecPrix(1, 5)
+        ->create(['model_id' => 'modele-economique']);
+
+    $this->partie->update([
+        'settings' => [
+            ...$this->partie->settings,
+            'bascule_modele_moins_cher' => true,
+        ],
+    ]);
+
+    // 85 % du plafond d'un dollar : au-dela du seuil d'alerte de 80 %.
+    AiCall::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'cost_usd' => 0.85,
+        'status' => AiCallStatus::Ok,
+    ]);
+
+    $decision = $this->guard->verifier(
+        $this->partie->fresh(), contexteDe($this->modele, 1000, 0, 100), AiPurpose::Narration,
+    );
+
+    expect($decision->alerte)->toBeTrue()
+        ->and($decision->modeleRetrograde)->toBeTrue()
+        ->and($decision->modele->model_id)->toBe('modele-economique')
+        ->and($decision->trace->model)->toBe('modele-economique');
+});
+
+/**
+ * Changer de modele change aussi le ton du recit : la bascule reste un
+ * choix explicite de l'hote.
+ */
+it('ne bascule pas tant que l option est eteinte', function (): void {
+    AiModel::factory()->pour(AiUsage::Narration)->avecPrix(1, 5)
+        ->create(['model_id' => 'modele-economique']);
+
+    AiCall::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'cost_usd' => 0.85,
+        'status' => AiCallStatus::Ok,
+    ]);
+
+    $decision = $this->guard->verifier(
+        $this->partie, contexteDe($this->modele, 1000, 0, 100), AiPurpose::Narration,
+    );
+
+    expect($decision->alerte)->toBeTrue()
+        ->and($decision->modeleRetrograde)->toBeFalse()
+        ->and($decision->modele->model_id)->toBe('modele-cher');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Cout reel
+|--------------------------------------------------------------------------
+*/
+
+it('ecrit les compteurs reels apres l appel', function (): void {
+    $decision = $this->guard->verifier(
+        $this->partie, contexteDe($this->modele), AiPurpose::Narration,
+    );
+
+    $this->guard->enregistrer($decision->trace, new NarrationResult(
+        narration: 'Le vent se leve sur Bree.',
+        inputTokens: 1_200,
+        cacheWriteTokens: 0,
+        cacheReadTokens: 7_800,
+        outputTokens: 640,
+        latenceMs: 4200,
+        modele: 'modele-cher',
+    ));
+
+    $trace = $decision->trace->fresh();
+
+    expect($trace->status)->toBe(AiCallStatus::Ok)
+        ->and($trace->cache_read_tokens)->toBe(7_800)
+        ->and($trace->latency_ms)->toBe(4200)
+        ->and((float) $trace->cost_usd)->toBeGreaterThan(0)
+        // L'indicateur principal du projet : plus de 60 % de l'entree relue.
+        ->and($trace->tauxCacheLecture())->toBeGreaterThan(0.6);
+});
+
+it('garde l estimation a cote du reel pour verifier qu elle ne sous-evalue pas', function (): void {
+    $decision = $this->guard->verifier(
+        $this->partie, contexteDe($this->modele), AiPurpose::Narration,
+    );
+
+    $this->guard->enregistrer($decision->trace, new NarrationResult(
+        narration: '...',
+        inputTokens: 2_000,
+        cacheWriteTokens: 8_000,
+        cacheReadTokens: 0,
+        outputTokens: 1_000,
+        modele: 'modele-cher',
+    ));
+
+    $trace = $decision->trace->fresh();
+
+    // Meme dans le pire des cas — tout le cache reecrit, sortie au maximum —
+    // l'estimation reste au-dessus du reel.
+    expect((float) $trace->estimated_cost_usd)
+        ->toBeGreaterThanOrEqual((float) $trace->cost_usd);
+});
+
+it('trace une erreur d appel sans la confondre avec un refus', function (): void {
+    $decision = $this->guard->verifier(
+        $this->partie, contexteDe($this->modele), AiPurpose::Narration,
+    );
+
+    $this->guard->enregistrerErreur($decision->trace, 'Surcharge temporaire.');
+
+    expect($decision->trace->fresh()->status)->toBe(AiCallStatus::Erreur);
+});

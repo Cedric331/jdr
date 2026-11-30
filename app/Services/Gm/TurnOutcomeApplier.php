@@ -1,0 +1,408 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Gm;
+
+use App\Enums\AuthorType;
+use App\Enums\CharacterStatus;
+use App\Enums\JournalType;
+use App\Enums\MessageChannel;
+use App\Enums\SceneStatus;
+use App\Events\CharacterUpdated;
+use App\Events\PrivateMessage;
+use App\Models\Campaign;
+use App\Models\Character;
+use App\Models\JournalEntry;
+use App\Models\Message;
+use App\Models\Turn;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Applique la sortie `cloturer_tour`.
+ *
+ * TOUT ce qui vient de l'IA est verifie ici avant d'etre ecrit : existence
+ * du personnage, bornes des PV, type d'entree de journal. Un changement
+ * invalide est rejete et journalise, jamais applique a moitie.
+ *
+ * Le serveur n'a pas besoin de rappeler l'IA pour cela : c'est ce qui fait
+ * tenir un tour en un seul appel.
+ */
+class TurnOutcomeApplier
+{
+    public function __construct(
+        private readonly CompactLineBuilder $lignesCompactes,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $cloture
+     * @return array{applique: array<string, int>, rejete: array<int, string>}
+     */
+    public function appliquer(Turn $tour, array $cloture): array
+    {
+        $campagne = $tour->campaign;
+        $rejets = [];
+        $compteurs = [
+            'messages_prives' => 0,
+            'personnages' => 0,
+            'journal' => 0,
+        ];
+
+        DB::transaction(function () use ($tour, $campagne, $cloture, &$rejets, &$compteurs): void {
+            $compteurs['messages_prives'] = $this->messagesPrives(
+                $tour, $campagne, $cloture['messages_prives'] ?? [], $rejets,
+            );
+
+            $compteurs['personnages'] = $this->modificationsPersonnages(
+                $tour, $campagne, $cloture['modifications_personnages'] ?? [], $rejets,
+            );
+
+            $compteurs['journal'] = $this->journal(
+                $tour, $campagne, $cloture['journal'] ?? [], $rejets,
+            );
+
+            if (($cloture['fin_de_scene'] ?? false) === true) {
+                $this->terminerLaScene($tour);
+            }
+        });
+
+        if ($rejets !== []) {
+            // Un rejet n'arrete pas le tour, mais il doit se voir : c'est le
+            // signe soit d'une incoherence du MJ, soit d'un schema a revoir.
+            Log::warning('cloturer_tour : elements rejetes', [
+                'campagne' => $campagne->id,
+                'tour' => $tour->id,
+                'rejets' => $rejets,
+            ]);
+        }
+
+        return ['applique' => $compteurs, 'rejete' => $rejets];
+    }
+
+    /*
+    |---------------------------------------------------------------------
+    | Messages prives
+    |---------------------------------------------------------------------
+    */
+
+    /**
+     * @param  array<int, array<string, mixed>>  $messages
+     * @param  array<int, string>  $rejets
+     */
+    private function messagesPrives(Turn $tour, Campaign $campagne, array $messages, array &$rejets): int
+    {
+        $compte = 0;
+
+        foreach ($messages as $prive) {
+            $destinataire = $this->resoudreJoueur($campagne, (string) ($prive['joueur'] ?? ''));
+            $contenu = trim((string) ($prive['contenu'] ?? ''));
+
+            if ($destinataire === null) {
+                $rejets[] = "Message prive adresse a « {$prive['joueur']} », joueur introuvable.";
+
+                continue;
+            }
+
+            if ($contenu === '') {
+                continue;
+            }
+
+            $message = Message::create([
+                'campaign_id' => $campagne->id,
+                'turn_id' => $tour->id,
+                'author_type' => AuthorType::Mj,
+                'channel' => MessageChannel::PriveMj,
+                'recipient_user_id' => $destinataire->id,
+                'content' => $contenu,
+            ]);
+
+            // Ne passe jamais par le canal partage de la partie.
+            PrivateMessage::dispatch($message, $destinataire->id);
+
+            $compte++;
+        }
+
+        return $compte;
+    }
+
+    /**
+     * Retrouve un joueur par son nom ou celui de son personnage.
+     *
+     * Le MJ s'adresse naturellement aux personnages ; les messages, eux,
+     * vont a des comptes.
+     */
+    private function resoudreJoueur(Campaign $campagne, string $nom): ?User
+    {
+        $nom = mb_strtolower(trim($nom));
+
+        if ($nom === '') {
+            return null;
+        }
+
+        $parPersonnage = $campagne->characters()
+            ->whereNotNull('user_id')
+            ->whereRaw('LOWER(name) = ?', [$nom])
+            ->first();
+
+        if ($parPersonnage?->user !== null) {
+            return $parPersonnage->user;
+        }
+
+        return $campagne->members()
+            ->whereRaw('LOWER(users.name) = ?', [$nom])
+            ->first();
+    }
+
+    /*
+    |---------------------------------------------------------------------
+    | Fiches de personnage
+    |---------------------------------------------------------------------
+    */
+
+    /**
+     * @param  array<int, array<string, mixed>>  $modifications
+     * @param  array<int, string>  $rejets
+     */
+    private function modificationsPersonnages(
+        Turn $tour,
+        Campaign $campagne,
+        array $modifications,
+        array &$rejets,
+    ): int {
+        $compte = 0;
+
+        foreach ($modifications as $modification) {
+            $nom = (string) ($modification['personnage'] ?? '');
+
+            $personnage = $campagne->characters()
+                ->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($nom))])
+                ->first();
+
+            if ($personnage === null) {
+                $rejets[] = "Modification pour « {$nom} », personnage introuvable dans cette partie.";
+
+                continue;
+            }
+
+            [$diff, $refus] = $this->construireLeDiff($personnage, $modification);
+
+            foreach ($refus as $refuse) {
+                $rejets[] = "{$personnage->name} : {$refuse}";
+            }
+
+            if ($diff === []) {
+                continue;
+            }
+
+            $this->appliquerLeDiff($personnage, $diff, $tour, (string) ($modification['raison'] ?? ''));
+
+            $compte++;
+        }
+
+        return $compte;
+    }
+
+    /**
+     * Construit le differentiel valide, et la liste de ce qui a ete refuse.
+     *
+     * @param  array<string, mixed>  $modification
+     * @return array{0: array<string, mixed>, 1: array<int, string>}
+     */
+    private function construireLeDiff(Character $personnage, array $modification): array
+    {
+        $diff = [];
+        $refus = [];
+        $fiche = $personnage->sheet;
+
+        if (array_key_exists('pv', $modification)) {
+            $pv = (int) $modification['pv'];
+            $max = $personnage->pvMax();
+
+            if ($pv < 0 || ($max > 0 && $pv > $max)) {
+                // Les PV ne sortent jamais de leurs bornes : ni negatifs, ni
+                // au-dessus du maximum de la fiche.
+                $refus[] = "PV hors bornes ({$pv}, maximum {$max}).";
+            } else {
+                $diff['pv.actuels'] = $pv;
+            }
+        }
+
+        foreach (['xp', 'argent_pa'] as $champ) {
+            if (! array_key_exists($champ, $modification)) {
+                continue;
+            }
+
+            $valeur = (int) $modification[$champ];
+
+            if ($valeur < 0) {
+                $refus[] = "{$champ} negatif ({$valeur}).";
+
+                continue;
+            }
+
+            $diff[$champ] = $valeur;
+        }
+
+        if (isset($modification['statut'])) {
+            $statut = CharacterStatus::tryFrom((string) $modification['statut']);
+
+            if ($statut === null) {
+                $refus[] = "Statut inconnu : {$modification['statut']}.";
+            } else {
+                $diff['statut'] = $statut;
+            }
+        }
+
+        if (isset($modification['inventaire_ajoute']) && is_array($modification['inventaire_ajoute'])) {
+            $diff['inventaire_ajoute'] = array_values($modification['inventaire_ajoute']);
+        }
+
+        if (isset($modification['inventaire_retire']) && is_array($modification['inventaire_retire'])) {
+            $diff['inventaire_retire'] = array_values($modification['inventaire_retire']);
+        }
+
+        foreach (['etats', 'sequelles'] as $champ) {
+            if (isset($modification[$champ]) && is_array($modification[$champ])) {
+                $diff[$champ] = array_values($modification[$champ]);
+            }
+        }
+
+        return [$diff, $refus];
+    }
+
+    /**
+     * @param  array<string, mixed>  $diff
+     */
+    private function appliquerLeDiff(Character $personnage, array $diff, Turn $tour, string $raison): void
+    {
+        $fiche = $personnage->sheet;
+        $statut = $personnage->status;
+
+        foreach ($diff as $chemin => $valeur) {
+            match ($chemin) {
+                'statut' => $statut = $valeur,
+                'inventaire_ajoute' => $fiche['inventaire'] = [
+                    ...($fiche['inventaire'] ?? []),
+                    ...$valeur,
+                ],
+                'inventaire_retire' => $fiche['inventaire'] = $this->retirerDeLInventaire(
+                    $fiche['inventaire'] ?? [], $valeur,
+                ),
+                default => data_set($fiche, $chemin, $valeur),
+            };
+        }
+
+        // Un personnage tombe a 0 PV est mort, definitivement : la regle ne
+        // depend pas de ce que le MJ a pense a renseigner.
+        if ((int) data_get($fiche, 'pv.actuels', 1) <= 0) {
+            $statut = CharacterStatus::Mort;
+        }
+
+        $personnage->forceFill([
+            'sheet' => $fiche,
+            'status' => $statut,
+            'version' => $personnage->version + 1,
+            'compact_line' => $this->lignesCompactes->construire($personnage->name, $fiche),
+        ])->save();
+
+        $personnage->revisions()->create([
+            'turn_id' => $tour->id,
+            'diff' => $diff,
+            'reason' => $raison !== '' ? $raison : null,
+            'source' => 'mj',
+        ]);
+
+        CharacterUpdated::dispatch($personnage);
+    }
+
+    /**
+     * @param  array<int, mixed>  $inventaire
+     * @param  array<int, string>  $aRetirer
+     * @return array<int, mixed>
+     */
+    private function retirerDeLInventaire(array $inventaire, array $aRetirer): array
+    {
+        $noms = array_map(fn ($n) => mb_strtolower(trim((string) $n)), $aRetirer);
+
+        return array_values(array_filter(
+            $inventaire,
+            fn ($objet) => ! in_array(
+                mb_strtolower(trim((string) (is_array($objet) ? ($objet['nom'] ?? '') : $objet))),
+                $noms,
+                true,
+            ),
+        ));
+    }
+
+    /*
+    |---------------------------------------------------------------------
+    | Journal
+    |---------------------------------------------------------------------
+    */
+
+    /**
+     * @param  array<int, array<string, mixed>>  $entrees
+     * @param  array<int, string>  $rejets
+     */
+    private function journal(Turn $tour, Campaign $campagne, array $entrees, array &$rejets): int
+    {
+        $compte = 0;
+
+        foreach ($entrees as $entree) {
+            $type = JournalType::tryFrom((string) ($entree['type'] ?? ''));
+            $cle = trim((string) ($entree['cle'] ?? ''));
+
+            if ($type === null || $cle === '') {
+                $rejets[] = 'Entree de journal sans type valide ou sans cle.';
+
+                continue;
+            }
+
+            // La cle rend la mise a jour idempotente : le MJ qui revient sur
+            // un PNJ met a jour son entree au lieu d'en creer une seconde.
+            JournalEntry::updateOrCreate(
+                [
+                    'campaign_id' => $campagne->id,
+                    'type' => $type,
+                    'key' => $cle,
+                ],
+                [
+                    'turn_id' => $tour->id,
+                    'title' => (string) ($entree['titre'] ?? $cle),
+                    'content' => (string) ($entree['contenu'] ?? ''),
+                    'status' => $entree['statut'] ?? null,
+                    'meta' => is_array($entree['meta'] ?? null) ? $entree['meta'] : null,
+                ],
+            );
+
+            $compte++;
+        }
+
+        return $compte;
+    }
+
+    /*
+    |---------------------------------------------------------------------
+    | Scenes
+    |---------------------------------------------------------------------
+    */
+
+    private function terminerLaScene(Turn $tour): void
+    {
+        $scene = $tour->scene;
+
+        if ($scene->status === SceneStatus::Terminee) {
+            return;
+        }
+
+        $scene->update(['status' => SceneStatus::Terminee]);
+
+        $tour->campaign->scenes()->create([
+            'number' => $scene->number + 1,
+            'title' => null,
+            'status' => SceneStatus::EnCours,
+        ]);
+    }
+}
