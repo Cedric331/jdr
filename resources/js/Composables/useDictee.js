@@ -13,13 +13,13 @@ import { computed, onUnmounted, ref } from 'vue';
  * ce fichier, et il demande plus que `continuous = true` : même ainsi,
  * Chrome coupe la reconnaissance après quelques secondes de silence et
  * émet `onend`. Quelqu'un qui s'interrompt pour réfléchir se retrouvait
- * donc à devoir recliquer. On distingue donc l'INTENTION du joueur —
- * `voulue` — de l'état réel du moteur, et on relance tant que l'intention
+ * donc à devoir recliquer. On distingue donc l'INTENTION du joueur  
+ * `voulue`, de l'état réel du moteur, et on relance tant que l'intention
  * tient.
  *
  * Tous les navigateurs ne la proposent pas. Le repli est silencieux :
  * `supportee` vaut faux, le bouton ne s'affiche pas, et la saisie au
- * clavier reste la seule voie — rien ne casse.
+ * clavier reste la seule voie, rien ne casse.
  */
 export function useDictee(options = {}) {
     const { langue = 'fr-FR', surTexteFinal = null } = options;
@@ -45,8 +45,8 @@ export function useDictee(options = {}) {
     /**
      * Garde-fou contre l'emballement.
      *
-     * Si le moteur refuse de repartir — micro débranché, onglet en
-     * arrière-plan — relancer en boucle ferait tourner le processeur pour
+     * Si le moteur refuse de repartir, micro débranché, onglet en
+     * arrière-plan, relancer en boucle ferait tourner le processeur pour
      * rien. Au bout de quelques échecs rapprochés, on rend la main.
      */
     let echecsConsecutifs = 0;

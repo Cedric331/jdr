@@ -16,7 +16,7 @@ use Filament\Schemas\Schema;
  *
  * La seule table qui franchit la frontiere d'une partie : ce qu'un ancien
  * personnage a fait reste vrai pour les suivants. Une entree est creee en
- * BROUILLON a la mort d'un PJ — les regles demandent l'accord du joueur
+ * BROUILLON a la mort d'un PJ, les regles demandent l'accord du joueur
  * avant d'inscrire quoi que ce soit, d'ou la publication explicite.
  *
  * Elle est injectee tres condensee dans le `world_prompt` a la CREATION

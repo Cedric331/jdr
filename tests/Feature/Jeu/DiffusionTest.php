@@ -133,8 +133,8 @@ it('nomme les canaux attendus par le navigateur', function (): void {
 /**
  * En test, le diffuseur par defaut est `null`, et son `auth()` autorise
  * tout : ces tests ne prouveraient rien. On bascule donc sur le diffuseur
- * reel, dont l'autorisation est purement locale — verification puis
- * signature — sans le moindre appel reseau.
+ * reel, dont l'autorisation est purement locale, verification puis
+ * signature, sans le moindre appel reseau.
  *
  * Les canaux doivent etre reenregistres apres la bascule : `Broadcast::channel()`
  * les attache au driver COURANT, et le nouveau driver nait vierge. Sans ce

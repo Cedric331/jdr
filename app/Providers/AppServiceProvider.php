@@ -56,7 +56,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Sans cle d'API, et en test, c'est le faux fournisseur qui repond.
         // L'application reste donc entierement utilisable et verifiable sans
-        // depenser un centime — et aucun test ne peut appeler la vraie API
+        // depenser un centime, et aucun test ne peut appeler la vraie API
         // par inadvertance.
         $this->app->singleton(NarrationProvider::class, function ($app) {
             $cle = config('services.anthropic.key');

@@ -18,7 +18,7 @@ use RuntimeException;
  * Assemble le prompt de la scene d'ouverture.
  *
  * Cet appel n'a lieu qu'une fois par partie, mais il est le plus
- * structurant : ce qu'il pose — le lieu, les PNJ, l'accroche — sera relu a
+ * structurant : ce qu'il pose, le lieu, les PNJ, l'accroche, sera relu a
  * chaque tour depuis le journal. Mal ouvert, chaque tour suivant paie la
  * reparation.
  *

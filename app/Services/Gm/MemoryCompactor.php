@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  * campagne. Sans lui, le bloc des tours recents grossirait indefiniment et
  * chaque tour coûterait un peu plus que le precedent.
  *
- * Le principe : on n'enleve jamais un message isolement — cela changerait
+ * Le principe : on n'enleve jamais un message isolement, cela changerait
  * le prefixe et ferait sauter le cache. On les absorbe par PAQUETS dans un
  * resume, et le bloc repart a zero.
  */
@@ -310,7 +310,7 @@ class MemoryCompactor
 
         Il sera lu au debut de chaque tour : il doit rester court. Vise
         quinze lignes au plus, et ne garde que ce qui pese encore sur la
-        suite — ce qui est resolu et sans consequence peut disparaitre.
+        suite, ce qui est resolu et sans consequence peut disparaitre.
 
         N'enumere pas les PNJ, les lieux ni les objets : ils sont au journal
         et se consultent par outil.

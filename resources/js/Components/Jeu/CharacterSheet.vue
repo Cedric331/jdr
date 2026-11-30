@@ -63,7 +63,7 @@ const gravementBlesse = computed(
             <template v-for="[cle, libelle] in CARACS" :key="cle">
                 <dt class="text-stone-600">{{ libelle }}</dt>
                 <dd class="text-right font-mono text-stone-800">
-                    {{ sheet.caracteristiques?.[cle] ?? '—' }}
+                    {{ sheet.caracteristiques?.[cle] ?? ' ' }}
                 </dd>
             </template>
         </dl>
@@ -72,7 +72,7 @@ const gravementBlesse = computed(
             class="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-stone-200 pt-3 text-sm"
         >
             <dt class="text-stone-600">Défense</dt>
-            <dd class="text-right font-mono">{{ sheet.defense ?? '—' }}</dd>
+            <dd class="text-right font-mono">{{ sheet.defense ?? ' ' }}</dd>
             <dt class="text-stone-600">Niveau</dt>
             <dd class="text-right font-mono">{{ sheet.niveau ?? 1 }}</dd>
             <dt class="text-stone-600">XP</dt>

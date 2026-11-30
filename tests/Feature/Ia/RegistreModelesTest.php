@@ -12,7 +12,7 @@ use Database\Seeders\AiPriceSeeder;
  * Les modeles se pilotent depuis la base, pas depuis le code.
  *
  * C'est ce qui permet de changer de modele ou d'en activer un moins cher
- * sans deploiement — et a CostGuard de le faire tout seul quand le budget
+ * sans deploiement, et a CostGuard de le faire tout seul quand le budget
  * approche de sa limite.
  */
 it('ne propose que les modeles actifs d un usage', function (): void {

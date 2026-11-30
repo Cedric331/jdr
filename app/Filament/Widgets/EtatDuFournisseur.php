@@ -21,7 +21,7 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
  *
  * Deux informations distinctes, parce qu'elles peuvent diverger : ce que
  * voit le processus web, et ce qui a réellement répondu aux derniers
- * appels — c'est-à-dire ce que fait le worker.
+ * appels, c'est-à-dire ce que fait le worker.
  */
 class EtatDuFournisseur extends BaseWidget
 {
@@ -66,7 +66,7 @@ class EtatDuFournisseur extends BaseWidget
     }
 
     /**
-     * Ce qui a répondu aux derniers appels — autrement dit, ce que fait le
+     * Ce qui a répondu aux derniers appels, autrement dit, ce que fait le
      * worker, qui est un autre processus que celui-ci.
      */
     private function statDerniersAppels(): Stat
@@ -78,7 +78,7 @@ class EtatDuFournisseur extends BaseWidget
             ->pluck('served_model');
 
         if ($recents->isEmpty()) {
-            return Stat::make('Derniers appels', '—')
+            return Stat::make('Derniers appels', ' ')
                 ->description('Aucun appel abouti pour l\'instant.')
                 ->color('gray');
         }
@@ -87,7 +87,7 @@ class EtatDuFournisseur extends BaseWidget
 
         if ($faux === 0) {
             return Stat::make('Derniers appels', 'Modèle réel')
-                ->description((string) ($recents->first() ?: '—'))
+                ->description((string) ($recents->first() ?: ' '))
                 ->descriptionIcon('heroicon-m-check-circle')
                 ->color('success');
         }

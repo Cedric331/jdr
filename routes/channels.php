@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Broadcast;
  * Canal de presence d'une partie.
  *
  * Y transitent la narration, le statut du tour, les des, les fiches, et les
- * messages visibles de toute la table — y compris le hors-jeu, qui est muet
+ * messages visibles de toute la table, y compris le hors-jeu, qui est muet
  * cote IA mais pas cote joueurs.
  *
  * Renvoyer un tableau place l'utilisateur dans la liste de presence : c'est

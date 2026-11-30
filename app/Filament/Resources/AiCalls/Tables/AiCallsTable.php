@@ -17,7 +17,7 @@ use Filament\Tables\Table;
  *
  * C'est la piece a conviction du projet : chaque ligne dit ce qu'un tour a
  * coute, combien d'entree a ete relue depuis le cache, et surtout QUI a
- * repondu — un appel servi par le faux fournisseur ne doit pas se confondre
+ * repondu, un appel servi par le faux fournisseur ne doit pas se confondre
  * avec un vrai.
  */
 class AiCallsTable
@@ -34,7 +34,7 @@ class AiCallsTable
                 TextColumn::make('campaign.title')
                     ->label('Partie')
                     ->searchable()
-                    ->placeholder('—'),
+                    ->placeholder(' '),
                 TextColumn::make('purpose')
                     ->label('Objet')
                     ->badge()
@@ -44,7 +44,7 @@ class AiCallsTable
                     ->searchable(),
                 TextColumn::make('served_model')
                     ->label('A répondu')
-                    ->placeholder('—')
+                    ->placeholder(' ')
                     ->badge()
                     ->color(fn (?string $state) => $state === FakeNarrationProvider::NOM
                         ? 'danger'
@@ -96,7 +96,7 @@ class AiCallsTable
                     ->description('Comparé au réel, il ne doit jamais sous-évaluer.'),
                 TextColumn::make('latency_ms')
                     ->label('Latence')
-                    ->formatStateUsing(fn (?int $state) => $state === null ? '—' : "{$state} ms")
+                    ->formatStateUsing(fn (?int $state) => $state === null ? ' ' : "{$state} ms")
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('prompt_version')
                     ->label('Version du prompt')

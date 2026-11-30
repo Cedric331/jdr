@@ -21,7 +21,7 @@ use App\Services\Ai\PromptContext;
  *
  * Il s'execute AVANT chaque appel : il estime, compare aux plafonds, et
  * refuse au-dela. Un appel refuse n'atteint jamais l'API, donc ne coute
- * rien — mais il laisse une trace, pour qu'on comprenne pourquoi un tour a
+ * rien, mais il laisse une trace, pour qu'on comprenne pourquoi un tour a
  * bloque.
  *
  * Il tient aussi le second role prevu par la specification : quand le
@@ -200,7 +200,7 @@ class CostGuard
         // Un appel servi par le faux fournisseur ne coute rien, et doit se
         // voir. Sans cette distinction, une cle ajoutee apres le demarrage
         // du worker donnerait des reponses toutes faites, facturees au nom
-        // du vrai modele — le pire des deux mondes : rien ne marche, et
+        // du vrai modele, le pire des deux mondes : rien ne marche, et
         // rien ne le dit.
         $faux = $resultat->modele === FakeNarrationProvider::NOM;
 

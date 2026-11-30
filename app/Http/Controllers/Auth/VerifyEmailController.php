@@ -20,7 +20,7 @@ class VerifyEmailController extends Controller
             return redirect()->intended(route('dashboard', absolute: false).'?verified=1');
         }
 
-        // `User` n'annonce pas le contrat MustVerifyEmail — le declarer
+        // `User` n'annonce pas le contrat MustVerifyEmail, le declarer
         // rendrait la verification d'adresse OBLIGATOIRE, ce que cette
         // application sur invitation ne veut pas. Les methodes existent
         // bien : Authenticatable en porte le trait.

@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
  * reunies : l'interrupteur global, celui de la partie, et une cle. Il suffit
  * qu'une seule manque pour que rien ne parte.
  *
- * Reglages volontairement modestes par defaut — taille et qualite basses —
+ * Reglages volontairement modestes par defaut, taille et qualite basses
  * parce qu'une illustration est un agrement, pas le jeu. Le budget images
  * est separe de celui de la narration : une image ratee ne doit jamais
  * empecher un tour de se resoudre.

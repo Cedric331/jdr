@@ -67,7 +67,7 @@ class Campaign extends Model
         'budget_seance_usd' => 2.0,
         // Pas de plafond MENSUEL ici : la depense du mois se mesure sur
         // TOUTES les parties confondues. Un plafond par partie compare a une
-        // depense globale ne voudrait rien dire — deux parties a 10 $ ne font
+        // depense globale ne voudrait rien dire, deux parties a 10 $ ne font
         // pas 20 $ de marge. Le plafond mensuel est global, dans le .env
         // (`AI_BUDGET_MENSUEL_USD`), et s'affiche sur le tableau de bord.
         // Finir la seance sur un modele moins cher plutot que de

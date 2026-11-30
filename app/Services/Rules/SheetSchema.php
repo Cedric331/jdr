@@ -384,7 +384,7 @@ class SheetSchema
                 ],
                 'compact_line' => [
                     'type' => 'string',
-                    'description' => 'Ligne d\'etat courte, du type « Elwen — PV 24/24 · XP 0 · 32 pa ».',
+                    'description' => 'Ligne d\'etat courte, du type « Elwen : PV 24/24 · XP 0 · 32 pa ».',
                 ],
                 'resume' => [
                     'type' => 'string',

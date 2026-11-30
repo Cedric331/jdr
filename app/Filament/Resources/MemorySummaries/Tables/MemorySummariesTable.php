@@ -30,7 +30,7 @@ class MemorySummariesTable
                     ->formatStateUsing(fn (MemoryLevel $state) => $state->libelle()),
                 TextColumn::make('scene.number')
                     ->label('Scène')
-                    ->placeholder('—'),
+                    ->placeholder(' '),
                 TextColumn::make('content')
                     ->label('Début du résumé')
                     ->limit(90)

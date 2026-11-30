@@ -1,4 +1,4 @@
-# JDR — plateforme de jeu de rôle multijoueur avec Claude comme maître du jeu
+# JDR, plateforme de jeu de rôle multijoueur avec Claude comme maître du jeu
 
 Plusieurs joueurs, chacun chez soi, jouent la même partie. Claude arbitre.
 Le jeu se fait **au tour de table** : le MJ attend les actions de tous les
@@ -9,7 +9,7 @@ joueurs actifs, puis résout le tour **en un seul appel à l'API**.
 | Fichier | Rôle |
 |---|---|
 | `docs/specification.md` | Source de vérité : architecture, modèle de données, moteur MJ, coûts, feuille de route |
-| `docs/regles.md` | Règles du jeu, **déjà établies — ne jamais les modifier ni les réinterpréter** |
+| `docs/regles.md` | Règles du jeu, **déjà établies, ne jamais les modifier ni les réinterpréter** |
 | `docs/images/` | Les deux schémas de la spéc (architecture, feuille de route) |
 
 Les `.docx` d'origine restent à la racine. Les `.md` ont été produits par un
@@ -23,7 +23,7 @@ Tout passe par Docker. **Aucune dépendance PHP ou Node sur la machine hôte.**
 ```sh
 make install   # première installation complète
 make up        # démarre la stack
-make test      # suite Pest — n'appelle JAMAIS la vraie API
+make test      # suite Pest, n'appelle JAMAIS la vraie API
 make fresh     # recrée la base et rejoue les seeders
 make regles    # réimporte docs/regles.md en créant une NOUVELLE version
 make shell     # shell dans le conteneur applicatif
@@ -70,7 +70,7 @@ Le moteur gère N joueurs. Les mécaniques de la §14 s'appliquent **sans plafon
 à deux** : préfixe par nom de personnage, résolution après validation de tous
 les actifs, aide mutuelle +3, −2 en Défense par assaillant supplémentaire,
 scènes alternées si le groupe se sépare. **Aucune valeur chiffrée des règles
-n'est modifiée** — on retire seulement la limite de deux.
+n'est modifiée**, on retire seulement la limite de deux.
 
 ### 2. Trois canaux, et un seul est muet
 
@@ -88,14 +88,14 @@ hors-fiction dans le prompt et **n'avance pas le temps de jeu**.
 `hors_jeu` est **filtré dans `ContextBuilder`**, pas seulement « non envoyé » :
 il n'est jamais chargé depuis la base lors de l'assemblage du prompt.
 
-### 3. Chronique du monde (§12) — table créée, câblée en phase 3
+### 3. Chronique du monde (§12), table créée, câblée en phase 3
 
 `chronicle_entries` est une histoire partagée **entre parties**. Alimentée à la
 mort d'un PJ ou en fin de partie, sur confirmation du joueur. Injectée très
 condensée (~200 tokens max) dans le `world_prompt` **à la création d'une partie
 seulement** : zéro token par tour.
 
-### 4. Les règles évoluent — versions épinglées, montée manuelle
+### 4. Les règles évoluent, versions épinglées, montée manuelle
 
 **Un import ne modifie jamais un `ruleset` : il en crée une nouvelle version.**
 
@@ -108,7 +108,7 @@ seulement** : zéro token par tour.
 
 ---
 
-## Règles de coût — non négociables
+## Règles de coût, non négociables
 
 Le coût de l'API Anthropic est la contrainte numéro un du projet. Chaque appel
 doit être justifié.
@@ -118,17 +118,17 @@ doit être justifié.
 Jamais un appel par message. Les messages d'un joueur pendant un tour sont
 regroupés en un seul bloc à la résolution.
 
-### Ordre des blocs du prompt — du plus stable au plus changeant
+### Ordre des blocs du prompt, du plus stable au plus changeant
 
 | # | Bloc | Cible | Point de cache |
 |---|---|---|---|
-| 1 | Définitions des outils | ~800 | — |
+| 1 | Définitions des outils | ~800 |, |
 | 2 | Système : rôle MJ + `core_prompt` + `world_prompt` + format | 2 000–3 000 | **1** (ferme 1+2) |
 | 3 | Mémoire : résumé campagne + résumé scène | 800–1 500 | **2** |
 | 4 | Tours récents bruts, **en ajout seul** | 0–6 000 | **3**, sur le dernier tour résolu |
 | 5 | Tour courant : `compact_line` par PJ + actions | 300–800 | **jamais** |
 
-4 points de cache maximum par requête — c'est exactement ce que prévoit la spéc.
+4 points de cache maximum par requête, c'est exactement ce que prévoit la spéc.
 
 **Rien de volatil (horodatage, UUID, état des personnages) ne doit précéder le
 dernier point de cache.** Un seul octet qui change invalide tout ce qui suit.
@@ -144,7 +144,7 @@ C'est testé.
    Aucun réglage de créativité par ce biais : tout passe par le prompt.
 3. **Préfixe minimum cacheable : 1 024 tokens sur Sonnet 5, 4 096 sur
    Haiku 4.5.** Les blocs 1+2 sont cachables. Les jobs de compactage Haiku ne
-   bénéficieront pas du cache — c'est normal, ils sont ponctuels.
+   bénéficieront pas du cache, c'est normal, ils sont ponctuels.
 4. `effort` vaut `high` par défaut : le fixer explicitement (`low` ou
    `medium`) pour la narration.
 
@@ -155,13 +155,13 @@ côté serveur, sans coût IA : `consulter_fiche`, `consulter_regle` (FULLTEXT),
 `rechercher_journal`, `lancer_des`.
 
 **Les dés sont toujours calculés par le serveur** (`Services/Dice/DiceRoller`),
-jamais inventés par l'IA — exigence de la §1 des règles.
+jamais inventés par l'IA, exigence de la §1 des règles.
 
 L'**écriture** tient en un seul appel final à `cloturer_tour` :
 `messages_prives`, `modifications_personnages`, `journal`, `fin_de_scene`,
 et `demande_image` **uniquement si le module images est actif**.
 
-### Modèles — registre en base, pas dans le code
+### Modèles, registre en base, pas dans le code
 
 Les modèles vivent dans la table **`ai_models`**, pilotable depuis Filament.
 Changer de modèle, en activer un nouveau ou basculer le défaut d'un usage sont
@@ -182,12 +182,12 @@ est présent mais **éteint** (nettement plus cher).
 un modèle moins cher quand le budget approche. Option **éteinte par défaut** :
 changer de modèle change aussi le ton du récit.
 
-### Commande vocale — coût zéro
+### Commande vocale, coût zéro
 
 La dictée et la lecture à voix haute utilisent l'**API Web Speech du
 navigateur** : gratuite, sans clé, sans un token ajouté au coût d'un tour. Une
 transcription côté serveur se facturerait à la minute, et une synthèse
-distante (ElevenLabs, OpenAI, Google) au caractère — une narration de jeu de
+distante (ElevenLabs, OpenAI, Google) au caractère, une narration de jeu de
 rôle en produit beaucoup.
 
 `useLectureVocale` contourne trois pièges de cette API, sans lesquels elle est
@@ -222,7 +222,7 @@ partie pour éviter tout double appel.
 
 ---
 
-## Module images (OpenAI) — posé, éteint
+## Module images (OpenAI), posé, éteint
 
 Développer uniquement ce que la spéc prévoit : interface `ImageProvider`,
 `NullImageProvider` lié par défaut, table `images`, champ `appearance` sur les
@@ -271,7 +271,7 @@ Onze ressources, groupées en **IA** (appels, modèles, tarifs), **Jeu**
 Trois principes y tiennent :
 
 - **Un message se lit et se masque, il ne se réécrit pas.** Le réécrire
-  changerait ce que les joueurs ont dit, et ce que le MJ a déjà lu — il a pu
+  changerait ce que les joueurs ont dit, et ce que le MJ a déjà lu, il a pu
   bâtir un tour dessus.
 - **Toute correction de fiche est tracée.** `character_revisions` garde le
   `diff` et l'état `before`. C'est ce qui rend le retour en arrière possible,
@@ -288,7 +288,7 @@ Trois principes y tiennent :
 | **1. Socle** | Comptes, invitations, création de partie, salle de jeu, messages temps réel. **Sans IA.** | Deux joueurs échangent en direct dans une partie |
 | **2. MJ IA** | Fournisseur Anthropic, prompt en couches avec cache, tour par tour, création des fiches, outils de lecture, dés serveur, `cloturer_tour`, `ai_calls`, `ai_prices`, `CostGuard` | Une séance de 2 h jouée de bout en bout, coût réel mesuré |
 | **3. Mémoire et confort** | Compactage, résumés de scène et de campagne, journal consultable, messages privés, récap de séance (Batch), mobile, tableau de bord des coûts, chronique | Cache > 60 % de l'entrée, campagne cohérente sur plusieurs séances |
-| **4. Images (option)** | `OpenAiImageProvider`, interrupteurs activés, quotas | — |
+| **4. Images (option)** | `OpenAiImageProvider`, interrupteurs activés, quotas |, |
 
 **État : les quatre phases sont écrites et le parcours de jeu est complet.**
 331 tests, 11 048 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
@@ -297,11 +297,11 @@ tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 
 ### Le parcours d'une partie
 
-1. L'hôte crée la partie — elle naît en **brouillon**, sans scène ni tour.
+1. L'hôte crée la partie, elle naît en **brouillon**, sans scène ni tour.
    Ouvrir un tour tout de suite ferait payer une narration pour une table de
    fiches vides. Seul le hors-jeu est ouvert pendant la mise en place.
-2. Chaque joueur répond aux **sept questions de création de la §2.1** —
-   peuple, origine, époque, lieu de départ, rôle, motivation, ambiance — avec
+2. Chaque joueur répond aux **sept questions de création de la §2.1**  
+   peuple, origine, époque, lieu de départ, rôle, motivation, ambiance, avec
    « choix proposés, réponse libre possible ». Le peuple et le rôle sont les
    seuls à effet **chiffré** : bonus de caractéristiques et multiplicateur de
    fortune. Le serveur lance ensuite **les six d20 et la fortune, une seule

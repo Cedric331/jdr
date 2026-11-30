@@ -21,8 +21,8 @@ use Throwable;
 /**
  * Fabrique une fiche de personnage : UN SEUL appel.
  *
- * Comme la resolution d'un tour, il passe par la file d'attente — jamais
- * dans le cycle d'une requete HTTP — et par CostGuard, qui peut le refuser.
+ * Comme la resolution d'un tour, il passe par la file d'attente, jamais
+ * dans le cycle d'une requete HTTP, et par CostGuard, qui peut le refuser.
  * Une fiche refusee laisse le personnage en echec : le joueur relance quand
  * l'hote a ajuste le budget, et rien n'a ete facture.
  */
@@ -70,7 +70,7 @@ class CreerFicheJob implements ShouldQueue
 
             // Pas de diffusion au fil de l'ecriture : une fiche n'est lisible
             // qu'une fois complete, et aucun outil de lecture n'est ouvert
-            // ici — l'IA n'a rien a consulter pour creer un personnage.
+            // ici, l'IA n'a rien a consulter pour creer un personnage.
             $resultat = $narrateur->narrer($contexte);
 
             $garde->enregistrer($decision->trace, $resultat);

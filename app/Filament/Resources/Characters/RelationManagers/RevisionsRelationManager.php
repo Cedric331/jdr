@@ -17,7 +17,7 @@ use Throwable;
  * L'historique d'une fiche, et le moyen de revenir en arriere.
  *
  * Chaque modification faite par le MJ est ici, avec ce qu'elle a change et
- * pourquoi. C'est la preuve qu'un PV n'a pas ete invente — et le recours
+ * pourquoi. C'est la preuve qu'un PV n'a pas ete invente, et le recours
  * quand il l'a ete.
  */
 class RevisionsRelationManager extends RelationManager
@@ -37,7 +37,7 @@ class RevisionsRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('turn.number')
                     ->label('Tour')
-                    ->placeholder('—'),
+                    ->placeholder(' '),
                 TextColumn::make('source')
                     ->label('Par')
                     ->badge()
@@ -48,7 +48,7 @@ class RevisionsRelationManager extends RelationManager
                     ->wrap(),
                 TextColumn::make('reason')
                     ->label('Raison')
-                    ->placeholder('—')
+                    ->placeholder(' ')
                     ->wrap(),
             ])
             ->recordActions([
@@ -86,7 +86,7 @@ class RevisionsRelationManager extends RelationManager
     private static function resumer(mixed $diff): string
     {
         if (! is_array($diff) || $diff === []) {
-            return '—';
+            return ' ';
         }
 
         $morceaux = [];

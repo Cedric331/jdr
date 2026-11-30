@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Builder;
  * Les messages se LISENT et se MASQUENT ; ils ne se reecrivent pas.
  *
  * Reecrire un message changerait ce que les joueurs ont dit, et surtout ce
- * que le MJ a deja lu — il a pu batir un tour dessus. Masquer suffit : le
+ * que le MJ a deja lu, il a pu batir un tour dessus. Masquer suffit : le
  * message sort du fil et du prompt, sans que l'histoire soit falsifiee.
  */
 class MessagesTable
@@ -40,14 +40,14 @@ class MessagesTable
                     ->sortable(),
                 TextColumn::make('turn.number')
                     ->label('Tour')
-                    ->placeholder('—'),
+                    ->placeholder(' '),
                 TextColumn::make('author_type')
                     ->label('Auteur')
                     ->badge()
                     ->formatStateUsing(fn (AuthorType $state) => $state->libelle()),
                 TextColumn::make('user.name')
                     ->label('Joueur')
-                    ->placeholder('—')
+                    ->placeholder(' ')
                     ->searchable(),
                 TextColumn::make('channel')
                     ->label('Canal')

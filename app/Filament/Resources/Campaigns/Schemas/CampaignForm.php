@@ -70,9 +70,9 @@ class CampaignForm
                         Select::make('settings.longueur_narration')
                             ->label('Longueur des narrations')
                             ->options([
-                                'court' => 'Court — trois à cinq phrases',
-                                'moyen' => 'Moyen — un à deux paragraphes',
-                                'long' => 'Long — trois à quatre paragraphes',
+                                'court' => 'Court, trois à cinq phrases',
+                                'moyen' => 'Moyen, un à deux paragraphes',
+                                'long' => 'Long, trois à quatre paragraphes',
                             ])
                             ->default('moyen'),
                         TextInput::make('settings.minuteur_secondes')
@@ -133,7 +133,7 @@ class CampaignForm
                         Select::make('settings.cache_ttl')
                             ->label('Durée du cache')
                             ->options([
-                                'auto' => 'Automatique — court si les tours s\'enchaînent',
+                                'auto' => 'Automatique, court si les tours s\'enchaînent',
                                 '5m' => '5 minutes',
                                 '1h' => '1 heure',
                             ])
@@ -154,7 +154,7 @@ class CampaignForm
                         Toggle::make('settings.images_enabled')
                             ->label('Illustrations activées pour cette partie')
                             ->helperText(
-                                'Éteint, le module n\'ajoute pas un seul token au prompt — '
+                                'Éteint, le module n\'ajoute pas un seul token au prompt, '
                                 .'pas même la description du champ.'
                             ),
                         TextInput::make('settings.images_quota_seance')

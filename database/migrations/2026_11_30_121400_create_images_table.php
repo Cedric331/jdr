@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Module images (OpenAI) — pose des la v1, ETEINT par defaut.
+ * Module images (OpenAI), pose des la v1, ETEINT par defaut.
  *
  * La table existe pour que le module puisse etre allume en phase 4 sans
  * migration ni refonte. Tant que les deux interrupteurs (global et par

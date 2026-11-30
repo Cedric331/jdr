@@ -17,7 +17,7 @@ const props = defineProps({
 const fil = ref(null);
 
 /**
- * On suit le fil — mais seulement si le lecteur y est déjà.
+ * On suit le fil, mais seulement si le lecteur y est déjà.
  *
  * Quelqu'un qui remonte pour relire une scène ne doit pas être ramené en
  * bas à chaque message : c'est la façon la plus sûre de rendre un fil

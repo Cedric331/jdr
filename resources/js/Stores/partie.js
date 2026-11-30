@@ -34,7 +34,7 @@ export const usePartieStore = defineStore('partie', {
          * côté serveur, mais une seule histoire côté joueur. Les règles
          * demandent que chaque jet soit affiché : il doit donc apparaître
          * à sa place, entre l'action qui l'a provoqué et la narration qui
-         * en découle — pas dans un panneau à côté.
+         * en découle, pas dans un panneau à côté.
          *
          * Le hors-jeu a son propre onglet : il n'entre pas ici.
          */
@@ -111,7 +111,7 @@ export const usePartieStore = defineStore('partie', {
         /**
          * Les diffusions temps réel ne portent pas `monStatut` : il est
          * propre à chaque joueur et n'a rien à faire dans un canal partagé.
-         * On le conserve donc tant qu'il s'agit du MÊME tour — sinon la
+         * On le conserve donc tant qu'il s'agit du MÊME tour, sinon la
          * validation d'un voisin ferait repasser mon bouton à « pas encore
          * joué » alors que le serveur me sait validé.
          */

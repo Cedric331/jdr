@@ -21,7 +21,7 @@ use Filament\Resources\Pages\EditRecord;
  *
  * Trois de ces actions declenchent un appel FACTURE : forcer la resolution,
  * relancer le compactage, redemander le recapitulatif. Elles demandent donc
- * toutes confirmation, et disent ce qu'elles vont faire — l'administration
+ * toutes confirmation, et disent ce qu'elles vont faire, l'administration
  * est le seul endroit d'ou on peut depenser sans passer par le jeu.
  */
 class EditCampaign extends EditRecord
@@ -159,7 +159,7 @@ class EditCampaign extends EditRecord
      * Les reglages absents du formulaire gardent leur valeur.
      *
      * Sans cette fusion, enregistrer la partie remettrait a zero tout
-     * reglage qui n'a pas de champ — et `settings` pilote le cout d'un tour.
+     * reglage qui n'a pas de champ, et `settings` pilote le cout d'un tour.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>

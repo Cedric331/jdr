@@ -306,7 +306,7 @@ it('garde l estimation a cote du reel pour verifier qu elle ne sous-evalue pas',
 
     $trace = $decision->trace->fresh();
 
-    // Meme dans le pire des cas — tout le cache reecrit, sortie au maximum —
+    // Meme dans le pire des cas, tout le cache reecrit, sortie au maximum
     // l'estimation reste au-dessus du reel.
     expect((float) $trace->estimated_cost_usd)
         ->toBeGreaterThanOrEqual((float) $trace->cost_usd);

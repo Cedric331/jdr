@@ -22,7 +22,7 @@ use Filament\Schemas\Schema;
  *
  * La fiche est un JSON : la montrer dans un champ texte reviendrait a
  * demander a quelqu'un de corriger des accolades. Chaque valeur a donc son
- * champ, avec les bornes des regles — et les valeurs DERIVEES (PV maximum,
+ * champ, avec les bornes des regles, et les valeurs DERIVEES (PV maximum,
  * Defense) sont affichees mais non modifiables : elles decoulent des
  * caracteristiques, les saisir a part creerait deux verites.
  */
@@ -80,7 +80,7 @@ class CharacterForm
                             ->numeric()
                             ->minValue(0)
                             ->required()
-                            ->helperText('À 0, le personnage est mort — définitivement.'),
+                            ->helperText('À 0, le personnage est mort, définitivement.'),
                         TextInput::make('sheet.pv.max')
                             ->label('PV maximum')
                             ->numeric()

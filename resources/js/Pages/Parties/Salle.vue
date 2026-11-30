@@ -63,7 +63,7 @@ onUnmounted(() => store.arreter());
  * sans ce rafraîchissement, l'hôte ne verrait jamais apparaître le bouton
  * « Lancer la partie » quand le dernier joueur finit sa fiche, et le bandeau
  * de mise en place resterait affiché après l'ouverture de la scène. Il
- * faudrait recharger à la main — exactement ce qu'on veut éviter.
+ * faudrait recharger à la main, exactement ce qu'on veut éviter.
  *
  * On ne recharge que pendant la mise en place : une fois la partie lancée,
  * le temps réel suffit et aucune requête de plus n'est faite.
@@ -90,7 +90,7 @@ provide('voix', voix);
 /**
  * Lancer la partie : un appel, celui de la scène d'ouverture.
  *
- * Le bouton se verrouille le temps que le MJ écrive — un double clic
+ * Le bouton se verrouille le temps que le MJ écrive, un double clic
  * paierait deux ouvertures.
  */
 const lancementEnCours = ref(false);

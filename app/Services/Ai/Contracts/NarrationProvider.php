@@ -12,7 +12,7 @@ use App\Services\Ai\PromptContext;
  *
  * Le moteur MJ ne connait que cette interface : changer de modele ou de
  * fournisseur ne touche ni la logique de jeu, ni les tests. En test, c'est
- * FakeNarrationProvider qui est lie — AUCUN test n'appelle la vraie API.
+ * FakeNarrationProvider qui est lie, AUCUN test n'appelle la vraie API.
  */
 interface NarrationProvider
 {

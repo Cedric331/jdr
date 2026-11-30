@@ -53,7 +53,7 @@ class CompactLineBuilder
             $morceaux[] = (string) $etat;
         }
 
-        $ligne = $nom.' — '.implode(' · ', $morceaux);
+        $ligne = $nom.' : '.implode(' · ', $morceaux);
 
         return mb_strlen($ligne) > self::LONGUEUR_MAX
             ? mb_substr($ligne, 0, self::LONGUEUR_MAX - 1).'…'

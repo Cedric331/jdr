@@ -19,13 +19,13 @@ class MessageInfolist
         return $schema
             ->components([
                 TextEntry::make('campaign.title')->label('Partie'),
-                TextEntry::make('turn.number')->label('Tour')->placeholder('—'),
+                TextEntry::make('turn.number')->label('Tour')->placeholder(' '),
                 TextEntry::make('author_type')
                     ->label('Auteur')
                     ->badge()
                     ->formatStateUsing(fn (AuthorType $state) => $state->libelle()),
-                TextEntry::make('user.name')->label('Joueur')->placeholder('—'),
-                TextEntry::make('character.name')->label('Personnage')->placeholder('—'),
+                TextEntry::make('user.name')->label('Joueur')->placeholder(' '),
+                TextEntry::make('character.name')->label('Personnage')->placeholder(' '),
                 TextEntry::make('channel')
                     ->label('Canal')
                     ->badge()
@@ -34,7 +34,7 @@ class MessageInfolist
                         ? 'Ce canal est envoyé au MJ.'
                         : 'Ce canal n\'est jamais envoyé au MJ.'),
                 TextEntry::make('created_at')->label('Envoyé')->dateTime('d/m/Y H:i:s'),
-                TextEntry::make('hidden_at')->label('Masqué')->dateTime('d/m/Y H:i')->placeholder('—'),
+                TextEntry::make('hidden_at')->label('Masqué')->dateTime('d/m/Y H:i')->placeholder(' '),
                 TextEntry::make('content')
                     ->label('Contenu')
                     ->prose()

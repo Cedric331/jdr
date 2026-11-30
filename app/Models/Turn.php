@@ -123,7 +123,7 @@ class Turn extends Model
 
         // `isPast()` ne prend AUCUN argument : l'instant passe ici etait
         // ignore en silence, et le minuteur se comparait toujours a l'heure
-        // reelle — y compris dans un test qui simule une autre heure.
+        // reelle, y compris dans un test qui simule une autre heure.
         return $this->first_ready_at->addSeconds($secondes)
             ->lessThanOrEqualTo($maintenant ?? now());
     }

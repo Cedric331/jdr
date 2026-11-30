@@ -45,7 +45,7 @@ class InvitationController extends Controller
      * Quelqu'un clique sur un lien d'invitation.
      *
      * Deja inscrit : il rejoint directement. Sinon il est envoye vers le
-     * formulaire d'inscription, qui porte le meme jeton — ce qui evite de
+     * formulaire d'inscription, qui porte le meme jeton, ce qui evite de
      * demander a l'hote d'envoyer deux liens.
      */
     public function rejoindre(string $token): RedirectResponse

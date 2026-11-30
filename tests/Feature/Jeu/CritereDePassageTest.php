@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Event;
  *
  * Ce test parcourt le chemin complet, de la creation de la partie a
  * l'echange : invitation, creation des personnages, scene d'ouverture,
- * puis les trois canaux. Il ne touche jamais la vraie API — le faux
+ * puis les trois canaux. Il ne touche jamais la vraie API, le faux
  * fournisseur rend des reponses programmees.
  */
 it('fait jouer deux joueurs ensemble, de l invitation a l echange', function (): void {

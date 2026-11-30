@@ -85,8 +85,8 @@ class MessageService
      *
      * Un message prive ne passe JAMAIS par le canal partage, meme pour etre
      * filtre cote navigateur : il part sur le canal prive de son seul
-     * destinataire. A defaut de destinataire explicite — un joueur qui
-     * ecrit au MJ — c'est son auteur, pour que ses autres onglets suivent.
+     * destinataire. A defaut de destinataire explicite, un joueur qui
+     * ecrit au MJ, c'est son auteur, pour que ses autres onglets suivent.
      */
     private function diffuser(Message $message): void
     {

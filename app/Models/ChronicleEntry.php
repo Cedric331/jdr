@@ -87,6 +87,6 @@ class ChronicleEntry extends Model
             $this->acts,
         ]);
 
-        return implode(' — ', $parties);
+        return implode(', ', $parties);
     }
 }

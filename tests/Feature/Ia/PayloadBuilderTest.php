@@ -77,7 +77,7 @@ it('l eteint meme sur un modele qui ne l active pas de lui-meme', function (): v
 /**
  * `temperature` est refuse par les modeles recents : l'envoyer ferait
  * echouer l'appel entier avec une 400. Le projet ne s'en sert pas de toute
- * facon — la variete vient du prompt, pas du tirage.
+ * facon, la variete vient du prompt, pas du tirage.
  */
 it('n envoie jamais de parametre d echantillonnage', function (string $parametre): void {
     $modele = AiModel::factory()->pour(AiUsage::Narration)

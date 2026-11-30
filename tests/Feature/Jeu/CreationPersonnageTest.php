@@ -70,7 +70,7 @@ function ficheRendue(array $remplacements = []): array
             ['nom' => 'Rations', 'quantite' => 3],
         ],
         'appearance' => 'A broad-shouldered dwarf with a soot-streaked braided beard.',
-        'compact_line' => 'Thrain — PV 99/99',
+        'compact_line' => 'Thrain, PV 99/99',
         'resume' => 'Vous avez quitte la Montagne pour retrouver votre frere.',
         ...$remplacements,
     ];

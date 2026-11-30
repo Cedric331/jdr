@@ -42,10 +42,10 @@ class JournalEntriesTable
                     ->wrap(),
                 TextColumn::make('status')
                     ->label('Statut')
-                    ->placeholder('—'),
+                    ->placeholder(' '),
                 TextColumn::make('turn.number')
                     ->label('Tour')
-                    ->placeholder('—'),
+                    ->placeholder(' '),
                 TextColumn::make('updated_at')
                     ->label('Modifié')
                     ->dateTime('d/m/Y H:i')

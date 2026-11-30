@@ -15,7 +15,7 @@ use Filament\Schemas\Schema;
  * Le journal : ce que le monde sait de lui-meme.
  *
  * Il n'entre JAMAIS dans le prompt : le MJ le consulte par outil. On peut
- * donc le laisser s'etoffer sans que cela coute un token par tour — mais
+ * donc le laisser s'etoffer sans que cela coute un token par tour, mais
  * une erreur ici sera relue et confirmee par le MJ, d'ou l'interet de
  * pouvoir la corriger.
  */

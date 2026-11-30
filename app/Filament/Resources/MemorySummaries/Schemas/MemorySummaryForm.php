@@ -15,7 +15,7 @@ use Filament\Schemas\Schema;
  * Lire, corriger et verrouiller un resume.
  *
  * Le resume de campagne est injecte a CHAQUE tour : une erreur qui s'y
- * glisse est payee indefiniment, et se propage — le MJ la relit et la
+ * glisse est payee indefiniment, et se propage, le MJ la relit et la
  * confirme. C'est le seul endroit ou corriger a la main rapporte vraiment.
  */
 class MemorySummaryForm

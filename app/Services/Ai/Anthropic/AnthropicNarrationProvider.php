@@ -21,7 +21,7 @@ use RuntimeException;
  * L'affichage au fil de l'ecriture est fait ici par decoupage de la reponse
  * recue, et non par consommation du flux SSE token par token. Le rendu est
  * le meme pour les joueurs, mais le gain de latence reel ne sera acquis
- * qu'en branchant `createStream()` — ce qui demande de verifier la forme
+ * qu'en branchant `createStream()`, ce qui demande de verifier la forme
  * exacte des evenements contre l'API vivante. Tant qu'aucune cle n'existe,
  * ecrire ce decodage reviendrait a deviner. Le point de bascule est
  * volontairement isole dans `diffuser()`.

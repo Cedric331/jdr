@@ -63,7 +63,7 @@ it('ferme l administration a qui n est pas administrateur', function (): void {
 
 it('interdit de reecrire un message', function (): void {
     // Reecrire changerait ce que les joueurs ont dit, et ce que le MJ a
-    // deja lu — il a pu batir un tour dessus.
+    // deja lu, il a pu batir un tour dessus.
     expect(MessageResource::canCreate())->toBeFalse()
         ->and(MessageResource::canEdit(Message::factory()->create()))->toBeFalse()
         ->and(MessageResource::getPages())->toHaveKey('index')

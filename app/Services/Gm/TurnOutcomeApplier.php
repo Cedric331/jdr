@@ -377,7 +377,7 @@ class TurnOutcomeApplier
      *
      * La Chronique est l'histoire partagee entre les parties : ce que les
      * anciens personnages ont fait reste vrai pour les suivants. L'entree
-     * est creee en BROUILLON — les regles demandent l'accord du joueur
+     * est creee en BROUILLON, les regles demandent l'accord du joueur
      * avant d'inscrire quoi que ce soit.
      *
      * Redigee ici sans appel a l'IA : les faits sont deja sur la fiche.
@@ -455,7 +455,7 @@ class TurnOutcomeApplier
      *
      * L'ouverture de scene s'en sert : elle pose le lieu, les PNJ et
      * l'accroche avant que le premier tour existe. La validation est la
-     * meme — un type inconnu ou une cle vide est rejete, pas devine.
+     * meme, un type inconnu ou une cle vide est rejete, pas devine.
      *
      * @param  array<int, array<string, mixed>>  $entrees
      * @param  array<int, string>  $rejets

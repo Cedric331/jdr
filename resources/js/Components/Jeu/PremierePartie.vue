@@ -45,7 +45,7 @@ const fermer = () => {
                     </li>
                     <li>
                         <strong class="text-stone-800">3.</strong> Le maître du
-                        jeu répond une fois que tout le monde a validé — en un
+                        jeu répond une fois que tout le monde a validé, en un
                         seul récit, qui tient compte de toutes les actions.
                     </li>
                 </ol>

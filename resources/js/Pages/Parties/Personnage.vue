@@ -326,7 +326,7 @@ onUnmounted(() => clearInterval(minuteur));
                     <div>
                         <InputLabel
                             for="motivation"
-                            value="Motivation — qu'est-ce qui le pousse sur les routes ?"
+                            value="Motivation, qu'est-ce qui le pousse sur les routes ?"
                         />
                         <TextInput
                             id="motivation"
@@ -348,7 +348,7 @@ onUnmounted(() => clearInterval(minuteur));
                         />
                         <p class="mt-1 text-xs text-stone-500">
                             Le MJ choisira un nom adapté à votre peuple et à sa
-                            langue — sindarin, rohirrique, khuzdul.
+                            langue, sindarin, rohirrique, khuzdul.
                         </p>
                     </div>
 
@@ -506,7 +506,7 @@ onUnmounted(() => clearInterval(minuteur));
                                     </dt>
                                     <dd class="font-mono text-stone-900">
                                         {{
-                                            fiche.caracteristiques?.[cle] ?? '—'
+                                            fiche.caracteristiques?.[cle] ?? ' '
                                         }}
                                     </dd>
                                 </div>
@@ -578,7 +578,7 @@ onUnmounted(() => clearInterval(minuteur));
                         <p class="mt-1 text-xs text-stone-500">
                             Dites ce qui ne va pas : le MJ réécrit la fiche sur
                             les mêmes dés.
-                            {{ retouchesRestantes }} retouche(s) restante(s) —
+                            {{ retouchesRestantes }} retouche(s) restante(s)
                             chacune coûte un appel.
                         </p>
                         <TextInput

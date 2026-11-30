@@ -17,7 +17,7 @@ use RuntimeException;
  *
  * Meme discipline que pour un tour, pour la meme raison : a l'ouverture
  * d'une partie, quatre joueurs creent leur personnage coup sur coup. Le
- * bloc systeme est IDENTIQUE pour tous — regles et consignes de creation —
+ * bloc systeme est IDENTIQUE pour tous, regles et consignes de creation
  * donc le premier appel l'ecrit en cache et les trois suivants le relisent.
  * Seul le texte du joueur et ses valeurs tirees changent.
  */
@@ -128,8 +128,8 @@ class SheetPromptBuilder
 
         Le serveur a lance les six d20 et la fortune de depart. Ces nombres te
         sont donnes. Tu les REPARTIS entre les six caracteristiques selon le
-        concept du joueur — la plus forte valeur sur ce qui definit le
-        personnage — mais tu n'en changes aucun, tu n'en ajoutes aucun, tu
+        concept du joueur, la plus forte valeur sur ce qui definit le
+        personnage, mais tu n'en changes aucun, tu n'en ajoutes aucun, tu
         n'en retires aucun. Il n'existe pas de relance.
 
         N'applique pas toi-meme les bonus de peuple : le serveur s'en charge
@@ -160,7 +160,7 @@ class SheetPromptBuilder
         Hobbit.
 
         S'il n'a pas donne de nom, propose-en un adapte a son peuple et a sa
-        langue — sindarin, rohirrique, khuzdul, Noir Parler.
+        langue, sindarin, rohirrique, khuzdul, Noir Parler.
 
         Ce qu'il a laisse vide, tu le tranches toi-meme. Tu ne poses aucune
         question : ta reponse est unique et ce qu'elle contient devient le
@@ -202,7 +202,7 @@ class SheetPromptBuilder
      *
      * Etiquetees plutot qu'en bloc : « Peuple : Nain » ne laisse aucune
      * place a l'interpretation, la ou un paragraphe libre obligeait l'IA a
-     * deviner ce que le joueur avait voulu dire — et a parfois se tromper.
+     * deviner ce que le joueur avait voulu dire, et a parfois se tromper.
      */
     private function reponses(Character $personnage): string
     {

@@ -24,7 +24,7 @@ class EditMemorySummary extends EditRecord
      * Le poids en tokens suit le texte.
      *
      * Sans ce recalcul, un resume rallonge a la main continuerait d'etre
-     * annonce a son ancienne taille — et le tableau de bord mentirait sur
+     * annonce a son ancienne taille, et le tableau de bord mentirait sur
      * ce qu'il coute a chaque tour.
      *
      * @param  array<string, mixed>  $data

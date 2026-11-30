@@ -200,7 +200,7 @@ const submit = () => form.post(route('parties.store'));
                                     class="mt-1 block w-full"
                                 />
                                 <p class="mt-1 text-xs text-stone-500">
-                                    Au-delà, les appels sont refusés — le tour
+                                    Au-delà, les appels sont refusés, le tour
                                     reste ouvert, rien n'est perdu. Modifiable à
                                     tout moment depuis l'administration, et le
                                     compteur repart à zéro à chaque reprise

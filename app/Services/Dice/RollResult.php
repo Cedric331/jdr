@@ -81,7 +81,7 @@ final readonly class RollResult
         $texte .= " = {$this->total}";
 
         if ($this->difficulte !== null) {
-            $texte .= " contre {$this->difficulte} — "
+            $texte .= " contre {$this->difficulte}, "
                 .($this->estReussi() ? 'réussite' : 'échec');
         }
 

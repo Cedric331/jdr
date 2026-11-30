@@ -39,7 +39,7 @@ const peutEcrire = computed(
 );
 
 // Dictée : le texte reconnu s'ajoute à la saisie, mais n'est JAMAIS
-// envoyé tout seul. Le joueur relit et valide — une phrase mal comprise ne
+// envoyé tout seul. Le joueur relit et valide, une phrase mal comprise ne
 // doit pas partir à la table.
 const {
     supportee,
@@ -59,7 +59,7 @@ const {
  * Ai-je écrit quelque chose ce tour-ci sans avoir validé ?
  *
  * C'est le point de confusion n°1 de l'interface : on écrit, on envoie, et
- * il ne se passe rien — parce que le MJ attend que TOUT LE MONDE ait
+ * il ne se passe rien, parce que le MJ attend que TOUT LE MONDE ait
  * validé. Sans ce rappel, un nouveau joueur reste devant un écran immobile
  * sans comprendre ce qu'on attend de lui.
  */
@@ -158,7 +158,7 @@ const jAiJoue = computed(
                     :title="
                         enEcoute
                             ? 'Terminer la dictée'
-                            : 'Dicter mon action — le micro restera ouvert jusqu\'à ce que vous le refermiez'
+                            : 'Dicter mon action, le micro restera ouvert jusqu\'à ce que vous le refermiez'
                     "
                     :aria-pressed="enEcoute"
                     @click="basculer"
@@ -262,7 +262,7 @@ const jAiJoue = computed(
                                 ? "J'ai passé"
                                 : 'Validé'
                         }}
-                        — revenir
+                        - revenir
                     </button>
                 </div>
             </div>

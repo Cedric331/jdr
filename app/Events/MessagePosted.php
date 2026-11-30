@@ -15,7 +15,7 @@ use Illuminate\Queue\SerializesModels;
  * Message visible de toute la table.
  *
  * Porte le public ET le hors-jeu : le hors-jeu est muet cote IA, pas cote
- * joueurs. Un message prive du MJ ne passe JAMAIS par ici — il a son propre
+ * joueurs. Un message prive du MJ ne passe JAMAIS par ici, il a son propre
  * evenement, sur un canal prive.
  */
 class MessagePosted implements ShouldBroadcast

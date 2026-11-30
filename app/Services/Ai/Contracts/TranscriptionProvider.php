@@ -13,8 +13,8 @@ namespace App\Services\Ai\Contracts;
  * viendrait s'ajouter au prix de chaque seance.
  *
  * L'interface existe quand meme, comme pour les images, pour que brancher
- * un service payant un jour — navigateur sans support, qualite insuffisante
- * sur les noms propres de Tolkien — ne demande qu'une liaison a changer
+ * un service payant un jour, navigateur sans support, qualite insuffisante
+ * sur les noms propres de Tolkien, ne demande qu'une liaison a changer
  * dans le conteneur.
  */
 interface TranscriptionProvider

@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Storage;
 /**
  * Une illustration vient d'etre generee.
  *
- * Elle s'insere dans le fil a sa place, sans recharger la page — et sans
+ * Elle s'insere dans le fil a sa place, sans recharger la page, et sans
  * avoir fait attendre personne.
  */
 class ImageReady implements ShouldBroadcast

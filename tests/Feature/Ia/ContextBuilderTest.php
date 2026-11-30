@@ -209,7 +209,7 @@ it('ne laisse aucun contenu volatil avant le dernier point de cache', function (
         'campaign_id' => $this->partie->id,
         'user_id' => $this->joueur->id,
         'name' => 'Elwen',
-        'compact_line' => 'Elwen — PV 18/18 · XP 40 · 32 pa',
+        'compact_line' => 'Elwen, PV 18/18 · XP 40 · 32 pa',
     ]);
 
     tourAvec([['texte' => 'Tour precedent.']], TurnStatus::Resolu->value);

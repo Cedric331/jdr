@@ -52,7 +52,7 @@ beforeEach(function (): void {
 
 /**
  * Regles section 12 : ce que les anciens personnages ont fait reste vrai
- * pour les suivants. L'entree est preparee sans aucun appel a l'IA — les
+ * pour les suivants. L'entree est preparee sans aucun appel a l'IA, les
  * faits sont deja sur la fiche.
  */
 it('prepare l entree de Chronique quand un personnage meurt', function (): void {

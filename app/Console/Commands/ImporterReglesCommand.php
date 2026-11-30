@@ -129,7 +129,7 @@ class ImporterReglesCommand extends Command
         ] as $libelle => $liste) {
             $this->components->twoColumnDetail(
                 $libelle,
-                $liste->isEmpty() ? '—' : $liste->implode(', '),
+                $liste->isEmpty() ? ' ' : $liste->implode(', '),
             );
         }
 

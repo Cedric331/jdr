@@ -27,8 +27,8 @@ class ChronicleEntriesTable
                     ->label('Nom')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('people')->label('Peuple')->placeholder('—'),
-                TextColumn::make('rank')->label('Rang')->placeholder('—'),
+                TextColumn::make('people')->label('Peuple')->placeholder(' '),
+                TextColumn::make('rank')->label('Rang')->placeholder(' '),
                 TextColumn::make('fate')
                     ->label('Destin')
                     ->badge()
@@ -36,7 +36,7 @@ class ChronicleEntriesTable
                     ->color(fn (ChronicleFate $state) => $state === ChronicleFate::Mort ? 'danger' : 'gray'),
                 TextColumn::make('campaign.title')
                     ->label('Partie d\'origine')
-                    ->placeholder('—'),
+                    ->placeholder(' '),
                 TextColumn::make('ligne')
                     ->label('Forme condensée')
                     ->state(fn (ChronicleEntry $record) => $record->ligneCondensee())

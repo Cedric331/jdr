@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * `creation_roll` est la piece importante : les six d20 et la fortune sont
  * tires une seule fois par le serveur, puis conserves. Une retouche de la
- * fiche rejoue l'appel IA avec LES MEMES valeurs — les regles (section 2)
+ * fiche rejoue l'appel IA avec LES MEMES valeurs, les regles (section 2)
  * interdisent toute relance, y compris deguisee en « je n'aime pas mon
  * personnage ».
  */

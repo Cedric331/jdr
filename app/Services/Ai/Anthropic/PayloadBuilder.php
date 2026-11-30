@@ -13,7 +13,7 @@ use App\Services\Ai\PromptContext;
  * Cette classe est volontairement PURE : aucun appel reseau, aucune
  * dependance au conteneur. C'est ce qui permet de verifier par des tests,
  * sans cle d'API, que la requete envoyee respecte les regles de cout du
- * projet — a commencer par les deux pieges qui coutent le plus cher :
+ * projet, a commencer par les deux pieges qui coutent le plus cher :
  *
  *  1. la reflexion adaptative, ACTIVE par defaut sur certains modeles si on
  *     omet le parametre, dont les tokens sont factures au prix de SORTIE ;

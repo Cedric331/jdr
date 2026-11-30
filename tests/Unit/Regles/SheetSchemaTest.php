@@ -51,7 +51,7 @@ it('calcule la fortune a partir du jet et du multiplicateur', function (): void 
 
 /*
 |--------------------------------------------------------------------------
-| Normalisation — ce que l'IA ne peut pas decider
+| Normalisation, ce que l'IA ne peut pas decider
 |--------------------------------------------------------------------------
 */
 

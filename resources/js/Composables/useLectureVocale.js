@@ -6,7 +6,7 @@ import { computed, onUnmounted, readonly, ref, shallowRef } from 'vue';
  * Elle s'appuie sur l'API Web Speech du navigateur : native, gratuite,
  * sans clé, et sans un octet envoyé à un service tiers. C'est ce qui
  * permet d'avoir la voix dans une partie de deux heures sans que cela
- * coûte un centime — une synthèse côté serveur (ElevenLabs, OpenAI,
+ * coûte un centime, une synthèse côté serveur (ElevenLabs, OpenAI,
  * Google) se facture au caractère, et une narration de jeu de rôle en
  * produit beaucoup.
  *
@@ -35,7 +35,7 @@ const CLE_AUTO = 'jdr.voix.auto';
  *
  * Volontairement écrit SANS lookbehind (`(?<=...)`) : Safari ne l'a accepté
  * que tardivement, et une expression régulière invalide dans un module
- * échoue a l'analyse — elle n'aurait pas casse la voix, elle aurait casse
+ * échoue a l'analyse, elle n'aurait pas casse la voix, elle aurait casse
  * toute l'application.
  */
 function decouper(texte) {

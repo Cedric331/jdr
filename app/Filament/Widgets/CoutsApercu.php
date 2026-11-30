@@ -89,7 +89,7 @@ class CoutsApercu extends BaseWidget
         $tours = (clone $narrations)->count();
 
         if ($tours === 0) {
-            return Stat::make('Coût par tour', '—')
+            return Stat::make('Coût par tour', ' ')
                 ->description('Aucun tour résolu')
                 ->color('gray');
         }

@@ -32,7 +32,7 @@ class InvitationsTable
                     ->sortable(),
                 TextColumn::make('invitedBy.name')
                     ->label('Invité par')
-                    ->placeholder('—'),
+                    ->placeholder(' '),
                 TextColumn::make('email')
                     ->label('Adresse')
                     ->placeholder('Lien ouvert')

@@ -16,7 +16,7 @@ use App\Models\User;
  * Ce que le fil doit montrer.
  *
  * Les regles (section 1) sont explicites : tous les jets sont faits avec un
- * script ET AFFICHES. Un total sans son detail ne se verifie pas — il faut
+ * script ET AFFICHES. Un total sans son detail ne se verifie pas, il faut
  * les des, le modificateur et la difficulte annoncee.
  */
 beforeEach(function (): void {
