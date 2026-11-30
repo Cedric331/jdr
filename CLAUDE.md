@@ -252,6 +252,25 @@ la consigne d'illustration de la §10 des règles est **exclue du `core_prompt`*
   position des points de cache, application de `cloturer_tour`, `CostGuard`,
   résolution d'un tour, isolement des trois canaux, `DiceRoller`.
 
+## Administration (Filament)
+
+Onze ressources, groupées en **IA** (appels, modèles, tarifs), **Jeu**
+(parties, personnages, journal, mémoire, messages, invitations), **Monde**
+(chronique) et **Règles**.
+
+Trois principes y tiennent :
+
+- **Un message se lit et se masque, il ne se réécrit pas.** Le réécrire
+  changerait ce que les joueurs ont dit, et ce que le MJ a déjà lu — il a pu
+  bâtir un tour dessus.
+- **Toute correction de fiche est tracée.** `character_revisions` garde le
+  `diff` et l'état `before`. C'est ce qui rend le retour en arrière possible,
+  et l'annulation est elle-même tracée : on n'efface rien. La mort ne se défait
+  pas pour autant (§5).
+- **Les actions qui dépensent le disent.** Forcer une résolution, relancer le
+  compactage et demander un récapitulatif déclenchent un appel facturé :
+  chacune demande confirmation et annonce ce qu'elle va faire.
+
 ## Feuille de route
 
 | Phase | Contenu | Critère de passage |
@@ -261,11 +280,29 @@ la consigne d'illustration de la §10 des règles est **exclue du `core_prompt`*
 | **3. Mémoire et confort** | Compactage, résumés de scène et de campagne, journal consultable, messages privés, récap de séance (Batch), mobile, tableau de bord des coûts, chronique | Cache > 60 % de l'entrée, campagne cohérente sur plusieurs séances |
 | **4. Images (option)** | `OpenAiImageProvider`, interrupteurs activés, quotas | — |
 
-**État : phases 1 à 4 écrites.** 258 tests, 10 786 assertions. Aucun test
-n'appelle la vraie API : `FakeNarrationProvider` et `FakeSummaryProvider` sont
-liés en test et tant que `ANTHROPIC_API_KEY` est vide.
+**État : les quatre phases sont écrites et le parcours de jeu est complet.**
+331 tests, 11 048 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
+tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
+`FakeSummaryProvider` sont liés en test et tant que `ANTHROPIC_API_KEY` est vide.
 
-**Ce qui reste à vérifier avec une vraie clé :**
+### Le parcours d'une partie
+
+1. L'hôte crée la partie — elle naît en **brouillon**, sans scène ni tour.
+   Ouvrir un tour tout de suite ferait payer une narration pour une table de
+   fiches vides. Seul le hors-jeu est ouvert pendant la mise en place.
+2. Chaque joueur décrit son personnage en quelques lignes. Le serveur lance
+   **les six d20 et la fortune, une seule fois**, puis `CreerFicheJob` dépense
+   un appel pour en faire une fiche. L'IA répartit, elle ne tire pas : les
+   règles (§2) n'admettent aucune relance, et une fiche regénérable jusqu'à
+   satisfaction en serait une déguisée. Une retouche rejoue l'appel sur les
+   mêmes dés.
+3. L'hôte lance la partie quand toutes les fiches sont prêtes.
+   `OuvrirSceneJob` dépense un appel pour écrire la scène d'ouverture, poser le
+   lieu, les PNJ et l'accroche au journal, puis ouvrir le premier tour. Si
+   l'appel échoue ou est refusé, la partie reste en brouillon.
+4. Les tours s'enchaînent : un appel par tour de table, jamais par message.
+
+### Ce qui reste à vérifier avec une vraie clé
 
 1. Le coût réel d'un tour et le taux de lecture du cache, visibles dans le
    tableau de bord Filament dès les premiers tours.
@@ -274,5 +311,3 @@ liés en test et tant que `ANTHROPIC_API_KEY` est vide.
    de bascule est isolé dans `AnthropicNarrationProvider::diffuser()`.
 3. L'API Batch pour le récapitulatif de séance (le drapeau est posé et mesuré).
 4. Les tarifs d'`ai_prices`, à confronter à la facture réelle.
-
-
