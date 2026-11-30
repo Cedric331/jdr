@@ -224,8 +224,11 @@ pour les images, si un service payant devenait nécessaire.
 - `max_tokens` est un **plafond, pas un quota** : on ne paie que ce que le MJ
   écrit vraiment. Le baisser n'économise rien, cela coupe seulement la
   réponse, et **une réponse coupée n'applique aucune clôture** : le tour est
-  payé pour rien. Défaut 2 000, assez large pour deux paragraphes et une
-  clôture fournie. C'est `longueur_narration` qui règle la longueur réelle.
+  payé pour rien. Défaut **3 000**, assez large pour quatre paragraphes et
+  une clôture fournie. C'est `longueur_narration` qui règle la longueur
+  réelle, et son défaut est **`long`** : la différence avec `court` est
+  d'environ cinq dollars par mois à raison de dix séances, ce qui ne
+  justifie pas de brider le récit.
 - **Mesuré sur une vraie partie** (15 tours par heure, deux joueurs, un
   paragraphe chacun) : prompt d'entrée 6 500 tokens au début de séance,
   12 000 en fin. La **sortie représente 60 à 80 % du coût d'un tour**, ce qui

@@ -82,7 +82,7 @@ class ContextBuilder
             blocs: $blocs,
             outils: $definitionsOutils,
             modele: $modele,
-            maxTokens: (int) $campagne->reglage('max_tokens', 2000),
+            maxTokens: (int) $campagne->reglage('max_tokens', 3000),
             cacheTtl: $ttl,
             promptVersion: $this->empreinteDuPrefixe($campagne, $systeme, $definitionsOutils),
             tokensParBloc: $tokens,

@@ -56,19 +56,24 @@ class Campaign extends Model
         // son hote a explicitement choisi autre chose que le defaut.
         'modele_narration' => null,
         'modele_resume' => null,
-        'longueur_narration' => 'moyen',   // court | moyen | long
+        // Le vrai levier de cout, et de plaisir : c'est lui qui decide de
+        // ce que le MJ ecrit, donc de 60 a 80 % du prix d'un tour. « long »
+        // par defaut : la difference avec « court » est d'environ cinq
+        // dollars par mois a raison de dix seances, ce qui ne justifie pas
+        // de brider le recit.
+        'longueur_narration' => 'long',   // court | moyen | long
         // PLAFOND, pas quota : on ne paie que ce que le MJ ecrit vraiment.
         // Le regler bas n'economise rien, cela coupe seulement la reponse,
         // et une reponse coupee n'applique AUCUNE cloture : le tour est
         // paye pour rien. C'est `longueur_narration` qui regle la longueur.
-        'max_tokens' => 2000,
+        'max_tokens' => 3000,
         'minuteur_secondes' => 180,
         // `auto` laisse ContextBuilder decider : cache court quand les
         // tours s'enchainent, long quand les joueurs trainent. Mettre
         // `5m` ou `1h` fige le choix et desactive la bascule.
         'cache_ttl' => 'auto',
         'seuil_compactage_tokens' => 6000,
-        'budget_seance_usd' => 2.0,
+        'budget_seance_usd' => 3.0,
         // Pas de plafond MENSUEL ici : la depense du mois se mesure sur
         // TOUTES les parties confondues. Un plafond par partie compare a une
         // depense globale ne voudrait rien dire, deux parties a 10 $ ne font

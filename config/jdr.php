@@ -57,7 +57,7 @@ return [
     |
     */
     'prompt' => [
-        'max_tokens' => (int) env('AI_MAX_TOKENS', 2000),
+        'max_tokens' => (int) env('AI_MAX_TOKENS', 3000),
 
         // La reflexion etendue est desactivee par defaut. Attention : sur
         // Sonnet 5 elle est ACTIVE si le parametre est omis, il faut donc
