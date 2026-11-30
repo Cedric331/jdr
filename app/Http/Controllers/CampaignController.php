@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Enums\AiUsage;
+use App\Enums\CampaignStatus;
+use App\Jobs\RecapSeanceJob;
 use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Ruleset;
@@ -159,6 +161,75 @@ class CampaignController extends Controller
             'maFiche' => $partie->characters()
                 ->where('user_id', $utilisateur->id)
                 ->first()?->only(['id', 'name', 'sheet', 'compact_line']),
+
+            // Le journal est deja en base : l'afficher ne coute aucun token.
+            // C'est l'IA qui le consulte par outil, pas l'inverse.
+            'journal' => $partie->journalEntries()
+                ->orderBy('type')
+                ->orderBy('title')
+                ->get()
+                ->map(fn ($e) => [
+                    'id' => $e->id,
+                    'type' => $e->type->value,
+                    'title' => $e->title,
+                    'content' => $e->content,
+                    'statut' => $e->status,
+                    'attitude' => $e->attitude(),
+                ]),
+
+            'jets' => $partie->diceRolls()
+                ->with('character:id,name')
+                ->latest('id')
+                ->limit(20)
+                ->get()
+                ->reverse()
+                ->values()
+                ->map(fn ($j) => [
+                    'id' => $j->id,
+                    'expression' => $j->expression,
+                    'total' => $j->total,
+                    'difficulte' => $j->difficulty,
+                    'reussi' => $j->estReussi(),
+                    'critique' => $j->critical_success,
+                    'echecCritique' => $j->critical_failure,
+                    'personnage' => $j->character?->name,
+                    'raison' => $j->reason,
+                ]),
         ]);
+    }
+
+    /**
+     * Fin de seance.
+     *
+     * Le recapitulatif part en LOT : personne n'attend, et le lot coute
+     * moitie prix.
+     */
+    public function pause(Campaign $partie): RedirectResponse
+    {
+        $this->authorize('pause', $partie);
+
+        $partie->update(['status' => CampaignStatus::EnPause]);
+
+        RecapSeanceJob::dispatch($partie->id);
+
+        return back()->with('succes', 'Partie mise en pause. Le récapitulatif sera prêt à la reprise.');
+    }
+
+    /**
+     * Reprise.
+     *
+     * La seance repart a zero pour le plafond de budget : sans cela, une
+     * partie reprise le lendemain aurait deja consomme le sien.
+     */
+    public function reprendre(Campaign $partie): RedirectResponse
+    {
+        $this->authorize('pause', $partie);
+
+        $partie->update([
+            'status' => CampaignStatus::EnCours,
+            'session_started_at' => now(),
+        ]);
+
+        return back()->with('succes', 'Partie reprise. Bonne séance.');
     }
 }

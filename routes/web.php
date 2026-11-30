@@ -60,6 +60,9 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/tour/passer', [TurnController::class, 'passer'])->name('parties.tour.passer');
         Route::post('/tour/devalider', [TurnController::class, 'devalider'])->name('parties.tour.devalider');
         Route::post('/tour/forcer', [TurnController::class, 'forcer'])->name('parties.tour.forcer');
+
+        Route::post('/pause', [CampaignController::class, 'pause'])->name('parties.pause');
+        Route::post('/reprendre', [CampaignController::class, 'reprendre'])->name('parties.reprendre');
     });
 });
 

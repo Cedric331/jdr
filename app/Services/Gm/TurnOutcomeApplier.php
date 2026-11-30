@@ -6,6 +6,7 @@ namespace App\Services\Gm;
 
 use App\Enums\AuthorType;
 use App\Enums\CharacterStatus;
+use App\Enums\ChronicleFate;
 use App\Enums\JournalType;
 use App\Enums\MessageChannel;
 use App\Enums\SceneStatus;
@@ -13,6 +14,7 @@ use App\Events\CharacterUpdated;
 use App\Events\PrivateMessage;
 use App\Models\Campaign;
 use App\Models\Character;
+use App\Models\ChronicleEntry;
 use App\Models\JournalEntry;
 use App\Models\Message;
 use App\Models\Turn;
@@ -38,19 +40,20 @@ class TurnOutcomeApplier
 
     /**
      * @param  array<string, mixed>  $cloture
-     * @return array{applique: array<string, int>, rejete: array<int, string>}
+     * @return array{applique: array<string, int>, rejete: array<int, string>, scene_terminee: int|null}
      */
     public function appliquer(Turn $tour, array $cloture): array
     {
         $campagne = $tour->campaign;
         $rejets = [];
+        $sceneTerminee = null;
         $compteurs = [
             'messages_prives' => 0,
             'personnages' => 0,
             'journal' => 0,
         ];
 
-        DB::transaction(function () use ($tour, $campagne, $cloture, &$rejets, &$compteurs): void {
+        DB::transaction(function () use ($tour, $campagne, $cloture, &$rejets, &$compteurs, &$sceneTerminee): void {
             $compteurs['messages_prives'] = $this->messagesPrives(
                 $tour, $campagne, $cloture['messages_prives'] ?? [], $rejets,
             );
@@ -64,7 +67,7 @@ class TurnOutcomeApplier
             );
 
             if (($cloture['fin_de_scene'] ?? false) === true) {
-                $this->terminerLaScene($tour);
+                $sceneTerminee = $this->terminerLaScene($tour);
             }
         });
 
@@ -78,7 +81,11 @@ class TurnOutcomeApplier
             ]);
         }
 
-        return ['applique' => $compteurs, 'rejete' => $rejets];
+        return [
+            'applique' => $compteurs,
+            'rejete' => $rejets,
+            'scene_terminee' => $sceneTerminee,
+        ];
     }
 
     /*
@@ -300,6 +307,9 @@ class TurnOutcomeApplier
             $statut = CharacterStatus::Mort;
         }
 
+        $devientMort = $statut === CharacterStatus::Mort
+            && $personnage->status !== CharacterStatus::Mort;
+
         $personnage->forceFill([
             'sheet' => $fiche,
             'status' => $statut,
@@ -314,7 +324,55 @@ class TurnOutcomeApplier
             'source' => 'mj',
         ]);
 
+        if ($devientMort) {
+            $this->inscrireALaChronique($personnage);
+        }
+
         CharacterUpdated::dispatch($personnage);
+    }
+
+    /**
+     * Prepare l'entree de Chronique d'un personnage mort.
+     *
+     * La Chronique est l'histoire partagee entre les parties : ce que les
+     * anciens personnages ont fait reste vrai pour les suivants. L'entree
+     * est creee en BROUILLON — les regles demandent l'accord du joueur
+     * avant d'inscrire quoi que ce soit.
+     *
+     * Redigee ici sans appel a l'IA : les faits sont deja sur la fiche.
+     */
+    private function inscrireALaChronique(Character $personnage): void
+    {
+        if (! $personnage->estPj()) {
+            return;
+        }
+
+        if (ChronicleEntry::where('character_id', $personnage->id)->exists()) {
+            return;
+        }
+
+        $fiche = $personnage->sheet;
+
+        ChronicleEntry::create([
+            'character_id' => $personnage->id,
+            'campaign_id' => $personnage->campaign_id,
+            'name' => $personnage->name,
+            'people' => data_get($fiche, 'peuple'),
+            'era' => data_get($fiche, 'epoque'),
+            'rank' => data_get($fiche, 'statut'),
+            'acts' => sprintf(
+                '%s, %s. Niveau %d, %d XP. Mort au cours de « %s ».',
+                $personnage->name,
+                data_get($fiche, 'role', 'aventurier'),
+                (int) data_get($fiche, 'niveau', 1),
+                (int) data_get($fiche, 'xp', 0),
+                $personnage->campaign->title,
+            ),
+            'fate' => ChronicleFate::Mort,
+            // Brouillon : une partie abandonnee sans accord n'entre pas
+            // dans la Chronique.
+            'published' => false,
+        ]);
     }
 
     /**
@@ -389,12 +447,15 @@ class TurnOutcomeApplier
     |---------------------------------------------------------------------
     */
 
-    private function terminerLaScene(Turn $tour): void
+    /**
+     * @return int|null Identifiant de la scene qui vient de s'achever
+     */
+    private function terminerLaScene(Turn $tour): ?int
     {
         $scene = $tour->scene;
 
         if ($scene->status === SceneStatus::Terminee) {
-            return;
+            return null;
         }
 
         $scene->update(['status' => SceneStatus::Terminee]);
@@ -404,5 +465,7 @@ class TurnOutcomeApplier
             'title' => null,
             'status' => SceneStatus::EnCours,
         ]);
+
+        return $scene->id;
     }
 }

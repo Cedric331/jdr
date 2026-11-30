@@ -22,6 +22,7 @@ use App\Services\Ai\Contracts\NarrationProvider;
 use App\Services\Ai\Fake\FakeNarrationProvider;
 use App\Services\Gm\ContextBuilder;
 use App\Services\Gm\CostGuard;
+use App\Services\Gm\MemoryCompactor;
 use App\Services\Gm\ToolRegistry;
 use App\Services\Gm\TurnOutcomeApplier;
 use App\Services\Jeu\MessageService;
@@ -257,5 +258,6 @@ function resoudre(int $turnId, FakeNarrationProvider $mj): void
         app(ToolRegistry::class),
         app(TurnOutcomeApplier::class),
         $mj,
+        app(MemoryCompactor::class),
     );
 }

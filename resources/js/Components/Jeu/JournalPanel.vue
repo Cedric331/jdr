@@ -41,6 +41,15 @@ const LIBELLES = {
                         <p class="text-xs leading-relaxed text-stone-600">
                             {{ entree.content }}
                         </p>
+                        <p
+                            v-if="entree.attitude || entree.statut"
+                            class="mt-0.5 text-[11px] text-stone-500"
+                        >
+                            <span v-if="entree.attitude">
+                                Attitude : {{ entree.attitude }}
+                            </span>
+                            <span v-if="entree.statut"> · {{ entree.statut }}</span>
+                        </p>
                     </li>
                 </ul>
             </section>

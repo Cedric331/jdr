@@ -80,6 +80,82 @@ class CostGuard
             batch: $objet->passeParLot(),
         );
 
+        return $this->trancher(
+            campagne: $campagne,
+            modele: $modele,
+            objet: $objet,
+            estimation: $estimation,
+            depenseSeance: $depenseSeance,
+            depenseMois: $depenseMois,
+            plafondSeance: $plafondSeance,
+            plafondMois: $plafondMois,
+            alerte: $alerte,
+            retrograde: $retrograde,
+            tour: $tour,
+            promptVersion: $contexte->promptVersion,
+            cacheTtl: $contexte->cacheTtl,
+        );
+    }
+
+    /**
+     * Verification d'un appel sans prompt en couches.
+     *
+     * Les resumes et le compactage n'ont ni cache a menager ni outils : ils
+     * passent par ici. Ils restent soumis aux memes plafonds, parce qu'un
+     * compactage qui s'emballe coute aussi cher qu'une narration.
+     */
+    public function verifierSimple(
+        Campaign $campagne,
+        AiModel $modele,
+        int $tokensEntree,
+        int $maxTokensSortie,
+        AiPurpose $objet,
+    ): GuardDecision {
+        $depenseSeance = $this->depenseSeance($campagne);
+        $depenseMois = AiCall::depenseMois();
+
+        $plafondSeance = (float) $campagne->reglage('budget_seance_usd', 2.0);
+        $plafondMois = (float) config('jdr.budget.mensuel_usd', 10);
+        $seuilAlerte = (int) config('jdr.budget.alerte_pourcent', 80) / 100;
+
+        $estimation = $this->calculateur->estimer(
+            provider: $modele->provider,
+            modele: $modele->model_id,
+            tokensEntree: $tokensEntree,
+            tokensCachables: 0,
+            maxTokensSortie: $maxTokensSortie,
+            batch: $objet->passeParLot(),
+        );
+
+        return $this->trancher(
+            campagne: $campagne,
+            modele: $modele,
+            objet: $objet,
+            estimation: $estimation,
+            depenseSeance: $depenseSeance,
+            depenseMois: $depenseMois,
+            plafondSeance: $plafondSeance,
+            plafondMois: $plafondMois,
+            alerte: ($plafondSeance > 0 && $depenseSeance >= $plafondSeance * $seuilAlerte),
+            retrograde: false,
+        );
+    }
+
+    private function trancher(
+        Campaign $campagne,
+        AiModel $modele,
+        AiPurpose $objet,
+        float $estimation,
+        float $depenseSeance,
+        float $depenseMois,
+        float $plafondSeance,
+        float $plafondMois,
+        bool $alerte,
+        bool $retrograde,
+        ?Turn $tour = null,
+        ?string $promptVersion = null,
+        ?string $cacheTtl = null,
+    ): GuardDecision {
         $refus = $this->motifDeRefus(
             $depenseSeance + $estimation, $plafondSeance,
             $depenseMois + $estimation, $plafondMois,
@@ -92,9 +168,9 @@ class CostGuard
             'provider' => $modele->provider,
             'model' => $modele->model_id,
             'purpose' => $objet,
-            'prompt_version' => $contexte->promptVersion,
+            'prompt_version' => $promptVersion,
             'estimated_cost_usd' => $estimation,
-            'cache_ttl' => $contexte->cacheTtl,
+            'cache_ttl' => $cacheTtl,
             'batched' => $objet->passeParLot(),
             'status' => $refus === null ? AiCallStatus::Estime : AiCallStatus::Refuse,
             'error_payload' => $refus === null ? null : ['motif' => $refus],

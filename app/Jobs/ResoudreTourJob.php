@@ -10,12 +10,14 @@ use App\Enums\MessageChannel;
 use App\Enums\TurnStatus;
 use App\Events\MessagePosted;
 use App\Events\TurnStatusChanged;
+use App\Models\Campaign;
 use App\Models\Message;
 use App\Models\Turn;
 use App\Services\Ai\Contracts\NarrationProvider;
 use App\Services\Gm\ContextBuilder;
 use App\Services\Gm\CostGuard;
 use App\Services\Gm\GuardDecision;
+use App\Services\Gm\MemoryCompactor;
 use App\Services\Gm\TamponDeNarration;
 use App\Services\Gm\ToolRegistry;
 use App\Services\Gm\TurnOutcomeApplier;
@@ -56,6 +58,7 @@ class ResoudreTourJob implements ShouldQueue
         ToolRegistry $outils,
         TurnOutcomeApplier $applier,
         NarrationProvider $narrateur,
+        MemoryCompactor $compacteur,
     ): void {
         $tour = Turn::with('campaign')->find($this->turnId);
 
@@ -103,8 +106,11 @@ class ResoudreTourJob implements ShouldQueue
                 // peut manquer. Mieux vaut ne rien appliquer que d'appliquer
                 // une cloture a moitie.
                 Log::warning('Narration tronquee par max_tokens', ['tour' => $tour->id]);
-            } elseif ($resultat->cloture !== []) {
-                $applier->appliquer($tour, $resultat->cloture);
+                $rapport = null;
+            } else {
+                $rapport = $resultat->cloture !== []
+                    ? $applier->appliquer($tour, $resultat->cloture)
+                    : null;
             }
 
             $tour->forceFill([
@@ -119,10 +125,35 @@ class ResoudreTourJob implements ShouldQueue
 
             // Le tour suivant s'ouvre aussitot : les joueurs enchainent.
             $tours->ouvrir($campagne->fresh());
+
+            // Le compactage part en arriere-plan : il ne doit jamais
+            // retarder un tour.
+            $this->compacterSiNecessaire($campagne, $rapport, $compacteur);
         } catch (Throwable $e) {
             $this->echouer($tour, $tours, $garde, $decision, $e);
 
             throw $e;
+        }
+    }
+
+    /**
+     * @param  array{scene_terminee: int|null}|null  $rapport
+     */
+    private function compacterSiNecessaire(
+        Campaign $campagne,
+        ?array $rapport,
+        MemoryCompactor $compacteur,
+    ): void {
+        $sceneTerminee = $rapport['scene_terminee'] ?? null;
+
+        if ($sceneTerminee !== null) {
+            CompacterMemoireJob::dispatch($campagne->id, $sceneTerminee);
+
+            return;
+        }
+
+        if ($compacteur->doitCompacter($campagne)) {
+            CompacterMemoireJob::dispatch($campagne->id);
         }
     }
 

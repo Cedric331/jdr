@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use Anthropic\Client;
 use App\Services\Ai\Anthropic\AnthropicNarrationProvider;
+use App\Services\Ai\Anthropic\AnthropicSummaryProvider;
 use App\Services\Ai\Anthropic\PayloadBuilder;
 use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Ai\Contracts\SummaryProvider;
 use App\Services\Ai\Contracts\TranscriptionProvider;
 use App\Services\Ai\Fake\FakeNarrationProvider;
+use App\Services\Ai\Fake\FakeSummaryProvider;
 use App\Services\Ai\Null\NullImageProvider;
 use App\Services\Ai\Null\NullTranscriptionProvider;
 use App\Services\Gm\ToolRegistry;
@@ -52,6 +56,16 @@ class AppServiceProvider extends ServiceProvider
             return AnthropicNarrationProvider::depuisLaConfiguration(
                 $app->make(PayloadBuilder::class),
             );
+        });
+
+        $this->app->singleton(SummaryProvider::class, function ($app) {
+            $cle = config('services.anthropic.key');
+
+            if ($app->environment('testing') || ! is_string($cle) || $cle === '') {
+                return new FakeSummaryProvider;
+            }
+
+            return new AnthropicSummaryProvider(new Client(apiKey: $cle));
         });
 
         // Les outils de lecture sont declares ici, dans un ordre qui n'a pas
