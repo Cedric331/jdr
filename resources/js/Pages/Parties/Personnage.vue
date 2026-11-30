@@ -393,7 +393,7 @@ onUnmounted(() => clearInterval(minuteur));
                                 :class="
                                     dictee.enEcoute.value
                                         ? 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300'
-                                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200 dark:bg-encre-700 dark:text-stone-400 dark:hover:bg-encre-700'
+                                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200 dark:bg-encre-700 dark:text-stone-300 dark:hover:bg-encre-800'
                                 "
                                 :title="
                                     dictee.enEcoute.value

@@ -164,6 +164,11 @@ class CampaignController extends Controller
                     ->whereKey($utilisateur->id)
                     ->first()?->pivot?->status ?? 'en_attente',
                 'premiereValidationA' => $tour->first_ready_at?->toIso8601String(),
+                // Valider un tour sans avoir rien ecrit n'a pas de sens :
+                // le bouton reste inerte tant qu'on n'a pas parle.
+                'jAiEcrit' => $tour->messages()
+                    ->where('user_id', $utilisateur->id)
+                    ->exists(),
             ],
             'joueurs' => $partie->members()
                 ->get(['users.id', 'users.name'])
@@ -188,6 +193,8 @@ class CampaignController extends Controller
                     'contenu' => $m->content,
                     'horsFiction' => $m->estHorsFiction(),
                     'date' => $m->created_at->toIso8601String(),
+                    // Tant qu'on n'a pas valide, on peut se corriger.
+                    'modifiable' => $utilisateur->can('update', $m),
                 ]),
             // Une fiche en cours de generation n'a pas de caracteristiques :
             // l'afficher montrerait un personnage vide.

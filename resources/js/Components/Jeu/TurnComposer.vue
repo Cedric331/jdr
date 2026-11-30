@@ -65,6 +65,17 @@ const {
  */
 const jAiEcritCeTour = ref(false);
 
+/**
+ * Ai-je parlé ce tour-ci ?
+ *
+ * Le serveur fait foi, pour que l'état survive à un rechargement, mais le
+ * drapeau local prend le relais aussitôt après un envoi : le bouton
+ * s'active sans attendre le prochain aller-retour.
+ */
+const jAiParle = computed(
+    () => props.tour?.jAiEcrit === true || jAiEcritCeTour.value,
+);
+
 watch(
     () => props.tour?.id,
     () => (jAiEcritCeTour.value = false),
@@ -109,8 +120,8 @@ const jAiJoue = computed(
                 class="rounded-full px-3 py-1 text-xs transition"
                 :class="
                     form.canal === canal.valeur
-                        ? 'bg-stone-800 text-white dark:bg-stone-200'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200 dark:bg-encre-700 dark:text-stone-400 dark:hover:bg-encre-700'
+                        ? 'bg-stone-800 text-white dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white'
+                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200 dark:bg-encre-700 dark:text-stone-300 dark:hover:bg-encre-800'
                 "
                 @click="form.canal = canal.valeur"
             >
@@ -237,44 +248,36 @@ const jAiJoue = computed(
                 <button
                     type="submit"
                     :disabled="form.processing || !peutEcrire"
-                    class="rounded-md bg-stone-800 px-4 py-2 text-sm text-white transition hover:bg-stone-700 disabled:opacity-40 dark:bg-stone-200 dark:hover:bg-stone-100"
+                    class="rounded-md bg-stone-800 px-4 py-2 text-sm text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
                 >
                     Envoyer
                 </button>
 
-                <div class="ml-auto flex items-center gap-2">
-                    <button
-                        v-if="!jAiJoue"
-                        type="button"
-                        class="rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
-                        @click="action('passer')"
-                    >
-                        Je passe
-                    </button>
+                <!-- Valider n'a de sens qu'après avoir parlé : le bouton
+                     reste inerte tant que rien n'a été écrit ce tour-ci. -->
+                <button
+                    v-if="!jAiJoue"
+                    type="button"
+                    :disabled="!jAiParle || !peutEcrire"
+                    class="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-amber-700 dark:hover:bg-amber-600"
+                    :title="
+                        jAiParle
+                            ? 'Le MJ résoudra le tour quand tout le monde aura validé'
+                            : 'Écrivez d\'abord ce que fait votre personnage'
+                    "
+                    @click="action('valider')"
+                >
+                    Valider mon tour
+                </button>
 
-                    <button
-                        v-if="!jAiJoue"
-                        type="button"
-                        class="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-500"
-                        @click="action('valider')"
-                    >
-                        Valider mon tour
-                    </button>
-
-                    <button
-                        v-else
-                        type="button"
-                        class="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
-                        @click="action('devalider')"
-                    >
-                        {{
-                            tour?.monStatut === 'passe'
-                                ? "J'ai passé"
-                                : 'Validé'
-                        }}
-                        - revenir
-                    </button>
-                </div>
+                <button
+                    v-else
+                    type="button"
+                    class="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+                    @click="action('devalider')"
+                >
+                    Validé, revenir en arrière
+                </button>
             </div>
         </form>
     </div>

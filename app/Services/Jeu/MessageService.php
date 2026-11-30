@@ -58,6 +58,34 @@ class MessageService
     }
 
     /**
+     * Corrige un message deja poste.
+     *
+     * Rien a diffuser d'un evenement propre : le fil des joueurs se met a
+     * jour par le rechargement d'Inertia, et un message corrige n'est pas
+     * un message nouveau. Le flux temps reel sert a annoncer ce qui ARRIVE,
+     * pas a resynchroniser ce qui change.
+     */
+    public function corriger(Message $message, string $contenu): Message
+    {
+        $message->update(['content' => trim($contenu)]);
+
+        return $message;
+    }
+
+    /**
+     * Retire un message que son auteur n'a pas encore valide.
+     *
+     * Une suppression franche, pas un masquage : au moment ou le tour se
+     * resoudra, ce message n'aura ete lu ni par le MJ ni par la table. Il
+     * n'y a aucune histoire a preserver, contrairement a un message que
+     * l'hote masque apres coup.
+     */
+    public function retirer(Message $message): void
+    {
+        $message->delete();
+    }
+
+    /**
      * Message de service : ouverture de scene, jet de des, avertissement.
      *
      * Toujours public : il n'y a rien de secret dans un message systeme.

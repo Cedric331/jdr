@@ -16,14 +16,14 @@ defineProps({
 </script>
 
 <template>
-    <Head title="Profile" />
+    <Head title="Mon compte" />
 
     <AuthenticatedLayout>
         <template #header>
             <h2
                 class="text-xl font-semibold leading-tight text-stone-800 dark:text-stone-200"
             >
-                Profile
+                Mon compte
             </h2>
         </template>
 

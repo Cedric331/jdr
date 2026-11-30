@@ -140,6 +140,31 @@ class TurnService
     }
 
     /**
+     * Relance un tour que la resolution a laisse en echec.
+     *
+     * Les actions des joueurs sont intactes : seule la reponse du MJ a
+     * manque. On remet donc le tour en etat de repartir, sans rien leur
+     * demander de reecrire.
+     */
+    public function relancer(Turn $tour): bool
+    {
+        if ($tour->status !== TurnStatus::Echoue) {
+            return false;
+        }
+
+        $tour->forceFill([
+            'status' => TurnStatus::Ouvert,
+            'lock_token' => null,
+        ])->save();
+
+        TurnStatusChanged::dispatch($tour);
+
+        ResoudreTourJob::dispatch($tour->id);
+
+        return true;
+    }
+
+    /**
      * Le joueur revient sur sa validation tant que le tour est ouvert.
      */
     public function devalider(Turn $tour, User $joueur): void

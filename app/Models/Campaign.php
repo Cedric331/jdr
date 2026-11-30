@@ -211,10 +211,22 @@ class Campaign extends Model
             ->first();
     }
 
+    /**
+     * Le tour sur lequel la table est posee.
+     *
+     * Un tour ECHOUE en fait partie. L'exclure le faisait disparaitre de la
+     * salle : plus de bandeau, plus de composeur, et l'hote n'avait aucun
+     * moyen de relancer la resolution alors que c'est exactement ce qu'on
+     * lui demandait de faire.
+     */
     public function tourCourant(): ?Turn
     {
         return $this->turns()
-            ->whereIn('status', [TurnStatus::Ouvert, TurnStatus::EnResolution])
+            ->whereIn('status', [
+                TurnStatus::Ouvert,
+                TurnStatus::EnResolution,
+                TurnStatus::Echoue,
+            ])
             ->orderByDesc('number')
             ->first();
     }

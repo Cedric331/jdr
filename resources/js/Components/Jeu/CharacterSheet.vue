@@ -150,7 +150,7 @@ const gravementBlesse = computed(
         <a
             v-if="lienCreation"
             :href="lienCreation"
-            class="inline-block rounded-md bg-stone-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-stone-700 dark:bg-stone-200 dark:hover:bg-stone-100"
+            class="inline-block rounded-md bg-stone-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
         >
             Créer mon personnage
         </a>

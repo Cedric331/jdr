@@ -34,6 +34,19 @@ const minuteur = computed(() => {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 });
 
+/**
+ * Relancer après un échec.
+ *
+ * Rien n'est perdu : les actions des joueurs sont toujours là, c'est la
+ * réponse du MJ qui avait manqué.
+ */
+const relancer = () =>
+    router.post(
+        route('parties.tour.relancer', props.partie.slug),
+        {},
+        { preserveScroll: true },
+    );
+
 const forcer = () => {
     if (confirm('Résoudre le tour sans attendre les joueurs manquants ?')) {
         router.post(
@@ -56,14 +69,39 @@ const forcer = () => {
             Tour {{ tour.numero }}
         </span>
 
+        <!-- Un tour en échec : les actions sont intactes, seule la réponse
+             du MJ a manqué. -->
         <span
-            v-if="tour.statut === 'en_resolution'"
+            v-if="tour.statut === 'echoue'"
+            class="text-sm text-red-700 dark:text-red-300"
+        >
+            Le MJ n'a pas pu répondre.
+        </span>
+
+        <button
+            v-if="tour.statut === 'echoue' && partie.estHote"
+            type="button"
+            class="rounded-md bg-amber-600 px-3 py-1 text-xs font-medium text-white transition hover:bg-amber-500 dark:bg-amber-700 dark:hover:bg-amber-600"
+            @click="relancer"
+        >
+            Relancer la résolution
+        </button>
+
+        <span
+            v-else-if="tour.statut === 'en_resolution'"
             class="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-300"
         >
             <span
                 class="h-2 w-2 animate-pulse rounded-full bg-amber-600"
             ></span>
             Le MJ écrit…
+        </span>
+
+        <span
+            v-else-if="tour.statut === 'echoue'"
+            class="text-xs text-stone-500 dark:text-stone-400"
+        >
+            Vos actions sont conservées.
         </span>
 
         <span
@@ -87,7 +125,11 @@ const forcer = () => {
         </span>
 
         <button
-            v-if="partie.estHote && tour.attendus.length > 0"
+            v-if="
+                partie.estHote &&
+                tour.statut === 'ouvert' &&
+                tour.attendus.length > 0
+            "
             type="button"
             class="ml-auto rounded border border-stone-300 px-3 py-1 text-xs text-stone-700 transition hover:bg-stone-200 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
             @click="forcer"

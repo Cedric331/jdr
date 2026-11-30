@@ -70,6 +70,8 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/messages', [MessageController::class, 'store'])
             ->middleware('throttle:messages')
             ->name('parties.messages.store');
+        Route::patch('/messages/{message}', [MessageController::class, 'update'])
+            ->name('parties.messages.update');
         Route::delete('/messages/{message}', [MessageController::class, 'destroy'])
             ->name('parties.messages.destroy');
 
@@ -77,6 +79,7 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/tour/passer', [TurnController::class, 'passer'])->name('parties.tour.passer');
         Route::post('/tour/devalider', [TurnController::class, 'devalider'])->name('parties.tour.devalider');
         Route::post('/tour/forcer', [TurnController::class, 'forcer'])->name('parties.tour.forcer');
+        Route::post('/tour/relancer', [TurnController::class, 'relancer'])->name('parties.tour.relancer');
 
         // Soumis au meme quota et au meme budget que les demandes du MJ.
         Route::post('/illustrer', [ImageController::class, 'store'])

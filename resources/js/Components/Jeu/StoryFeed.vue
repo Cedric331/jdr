@@ -2,6 +2,7 @@
 import BoutonEcoute from '@/Components/Jeu/BoutonEcoute.vue';
 import DiceRollCard from '@/Components/Jeu/DiceRollCard.vue';
 import SceneImage from '@/Components/Jeu/SceneImage.vue';
+import { router } from '@inertiajs/vue3';
 import { nextTick, ref, watch } from 'vue';
 
 const props = defineProps({
@@ -12,7 +13,54 @@ const props = defineProps({
     entrees: { type: Array, default: () => [] },
     narrationEnCours: { type: String, default: '' },
     mjEcrit: { type: Boolean, default: false },
+    /** Slug de la partie, pour corriger ou retirer un message. */
+    partie: { type: String, default: null },
 });
+
+/**
+ * Corriger ce qu'on vient d'écrire.
+ *
+ * Possible tant que le tour n'est pas validé : le MJ n'a encore rien lu,
+ * donc rien de ce qui est ici n'a servi à bâtir quoi que ce soit. Une fois
+ * le tour résolu, le serveur refuse, et c'est voulu.
+ */
+const enEdition = ref(null);
+const brouillon = ref('');
+
+const commencerLEdition = (message) => {
+    enEdition.value = message.id;
+    brouillon.value = message.contenu;
+};
+
+const annulerLEdition = () => {
+    enEdition.value = null;
+    brouillon.value = '';
+};
+
+const enregistrer = (message) => {
+    const texte = brouillon.value.trim();
+
+    if (texte === '' || texte === message.contenu) {
+        annulerLEdition();
+
+        return;
+    }
+
+    router.patch(
+        route('parties.messages.update', [props.partie, message.id]),
+        { contenu: texte },
+        { preserveScroll: true, onSuccess: annulerLEdition },
+    );
+};
+
+const retirer = (message) => {
+    if (!confirm('Retirer ce message ?')) return;
+
+    router.delete(
+        route('parties.messages.destroy', [props.partie, message.id]),
+        { preserveScroll: true },
+    );
+};
 
 const fil = ref(null);
 
@@ -145,7 +193,36 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                         />
                     </template>
                     <template v-else>
+                        <div v-if="enEdition === entree.donnee.id" class="mt-1">
+                            <textarea
+                                v-model="brouillon"
+                                rows="3"
+                                class="block w-full rounded-md border-stone-300 text-[15px] shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                                @keydown.escape="annulerLEdition"
+                                @keydown.enter.exact.prevent="
+                                    enregistrer(entree.donnee)
+                                "
+                            ></textarea>
+                            <div class="mt-1 flex gap-2">
+                                <button
+                                    type="button"
+                                    class="rounded bg-stone-800 px-2 py-1 text-xs text-white transition hover:bg-stone-700 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
+                                    @click="enregistrer(entree.donnee)"
+                                >
+                                    Enregistrer
+                                </button>
+                                <button
+                                    type="button"
+                                    class="rounded px-2 py-1 text-xs text-stone-500 transition hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-encre-700"
+                                    @click="annulerLEdition"
+                                >
+                                    Annuler
+                                </button>
+                            </div>
+                        </div>
+
                         <p
+                            v-else
                             class="mt-0.5 whitespace-pre-wrap text-[15px] leading-relaxed text-stone-600 dark:text-stone-400"
                         >
                             {{ entree.donnee.contenu }}
@@ -161,6 +238,27 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                             :texte="entree.donnee.contenu"
                             :cle="entree.cle"
                         />
+
+                        <!-- Se corriger, tant que le tour n'est pas validé. -->
+                        <div
+                            v-if="entree.donnee.modifiable && partie"
+                            class="mt-1 flex gap-2 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100"
+                        >
+                            <button
+                                type="button"
+                                class="rounded px-1.5 py-0.5 text-xs text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-300"
+                                @click="commencerLEdition(entree.donnee)"
+                            >
+                                Corriger
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded px-1.5 py-0.5 text-xs text-stone-400 transition hover:bg-red-50 hover:text-red-700 dark:text-stone-500 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+                                @click="retirer(entree.donnee)"
+                            >
+                                Retirer
+                            </button>
+                        </div>
                     </template>
                 </article>
             </template>

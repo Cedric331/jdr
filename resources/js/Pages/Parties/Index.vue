@@ -31,7 +31,7 @@ const TONS = {
                 </h1>
                 <Link
                     :href="route('parties.create')"
-                    class="rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 shadow-sm transition hover:bg-stone-700 dark:bg-stone-200 dark:hover:bg-stone-100"
+                    class="rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 shadow-sm transition hover:bg-stone-700 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
                 >
                     Créer une partie
                 </Link>
@@ -60,7 +60,7 @@ const TONS = {
                     </p>
                     <Link
                         :href="route('parties.create')"
-                        class="mt-6 inline-flex rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 transition hover:bg-stone-700 dark:bg-stone-200 dark:hover:bg-stone-100"
+                        class="mt-6 inline-flex rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 transition hover:bg-stone-700 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
                     >
                         Créer ma première partie
                     </Link>

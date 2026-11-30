@@ -285,7 +285,7 @@ const copier = async () => {
                     <a
                         v-if="!maFiche"
                         :href="partie.lienPersonnage"
-                        class="rounded-md bg-stone-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-700 dark:bg-stone-200 dark:hover:bg-stone-100"
+                        class="rounded-md bg-stone-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
                     >
                         Créer mon personnage
                     </a>
@@ -314,6 +314,7 @@ const copier = async () => {
                 <TurnBanner :tour="store.tour" :partie="partie" />
 
                 <StoryFeed
+                    :partie="partie.slug"
                     :entrees="store.fil"
                     :narration-en-cours="store.narrationEnCours"
                     :mj-ecrit="store.mjEcrit"

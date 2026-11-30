@@ -6,6 +6,7 @@ namespace App\Policies;
 
 use App\Enums\CampaignStatus;
 use App\Enums\MessageChannel;
+use App\Enums\TurnParticipationStatus;
 use App\Models\Campaign;
 use App\Models\Message;
 use App\Models\User;
@@ -60,11 +61,37 @@ class MessagePolicy
         return $campaign->status === CampaignStatus::EnCours;
     }
 
-    /** Un joueur peut corriger son propre message tant que le tour est ouvert. */
+    /**
+     * Corriger ou retirer son propre message.
+     *
+     * Trois conditions, et chacune a sa raison. C'est le sien : on ne
+     * reecrit pas ce qu'un autre a dit. Le tour est encore ouvert : une
+     * fois resolu, le MJ a LU ce message et a pu batir son recit dessus,
+     * le changer reecrirait l'histoire. Et on n'a pas encore valide : la
+     * validation est la facon de dire qu'on a fini.
+     */
     public function update(User $user, Message $message): bool
     {
-        return $message->user_id === $user->id
-            && $message->turn?->status->accepteDesActions() === true;
+        if ($message->user_id !== $user->id) {
+            return false;
+        }
+
+        $tour = $message->turn;
+
+        if ($tour?->status->accepteDesActions() !== true) {
+            return false;
+        }
+
+        return $tour->participants()
+            ->whereKey($user->id)
+            ->wherePivotIn('status', [TurnParticipationStatus::EnAttente->value])
+            ->exists();
+    }
+
+    /** Retirer son message obeit aux memes regles que le corriger. */
+    public function delete(User $user, Message $message): bool
+    {
+        return $this->update($user, $message);
     }
 
     /** Masquer un message : reserve a l'hote. */

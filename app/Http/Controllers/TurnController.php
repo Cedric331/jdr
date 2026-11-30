@@ -43,6 +43,25 @@ class TurnController extends Controller
      *
      * Reserve a l'hote : cette action declenchera un appel facture.
      */
+    /**
+     * Relance un tour que la resolution a laisse en echec.
+     *
+     * Reserve a l'hote : c'est un appel facture. Les actions des joueurs
+     * sont conservees, seule la reponse du MJ avait manque.
+     */
+    public function relancer(Campaign $partie): RedirectResponse
+    {
+        $this->authorize('forcerResolution', $partie);
+
+        $tour = $partie->tourCourant();
+
+        if ($tour === null || ! $this->tours->relancer($tour)) {
+            return back()->with('erreur', 'Aucun tour en échec à relancer.');
+        }
+
+        return back()->with('succes', 'Résolution relancée.');
+    }
+
     public function forcer(Campaign $partie): RedirectResponse
     {
         $this->authorize('forcerResolution', $partie);
