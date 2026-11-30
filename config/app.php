@@ -65,7 +65,9 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    // Les minuteurs de tour et les horodatages affiches aux joueurs sont
+    // lus par des humains a Paris, pas par un serveur a Greenwich.
+    'timezone' => env('APP_TIMEZONE', 'UTC'),
 
     /*
     |--------------------------------------------------------------------------

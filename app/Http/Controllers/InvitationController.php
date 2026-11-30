@@ -6,7 +6,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Campaign;
 use App\Services\Invitations\InvitationService;
-use App\Services\Jeu\CampaignService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,7 +15,6 @@ class InvitationController extends Controller
 {
     public function __construct(
         private readonly InvitationService $invitations,
-        private readonly CampaignService $parties,
     ) {}
 
     /**
@@ -67,10 +65,6 @@ class InvitationController extends Controller
         if ($campagne === null) {
             return redirect()->route('parties.index');
         }
-
-        // Un tour peut deja etre ouvert : le nouvel arrivant doit y figurer,
-        // sinon le tour se resoudrait sans l'attendre.
-        $this->parties->rejoindre($campagne, Auth::user(), $invitation->role);
 
         return redirect()
             ->route('parties.show', $campagne)

@@ -8,6 +8,7 @@ use App\Enums\CampaignRole;
 use App\Models\Campaign;
 use App\Models\Invitation;
 use App\Models\User;
+use App\Services\Jeu\TurnService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -21,6 +22,10 @@ use RuntimeException;
  */
 class InvitationService
 {
+    public function __construct(
+        private readonly TurnService $tours,
+    ) {}
+
     /**
      * Lien d'entree sur la plateforme, sans partie associee.
      */
@@ -76,6 +81,11 @@ class InvitationService
      * Rattache a la partie si l'invitation en portait une. Idempotent sur
      * l'appartenance : recliquer sur un lien ne cree pas de doublon et ne
      * consomme pas une seconde utilisation.
+     *
+     * La synchronisation du tour en cours se fait ICI, et pas dans l'un des
+     * deux controleurs : un joueur entre soit en s'inscrivant, soit en
+     * rejoignant, et dans les deux cas il doit figurer parmi les joueurs
+     * attendus. Sinon le tour se resoudrait sans lui.
      */
     public function accepter(Invitation $invitation, User $utilisateur): ?Campaign
     {
@@ -106,6 +116,12 @@ class InvitationService
             ]);
 
             $invitation->increment('uses');
+
+            $tour = $campagne->tourCourant();
+
+            if ($tour !== null) {
+                $this->tours->synchroniserParticipants($tour);
+            }
 
             return $campagne;
         });
