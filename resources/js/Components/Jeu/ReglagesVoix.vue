@@ -56,10 +56,19 @@ const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
                 Lecture à voix haute
             </h3>
             <p
+                v-if="voix.serveur.value"
                 class="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400"
             >
-                Elle utilise la voix de votre navigateur. Gratuite, et aucun
-                texte ne quitte votre machine.
+                Voix synthétisée par le serveur, la même pour tous les joueurs.
+                Gratuite, et aucun texte ne sort de votre machine.
+            </p>
+            <p
+                v-else
+                class="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400"
+            >
+                Elle utilise la voix de votre navigateur, dont la qualité dépend
+                de votre système. Gratuite, et aucun texte ne quitte votre
+                machine.
             </p>
 
             <label class="mt-4 flex items-start gap-2">
@@ -77,7 +86,10 @@ const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
                 </span>
             </label>
 
-            <div v-if="voix.voix.value.length" class="mt-4">
+            <div
+                v-if="!voix.serveur.value && voix.voix.value.length"
+                class="mt-4"
+            >
                 <label
                     for="choix-voix"
                     class="block text-xs font-medium text-stone-700 dark:text-stone-300"
@@ -136,7 +148,7 @@ const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
             </p>
 
             <p
-                v-else-if="aucuneVoix"
+                v-else-if="aucuneVoix && !voix.serveur.value"
                 class="mt-3 rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
             >
                 Aucune voix française sur ce système. Sous Windows, Edge en
@@ -147,6 +159,7 @@ const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
                 class="mt-4 flex items-center gap-2 border-t border-parchemin-200 pt-3 dark:border-encre-700"
             >
                 <button
+                    v-if="!voix.serveur.value"
                     type="button"
                     class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     @click="voix.essayer()"

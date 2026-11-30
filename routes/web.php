@@ -9,6 +9,7 @@ use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TurnController;
+use App\Http\Controllers\VoixController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -81,6 +82,10 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/illustrer', [ImageController::class, 'store'])
             ->middleware('throttle:messages')
             ->name('parties.illustrer');
+
+        // L'audio d'un message. Meme autorisation que le texte : le son
+        // d'un message prive ne doit pas etre telechargeable par les autres.
+        Route::get('/voix/{message}', VoixController::class)->name('parties.voix');
 
         Route::post('/lancer', [CampaignController::class, 'lancer'])->name('parties.lancer');
         Route::post('/pause', [CampaignController::class, 'pause'])->name('parties.pause');

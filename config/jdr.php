@@ -132,6 +132,28 @@ return [
 
     /*
     |---------------------------------------------------------------------
+    | Voix du maitre du jeu
+    |---------------------------------------------------------------------
+    |
+    | Synthese LOCALE, servie par le conteneur `tts`. Aucun appel sortant,
+    | aucun cout par caractere, et le meme son pour tous les joueurs quel
+    | que soit leur navigateur.
+    |
+    | Vide, l'application retombe sur la voix du navigateur, dont la
+    | qualite depend du systeme de chacun.
+    |
+    */
+    'voix' => [
+        'url' => env('VOIX_URL', ''),
+
+        // L'audio est garde sur disque, nomme d'apres l'empreinte du texte :
+        // une narration n'est synthetisee qu'une fois, meme si quatre
+        // joueurs l'ecoutent.
+        'disque' => env('VOIX_DISQUE', 'local'),
+    ],
+
+    /*
+    |---------------------------------------------------------------------
     | Systeme de regles par defaut
     |---------------------------------------------------------------------
     */

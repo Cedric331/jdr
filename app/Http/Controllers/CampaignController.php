@@ -13,6 +13,7 @@ use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Ruleset;
 use App\Services\Ai\Contracts\ImageProvider;
+use App\Services\Ai\Contracts\SpeechProvider;
 use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\CharacterService;
 use App\Services\Jeu\TurnService;
@@ -141,6 +142,11 @@ class CampaignController extends Controller
                 // Sans personnage, un joueur ne peut rien faire d'autre que
                 // bavarder : la salle le renvoie vers la creation.
                 'lienPersonnage' => route('parties.personnage', $partie),
+                // Quand le service local tourne, le fil joue son audio
+                // plutot que de confier la lecture au navigateur, dont la
+                // qualite depend du systeme de chaque joueur.
+                'voixServeur' => app(SpeechProvider::class)->estActif(),
+                'voixNom' => app(SpeechProvider::class)->voix(),
                 // Mise en place : tant que la partie est en brouillon, la
                 // salle affiche qui manque plutot qu'un fil vide.
                 'enMiseEnPlace' => $partie->status === CampaignStatus::Brouillon,

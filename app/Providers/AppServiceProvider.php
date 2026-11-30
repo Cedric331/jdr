@@ -10,13 +10,16 @@ use App\Services\Ai\Anthropic\AnthropicSummaryProvider;
 use App\Services\Ai\Anthropic\PayloadBuilder;
 use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Ai\Contracts\SpeechProvider;
 use App\Services\Ai\Contracts\SummaryProvider;
 use App\Services\Ai\Contracts\TranscriptionProvider;
 use App\Services\Ai\Fake\FakeNarrationProvider;
 use App\Services\Ai\Fake\FakeSummaryProvider;
 use App\Services\Ai\Null\NullImageProvider;
+use App\Services\Ai\Null\NullSpeechProvider;
 use App\Services\Ai\Null\NullTranscriptionProvider;
 use App\Services\Ai\OpenAi\OpenAiImageProvider;
+use App\Services\Ai\Piper\PiperSpeechProvider;
 use App\Services\Gm\ToolRegistry;
 use App\Services\Gm\Tools\ConsulterFiche;
 use App\Services\Gm\Tools\ConsulterRegle;
@@ -46,6 +49,17 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return new OpenAiImageProvider;
+        });
+
+        // La voix du MJ est servie par un conteneur local quand il tourne.
+        // Sans lui, l'implementation inerte prend le relais et le navigateur
+        // lit avec ses propres voix : rien ne casse, la qualite change.
+        $this->app->singleton(SpeechProvider::class, function () {
+            $url = config('jdr.voix.url');
+
+            return is_string($url) && $url !== ''
+                ? new PiperSpeechProvider
+                : new NullSpeechProvider;
         });
 
         // La dictee se fait dans le navigateur, gratuitement : rien n'a

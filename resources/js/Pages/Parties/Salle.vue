@@ -85,7 +85,18 @@ watch(() => store.tour?.id, rafraichirLaMiseEnPlace);
  * pourraient parler en même temps. Chaque bouton « Écouter » et le panneau
  * de réglages y accèdent par `inject`.
  */
-const voix = useLectureVocale();
+const voix = useLectureVocale({
+    // En mode serveur, la cle d'une entree du fil (`m12`) designe le
+    // message dont on veut le son. Le serveur applique la MEME regle de
+    // visibilite que pour le texte : l'audio d'un message privé n'est pas
+    // téléchargeable par les autres.
+    audioServeur: props.partie.voixServeur
+        ? (cle) =>
+              typeof cle === 'string' && cle.startsWith('m')
+                  ? route('parties.voix', [props.partie.slug, cle.slice(1)])
+                  : null
+        : null,
+});
 provide('voix', voix);
 
 /**

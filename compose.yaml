@@ -83,6 +83,30 @@ services:
             redis:
                 condition: service_healthy
 
+    # Synthese vocale locale. Un service a part : l'image applicative est sur
+    # Alpine, qui n'execute pas les binaires de Piper, et la voix doit pouvoir
+    # etre coupee ou remplacee sans toucher au jeu.
+    #
+    # Sous le profil `voix` : `docker compose --profile voix up -d`. Sans lui,
+    # le service ne demarre pas et l'application retombe sur la voix du
+    # navigateur.
+    tts:
+        build:
+            context: ./docker/tts
+        restart: unless-stopped
+        profiles:
+            - voix
+        healthcheck:
+            test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/sante')"]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 30s
+        # Sans cette ligne, le service atterrit sur le reseau par defaut et
+        # reste injoignable depuis l'application, tout en se declarant en
+        # bonne sante : la panne la plus silencieuse qui soit.
+        networks: [jdr]
+
     mysql:
         image: mysql:8.0
         restart: unless-stopped

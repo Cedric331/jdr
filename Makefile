@@ -7,7 +7,7 @@ RUN     := $(COMPOSE) run --rm --no-deps app
 
 .DEFAULT_GOAL := help
 .PHONY: help install up down restart logs shell mysql redis pma fresh seed \
-        regles test lint stan check build assets clear cle
+        regles test lint stan check build assets clear cle voix voix-stop
 
 help: ## Affiche cette aide
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -70,6 +70,15 @@ lint: ## Formate le code (Pint + Prettier)
 
 stan: ## Analyse statique
 	$(RUN) ./vendor/bin/phpstan analyse
+
+voix: ## Demarre la voix locale du MJ (premiere fois : ~5 min de construction)
+	$(COMPOSE) --profile voix up -d --build tts
+	@echo ""
+	@echo "Voix locale prete. Elle remplace celle du navigateur dans la salle"
+	@echo "de jeu, et sonne pareil pour tous les joueurs."
+
+voix-stop: ## Arrete la voix locale (le navigateur reprend la main)
+	$(COMPOSE) --profile voix stop tts
 
 cle: ## A lancer APRES avoir renseigne ANTHROPIC_API_KEY dans le .env
 	$(APP) php artisan config:clear
