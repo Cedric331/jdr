@@ -221,7 +221,18 @@ pour les images, si un service payant devenait nécessaire.
   six décimales ; les lire en dollars donnerait cent fois trop.
 - Indicateur principal : **taux de lecture depuis le cache > 60 %** des tokens
   d'entrée.
-- `max_tokens` est borné par partie (défaut 900).
+- `max_tokens` est un **plafond, pas un quota** : on ne paie que ce que le MJ
+  écrit vraiment. Le baisser n'économise rien, cela coupe seulement la
+  réponse, et **une réponse coupée n'applique aucune clôture** : le tour est
+  payé pour rien. Défaut 2 000, assez large pour deux paragraphes et une
+  clôture fournie. C'est `longueur_narration` qui règle la longueur réelle.
+- **Mesuré sur une vraie partie** (15 tours par heure, deux joueurs, un
+  paragraphe chacun) : prompt d'entrée 6 500 tokens au début de séance,
+  12 000 en fin. La **sortie représente 60 à 80 % du coût d'un tour**, ce qui
+  fait de `longueur_narration` le seul vrai levier.
+- Le cache **1 h** l'emporte sur le 5 min à ce rythme : les silences dépassent
+  souvent cinq minutes, et chaque expiration fait réécrire tout le préfixe,
+  ce qui coûte plus cher qu'un tour entier.
 
 ### Tous les appels IA passent par un job
 

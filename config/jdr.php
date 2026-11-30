@@ -57,7 +57,7 @@ return [
     |
     */
     'prompt' => [
-        'max_tokens' => (int) env('AI_MAX_TOKENS', 900),
+        'max_tokens' => (int) env('AI_MAX_TOKENS', 2000),
 
         // La reflexion etendue est desactivee par defaut. Attention : sur
         // Sonnet 5 elle est ACTIVE si le parametre est omis, il faut donc
@@ -81,7 +81,14 @@ return [
         // Le cache d'une heure coute deux fois l'ecriture mais survit aux
         // pauses : il est active quand les joueurs mettent plus de 5 minutes
         // entre deux tours.
-        'bascule_cache_1h_apres_secondes' => 300,
+        // Le cache de 5 minutes ne survit pas au rythme d'une vraie table :
+        // a quinze tours par heure, les silences depassent souvent cinq
+        // minutes, et chaque expiration fait REECRIRE tout le prefixe, ce qui
+        // coute plus cher qu'un tour entier. Le cache d'une heure s'ecrit a
+        // 2x au lieu de 1,25x, mais seulement sur le delta ajoute : il est
+        // gagnant des que plus de 5 % des silences depassent cinq minutes.
+        // Le seuil est donc bas, pour basculer AVANT d'avoir paye la penalite.
+        'bascule_cache_1h_apres_secondes' => 120,
     ],
 
     /*

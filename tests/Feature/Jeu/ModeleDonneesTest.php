@@ -45,7 +45,7 @@ it('reconnait l hote d une partie', function (): void {
 it('applique les reglages par defaut d une partie', function (): void {
     $partie = Campaign::factory()->create();
 
-    expect($partie->reglage('max_tokens'))->toBe(900)
+    expect($partie->reglage('max_tokens'))->toBe(2000)
         ->and($partie->reglage('minuteur_secondes'))->toBe(180)
         ->and($partie->reglage('longueur_narration'))->toBe('moyen');
 });

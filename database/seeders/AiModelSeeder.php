@@ -33,7 +33,7 @@ class AiModelSeeder extends Seeder
                 'ordre' => 1,
                 'actif' => true,
                 'context_window' => 1_000_000,
-                'max_output_default' => 900,
+                'max_output_default' => 2000,
                 'min_cacheable_tokens' => 1024,
                 'supporte_cache' => true,
                 // Le piege du projet : la reflexion adaptative est ACTIVE si
@@ -79,7 +79,7 @@ class AiModelSeeder extends Seeder
                 // connaissance de cause, depuis Filament.
                 'actif' => false,
                 'context_window' => 1_000_000,
-                'max_output_default' => 900,
+                'max_output_default' => 2000,
                 'min_cacheable_tokens' => 512,
                 'supporte_cache' => true,
                 'reflexion_active_par_defaut' => true,

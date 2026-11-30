@@ -57,7 +57,11 @@ class Campaign extends Model
         'modele_narration' => null,
         'modele_resume' => null,
         'longueur_narration' => 'moyen',   // court | moyen | long
-        'max_tokens' => 900,
+        // PLAFOND, pas quota : on ne paie que ce que le MJ ecrit vraiment.
+        // Le regler bas n'economise rien, cela coupe seulement la reponse,
+        // et une reponse coupee n'applique AUCUNE cloture : le tour est
+        // paye pour rien. C'est `longueur_narration` qui regle la longueur.
+        'max_tokens' => 2000,
         'minuteur_secondes' => 180,
         // `auto` laisse ContextBuilder decider : cache court quand les
         // tours s'enchainent, long quand les joueurs trainent. Mettre
