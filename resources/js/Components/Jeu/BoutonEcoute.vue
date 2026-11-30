@@ -30,8 +30,8 @@ const libelle = computed(() => {
             class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition"
             :class="
                 actif
-                    ? 'bg-amber-100 text-amber-900'
-                    : 'text-stone-400 hover:bg-stone-100 hover:text-stone-700'
+                    ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200'
+                    : 'text-stone-400 hover:bg-stone-100 hover:text-stone-700 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-300'
             "
             :aria-label="libelle"
             :title="libelle"
@@ -67,7 +67,7 @@ const libelle = computed(() => {
         <button
             v-if="actif"
             type="button"
-            class="rounded-md px-2 py-1 text-xs text-amber-900 transition hover:bg-amber-100"
+            class="rounded-md px-2 py-1 text-xs text-amber-900 transition hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/50"
             :aria-label="voix.enPause.value ? 'Reprendre' : 'Mettre en pause'"
             @click="voix.basculerPause()"
         >

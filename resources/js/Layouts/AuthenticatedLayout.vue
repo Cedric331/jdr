@@ -1,4 +1,5 @@
 <script setup>
+import BasculeTheme from '@/Components/BasculeTheme.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
@@ -16,8 +17,10 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
 </script>
 
 <template>
-    <div class="min-h-screen bg-parchemin-100">
-        <nav class="border-b border-parchemin-200 bg-parchemin-50">
+    <div class="min-h-screen bg-parchemin-100 dark:bg-encre-900">
+        <nav
+            class="border-b border-parchemin-200 bg-parchemin-50 dark:border-encre-700 dark:bg-encre-800"
+        >
             <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                 <div class="flex h-16 justify-between">
                     <div class="flex">
@@ -32,7 +35,7 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
                                 aria-hidden="true"
                             ></span>
                             <span
-                                class="font-serif text-lg tracking-tight text-stone-900"
+                                class="font-serif text-lg tracking-tight text-stone-900 dark:text-stone-100"
                             >
                                 La table
                             </span>
@@ -48,12 +51,16 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
                         </div>
                     </div>
 
-                    <div class="hidden sm:ms-6 sm:flex sm:items-center">
+                    <div
+                        class="hidden sm:ms-6 sm:flex sm:items-center sm:gap-1"
+                    >
+                        <BasculeTheme />
+
                         <Dropdown align="right" width="48">
                             <template #trigger>
                                 <button
                                     type="button"
-                                    class="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus:outline-none"
+                                    class="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus:outline-none dark:text-stone-400 dark:hover:bg-encre-700 dark:hover:text-stone-100"
                                 >
                                     {{ $page.props.auth.user.name }}
                                     <svg
@@ -93,10 +100,12 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
                         </Dropdown>
                     </div>
 
-                    <div class="-me-2 flex items-center sm:hidden">
+                    <div class="-me-2 flex items-center gap-1 sm:hidden">
+                        <BasculeTheme />
+
                         <button
                             type="button"
-                            class="inline-flex items-center justify-center rounded-md p-2 text-stone-500 transition hover:bg-stone-100 hover:text-stone-800 focus:outline-none"
+                            class="inline-flex items-center justify-center rounded-md p-2 text-stone-500 transition hover:bg-stone-100 hover:text-stone-800 focus:outline-none dark:text-stone-400 dark:hover:bg-encre-700 dark:hover:text-stone-200"
                             :aria-expanded="menuOuvert"
                             aria-label="Menu"
                             @click="menuOuvert = !menuOuvert"
@@ -138,12 +147,16 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
                     </ResponsiveNavLink>
                 </div>
 
-                <div class="border-t border-parchemin-200 pb-1 pt-4">
+                <div
+                    class="border-t border-parchemin-200 pb-1 pt-4 dark:border-encre-700"
+                >
                     <div class="px-4">
-                        <div class="text-base font-medium text-stone-800">
+                        <div
+                            class="text-base font-medium text-stone-800 dark:text-stone-200"
+                        >
                             {{ $page.props.auth.user.name }}
                         </div>
-                        <div class="text-sm text-stone-500">
+                        <div class="text-sm text-stone-500 dark:text-stone-400">
                             {{ $page.props.auth.user.email }}
                         </div>
                     </div>
@@ -170,7 +183,10 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
             </div>
         </nav>
 
-        <header v-if="$slots.header" class="border-b border-parchemin-200">
+        <header
+            v-if="$slots.header"
+            class="border-b border-parchemin-200 dark:border-encre-700"
+        >
             <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
                 <slot name="header" />
             </div>
@@ -187,8 +203,8 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
                 class="animate-apparait rounded-md border px-4 py-3 text-sm"
                 :class="
                     succes
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                        : 'border-amber-300 bg-amber-50 text-amber-900'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200'
+                        : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
                 "
                 role="status"
             >

@@ -11,6 +11,7 @@
 
     body {
         @apply bg-parchemin-100 text-stone-800;
+        @apply dark:bg-encre-900 dark:text-stone-300;
         text-rendering: optimizeLegibility;
         -webkit-font-smoothing: antialiased;
     }
@@ -21,11 +22,16 @@
         @apply bg-amber-200 text-stone-900;
     }
 
+    .dark ::selection {
+        @apply bg-amber-700 text-amber-50;
+    }
+
     /* Le contour de focus par défaut saute d'une couleur à l'autre selon
        le navigateur. On l'uniformise, sans jamais le supprimer : il est la
        seule façon de se repérer au clavier. */
     :focus-visible {
         @apply outline-none ring-2 ring-amber-500 ring-offset-2 ring-offset-parchemin-100;
+        @apply dark:ring-offset-encre-900;
     }
 }
 
@@ -35,6 +41,14 @@
     .defilement-discret {
         scrollbar-width: thin;
         scrollbar-color: theme('colors.stone.300') transparent;
+    }
+
+    .dark .defilement-discret {
+        scrollbar-color: theme('colors.stone.700') transparent;
+    }
+
+    .dark .defilement-discret::-webkit-scrollbar-thumb {
+        @apply bg-stone-700;
     }
 
     .defilement-discret::-webkit-scrollbar {

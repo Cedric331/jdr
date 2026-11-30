@@ -98,7 +98,9 @@ const jAiJoue = computed(
 </script>
 
 <template>
-    <div class="border-t border-stone-200 bg-white px-4 py-3 sm:px-6">
+    <div
+        class="border-t border-stone-200 bg-white px-4 py-3 dark:border-encre-700 dark:bg-encre-800 sm:px-6"
+    >
         <div class="mb-2 flex flex-wrap items-center gap-2">
             <button
                 v-for="canal in CANAUX"
@@ -107,8 +109,8 @@ const jAiJoue = computed(
                 class="rounded-full px-3 py-1 text-xs transition"
                 :class="
                     form.canal === canal.valeur
-                        ? 'bg-stone-800 text-white'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                        ? 'bg-stone-800 text-white dark:bg-stone-200'
+                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200 dark:bg-encre-700 dark:text-stone-400 dark:hover:bg-encre-700'
                 "
                 @click="form.canal = canal.valeur"
             >
@@ -117,18 +119,20 @@ const jAiJoue = computed(
 
             <label
                 v-if="form.canal === 'prive_mj'"
-                class="ml-1 flex items-center gap-1.5 text-xs text-stone-600"
+                class="ml-1 flex items-center gap-1.5 text-xs text-stone-600 dark:text-stone-400"
             >
                 <input
                     v-model="form.hors_fiction"
                     type="checkbox"
-                    class="rounded border-stone-300 text-amber-600 focus:ring-amber-500"
+                    class="rounded border-stone-300 text-amber-600 focus:ring-amber-500 dark:border-encre-700"
                 />
                 Question de règle (hors-fiction)
             </label>
         </div>
 
-        <p class="mb-2 text-xs text-stone-500">{{ canalActif.aide }}</p>
+        <p class="mb-2 text-xs text-stone-500 dark:text-stone-400">
+            {{ canalActif.aide }}
+        </p>
 
         <form @submit.prevent="envoyer">
             <div class="relative">
@@ -136,7 +140,7 @@ const jAiJoue = computed(
                     v-model="form.contenu"
                     rows="3"
                     :disabled="!peutEcrire"
-                    class="block w-full resize-none rounded-md border-stone-300 text-[15px] shadow-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-stone-50 disabled:text-stone-400"
+                    class="block w-full resize-none rounded-md border-stone-300 text-[15px] shadow-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-stone-50 disabled:text-stone-400 dark:border-encre-700"
                     :placeholder="
                         peutEcrire
                             ? 'Que fais-tu ?'
@@ -152,8 +156,8 @@ const jAiJoue = computed(
                     class="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full border transition disabled:opacity-30"
                     :class="
                         enEcoute
-                            ? 'animate-pulse border-red-300 bg-red-50 text-red-700'
-                            : 'border-stone-300 bg-white text-stone-500 hover:bg-stone-50'
+                            ? 'animate-pulse border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300'
+                            : 'border-stone-300 bg-white text-stone-500 hover:bg-stone-50 dark:border-encre-700 dark:bg-encre-800 dark:text-stone-400 dark:hover:bg-encre-700'
                     "
                     :title="
                         enEcoute
@@ -185,7 +189,7 @@ const jAiJoue = computed(
                  plantage. -->
             <p
                 v-if="enEcoute"
-                class="mt-1 flex flex-wrap items-center gap-x-2 text-xs italic text-stone-500"
+                class="mt-1 flex flex-wrap items-center gap-x-2 text-xs italic text-stone-500 dark:text-stone-400"
                 aria-live="polite"
             >
                 <span v-if="transcriptionPartielle">
@@ -197,18 +201,24 @@ const jAiJoue = computed(
                 </span>
                 <button
                     type="button"
-                    class="rounded border border-stone-300 px-2 py-0.5 text-xs not-italic text-stone-600 transition hover:bg-stone-100"
+                    class="rounded border border-stone-300 px-2 py-0.5 text-xs not-italic text-stone-600 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-400 dark:hover:bg-encre-700"
                     @click="arreter"
                 >
                     Terminer
                 </button>
             </p>
 
-            <p v-if="erreur" class="mt-1 text-xs text-amber-700">
+            <p
+                v-if="erreur"
+                class="mt-1 text-xs text-amber-700 dark:text-amber-300"
+            >
                 {{ erreur }}
             </p>
 
-            <p v-if="form.errors.contenu" class="mt-1 text-xs text-red-600">
+            <p
+                v-if="form.errors.contenu"
+                class="mt-1 text-xs text-red-600 dark:text-red-400"
+            >
                 {{ form.errors.contenu }}
             </p>
 
@@ -216,7 +226,7 @@ const jAiJoue = computed(
                  dire qu'on a fini. -->
             <p
                 v-if="jAiEcritCeTour && !jAiJoue && peutEcrire"
-                class="mt-2 animate-apparait rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                class="mt-2 animate-apparait rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
             >
                 Votre action est postée. Vous pouvez en écrire d'autres, puis
                 <strong>valider votre tour</strong> : le MJ attend que tout le
@@ -227,7 +237,7 @@ const jAiJoue = computed(
                 <button
                     type="submit"
                     :disabled="form.processing || !peutEcrire"
-                    class="rounded-md bg-stone-800 px-4 py-2 text-sm text-white transition hover:bg-stone-700 disabled:opacity-40"
+                    class="rounded-md bg-stone-800 px-4 py-2 text-sm text-white transition hover:bg-stone-700 disabled:opacity-40 dark:bg-stone-200 dark:hover:bg-stone-100"
                 >
                     Envoyer
                 </button>
@@ -236,7 +246,7 @@ const jAiJoue = computed(
                     <button
                         v-if="!jAiJoue"
                         type="button"
-                        class="rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-700 transition hover:bg-stone-100"
+                        class="rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                         @click="action('passer')"
                     >
                         Je passe
@@ -254,7 +264,7 @@ const jAiJoue = computed(
                     <button
                         v-else
                         type="button"
-                        class="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 transition hover:bg-emerald-100"
+                        class="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
                         @click="action('devalider')"
                     >
                         {{

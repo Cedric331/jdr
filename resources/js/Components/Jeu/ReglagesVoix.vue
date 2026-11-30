@@ -1,9 +1,11 @@
 <script setup>
-import { inject, ref } from 'vue';
+import { computed, inject, ref } from 'vue';
 
 const voix = inject('voix', null);
 
 const ouvert = ref(false);
+
+const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
 </script>
 
 <template>
@@ -13,8 +15,8 @@ const ouvert = ref(false);
             class="inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs transition"
             :class="
                 voix.auto.value || voix.enLecture.value
-                    ? 'border-amber-300 bg-amber-50 text-amber-900'
-                    : 'border-stone-300 text-stone-700 hover:bg-stone-100'
+                    ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+                    : 'border-stone-300 text-stone-700 hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700'
             "
             :aria-expanded="ouvert"
             title="Réglages de la voix"
@@ -48,12 +50,14 @@ const ouvert = ref(false);
 
         <div
             v-if="ouvert"
-            class="absolute right-0 z-20 mt-2 w-72 rounded-lg border border-parchemin-200 bg-parchemin-50 p-4 shadow-lg"
+            class="absolute right-0 z-20 mt-2 w-72 rounded-lg border border-parchemin-200 bg-parchemin-50 p-4 shadow-lg dark:border-encre-700 dark:bg-encre-800"
         >
-            <h3 class="font-serif text-sm text-stone-900">
+            <h3 class="font-serif text-sm text-stone-900 dark:text-stone-100">
                 Lecture à voix haute
             </h3>
-            <p class="mt-1 text-xs leading-relaxed text-stone-500">
+            <p
+                class="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400"
+            >
                 Elle utilise la voix de votre navigateur. Gratuite, et aucun
                 texte ne quitte votre machine.
             </p>
@@ -61,13 +65,13 @@ const ouvert = ref(false);
             <label class="mt-4 flex items-start gap-2">
                 <input
                     type="checkbox"
-                    class="mt-0.5 rounded border-stone-300 text-stone-800 focus:ring-amber-500"
+                    class="mt-0.5 rounded border-stone-300 text-stone-800 focus:ring-amber-500 dark:border-encre-700 dark:text-stone-200"
                     :checked="voix.auto.value"
                     @change="voix.basculerAuto()"
                 />
-                <span class="text-xs text-stone-700">
+                <span class="text-xs text-stone-700 dark:text-stone-300">
                     Lire automatiquement chaque nouvelle narration
-                    <span class="block text-stone-500">
+                    <span class="block text-stone-500 dark:text-stone-400">
                         Sinon, le bouton « Écouter » sous chaque message.
                     </span>
                 </span>
@@ -76,13 +80,13 @@ const ouvert = ref(false);
             <div v-if="voix.voix.value.length" class="mt-4">
                 <label
                     for="choix-voix"
-                    class="block text-xs font-medium text-stone-700"
+                    class="block text-xs font-medium text-stone-700 dark:text-stone-300"
                 >
                     Voix
                 </label>
                 <select
                     id="choix-voix"
-                    class="mt-1 block w-full rounded-md border-stone-300 text-xs focus:border-amber-500 focus:ring-amber-500"
+                    class="mt-1 block w-full rounded-md border-stone-300 text-xs focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700"
                     :value="voix.nomVoix.value"
                     @change="voix.choisirLaVoix($event.target.value)"
                 >
@@ -97,7 +101,7 @@ const ouvert = ref(false);
                 </select>
             </div>
 
-            <p v-else class="mt-4 text-xs text-amber-800">
+            <p v-else class="mt-4 text-xs text-amber-800 dark:text-amber-300">
                 Aucune voix française installée sur ce système. La lecture
                 utilisera la voix par défaut du navigateur.
             </p>
@@ -105,10 +109,10 @@ const ouvert = ref(false);
             <div class="mt-4">
                 <label
                     for="vitesse-voix"
-                    class="flex items-center justify-between text-xs font-medium text-stone-700"
+                    class="flex items-center justify-between text-xs font-medium text-stone-700 dark:text-stone-300"
                 >
                     Vitesse
-                    <span class="font-mono text-stone-500">
+                    <span class="font-mono text-stone-500 dark:text-stone-400">
                         {{ voix.vitesse.value.toFixed(2) }}×
                     </span>
                 </label>
@@ -124,12 +128,27 @@ const ouvert = ref(false);
                 />
             </div>
 
+            <p
+                v-if="voix.erreur.value"
+                class="mt-3 rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+                {{ voix.erreur.value }}
+            </p>
+
+            <p
+                v-else-if="aucuneVoix"
+                class="mt-3 rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+                Aucune voix française sur ce système. Sous Windows, Edge en
+                propose de bien meilleures que Chrome.
+            </p>
+
             <div
-                class="mt-4 flex items-center gap-2 border-t border-parchemin-200 pt-3"
+                class="mt-4 flex items-center gap-2 border-t border-parchemin-200 pt-3 dark:border-encre-700"
             >
                 <button
                     type="button"
-                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100"
+                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     @click="voix.essayer()"
                 >
                     Essayer
@@ -137,7 +156,7 @@ const ouvert = ref(false);
                 <button
                     v-if="voix.enLecture.value"
                     type="button"
-                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100"
+                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     @click="voix.taire()"
                 >
                     Arrêter

@@ -98,6 +98,20 @@ export function useLectureVocale(options = {}) {
     let file = [];
     let battement = null;
 
+    /**
+     * L'enonce en cours, retenu volontairement.
+     *
+     * Chrome ramasse un SpeechSynthesisUtterance qui n'est plus reference
+     * des que `speak()` a rendu la main, et la lecture s'arrete alors sans
+     * un mot, parfois avant meme d'avoir commence. Garder la reference est
+     * le contournement connu, et c'est la premiere cause du silence total
+     * qu'on observait.
+     */
+    let enonceEnCours = null;
+
+    /** Ce que le moteur a refuse de dire, s'il l'a dit. */
+    const erreur = ref(null);
+
     /*
     |----------------------------------------------------------------------
     | Voix disponibles
@@ -123,6 +137,12 @@ export function useLectureVocale(options = {}) {
             'voiceschanged',
             chargerLesVoix,
         );
+
+        // Un onglet ferme pendant une lecture laisse le moteur du navigateur
+        // en pause, et il le reste pour les visites suivantes : plus un son,
+        // sans la moindre erreur. On le debloque a l'ouverture.
+        window.speechSynthesis.resume();
+        window.speechSynthesis.cancel();
     }
 
     const voixRetenue = () => {
@@ -190,7 +210,22 @@ export function useLectureVocale(options = {}) {
         enonce.pitch = 0.95;
 
         enonce.onend = () => direLeSuivant();
-        enonce.onerror = () => direLeSuivant();
+
+        enonce.onerror = (evenement) => {
+            // `interrupted` et `canceled` sont nos propres arrets : ce ne
+            // sont pas des pannes. Le reste doit remonter, sinon un silence
+            // complet reste inexplicable.
+            const code = evenement?.error;
+
+            if (code && code !== 'interrupted' && code !== 'canceled') {
+                erreur.value = `Le navigateur a refusé de lire (${code}).`;
+            }
+
+            direLeSuivant();
+        };
+
+        // La reference est retenue le temps de la lecture.
+        enonceEnCours = enonce;
 
         window.speechSynthesis.speak(enonce);
     };
@@ -201,6 +236,10 @@ export function useLectureVocale(options = {}) {
      */
     const lire = (texte, cle = null) => {
         if (!disponible || !texte?.trim()) return;
+
+        erreur.value = null;
+
+        const parlaitDeja = window.speechSynthesis.speaking;
 
         taire();
 
@@ -213,6 +252,17 @@ export function useLectureVocale(options = {}) {
         cleEnCours.value = cle;
 
         demarrerLeBattement();
+
+        // `cancel()` est asynchrone a l'interieur du navigateur : un
+        // `speak()` lance dans le meme tick est avale sans erreur, et plus
+        // rien ne sort. On laisse donc retomber la file quand on venait
+        // d'interrompre une lecture.
+        if (parlaitDeja) {
+            setTimeout(direLeSuivant, 120);
+
+            return;
+        }
+
         direLeSuivant();
     };
 
@@ -247,6 +297,7 @@ export function useLectureVocale(options = {}) {
         if (!disponible) return;
 
         file = [];
+        enonceEnCours = null;
         arreterLeBattement();
         window.speechSynthesis.cancel();
 
@@ -308,6 +359,7 @@ export function useLectureVocale(options = {}) {
         enLecture: readonly(enLecture),
         enPause: readonly(enPause),
         cleEnCours: readonly(cleEnCours),
+        erreur: readonly(erreur),
         lire,
         basculerLecture,
         pause,

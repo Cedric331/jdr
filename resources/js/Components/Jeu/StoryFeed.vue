@@ -60,7 +60,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
         <div class="mx-auto w-full max-w-lecture space-y-6">
             <p
                 v-if="entrees.length === 0 && !mjEcrit"
-                class="py-16 text-center text-sm text-stone-500"
+                class="py-16 text-center text-sm text-stone-500 dark:text-stone-400"
             >
                 Le fil est encore vide. Il se remplira dès que le MJ aura ouvert
                 la scène.
@@ -81,7 +81,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                 <!-- Message de service : discret, il n'est pas du récit. -->
                 <p
                     v-else-if="estSysteme(entree.donnee)"
-                    class="text-center text-xs italic text-stone-500"
+                    class="text-center text-xs italic text-stone-500 dark:text-stone-400"
                 >
                     {{ entree.donnee.contenu }}
                 </p>
@@ -90,7 +90,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                     v-else
                     class="group animate-apparait"
                     :class="{
-                        'rounded-md border-l-2 border-amber-500 bg-amber-50/70 py-3 pl-4 pr-3':
+                        'dark:bg-amber-950/40/70 rounded-md border-l-2 border-amber-500 bg-amber-50 py-3 pl-4 pr-3':
                             entree.donnee.canal === 'prive_mj',
                     }"
                 >
@@ -99,7 +99,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                              récit lui-même, pas quelqu'un qui parle. -->
                         <span
                             v-if="!estMj(entree.donnee)"
-                            class="text-sm font-medium text-stone-800"
+                            class="text-sm font-medium text-stone-800 dark:text-stone-200"
                         >
                             {{
                                 entree.donnee.personnage ?? entree.donnee.auteur
@@ -108,7 +108,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
 
                         <span
                             v-if="entree.donnee.canal === 'prive_mj'"
-                            class="rounded bg-amber-200/80 px-1.5 py-0.5 text-[11px] text-amber-900"
+                            class="dark:bg-amber-800/60/80 rounded bg-amber-200 px-1.5 py-0.5 text-[11px] text-amber-900 dark:text-amber-200"
                         >
                             {{
                                 entree.donnee.horsFiction
@@ -118,7 +118,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                         </span>
 
                         <time
-                            class="ml-auto text-xs text-stone-400 opacity-0 transition group-hover:opacity-100"
+                            class="ml-auto text-xs text-stone-400 opacity-0 transition group-hover:opacity-100 dark:text-stone-500"
                             :datetime="entree.donnee.date"
                         >
                             {{ heure(entree.donnee.date) }}
@@ -130,7 +130,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                          qui s'y intercalent. -->
                     <template v-if="estMj(entree.donnee)">
                         <p
-                            class="whitespace-pre-wrap font-serif text-[17px] leading-[1.75] text-stone-800"
+                            class="whitespace-pre-wrap font-serif text-[17px] leading-[1.75] text-stone-800 dark:text-stone-200"
                         >
                             {{ entree.donnee.contenu }}
                         </p>
@@ -146,7 +146,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                     </template>
                     <template v-else>
                         <p
-                            class="mt-0.5 whitespace-pre-wrap text-[15px] leading-relaxed text-stone-600"
+                            class="mt-0.5 whitespace-pre-wrap text-[15px] leading-relaxed text-stone-600 dark:text-stone-400"
                         >
                             {{ entree.donnee.contenu }}
                         </p>
@@ -171,7 +171,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                  rendait illisible le texte qu'on est en train de lire. -->
             <article v-if="mjEcrit">
                 <p
-                    class="whitespace-pre-wrap font-serif text-[17px] leading-[1.75] text-stone-800"
+                    class="whitespace-pre-wrap font-serif text-[17px] leading-[1.75] text-stone-800 dark:text-stone-200"
                 >
                     {{ narrationEnCours
                     }}<span
@@ -179,7 +179,9 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                         aria-hidden="true"
                     ></span>
                 </p>
-                <p class="mt-2 text-xs italic text-stone-400">
+                <p
+                    class="mt-2 text-xs italic text-stone-400 dark:text-stone-500"
+                >
                     Le maître du jeu écrit…
                 </p>
             </article>

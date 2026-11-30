@@ -10,7 +10,7 @@ const agrandie = ref(false);
 
 <template>
     <figure
-        class="overflow-hidden rounded-lg border border-stone-200 bg-stone-50"
+        class="overflow-hidden rounded-lg border border-stone-200 bg-stone-50 dark:border-encre-700 dark:bg-encre-800"
     >
         <img
             :src="image.url"
@@ -22,7 +22,7 @@ const agrandie = ref(false);
         />
         <figcaption
             v-if="image.prompt"
-            class="px-3 py-2 text-xs italic text-stone-500"
+            class="px-3 py-2 text-xs italic text-stone-500 dark:text-stone-400"
         >
             {{ image.prompt }}
         </figcaption>

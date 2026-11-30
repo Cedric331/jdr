@@ -35,7 +35,9 @@ const submit = () => form.post(route('parties.store'));
 
     <AuthenticatedLayout>
         <template #header>
-            <h2 class="text-xl font-semibold leading-tight text-stone-800">
+            <h2
+                class="text-xl font-semibold leading-tight text-stone-800 dark:text-stone-200"
+            >
                 Créer une partie
             </h2>
         </template>
@@ -44,7 +46,7 @@ const submit = () => form.post(route('parties.store'));
             <div class="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
                 <form
                     @submit.prevent="submit"
-                    class="space-y-8 rounded-lg bg-white p-6 shadow-sm sm:p-8"
+                    class="space-y-8 rounded-lg bg-white p-6 shadow-sm dark:bg-encre-800 sm:p-8"
                 >
                     <div>
                         <InputLabel for="title" value="Titre de la partie" />
@@ -63,7 +65,7 @@ const submit = () => form.post(route('parties.store'));
                         <select
                             id="ruleset"
                             v-model="form.ruleset_id"
-                            class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500"
+                            class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700"
                         >
                             <option
                                 v-for="systeme in systemes"
@@ -73,7 +75,9 @@ const submit = () => form.post(route('parties.store'));
                                 {{ systeme.nom }}
                             </option>
                         </select>
-                        <p class="mt-1 text-xs text-stone-500">
+                        <p
+                            class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                        >
                             La partie reste accrochée à cette version. Une
                             évolution des règles ne la touchera pas : vous
                             déciderez de monter, entre deux séances.
@@ -90,7 +94,7 @@ const submit = () => form.post(route('parties.store'));
                             id="monde"
                             v-model="form.world_prompt"
                             rows="4"
-                            class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500"
+                            class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700"
                             placeholder="Troisième Âge, environs de Bree. Ton sombre et réaliste, peu de merveilleux."
                         ></textarea>
                         <InputError
@@ -99,11 +103,17 @@ const submit = () => form.post(route('parties.store'));
                         />
                     </div>
 
-                    <fieldset class="border-t border-parchemin-200 pt-6">
-                        <legend class="text-sm font-medium text-stone-900">
+                    <fieldset
+                        class="border-t border-parchemin-200 pt-6 dark:border-encre-700"
+                    >
+                        <legend
+                            class="text-sm font-medium text-stone-900 dark:text-stone-100"
+                        >
                             Réglages de la table
                         </legend>
-                        <p class="mt-1 text-xs text-stone-500">
+                        <p
+                            class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                        >
                             Ces réglages pilotent directement le coût d'un tour.
                             Ils restent modifiables plus tard.
                         </p>
@@ -117,7 +127,7 @@ const submit = () => form.post(route('parties.store'));
                                 <select
                                     id="longueur"
                                     v-model="form.settings.longueur_narration"
-                                    class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500"
+                                    class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700"
                                 >
                                     <option value="court">Court</option>
                                     <option value="moyen">Moyen</option>
@@ -138,7 +148,9 @@ const submit = () => form.post(route('parties.store'));
                                     v-model="form.settings.minuteur_secondes"
                                     class="mt-1 block w-full"
                                 />
-                                <p class="mt-1 text-xs text-stone-500">
+                                <p
+                                    class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                                >
                                     Le décompte part de la première validation,
                                     pas de l'ouverture du tour : tant que
                                     personne n'a joué, rien n'est imposé. À
@@ -151,7 +163,7 @@ const submit = () => form.post(route('parties.store'));
                                 <select
                                     id="modele"
                                     v-model="form.settings.modele_narration"
-                                    class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500"
+                                    class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700"
                                 >
                                     <option
                                         v-for="modele in modeles"
@@ -161,7 +173,9 @@ const submit = () => form.post(route('parties.store'));
                                         {{ modele.nom }}
                                     </option>
                                 </select>
-                                <p class="mt-1 text-xs text-stone-500">
+                                <p
+                                    class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                                >
                                     Modifiable à tout moment. Les modèles
                                     disponibles se gèrent dans l'administration.
                                 </p>
@@ -180,7 +194,9 @@ const submit = () => form.post(route('parties.store'));
                                     v-model="form.settings.max_tokens"
                                     class="mt-1 block w-full"
                                 />
-                                <p class="mt-1 text-xs text-stone-500">
+                                <p
+                                    class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                                >
                                     Les tokens de sortie coûtent environ cinq
                                     fois ceux d'entrée.
                                 </p>
@@ -199,7 +215,9 @@ const submit = () => form.post(route('parties.store'));
                                     v-model="form.settings.budget_seance_usd"
                                     class="mt-1 block w-full"
                                 />
-                                <p class="mt-1 text-xs text-stone-500">
+                                <p
+                                    class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                                >
                                     Au-delà, les appels sont refusés, le tour
                                     reste ouvert, rien n'est perdu. Modifiable à
                                     tout moment depuis l'administration, et le

@@ -6,7 +6,7 @@ import { Head, Link } from '@inertiajs/vue3';
     <Head title="Accueil" />
 
     <div
-        class="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-stone-900 px-6 py-16 text-stone-100"
+        class="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-stone-900 px-6 py-16 text-stone-100 dark:bg-encre-950"
     >
         <!-- Une lueur chaude, très basse en opacité : l'écran d'accueil
              annonce une veillée, pas un tableau de bord. -->
@@ -27,7 +27,7 @@ import { Head, Link } from '@inertiajs/vue3';
             </h1>
 
             <p
-                class="mx-auto mt-5 max-w-md text-lg leading-relaxed text-stone-400"
+                class="mx-auto mt-5 max-w-md text-lg leading-relaxed text-stone-400 dark:text-stone-500"
             >
                 Chacun chez soi, une même partie. Claude tient le rôle du maître
                 du jeu : il décrit, il arbitre, il se souvient.
@@ -42,7 +42,7 @@ import { Head, Link } from '@inertiajs/vue3';
                 </Link>
             </div>
 
-            <p class="mt-10 text-sm text-stone-500">
+            <p class="mt-10 text-sm text-stone-500 dark:text-stone-400">
                 L'inscription se fait uniquement sur invitation. Demandez son
                 lien à l'hôte de votre partie.
             </p>

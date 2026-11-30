@@ -36,9 +36,11 @@ const updatePassword = () => {
 <template>
     <section>
         <header>
-            <h2 class="text-lg font-medium text-stone-900">Update Password</h2>
+            <h2 class="text-lg font-medium text-stone-900 dark:text-stone-100">
+                Update Password
+            </h2>
 
-            <p class="mt-1 text-sm text-stone-600">
+            <p class="mt-1 text-sm text-stone-600 dark:text-stone-400">
                 Ensure your account is using a long, random password to stay
                 secure.
             </p>
@@ -109,7 +111,7 @@ const updatePassword = () => {
                 >
                     <p
                         v-if="form.recentlySuccessful"
-                        class="text-sm text-stone-600"
+                        class="text-sm text-stone-600 dark:text-stone-400"
                     >
                         Saved.
                     </p>

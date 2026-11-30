@@ -25,12 +25,15 @@ const submit = () => {
     <GuestLayout>
         <Head title="Mot de passe oublié" />
 
-        <div class="mb-4 text-sm text-stone-600">
+        <div class="mb-4 text-sm text-stone-600 dark:text-stone-400">
             Indiquez votre adresse : nous vous enverrons un lien pour en choisir
             un nouveau.
         </div>
 
-        <div v-if="status" class="mb-4 text-sm font-medium text-emerald-700">
+        <div
+            v-if="status"
+            class="mb-4 text-sm font-medium text-emerald-700 dark:text-emerald-300"
+        >
             {{ status }}
         </div>
 

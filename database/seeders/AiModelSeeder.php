@@ -29,8 +29,11 @@ class AiModelSeeder extends Seeder
                 'model_id' => 'claude-sonnet-5',
                 'label' => 'Claude Sonnet 5',
                 'usages' => [AiUsage::Narration->value, AiUsage::Resume->value],
-                'defaut_pour' => [AiUsage::Narration->value],
-                'ordre' => 1,
+                // Plus le defaut : Opus 5.5 raconte nettement mieux, pour
+                // environ deux fois le prix. Sonnet reste disponible, et
+                // sert de repli quand le budget approche.
+                'defaut_pour' => null,
+                'ordre' => 2,
                 'actif' => true,
                 'context_window' => 1_000_000,
                 'max_output_default' => 2000,
@@ -70,11 +73,34 @@ class AiModelSeeder extends Seeder
             ],
             [
                 'provider' => 'anthropic',
+                'model_id' => 'claude-opus-5-5',
+                'label' => 'Claude Opus 5.5',
+                'usages' => [AiUsage::Narration->value],
+                'defaut_pour' => [AiUsage::Narration->value],
+                'ordre' => 1,
+                'actif' => true,
+                'context_window' => 1_000_000,
+                'max_output_default' => 3000,
+                'min_cacheable_tokens' => 1024,
+                'supporte_cache' => true,
+                // Meme piege que les autres modeles recents : la reflexion
+                // s'active si le parametre est omis, et ses tokens sont
+                // factures au prix de SORTIE, ici vingt dollars le million.
+                'reflexion_active_par_defaut' => true,
+                'supporte_reflexion' => true,
+                'supporte_temperature' => false,
+                'notes' => 'Narration par defaut. Deux fois le prix de Sonnet 5 en '
+                    .'sortie, mais la lecture du cache y est quatre fois moins '
+                    .'chere, ce qui amortit une partie de l\'ecart sur un tour '
+                    .'ou le prefixe est relu.',
+            ],
+            [
+                'provider' => 'anthropic',
                 'model_id' => 'claude-opus-5',
                 'label' => 'Claude Opus 5',
                 'usages' => [AiUsage::Narration->value],
                 'defaut_pour' => null,
-                'ordre' => 3,
+                'ordre' => 4,
                 // Inactif par defaut : nettement plus cher. A allumer en
                 // connaissance de cause, depuis Filament.
                 'actif' => false,

@@ -34,10 +34,13 @@ const verdict = computed(() => {
 });
 
 const couleurs = {
-    critique: 'border-emerald-400 bg-emerald-50 text-emerald-900',
-    reussite: 'border-emerald-200 bg-emerald-50/60 text-emerald-900',
-    echec: 'border-stone-300 bg-stone-50 text-stone-700',
-    'echec-critique': 'border-red-400 bg-red-50 text-red-900',
+    critique:
+        'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200',
+    reussite:
+        'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40/60 text-emerald-900 dark:text-emerald-200',
+    echec: 'border-stone-300 dark:border-encre-700 bg-stone-50 dark:bg-encre-800 text-stone-700 dark:text-stone-300',
+    'echec-critique':
+        'border-red-400 bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-200',
 };
 </script>
 
@@ -47,7 +50,7 @@ const couleurs = {
         :class="
             verdict
                 ? couleurs[verdict.ton]
-                : 'border-stone-200 bg-stone-50 text-stone-700'
+                : 'border-stone-200 bg-stone-50 text-stone-700 dark:border-encre-700 dark:bg-encre-800 dark:text-stone-300'
         "
     >
         <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -66,8 +69,8 @@ const couleurs = {
                 class="ml-auto rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
                 :class="
                     jet.critique || jet.echecCritique
-                        ? 'bg-white/70'
-                        : 'bg-white/50'
+                        ? 'bg-white dark:bg-encre-800/70'
+                        : 'bg-white dark:bg-encre-800/50'
                 "
             >
                 {{ verdict.texte }}

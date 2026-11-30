@@ -51,7 +51,7 @@ it('applique les reglages par defaut d une partie', function (): void {
         // ecrit, donc de l'essentiel du cout, et brider le recit pour
         // quelques dollars par mois n'a pas de sens.
         ->and($partie->reglage('longueur_narration'))->toBe('long')
-        ->and((float) $partie->reglage('budget_seance_usd'))->toBe(3.0);
+        ->and((float) $partie->reglage('budget_seance_usd'))->toBe(4.0);
 });
 
 /**

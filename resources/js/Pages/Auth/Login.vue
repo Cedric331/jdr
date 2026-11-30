@@ -33,14 +33,16 @@ const submit = () => {
     <GuestLayout>
         <Head title="Connexion" />
 
-        <h1 class="font-serif text-xl text-stone-900">
+        <h1 class="font-serif text-xl text-stone-900 dark:text-stone-100">
             Content de vous revoir
         </h1>
-        <p class="mt-1 text-sm text-stone-500">Vos parties vous attendent.</p>
+        <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">
+            Vos parties vous attendent.
+        </p>
 
         <div
             v-if="status"
-            class="mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+            class="mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
         >
             {{ status }}
         </div>
@@ -75,7 +77,7 @@ const submit = () => {
 
             <label class="flex items-center">
                 <Checkbox v-model:checked="form.remember" name="remember" />
-                <span class="ms-2 text-sm text-stone-600">
+                <span class="ms-2 text-sm text-stone-600 dark:text-stone-400">
                     Rester connecté sur cet appareil
                 </span>
             </label>
@@ -84,7 +86,7 @@ const submit = () => {
                 <Link
                     v-if="canResetPassword"
                     :href="route('password.request')"
-                    class="rounded text-sm text-stone-500 underline underline-offset-2 transition hover:text-stone-800"
+                    class="rounded text-sm text-stone-500 underline underline-offset-2 transition hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200"
                 >
                     Mot de passe oublié ?
                 </Link>
@@ -95,7 +97,7 @@ const submit = () => {
         </form>
 
         <p
-            class="mt-6 border-t border-parchemin-200 pt-4 text-xs text-stone-500"
+            class="mt-6 border-t border-parchemin-200 pt-4 text-xs text-stone-500 dark:border-encre-700 dark:text-stone-400"
         >
             L'inscription se fait uniquement sur invitation. Demandez son lien à
             l'hôte de votre partie.

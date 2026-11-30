@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import BasculeTheme from '@/Components/BasculeTheme.vue';
 import CharacterSheet from '@/Components/Jeu/CharacterSheet.vue';
 import PremierePartie from '@/Components/Jeu/PremierePartie.vue';
 import ReglagesVoix from '@/Components/Jeu/ReglagesVoix.vue';
@@ -162,34 +163,40 @@ const copier = async () => {
 <template>
     <Head :title="partie.titre" />
 
-    <div class="flex h-screen flex-col bg-stone-100">
+    <div class="flex h-screen flex-col bg-stone-100 dark:bg-encre-700">
         <!-- Bandeau de partie -->
         <header
-            class="flex items-center gap-3 border-b border-stone-200 bg-white px-4 py-2.5 sm:px-6"
+            class="flex items-center gap-3 border-b border-stone-200 bg-white px-4 py-2.5 dark:border-encre-700 dark:bg-encre-800 sm:px-6"
         >
             <Link
                 :href="route('parties.index')"
-                class="text-stone-400 transition hover:text-stone-700"
+                class="text-stone-400 transition hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-300"
                 title="Mes parties"
             >
                 ←
             </Link>
 
-            <h1 class="truncate font-serif text-base text-stone-900">
+            <h1
+                class="truncate font-serif text-base text-stone-900 dark:text-stone-100"
+            >
                 {{ partie.titre }}
             </h1>
 
-            <span class="hidden text-xs text-stone-500 sm:inline">
+            <span
+                class="hidden text-xs text-stone-500 dark:text-stone-400 sm:inline"
+            >
                 {{ partie.regles }}
             </span>
 
             <div class="ml-auto flex items-center gap-2">
+                <BasculeTheme compact />
+
                 <ReglagesVoix />
 
                 <button
                     v-if="partie.imagesActivees"
                     type="button"
-                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100"
+                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     title="Demander une illustration de la scène"
                     @click="illustrer"
                 >
@@ -199,7 +206,7 @@ const copier = async () => {
                 <button
                     v-if="partie.estHote"
                     type="button"
-                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100"
+                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     @click="inviter"
                 >
                     Inviter
@@ -207,7 +214,7 @@ const copier = async () => {
 
                 <button
                     type="button"
-                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 lg:hidden"
+                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700 lg:hidden"
                     @click="tiroirOuvert = !tiroirOuvert"
                 >
                     Panneau
@@ -217,11 +224,13 @@ const copier = async () => {
 
         <div
             v-if="lienInvitation"
-            class="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm sm:px-6"
+            class="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm dark:border-amber-900/60 dark:bg-amber-950/40 sm:px-6"
         >
-            <span class="text-amber-900">Lien d'invitation :</span>
+            <span class="text-amber-900 dark:text-amber-200"
+                >Lien d'invitation :</span
+            >
             <code
-                class="flex-1 truncate rounded bg-white px-2 py-1 text-xs text-stone-700"
+                class="flex-1 truncate rounded bg-white px-2 py-1 text-xs text-stone-700 dark:bg-encre-800 dark:text-stone-300"
             >
                 {{ lienInvitation }}
             </code>
@@ -237,14 +246,18 @@ const copier = async () => {
         <!-- Mise en place : la partie n'est pas encore ouverte. -->
         <div
             v-if="partie.enMiseEnPlace"
-            class="border-b border-stone-200 bg-stone-50 px-4 py-3 sm:px-6"
+            class="border-b border-stone-200 bg-stone-50 px-4 py-3 dark:border-encre-700 dark:bg-encre-800 sm:px-6"
         >
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <p class="text-sm font-medium text-stone-800">
+                    <p
+                        class="text-sm font-medium text-stone-800 dark:text-stone-200"
+                    >
                         La partie n'a pas encore commencé.
                     </p>
-                    <p class="mt-0.5 text-xs text-stone-600">
+                    <p
+                        class="mt-0.5 text-xs text-stone-600 dark:text-stone-400"
+                    >
                         <template v-if="partie.sansFiche.length">
                             En attente d'un personnage :
                             {{ partie.sansFiche.join(', ') }}.
@@ -261,7 +274,7 @@ const copier = async () => {
                     <a
                         v-if="!maFiche"
                         :href="partie.lienPersonnage"
-                        class="rounded-md bg-stone-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-700"
+                        class="rounded-md bg-stone-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-700 dark:bg-stone-200 dark:hover:bg-stone-100"
                     >
                         Créer mon personnage
                     </a>
@@ -284,7 +297,7 @@ const copier = async () => {
 
         <div class="flex flex-1 overflow-hidden">
             <!-- Fil de l'aventure -->
-            <main class="flex flex-1 flex-col bg-white">
+            <main class="flex flex-1 flex-col bg-white dark:bg-encre-800">
                 <PremierePartie />
 
                 <TurnBanner :tour="store.tour" :partie="partie" />
@@ -300,11 +313,11 @@ const copier = async () => {
 
             <!-- Panneau latéral : tiroir sur mobile, colonne sur grand écran -->
             <aside
-                class="fixed inset-y-0 right-0 z-20 w-80 transform overflow-y-auto border-l border-stone-200 bg-stone-50 transition-transform lg:static lg:z-auto lg:translate-x-0"
+                class="fixed inset-y-0 right-0 z-20 w-80 transform overflow-y-auto border-l border-stone-200 bg-stone-50 transition-transform dark:border-encre-700 dark:bg-encre-800 lg:static lg:z-auto lg:translate-x-0"
                 :class="tiroirOuvert ? 'translate-x-0' : 'translate-x-full'"
             >
                 <div
-                    class="flex items-center gap-1 border-b border-stone-200 bg-white px-2"
+                    class="flex items-center gap-1 border-b border-stone-200 bg-white px-2 dark:border-encre-700 dark:bg-encre-800"
                 >
                     <button
                         v-for="onglet in ONGLETS"
@@ -313,8 +326,8 @@ const copier = async () => {
                         class="border-b-2 px-2.5 py-2.5 text-xs transition"
                         :class="
                             ongletActif === onglet.cle
-                                ? 'border-amber-600 text-stone-900'
-                                : 'border-transparent text-stone-500 hover:text-stone-800'
+                                ? 'border-amber-600 text-stone-900 dark:text-stone-100'
+                                : 'border-transparent text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200'
                         "
                         @click="ongletActif = onglet.cle"
                     >
@@ -323,7 +336,7 @@ const copier = async () => {
 
                     <button
                         type="button"
-                        class="ml-auto px-2 text-stone-400 lg:hidden"
+                        class="ml-auto px-2 text-stone-400 dark:text-stone-500 lg:hidden"
                         @click="tiroirOuvert = false"
                     >
                         ✕
@@ -346,18 +359,20 @@ const copier = async () => {
                 <div v-else-if="ongletActif === 'horsjeu'" class="p-4">
                     <p
                         v-if="store.horsJeu.length === 0"
-                        class="text-sm text-stone-500"
+                        class="text-sm text-stone-500 dark:text-stone-400"
                     >
                         Rien ici. Ce canal reste entre joueurs : le maître du
                         jeu ne le lit jamais.
                     </p>
                     <ul v-else class="space-y-3">
                         <li v-for="m in store.horsJeu" :key="m.id">
-                            <p class="text-xs font-medium text-stone-700">
+                            <p
+                                class="text-xs font-medium text-stone-700 dark:text-stone-300"
+                            >
                                 {{ m.auteur }}
                             </p>
                             <p
-                                class="whitespace-pre-wrap text-sm text-stone-600"
+                                class="whitespace-pre-wrap text-sm text-stone-600 dark:text-stone-400"
                             >
                                 {{ m.contenu }}
                             </p>
@@ -384,10 +399,12 @@ const copier = async () => {
                                     : 'Hors ligne'
                             "
                         ></span>
-                        <span class="text-stone-800">{{ joueur.nom }}</span>
+                        <span class="text-stone-800 dark:text-stone-200">{{
+                            joueur.nom
+                        }}</span>
                         <span
                             v-if="joueur.role === 'hote'"
-                            class="text-xs text-stone-400"
+                            class="text-xs text-stone-400 dark:text-stone-500"
                         >
                             hôte
                         </span>

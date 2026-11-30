@@ -3,6 +3,11 @@ import forms from '@tailwindcss/forms';
 
 /** @type {import('tailwindcss').Config} */
 export default {
+    // Pilote par une classe sur <html> et non par la preference systeme
+    // seule : le joueur doit pouvoir choisir, et son choix doit survivre au
+    // rechargement.
+    darkMode: 'class',
+
     content: [
         './vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php',
         './storage/framework/views/*.php',
@@ -48,6 +53,16 @@ export default {
                     50: '#fdfbf7',
                     100: '#f8f4ec',
                     200: '#efe7d9',
+                },
+
+                // Le pendant sombre : une encre chaude, pas un gris bleute.
+                // Une veillee se joue a la lumiere d'une bougie, pas sous un
+                // ecran de terminal.
+                encre: {
+                    700: '#2b2724',
+                    800: '#201d1b',
+                    900: '#171412',
+                    950: '#100e0d',
                 },
             },
 

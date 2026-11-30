@@ -178,8 +178,8 @@ des gestes d'administration, **pas des déploiements**.
 
 | Tâche | Modèle par défaut |
 |---|---|
-| Narration du MJ | Sonnet (`claude-sonnet-5`) |
-| Création des fiches (une fois) | Sonnet |
+| Narration du MJ | **Opus 5.5** (`claude-opus-5-5`) |
+| Création des fiches (une fois) | Opus 5.5 |
 | Résumés, compactage | Haiku (`claude-haiku-4-5`) |
 | Récapitulatif de fin de séance | Haiku via l'**API Batch** (−50 %) |
 

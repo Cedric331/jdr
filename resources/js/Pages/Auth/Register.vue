@@ -33,8 +33,10 @@ const submit = () => {
     <GuestLayout>
         <Head title="Créer mon compte" />
 
-        <div class="mb-6 rounded-md border border-amber-200 bg-amber-50 p-4">
-            <p class="text-sm text-amber-900">
+        <div
+            class="mb-6 rounded-md border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/40"
+        >
+            <p class="text-sm text-amber-900 dark:text-amber-200">
                 <template v-if="partie">
                     Vous avez été invité à rejoindre la partie
                     <strong>{{ partie.title }}</strong>
@@ -45,7 +47,7 @@ const submit = () => {
                 <template v-if="parrain"> par {{ parrain }}</template
                 >.
             </p>
-            <p class="mt-1 text-xs text-amber-700">
+            <p class="mt-1 text-xs text-amber-700 dark:text-amber-300">
                 L'inscription se fait uniquement sur invitation.
             </p>
         </div>
@@ -122,7 +124,7 @@ const submit = () => {
             <div class="mt-6 flex items-center justify-end">
                 <Link
                     :href="route('login')"
-                    class="rounded-md text-sm text-stone-600 underline hover:text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
+                    class="rounded-md text-sm text-stone-600 underline hover:text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 dark:text-stone-400 dark:hover:text-stone-100"
                 >
                     J'ai déjà un compte
                 </Link>

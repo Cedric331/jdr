@@ -7,10 +7,14 @@ defineProps({
 });
 
 const TONS = {
-    brouillon: 'bg-stone-100 text-stone-600 ring-stone-200',
-    en_cours: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-    en_pause: 'bg-amber-50 text-amber-800 ring-amber-200',
-    terminee: 'bg-stone-100 text-stone-500 ring-stone-200',
+    brouillon:
+        'bg-stone-100 dark:bg-encre-700 text-stone-600 dark:text-stone-400 ring-stone-200',
+    en_cours:
+        'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 ring-emerald-200',
+    en_pause:
+        'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 ring-amber-200',
+    terminee:
+        'bg-stone-100 dark:bg-encre-700 text-stone-500 dark:text-stone-400 ring-stone-200',
 };
 </script>
 
@@ -20,12 +24,14 @@ const TONS = {
     <AuthenticatedLayout>
         <template #header>
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <h1 class="font-serif text-2xl tracking-tight text-stone-900">
+                <h1
+                    class="font-serif text-2xl tracking-tight text-stone-900 dark:text-stone-100"
+                >
                     Mes parties
                 </h1>
                 <Link
                     :href="route('parties.create')"
-                    class="rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 shadow-sm transition hover:bg-stone-700"
+                    class="rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 shadow-sm transition hover:bg-stone-700 dark:bg-stone-200 dark:hover:bg-stone-100"
                 >
                     Créer une partie
                 </Link>
@@ -38,13 +44,15 @@ const TONS = {
                      dire ce qu'il faut faire. -->
                 <div
                     v-if="parties.length === 0"
-                    class="rounded-lg border border-dashed border-parchemin-200 bg-parchemin-50 px-6 py-16 text-center"
+                    class="rounded-lg border border-dashed border-parchemin-200 bg-parchemin-50 px-6 py-16 text-center dark:border-encre-700 dark:bg-encre-800"
                 >
-                    <h2 class="font-serif text-xl text-stone-800">
+                    <h2
+                        class="font-serif text-xl text-stone-800 dark:text-stone-200"
+                    >
                         La table est encore vide
                     </h2>
                     <p
-                        class="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-stone-600"
+                        class="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-stone-600 dark:text-stone-400"
                     >
                         Créez une partie, invitez vos joueurs avec un lien, et
                         chacun décrira son personnage. Le MJ écrira la scène
@@ -52,7 +60,7 @@ const TONS = {
                     </p>
                     <Link
                         :href="route('parties.create')"
-                        class="mt-6 inline-flex rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 transition hover:bg-stone-700"
+                        class="mt-6 inline-flex rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 transition hover:bg-stone-700 dark:bg-stone-200 dark:hover:bg-stone-100"
                     >
                         Créer ma première partie
                     </Link>
@@ -62,13 +70,13 @@ const TONS = {
                     <li v-for="partie in parties" :key="partie.id">
                         <Link
                             :href="route('parties.show', partie.slug)"
-                            class="group block rounded-lg border border-parchemin-200 bg-parchemin-50 p-5 transition hover:border-stone-300 hover:bg-white"
+                            class="group block rounded-lg border border-parchemin-200 bg-parchemin-50 p-5 transition hover:border-stone-300 hover:bg-white dark:border-encre-700 dark:bg-encre-800 dark:hover:bg-encre-700"
                         >
                             <div
                                 class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2"
                             >
                                 <h2
-                                    class="font-serif text-lg text-stone-900 transition group-hover:text-stone-700"
+                                    class="font-serif text-lg text-stone-900 transition group-hover:text-stone-700 dark:text-stone-100"
                                 >
                                     {{ partie.titre }}
                                 </h2>
@@ -82,7 +90,9 @@ const TONS = {
                                 </span>
                             </div>
 
-                            <p class="mt-1.5 text-sm text-stone-500">
+                            <p
+                                class="mt-1.5 text-sm text-stone-500 dark:text-stone-400"
+                            >
                                 {{ partie.regles }} ·
                                 {{ partie.joueurs }}
                                 {{ partie.joueurs > 1 ? 'joueurs' : 'joueur' }}
@@ -93,11 +103,14 @@ const TONS = {
 
                             <p
                                 v-if="partie.derniereSeance"
-                                class="mt-1 text-xs text-stone-400"
+                                class="mt-1 text-xs text-stone-400 dark:text-stone-500"
                             >
                                 Dernière séance {{ partie.derniereSeance }}
                             </p>
-                            <p v-else class="mt-1 text-xs text-stone-400">
+                            <p
+                                v-else
+                                class="mt-1 text-xs text-stone-400 dark:text-stone-500"
+                            >
                                 Jamais jouée
                             </p>
                         </Link>
