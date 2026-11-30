@@ -139,8 +139,10 @@ const submit = () => form.post(route('parties.store'));
                                     class="mt-1 block w-full"
                                 />
                                 <p class="mt-1 text-xs text-gray-500">
-                                    Démarre à la première validation. 0 pour le
-                                    désactiver.
+                                    Le décompte part de la première validation,
+                                    pas de l'ouverture du tour : tant que
+                                    personne n'a joué, rien n'est imposé. À
+                                    zéro, on attend tout le monde indéfiniment.
                                 </p>
                             </div>
 
@@ -198,7 +200,11 @@ const submit = () => form.post(route('parties.store'));
                                     class="mt-1 block w-full"
                                 />
                                 <p class="mt-1 text-xs text-gray-500">
-                                    Au-delà, les appels sont refusés.
+                                    Au-delà, les appels sont refusés — le tour
+                                    reste ouvert, rien n'est perdu. Modifiable à
+                                    tout moment depuis l'administration, et le
+                                    compteur repart à zéro à chaque reprise
+                                    après une pause.
                                 </p>
                             </div>
                         </div>

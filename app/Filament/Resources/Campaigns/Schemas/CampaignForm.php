@@ -80,7 +80,12 @@ class CampaignForm
                             ->numeric()
                             ->minValue(0)
                             ->maxValue(3600)
-                            ->helperText('Zéro pour attendre indéfiniment tout le monde.'),
+                            ->helperText(
+                                'Le décompte part de la PREMIÈRE validation, pas de '
+                                .'l\'ouverture du tour : tant que personne n\'a joué, rien '
+                                .'n\'est imposé. À zéro, on attend tout le monde '
+                                .'indéfiniment.'
+                            ),
                         Select::make('settings.modele_narration')
                             ->label('Modèle de narration')
                             ->options(fn () => self::modeles(AiUsage::Narration))
@@ -109,7 +114,13 @@ class CampaignForm
                             ->label('Plafond par séance ($)')
                             ->numeric()
                             ->minValue(0)
-                            ->step(0.5),
+                            ->step(0.5)
+                            ->helperText(
+                                'Modifiable en cours de partie : la valeur est relue avant '
+                                .'chaque appel. Le compteur repart à zéro à chaque reprise '
+                                .'après une pause. Le plafond MENSUEL, lui, est global à '
+                                .'toutes les parties et vit dans le .env.'
+                            ),
                         TextInput::make('settings.seuil_compactage_tokens')
                             ->label('Seuil de compactage (tokens)')
                             ->numeric()
