@@ -80,6 +80,7 @@ Route::middleware('auth')->group(function (): void {
             ->middleware('throttle:messages')
             ->name('parties.illustrer');
 
+        Route::post('/lancer', [CampaignController::class, 'lancer'])->name('parties.lancer');
         Route::post('/pause', [CampaignController::class, 'pause'])->name('parties.pause');
         Route::post('/reprendre', [CampaignController::class, 'reprendre'])->name('parties.reprendre');
     });

@@ -6,6 +6,7 @@ namespace App\Services\Jeu;
 
 use App\Enums\CampaignRole;
 use App\Enums\CampaignStatus;
+use App\Jobs\OuvrirSceneJob;
 use App\Models\Campaign;
 use App\Models\Ruleset;
 use App\Models\User;
@@ -17,10 +18,15 @@ class CampaignService
 {
     public function __construct(
         private readonly TurnService $tours,
+        private readonly CharacterService $personnages,
     ) {}
 
     /**
-     * Cree une partie et ouvre son premier tour.
+     * Cree une partie, en BROUILLON.
+     *
+     * Aucun tour n'est ouvert et aucune scene n'existe encore : les joueurs
+     * doivent d'abord creer leurs personnages. Ouvrir un tour maintenant
+     * ferait payer une narration pour une table de fiches vides.
      *
      * La partie EPINGLE une version precise des regles. Une evolution
      * ulterieure des regles ne la touchera pas : son hote decidera de
@@ -46,7 +52,7 @@ class CampaignService
                 'slug' => $this->slugUnique($donnees['title']),
                 'ruleset_id' => $ruleset->id,
                 'owner_id' => $hote->id,
-                'status' => CampaignStatus::EnCours,
+                'status' => CampaignStatus::Brouillon,
                 'world_prompt' => $donnees['world_prompt'] ?? null,
                 'settings' => $this->reglages($donnees),
             ]);
@@ -56,10 +62,32 @@ class CampaignService
                 'active' => true,
             ]);
 
-            $this->tours->ouvrir($campagne);
-
             return $campagne->refresh();
         });
+    }
+
+    /**
+     * Lance la partie : une scene d'ouverture, puis le premier tour.
+     *
+     * L'appel part en file d'attente. Le statut ne change qu'une fois la
+     * scene ecrite : si l'appel echoue, l'hote relance sans que les joueurs
+     * se retrouvent devant un tour ouvert sur rien.
+     */
+    public function lancer(Campaign $campagne): void
+    {
+        if ($campagne->status !== CampaignStatus::Brouillon) {
+            throw new RuntimeException('Cette partie est deja lancee.');
+        }
+
+        if (! $this->personnages->toutesPretes($campagne)) {
+            $manquants = implode(', ', $this->personnages->enAttenteDeFiche($campagne));
+
+            throw new RuntimeException(
+                "Tout le monde n'a pas encore de personnage : {$manquants}."
+            );
+        }
+
+        OuvrirSceneJob::dispatch($campagne->id);
     }
 
     /**

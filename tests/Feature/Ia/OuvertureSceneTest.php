@@ -1,0 +1,193 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\AiCallStatus;
+use App\Enums\AiPurpose;
+use App\Enums\AiUsage;
+use App\Enums\CampaignRole;
+use App\Enums\CampaignStatus;
+use App\Enums\SceneStatus;
+use App\Jobs\OuvrirSceneJob;
+use App\Models\AiCall;
+use App\Models\AiModel;
+use App\Models\Campaign;
+use App\Models\Character;
+use App\Models\Ruleset;
+use App\Models\User;
+use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Ai\Fake\FakeNarrationProvider;
+
+/**
+ * L'ouverture d'une partie : un appel, et seulement si elle est prete.
+ */
+beforeEach(function (): void {
+    $this->mj = new FakeNarrationProvider;
+    app()->instance(NarrationProvider::class, $this->mj);
+
+    AiModel::factory()
+        ->pour(AiUsage::Narration)
+        ->defautPour(AiUsage::Narration)
+        ->avecPrix(3, 15)
+        ->create(['model_id' => 'modele-test', 'min_cacheable_tokens' => 10]);
+
+    $this->hote = User::factory()->create(['name' => 'Cedric']);
+
+    $this->partie = Campaign::factory()->create([
+        'status' => CampaignStatus::Brouillon,
+        'ruleset_id' => Ruleset::factory()->create([
+            'core_prompt' => str_repeat('Regle condensee. ', 50),
+        ])->id,
+        'world_prompt' => 'Troisieme Age, ton sombre.',
+    ]);
+    $this->partie->members()->attach($this->hote->id, ['role' => CampaignRole::Hote->value]);
+
+    $this->pj = Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->hote->id,
+        'name' => 'Cedric le Pisteur',
+    ]);
+});
+
+function ouverture(array $remplacements = []): array
+{
+    return [
+        'titre_scene' => 'Au Poney Fringant',
+        'journal' => [
+            [
+                'type' => 'lieu',
+                'cle' => 'poney-fringant',
+                'titre' => 'Le Poney Fringant',
+                'contenu' => 'Auberge de Bree.',
+            ],
+        ],
+        ...$remplacements,
+    ];
+}
+
+function lancerOuverture(int $campaignId): void
+{
+    $parametres = (new ReflectionMethod(OuvrirSceneJob::class, 'handle'))->getParameters();
+
+    (new OuvrirSceneJob($campaignId))->handle(
+        ...array_map(fn (ReflectionParameter $p) => app((string) $p->getType()), $parametres),
+    );
+}
+
+it('ecrit la scene, pose le journal et ouvre le premier tour en un appel', function (): void {
+    $this->mj->repondra(
+        narration: 'La pluie bat les volets. Un homme vous attend dans le coin sombre.',
+        cloture: ouverture(),
+    );
+
+    lancerOuverture($this->partie->id);
+
+    $this->partie->refresh();
+
+    expect($this->partie->status)->toBe(CampaignStatus::EnCours)
+        ->and($this->partie->session_started_at)->not->toBeNull()
+        ->and($this->partie->scenes()->count())->toBe(1)
+        ->and($this->partie->sceneCourante()->title)->toBe('Au Poney Fringant')
+        ->and($this->partie->sceneCourante()->status)->toBe(SceneStatus::EnCours)
+        ->and($this->partie->journalEntries()->count())->toBe(1)
+        ->and($this->partie->tourCourant()->number)->toBe(1)
+        ->and(count($this->mj->contextesRecus))->toBe(1);
+
+    // La narration est affichee aux joueurs comme un message du MJ.
+    expect($this->partie->messages()->count())->toBe(1)
+        ->and($this->partie->messages()->first()->content)->toContain('La pluie bat les volets');
+
+    $trace = AiCall::sole();
+    expect($trace->purpose)->toBe(AiPurpose::OuvertureScene)
+        ->and($trace->status)->toBe(AiCallStatus::Ok);
+});
+
+it('ne donne aucun outil de lecture au MJ pour ouvrir', function (): void {
+    $this->mj->repondra(narration: 'Il pleut sur Bree.', cloture: ouverture());
+
+    lancerOuverture($this->partie->id);
+
+    $contexte = $this->mj->dernierContexte();
+
+    expect($contexte->outils)->toHaveCount(1)
+        ->and($contexte->outils[0]['name'])->toBe('ouvrir_scene')
+        ->and($contexte->sortie)->toBe('ouvrir_scene');
+});
+
+it('presente les personnages au MJ et reprend l univers de la partie', function (): void {
+    $this->mj->repondra(narration: 'Il pleut sur Bree.', cloture: ouverture());
+
+    lancerOuverture($this->partie->id);
+
+    $blocs = collect($this->mj->dernierContexte()->blocs)->keyBy(fn ($b) => $b->nom);
+
+    expect($blocs['demande']->contenu)->toContain('Cedric le Pisteur')
+        ->and($blocs['systeme']->contenu)->toContain('Troisieme Age, ton sombre.')
+        ->and($blocs['systeme']->contenu)->toContain('Ne lance aucun de');
+});
+
+it('met le bloc systeme en cache pour que les tours suivants le relisent', function (): void {
+    $this->mj->repondra(narration: 'Il pleut sur Bree.', cloture: ouverture());
+
+    lancerOuverture($this->partie->id);
+
+    $blocs = $this->mj->dernierContexte()->blocs;
+
+    expect($blocs[0]->nom)->toBe('systeme')
+        ->and($blocs[0]->cachable)->toBeTrue();
+});
+
+it('laisse la partie en brouillon quand le budget refuse l appel', function (): void {
+    $this->partie->update(['settings' => [
+        ...Campaign::REGLAGES_PAR_DEFAUT,
+        'budget_seance_usd' => 0.0000001,
+    ]]);
+
+    lancerOuverture($this->partie->id);
+
+    $this->partie->refresh();
+
+    expect($this->partie->status)->toBe(CampaignStatus::Brouillon)
+        ->and($this->partie->scenes()->count())->toBe(0)
+        ->and($this->partie->tourCourant())->toBeNull()
+        ->and($this->mj->contextesRecus)->toBeEmpty()
+        ->and(AiCall::sole()->status)->toBe(AiCallStatus::Refuse);
+});
+
+it('laisse la partie en brouillon quand le MJ n ecrit rien', function (): void {
+    $this->mj->repondra(narration: '', cloture: ouverture());
+
+    lancerOuverture($this->partie->id);
+
+    expect($this->partie->fresh()->status)->toBe(CampaignStatus::Brouillon)
+        ->and($this->partie->scenes()->count())->toBe(0);
+});
+
+it('refuse de rouvrir une partie qui a deja une scene', function (): void {
+    $this->mj->repondra(narration: 'Il pleut sur Bree.', cloture: ouverture());
+    lancerOuverture($this->partie->id);
+
+    // Remise en brouillon a la main : meme ainsi, la scene existante doit
+    // empecher un second appel.
+    $this->partie->update(['status' => CampaignStatus::Brouillon]);
+
+    $this->mj->repondra(narration: 'Une autre ouverture.', cloture: ouverture());
+    lancerOuverture($this->partie->id);
+
+    expect($this->partie->scenes()->count())->toBe(1)
+        ->and(AiCall::count())->toBe(1);
+});
+
+it('rejette une entree de journal sans type valide sans perdre les autres', function (): void {
+    $this->mj->repondra(narration: 'Il pleut sur Bree.', cloture: ouverture([
+        'journal' => [
+            ['type' => 'inconnu', 'cle' => 'x', 'titre' => 'X', 'contenu' => 'X'],
+            ['type' => 'pnj', 'cle' => 'barliman', 'titre' => 'Prosper', 'contenu' => 'Aubergiste.'],
+        ],
+    ]));
+
+    lancerOuverture($this->partie->id);
+
+    expect($this->partie->journalEntries()->count())->toBe(1)
+        ->and($this->partie->journalEntries()->first()->key)->toBe('barliman');
+});

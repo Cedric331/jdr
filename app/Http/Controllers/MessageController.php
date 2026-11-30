@@ -20,8 +20,6 @@ class MessageController extends Controller
 
     public function store(Request $request, Campaign $partie): RedirectResponse
     {
-        $this->authorize('create', [Message::class, $partie]);
-
         $donnees = $request->validate([
             'contenu' => ['required', 'string', 'max:4000'],
             'canal' => ['required', 'string', 'in:public,prive_mj,hors_jeu'],
@@ -29,6 +27,10 @@ class MessageController extends Controller
         ]);
 
         $canal = MessageChannel::from($donnees['canal']);
+
+        // Le canal entre dans l'autorisation : une partie en brouillon
+        // n'accepte que le hors-jeu.
+        $this->authorize('create', [Message::class, $partie, $canal]);
 
         $this->messages->poster(
             campagne: $partie,

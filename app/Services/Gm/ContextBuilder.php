@@ -95,6 +95,25 @@ class ContextBuilder
     |---------------------------------------------------------------------
     */
 
+    /**
+     * Le bloc systeme, reutilisable hors d'un tour.
+     *
+     * L'ouverture de scene s'en sert : elle partage ainsi le meme prefixe
+     * que les tours qui suivront, donc le meme cache.
+     */
+    public function blocSystemePublic(Campaign $campagne): string
+    {
+        $regles = $campagne->ruleset;
+
+        $morceaux = [$regles->core_prompt];
+
+        if (filled($campagne->world_prompt)) {
+            $morceaux[] = "## Univers et ton de cette partie\n\n".trim($campagne->world_prompt);
+        }
+
+        return implode("\n\n", $morceaux);
+    }
+
     private function blocSysteme(Campaign $campagne): string
     {
         $regles = $campagne->ruleset;

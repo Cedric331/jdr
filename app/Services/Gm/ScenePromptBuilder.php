@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Gm;
+
+use App\Enums\CharacterKind;
+use App\Enums\JournalType;
+use App\Enums\SheetStatus;
+use App\Models\Campaign;
+use App\Models\Character;
+use App\Services\Ai\PromptBlock;
+use App\Services\Ai\PromptContext;
+use App\Services\Ai\TokenEstimator;
+use RuntimeException;
+
+/**
+ * Assemble le prompt de la scene d'ouverture.
+ *
+ * Cet appel n'a lieu qu'une fois par partie, mais il est le plus
+ * structurant : ce qu'il pose — le lieu, les PNJ, l'accroche — sera relu a
+ * chaque tour depuis le journal. Mal ouvert, chaque tour suivant paie la
+ * reparation.
+ *
+ * Il reutilise le bloc systeme de la narration pour que le prefixe mis en
+ * cache ici serve aux tours qui suivent.
+ */
+class ScenePromptBuilder
+{
+    public const SORTIE = 'ouvrir_scene';
+
+    public const MAX_TOKENS = 1600;
+
+    public function __construct(
+        private readonly TokenEstimator $estimateur,
+        private readonly ContextBuilder $contextes,
+    ) {}
+
+    public function construire(Campaign $campagne): PromptContext
+    {
+        $modele = $campagne->modeleNarration();
+
+        if ($modele === null) {
+            throw new RuntimeException(
+                'Aucun modele de narration actif. Activez-en un dans l\'administration.'
+            );
+        }
+
+        $systeme = $this->contextes->blocSystemePublic($campagne)
+            ."\n\n".$this->consignesDOuverture();
+
+        $demande = $this->blocDemande($campagne);
+
+        $tokens = [
+            'outils' => $this->estimateur->estimer(json_encode($this->outils()) ?: ''),
+            'systeme' => $this->estimateur->estimer($systeme),
+            'demande' => $this->estimateur->estimer($demande),
+        ];
+
+        $cachable = $modele->min_cacheable_tokens <= $tokens['outils'] + $tokens['systeme'];
+
+        return new PromptContext(
+            blocs: [
+                PromptBlock::systeme('systeme', $systeme, cachable: $cachable, ttl: '5m'),
+                PromptBlock::utilisateur('demande', $demande),
+            ],
+            outils: $this->outils(),
+            modele: $modele,
+            maxTokens: self::MAX_TOKENS,
+            cacheTtl: '5m',
+            promptVersion: 'ouverture:'.substr(md5($systeme), 0, 12),
+            tokensParBloc: $tokens,
+            sortie: self::SORTIE,
+        );
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function outils(): array
+    {
+        return [[
+            'name' => self::SORTIE,
+            'description' => 'Enregistre la scene d\'ouverture et ce qu\'elle met en place.',
+            'input_schema' => [
+                'type' => 'object',
+                'properties' => [
+                    'titre_scene' => [
+                        'type' => 'string',
+                        'description' => 'Quelques mots, pour le fil et l\'administration.',
+                    ],
+                    'journal' => [
+                        'type' => 'array',
+                        'description' => 'Ce que la scene installe et que tu devras retrouver '
+                            .'plus tard : le lieu, les PNJ presents, l\'accroche. Ces entrees '
+                            .'se consultent ensuite par outil, elles ne sont pas reinjectees '
+                            .'a chaque tour.',
+                        // Meme forme que dans `cloturer_tour` : les entrees
+                        // posees ici seront mises a jour par les tours
+                        // suivants, et une forme differente creerait des
+                        // doublons.
+                        'items' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'type' => [
+                                    'type' => 'string',
+                                    'enum' => array_map(
+                                        fn (JournalType $t) => $t->value,
+                                        JournalType::cases(),
+                                    ),
+                                ],
+                                'cle' => [
+                                    'type' => 'string',
+                                    'description' => 'Identifiant stable, pour qu\'une mise a '
+                                        .'jour retrouve l\'entree au lieu d\'en creer une seconde.',
+                                ],
+                                'titre' => ['type' => 'string'],
+                                'contenu' => ['type' => 'string'],
+                                'meta' => ['type' => 'object'],
+                            ],
+                            'required' => ['type', 'cle', 'titre', 'contenu'],
+                        ],
+                    ],
+                ],
+                'required' => ['titre_scene', 'journal'],
+            ],
+        ]];
+    }
+
+    private function consignesDOuverture(): string
+    {
+        return <<<'TXT'
+        ## Ce que tu fais ici
+
+        La partie commence. Tu ecris la scene d'ouverture : le texte libre
+        que tu produis est ce que les joueurs liront en premier.
+
+        Pose un lieu precis, un moment, une raison d'etre la. Mets en scene
+        au moins un personnage non joueur avec qui parler, et une accroche a
+        laquelle les joueurs puissent repondre des leur premier tour. Ne
+        resous rien : tu installes, ils agissent.
+
+        Adresse-toi au groupe. Fais une place a chaque personnage, sans en
+        faire un tour de table : une phrase bien placee suffit a dire a
+        quelqu'un qu'il est vu.
+
+        Ne lance aucun de. Rien ne se joue encore.
+
+        Termine par l'outil `ouvrir_scene`, qui enregistre le titre de la
+        scene et ce qu'elle installe. Mets au journal le lieu, les PNJ et
+        l'accroche : tu pourras les relire ensuite par outil, sans les
+        reecrire a chaque tour.
+        TXT;
+    }
+
+    private function blocDemande(Campaign $campagne): string
+    {
+        $personnages = $campagne->characters()
+            ->where('kind', CharacterKind::Pj)
+            ->where('sheet_status', SheetStatus::Prete)
+            ->orderBy('name')
+            ->get()
+            ->map(function (Character $pj): string {
+                $fiche = $pj->sheet;
+                $resume = trim((string) ($fiche['resume'] ?? ''));
+
+                return sprintf(
+                    '- %s, %s %s de %s.%s',
+                    $pj->name,
+                    (string) ($fiche['peuple'] ?? ''),
+                    (string) ($fiche['role'] ?? ''),
+                    (string) ($fiche['origine'] ?? 'nulle part'),
+                    $resume !== '' ? ' '.$resume : '',
+                );
+            })
+            ->implode("\n");
+
+        return <<<TXT
+        Les personnages reunis autour de la table :
+
+        {$personnages}
+
+        Ouvre la partie.
+        TXT;
+    }
+}

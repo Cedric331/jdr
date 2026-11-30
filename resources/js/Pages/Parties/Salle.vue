@@ -51,6 +51,25 @@ onUnmounted(() => store.arreter());
 // quelqu'un sans qu'il l'ait demandé.
 const voix = useLectureVocale();
 
+/**
+ * Lancer la partie : un appel, celui de la scène d'ouverture.
+ *
+ * Le bouton se verrouille le temps que le MJ écrive — un double clic
+ * paierait deux ouvertures.
+ */
+const lancementEnCours = ref(false);
+
+const lancer = () =>
+    router.post(
+        route('parties.lancer', props.partie.slug),
+        {},
+        {
+            preserveScroll: true,
+            onStart: () => (lancementEnCours.value = true),
+            onFinish: () => (lancementEnCours.value = false),
+        },
+    );
+
 watch(
     () => store.fil.length,
     () => {
@@ -192,6 +211,50 @@ const copier = async () => {
             >
                 {{ copie ? 'Copié' : 'Copier' }}
             </button>
+        </div>
+
+        <!-- Mise en place : la partie n'est pas encore ouverte. -->
+        <div
+            v-if="partie.enMiseEnPlace"
+            class="border-b border-stone-200 bg-stone-50 px-4 py-3 sm:px-6"
+        >
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <p class="text-sm font-medium text-stone-800">
+                        La partie n'a pas encore commencé.
+                    </p>
+                    <p class="mt-0.5 text-xs text-stone-600">
+                        <template v-if="partie.sansFiche.length">
+                            En attente d'un personnage :
+                            {{ partie.sansFiche.join(', ') }}.
+                        </template>
+                        <template v-else>
+                            Tout le monde a son personnage. L'hôte peut ouvrir
+                            la scène.
+                        </template>
+                        Seul le canal hors-jeu est ouvert pour l'instant.
+                    </p>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <a
+                        v-if="!maFiche"
+                        :href="partie.lienPersonnage"
+                        class="rounded-md bg-stone-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-700"
+                    >
+                        Créer mon personnage
+                    </a>
+                    <button
+                        v-if="partie.peutLancer"
+                        type="button"
+                        class="rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-600 disabled:opacity-50"
+                        :disabled="lancementEnCours"
+                        @click="lancer"
+                    >
+                        {{ lancementEnCours ? 'Le MJ écrit…' : 'Lancer la partie' }}
+                    </button>
+                </div>
+            </div>
         </div>
 
         <div class="flex flex-1 overflow-hidden">

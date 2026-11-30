@@ -14,6 +14,7 @@ use App\Models\Campaign;
 use App\Models\Ruleset;
 use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Jeu\CampaignService;
+use App\Services\Jeu\CharacterService;
 use App\Services\Jeu\TurnService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,12 +22,14 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 
 class CampaignController extends Controller
 {
     public function __construct(
         private readonly CampaignService $parties,
         private readonly TurnService $tours,
+        private readonly CharacterService $personnages,
     ) {}
 
     public function index(): Response
@@ -134,6 +137,13 @@ class CampaignController extends Controller
                 // Sans personnage, un joueur ne peut rien faire d'autre que
                 // bavarder : la salle le renvoie vers la creation.
                 'lienPersonnage' => route('parties.personnage', $partie),
+                // Mise en place : tant que la partie est en brouillon, la
+                // salle affiche qui manque plutot qu'un fil vide.
+                'enMiseEnPlace' => $partie->status === CampaignStatus::Brouillon,
+                'peutLancer' => $utilisateur->estHoteDe($partie)
+                    && $partie->status === CampaignStatus::Brouillon
+                    && $this->personnages->toutesPretes($partie),
+                'sansFiche' => $this->personnages->enAttenteDeFiche($partie),
             ],
             'tour' => $tour === null ? null : [
                 'id' => $tour->id,
@@ -226,6 +236,25 @@ class CampaignController extends Controller
                     'raison' => $j->reason,
                 ]),
         ]);
+    }
+
+    /**
+     * Lancer la partie.
+     *
+     * Declenche l'unique appel qui ecrit la scene d'ouverture et pose le
+     * journal de depart. Rien ne part d'ici : tout passe par la file.
+     */
+    public function lancer(Campaign $partie): RedirectResponse
+    {
+        $this->authorize('lancer', $partie);
+
+        try {
+            $this->parties->lancer($partie);
+        } catch (RuntimeException $e) {
+            return back()->with('erreur', $e->getMessage());
+        }
+
+        return back()->with('succes', 'Le MJ prépare la scène d\'ouverture.');
     }
 
     /**

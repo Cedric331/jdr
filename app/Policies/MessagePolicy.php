@@ -41,12 +41,20 @@ class MessagePolicy
     }
 
     /**
-     * On n'ecrit que dans une partie en cours dont on est membre actif.
+     * On n'ecrit que dans une partie dont on est membre actif.
+     *
+     * Une partie en brouillon accepte le hors-jeu : les joueurs creent
+     * leurs personnages et ont besoin de se parler. Ce canal n'est jamais
+     * envoye au MJ, donc il ne coute rien.
      */
-    public function create(User $user, Campaign $campaign): bool
+    public function create(User $user, Campaign $campaign, ?MessageChannel $channel = null): bool
     {
         if (! $user->participeA($campaign)) {
             return false;
+        }
+
+        if ($campaign->status === CampaignStatus::Brouillon) {
+            return $channel === MessageChannel::HorsJeu;
         }
 
         return $campaign->status === CampaignStatus::EnCours;

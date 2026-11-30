@@ -418,6 +418,25 @@ class TurnOutcomeApplier
      */
     private function journal(Turn $tour, Campaign $campagne, array $entrees, array &$rejets): int
     {
+        return $this->ecrireAuJournal($campagne, $entrees, $rejets, $tour);
+    }
+
+    /**
+     * Ecrit des entrees de journal, sans passer par un tour.
+     *
+     * L'ouverture de scene s'en sert : elle pose le lieu, les PNJ et
+     * l'accroche avant que le premier tour existe. La validation est la
+     * meme — un type inconnu ou une cle vide est rejete, pas devine.
+     *
+     * @param  array<int, array<string, mixed>>  $entrees
+     * @param  array<int, string>  $rejets
+     */
+    public function ecrireAuJournal(
+        Campaign $campagne,
+        array $entrees,
+        array &$rejets,
+        ?Turn $tour = null,
+    ): int {
         $compte = 0;
 
         foreach ($entrees as $entree) {
@@ -439,7 +458,7 @@ class TurnOutcomeApplier
                     'key' => $cle,
                 ],
                 [
-                    'turn_id' => $tour->id,
+                    'turn_id' => $tour?->id,
                     'title' => (string) ($entree['titre'] ?? $cle),
                     'content' => (string) ($entree['contenu'] ?? ''),
                     'status' => $entree['statut'] ?? null,

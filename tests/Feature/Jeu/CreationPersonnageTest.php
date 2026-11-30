@@ -17,11 +17,8 @@ use App\Models\User;
 use App\Services\Ai\Contracts\NarrationProvider;
 use App\Services\Ai\Fake\FakeNarrationProvider;
 use App\Services\Gm\ContextBuilder;
-use App\Services\Gm\CostGuard;
-use App\Services\Gm\SheetPromptBuilder;
 use App\Services\Jeu\CharacterService;
 use App\Services\Jeu\TurnService;
-use App\Services\Rules\SheetSchema;
 use Illuminate\Support\Facades\Queue;
 
 /**
@@ -450,14 +447,17 @@ it('sait qui attend encore sa fiche', function (): void {
 /**
  * Les dependances de CreerFicheJob::handle(), resolues par le conteneur.
  *
+ * Lues par reflexion : ajouter un service au job ne doit pas obliger a
+ * reecrire la vingtaine d'appels de ce fichier.
+ *
  * @return array<int, object>
  */
 function dependances(): array
 {
-    return [
-        app(SheetPromptBuilder::class),
-        app(CostGuard::class),
-        app(NarrationProvider::class),
-        app(SheetSchema::class),
-    ];
+    $parametres = (new ReflectionMethod(CreerFicheJob::class, 'handle'))->getParameters();
+
+    return array_map(
+        fn (ReflectionParameter $p) => app((string) $p->getType()),
+        $parametres,
+    );
 }

@@ -2,13 +2,20 @@
 
 declare(strict_types=1);
 
+use App\Enums\AiUsage;
+use App\Enums\CampaignStatus;
+use App\Enums\SheetStatus;
 use App\Events\MessagePosted;
 use App\Events\PlayerReady;
 use App\Jobs\ResoudreTourJob;
+use App\Models\AiModel;
 use App\Models\Campaign;
+use App\Models\Character;
 use App\Models\Invitation;
 use App\Models\Ruleset;
 use App\Models\User;
+use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Ai\Fake\FakeNarrationProvider;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 
@@ -17,20 +24,33 @@ use Illuminate\Support\Facades\Event;
  * « deux joueurs echangent en direct dans une partie ».
  *
  * Ce test parcourt le chemin complet, de la creation de la partie a
- * l'echange, en passant par l'invitation. Il ne touche jamais a l'API :
- * la phase 1 n'en a pas besoin.
+ * l'echange : invitation, creation des personnages, scene d'ouverture,
+ * puis les trois canaux. Il ne touche jamais la vraie API — le faux
+ * fournisseur rend des reponses programmees.
  */
 it('fait jouer deux joueurs ensemble, de l invitation a l echange', function (): void {
     Event::fake([MessagePosted::class, PlayerReady::class]);
 
-    // La phase 2 branche la resolution au bout du tour. Ce test couvre le
-    // critere de la phase 1 : on verifie que la resolution est DECLENCHEE,
-    // sans la jouer — elle a ses propres tests.
+    // La resolution du tour a ses propres tests : ici on verifie seulement
+    // qu'elle est DECLENCHEE.
     Bus::fake([ResoudreTourJob::class]);
+
+    $mj = new FakeNarrationProvider;
+    app()->instance(NarrationProvider::class, $mj);
+
+    AiModel::factory()
+        ->pour(AiUsage::Narration)
+        ->defautPour(AiUsage::Narration)
+        ->avecPrix(3, 15)
+        ->create(['model_id' => 'modele-test', 'min_cacheable_tokens' => 10]);
 
     Ruleset::factory()->create();
 
-    // 1. L'hote cree sa partie.
+    /*
+    |----------------------------------------------------------------------
+    | 1. L'hote cree sa partie. Elle nait en brouillon.
+    |----------------------------------------------------------------------
+    */
     $hote = User::factory()->create(['name' => 'Cedric']);
 
     $this->actingAs($hote)->post(route('parties.store'), [
@@ -40,17 +60,25 @@ it('fait jouer deux joueurs ensemble, de l invitation a l echange', function ():
 
     $partie = Campaign::firstWhere('title', 'Les Ombres de Bree');
 
-    expect($partie->tourCourant())->not->toBeNull()
-        ->and($partie->tourCourant()->participants()->count())->toBe(1);
+    expect($partie->status)->toBe(CampaignStatus::Brouillon)
+        ->and($partie->tourCourant())->toBeNull();
 
-    // 2. Il fabrique un lien d'invitation.
+    /*
+    |----------------------------------------------------------------------
+    | 2. Il fabrique un lien d'invitation.
+    |----------------------------------------------------------------------
+    */
     $this->actingAs($hote)->post(route('parties.invitations.store', $partie));
 
     $invitation = Invitation::where('campaign_id', $partie->id)->firstOrFail();
 
-    // 3. Un second joueur s'inscrit par ce lien et entre dans la partie.
-    //    Il est sur sa propre machine : la session de l'hote n'est pas la
-    //    sienne, sans quoi le middleware `guest` le renverrait.
+    /*
+    |----------------------------------------------------------------------
+    | 3. Un second joueur s'inscrit par ce lien et entre dans la partie.
+    |    Il est sur sa propre machine : la session de l'hote n'est pas la
+    |    sienne, sans quoi le middleware `guest` le renverrait.
+    |----------------------------------------------------------------------
+    */
     auth()->logout();
 
     $this->post(route('inscription.store', $invitation->token), [
@@ -62,12 +90,76 @@ it('fait jouer deux joueurs ensemble, de l invitation a l echange', function ():
 
     $joueur = User::firstWhere('email', 'elwen@exemple.fr');
 
-    // Arrive en cours de tour, il figure bien parmi les joueurs attendus :
-    // sans cela le tour se resoudrait sans lui.
-    expect($partie->members()->count())->toBe(2)
+    expect($partie->members()->count())->toBe(2);
+
+    /*
+    |----------------------------------------------------------------------
+    | 4. Chacun decrit son personnage. Un appel par fiche, pas un de plus.
+    |----------------------------------------------------------------------
+    */
+    $mj->repondra(narration: '', cloture: ficheDeTest('Cedric le Pisteur'));
+    $mj->repondra(narration: '', cloture: ficheDeTest('Elwen des Bois'));
+
+    $this->actingAs($hote)->post(route('parties.personnage.store', $partie), [
+        'description' => 'Un pisteur du Nord, taciturne, qui connait les routes de Bree.',
+        'role' => 'pisteur',
+    ]);
+
+    $this->actingAs($joueur)->post(route('parties.personnage.store', $partie), [
+        'description' => 'Une archere sylvaine partie chercher un frere disparu.',
+        'role' => 'pisteur',
+    ]);
+
+    $fiches = $partie->playerCharacters()->get();
+
+    expect($fiches)->toHaveCount(2)
+        ->and($fiches->every(fn (Character $c) => $c->sheet_status === SheetStatus::Prete))->toBeTrue()
+        // Les des ont ete lances par le serveur, jamais par l'IA.
+        ->and($fiches->first()->valeursTirees())->toHaveCount(6);
+
+    /*
+    |----------------------------------------------------------------------
+    | 5. L'hote lance la partie : la scene d'ouverture s'ecrit.
+    |----------------------------------------------------------------------
+    */
+    $mj->repondra(
+        narration: 'La pluie bat les volets du Poney Fringant. Un homme vous attend.',
+        cloture: [
+            'titre_scene' => 'Au Poney Fringant',
+            'journal' => [
+                [
+                    'type' => 'lieu',
+                    'cle' => 'poney-fringant',
+                    'titre' => 'Le Poney Fringant',
+                    'contenu' => 'Auberge de Bree, salle basse enfumee.',
+                ],
+                [
+                    'type' => 'pnj',
+                    'cle' => 'homme-au-capuchon',
+                    'titre' => 'L homme au capuchon',
+                    'contenu' => 'Attend dans le coin sombre. Sait quelque chose.',
+                ],
+            ],
+        ],
+    );
+
+    $this->actingAs($hote)->post(route('parties.lancer', $partie));
+
+    $partie->refresh();
+
+    expect($partie->status)->toBe(CampaignStatus::EnCours)
+        ->and($partie->scenes()->count())->toBe(1)
+        ->and($partie->sceneCourante()->title)->toBe('Au Poney Fringant')
+        ->and($partie->journalEntries()->count())->toBe(2)
+        // Le premier tour est ouvert, et les deux joueurs y sont attendus.
+        ->and($partie->tourCourant())->not->toBeNull()
         ->and($partie->tourCourant()->participants()->count())->toBe(2);
 
-    // 4. Les deux joueurs echangent sur les trois canaux.
+    /*
+    |----------------------------------------------------------------------
+    | 6. Les deux joueurs echangent sur les trois canaux.
+    |----------------------------------------------------------------------
+    */
     $this->actingAs($hote)->post(route('parties.messages.store', $partie), [
         'contenu' => 'Je pousse la porte du Poney Fringant.',
         'canal' => 'public',
@@ -88,23 +180,31 @@ it('fait jouer deux joueurs ensemble, de l invitation a l echange', function ():
         'canal' => 'hors_jeu',
     ]);
 
-    // 5. Chacun voit ce qu'il doit voir, et rien de plus.
+    /*
+    |----------------------------------------------------------------------
+    | 7. Chacun voit ce qu'il doit voir, et rien de plus.
+    |----------------------------------------------------------------------
+    */
     $this->actingAs($hote)
         ->get(route('parties.show', $partie))
         ->assertInertia(fn ($page) => $page
-            // Les deux publics et son propre hors-jeu : le prive du second
-            // joueur ne lui est pas montre.
-            ->has('messages', 3)
+            // La scene d'ouverture, les deux publics et le hors-jeu : le
+            // prive du second joueur ne lui est pas montre.
+            ->has('messages', 4)
             ->where('partie.estHote', true));
 
     $this->actingAs($joueur)
         ->get(route('parties.show', $partie))
         ->assertInertia(fn ($page) => $page
-            // Les deux publics, le hors-jeu, et son propre message prive.
-            ->has('messages', 4)
+            // Les memes, plus son propre message prive.
+            ->has('messages', 5)
             ->where('partie.estHote', false));
 
-    // 6. Les deux valident : le tour est pret a etre resolu.
+    /*
+    |----------------------------------------------------------------------
+    | 8. Les deux valident : le tour part en resolution.
+    |----------------------------------------------------------------------
+    */
     $this->actingAs($hote)->post(route('parties.tour.valider', $partie));
 
     expect($partie->tourCourant()->tousOntRepondu())->toBeFalse();
@@ -114,12 +214,38 @@ it('fait jouer deux joueurs ensemble, de l invitation a l echange', function ():
     expect($partie->tourCourant()->fresh()->tousOntRepondu())->toBeTrue()
         ->and($partie->tourCourant()->fresh()->doitEtreResolu())->toBeTrue();
 
-    // 7. Tout est bien parti en direct.
-    Event::assertDispatchedTimes(MessagePosted::class, 3); // le prive a son propre canal
-    Event::assertDispatchedTimes(PlayerReady::class, 2);
-
-    // 8. Le tour part en resolution, et rien n'a encore ete facture.
     Bus::assertDispatched(ResoudreTourJob::class);
 
-    expect($partie->aiCalls()->count())->toBe(0);
+    /*
+    |----------------------------------------------------------------------
+    | 9. Le compte des appels : deux fiches, une ouverture. Pas un de plus.
+    |----------------------------------------------------------------------
+    */
+    expect($partie->aiCalls()->count())->toBe(3);
+
+    Event::assertDispatchedTimes(PlayerReady::class, 2);
 });
+
+/**
+ * Fiche minimale rendue par le MJ, dans la forme de `rendre_fiche`.
+ *
+ * @return array<string, mixed>
+ */
+function ficheDeTest(string $nom): array
+{
+    return [
+        'nom' => $nom,
+        'peuple' => 'Homme',
+        'origine' => 'Bree',
+        'role' => 'Pisteur',
+        'caracteristiques' => [
+            'force' => 13, 'endurance' => 12, 'dexterite' => 14,
+            'intelligence' => 10, 'perception' => 15, 'charisme' => 9,
+        ],
+        'inventaire' => [
+            ['nom' => 'Arc court', 'degats' => '1d6', 'solidite' => 10],
+            ['nom' => 'Rations', 'quantite' => 3],
+        ],
+        'resume' => 'Vous connaissez les routes mieux que les gens qui les empruntent.',
+    ];
+}

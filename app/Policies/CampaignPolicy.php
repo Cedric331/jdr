@@ -71,6 +71,15 @@ class CampaignPolicy
             && $campaign->status === CampaignStatus::EnCours;
     }
 
+    /**
+     * Lancer la partie : declenche l'appel qui ecrit la scene d'ouverture.
+     */
+    public function lancer(User $user, Campaign $campaign): bool
+    {
+        return $user->estHoteDe($campaign)
+            && $campaign->status === CampaignStatus::Brouillon;
+    }
+
     /** Mettre en pause ou reprendre (fin de seance). */
     public function pause(User $user, Campaign $campaign): bool
     {

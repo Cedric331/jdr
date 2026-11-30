@@ -9,6 +9,7 @@ use App\Enums\SheetStatus;
 use App\Events\CharacterUpdated;
 use App\Models\Character;
 use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Gm\CompactLineBuilder;
 use App\Services\Gm\CostGuard;
 use App\Services\Gm\SheetPromptBuilder;
 use App\Services\Rules\SheetSchema;
@@ -46,6 +47,7 @@ class CreerFicheJob implements ShouldQueue
         CostGuard $garde,
         NarrationProvider $narrateur,
         SheetSchema $schema,
+        CompactLineBuilder $lignes,
     ): void {
         $personnage = Character::with('campaign.ruleset')->find($this->characterId);
 
@@ -82,7 +84,7 @@ class CreerFicheJob implements ShouldQueue
                 return;
             }
 
-            $this->appliquer($personnage, $resultat->cloture, $schema);
+            $this->appliquer($personnage, $resultat->cloture, $schema, $lignes);
         } catch (Throwable $e) {
             if ($decision !== null) {
                 $garde->enregistrerErreur($decision->trace, $e->getMessage());
@@ -108,8 +110,12 @@ class CreerFicheJob implements ShouldQueue
      *
      * @param  array<string, mixed>  $rendu
      */
-    private function appliquer(Character $personnage, array $rendu, SheetSchema $schema): void
-    {
+    private function appliquer(
+        Character $personnage,
+        array $rendu,
+        SheetSchema $schema,
+        CompactLineBuilder $lignes,
+    ): void {
         [$fiche, $corrections] = $schema->normaliser(
             fiche: $this->nettoyer($rendu),
             valeursTirees: $personnage->valeursTirees(),
@@ -128,7 +134,7 @@ class CreerFicheJob implements ShouldQueue
         $personnage->forceFill([
             'name' => $nom !== '' ? $nom : $personnage->name,
             'sheet' => $fiche,
-            'compact_line' => $this->ligneCompacte($rendu, $nom, $fiche),
+            'compact_line' => $lignes->construire($nom !== '' ? $nom : $personnage->name, $fiche),
             'appearance' => trim((string) ($rendu['appearance'] ?? '')) ?: null,
             'sheet_status' => SheetStatus::Prete,
             'creation_attempts' => $personnage->creation_attempts + 1,
@@ -155,30 +161,6 @@ class CreerFicheJob implements ShouldQueue
         $fiche['resume'] = trim((string) ($rendu['resume'] ?? '')) ?: null;
 
         return $fiche;
-    }
-
-    /**
-     * La ligne injectee a CHAQUE tour, en plein tarif et non cachable.
-     *
-     * L'IA en propose une ; on la recalcule quand meme a partir des valeurs
-     * corrigees, sinon elle annoncerait des PV que le serveur a changes.
-     *
-     * @param  array<string, mixed>  $rendu
-     * @param  array<string, mixed>  $fiche
-     */
-    private function ligneCompacte(array $rendu, string $nom, array $fiche): string
-    {
-        $pv = data_get($fiche, 'pv.actuels');
-        $pvMax = data_get($fiche, 'pv.max');
-
-        return sprintf(
-            '%s — PV %d/%d · Déf %d · %d pa',
-            $nom !== '' ? $nom : 'Personnage',
-            (int) $pv,
-            (int) $pvMax,
-            (int) ($fiche['defense'] ?? 0),
-            (int) ($fiche['argent_pa'] ?? 0),
-        );
     }
 
     private function echouer(Character $personnage, string $raison): void

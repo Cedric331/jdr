@@ -3,18 +3,21 @@
 declare(strict_types=1);
 
 use App\Enums\CampaignRole;
-use App\Enums\TurnStatus;
+use App\Enums\CampaignStatus;
+use App\Jobs\OuvrirSceneJob;
 use App\Models\Campaign;
+use App\Models\Character;
 use App\Models\Ruleset;
 use App\Models\User;
 use App\Services\Rules\RulesImporter;
+use Illuminate\Support\Facades\Queue;
 
 beforeEach(function (): void {
     $this->hote = User::factory()->create();
     Ruleset::factory()->create();
 });
 
-it('cree une partie, son hote, sa premiere scene et son premier tour', function (): void {
+it('cree une partie en brouillon, sans scene ni tour', function (): void {
     $this->actingAs($this->hote)
         ->post(route('parties.store'), [
             'title' => 'Les Ombres de Bree',
@@ -27,19 +30,70 @@ it('cree une partie, son hote, sa premiere scene et son premier tour', function 
     expect($partie)->not->toBeNull()
         ->and($partie->slug)->toBe('les-ombres-de-bree')
         ->and($partie->owner_id)->toBe($this->hote->id)
-        ->and($partie->scenes()->count())->toBe(1)
-        ->and($partie->turns()->count())->toBe(1)
-        ->and($partie->tourCourant()->status)->toBe(TurnStatus::Ouvert);
+        ->and($partie->status)->toBe(CampaignStatus::Brouillon)
+        // Ni scene ni tour tant que les joueurs n'ont pas de personnage :
+        // ouvrir un tour ici ferait payer une narration pour une table de
+        // fiches vides.
+        ->and($partie->scenes()->count())->toBe(0)
+        ->and($partie->turns()->count())->toBe(0);
 });
 
-it('inscrit le createur comme hote et comme joueur attendu', function (): void {
+it('inscrit le createur comme hote', function (): void {
     $this->actingAs($this->hote)
         ->post(route('parties.store'), ['title' => 'Table de test']);
 
     $partie = Campaign::firstWhere('title', 'Table de test');
 
     expect($this->hote->estHoteDe($partie))->toBeTrue()
-        ->and($partie->tourCourant()->participants()->count())->toBe(1);
+        ->and($partie->members()->count())->toBe(1);
+});
+
+it('refuse de lancer une partie dont les fiches ne sont pas pretes', function (): void {
+    Queue::fake();
+
+    $this->actingAs($this->hote)->post(route('parties.store'), ['title' => 'Trop tot']);
+
+    $partie = Campaign::firstWhere('title', 'Trop tot');
+
+    $this->actingAs($this->hote)
+        ->post(route('parties.lancer', $partie))
+        ->assertSessionHas('erreur');
+
+    Queue::assertNotPushed(OuvrirSceneJob::class);
+    expect($partie->fresh()->status)->toBe(CampaignStatus::Brouillon);
+});
+
+it('met l ouverture en file quand toutes les fiches sont pretes', function (): void {
+    Queue::fake();
+
+    $this->actingAs($this->hote)->post(route('parties.store'), ['title' => 'Prete']);
+
+    $partie = Campaign::firstWhere('title', 'Prete');
+
+    Character::factory()->create([
+        'campaign_id' => $partie->id,
+        'user_id' => $this->hote->id,
+    ]);
+
+    $this->actingAs($this->hote)
+        ->post(route('parties.lancer', $partie))
+        ->assertSessionHas('succes');
+
+    Queue::assertPushed(OuvrirSceneJob::class);
+});
+
+it('ferme le bouton de lancement a un joueur qui n est pas l hote', function (): void {
+    Queue::fake();
+
+    $joueur = User::factory()->create();
+
+    $this->actingAs($this->hote)->post(route('parties.store'), ['title' => 'Chasse gardee']);
+    $partie = Campaign::firstWhere('title', 'Chasse gardee');
+    $partie->members()->attach($joueur->id, ['role' => CampaignRole::Joueur->value]);
+
+    $this->actingAs($joueur)
+        ->post(route('parties.lancer', $partie))
+        ->assertForbidden();
 });
 
 it('epingle la partie a la derniere version publiee des regles', function (): void {
