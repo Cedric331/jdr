@@ -7,6 +7,8 @@ namespace App\Services\Jeu;
 use App\Enums\CampaignRole;
 use App\Enums\TurnParticipationStatus;
 use App\Enums\TurnStatus;
+use App\Events\PlayerReady;
+use App\Events\TurnStatusChanged;
 use App\Models\Campaign;
 use App\Models\Scene;
 use App\Models\Turn;
@@ -43,6 +45,8 @@ class TurnService
             ]);
 
             $this->synchroniserParticipants($tour);
+
+            TurnStatusChanged::dispatch($tour);
 
             return $tour;
         });
@@ -106,6 +110,10 @@ class TurnService
                 $tour->forceFill(['first_ready_at' => now()])->save();
             }
         });
+
+        // Le bandeau « on attend encore... » se met a jour chez tout le
+        // monde sans que personne n'ait a rafraichir.
+        PlayerReady::dispatch($tour->fresh(), $joueur, $statut);
     }
 
     /**
@@ -157,6 +165,9 @@ class TurnService
 
         $tour->refresh();
 
+        // Allume l'indicateur « le MJ ecrit... » chez tous les joueurs.
+        TurnStatusChanged::dispatch($tour);
+
         return $jeton;
     }
 
@@ -169,6 +180,8 @@ class TurnService
             'status' => $echoue ? TurnStatus::Echoue : TurnStatus::Ouvert,
             'lock_token' => null,
         ])->save();
+
+        TurnStatusChanged::dispatch($tour);
     }
 
     private function ouvrirPremiereScene(Campaign $campagne): Scene

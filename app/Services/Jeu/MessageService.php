@@ -6,6 +6,8 @@ namespace App\Services\Jeu;
 
 use App\Enums\AuthorType;
 use App\Enums\MessageChannel;
+use App\Events\MessagePosted;
+use App\Events\PrivateMessage;
 use App\Models\Campaign;
 use App\Models\Character;
 use App\Models\Message;
@@ -39,7 +41,7 @@ class MessageService
             ->where('user_id', $auteur->id)
             ->first();
 
-        return Message::create([
+        $message = Message::create([
             'campaign_id' => $campagne->id,
             'turn_id' => $tour?->id,
             'author_type' => AuthorType::Joueur,
@@ -49,6 +51,10 @@ class MessageService
             'content' => trim($contenu),
             'meta' => $horsFiction ? ['hors_fiction' => true] : null,
         ]);
+
+        $this->diffuser($message);
+
+        return $message;
     }
 
     /**
@@ -60,7 +66,7 @@ class MessageService
      */
     public function systeme(Campaign $campagne, string $contenu, ?array $meta = null): Message
     {
-        return Message::create([
+        $message = Message::create([
             'campaign_id' => $campagne->id,
             'turn_id' => $campagne->tourCourant()?->id,
             'author_type' => AuthorType::Systeme,
@@ -68,5 +74,32 @@ class MessageService
             'content' => $contenu,
             'meta' => $meta,
         ]);
+
+        $this->diffuser($message);
+
+        return $message;
+    }
+
+    /**
+     * Diffuse le message sur le bon canal Reverb.
+     *
+     * Un message prive ne passe JAMAIS par le canal partage, meme pour etre
+     * filtre cote navigateur : il part sur le canal prive de son seul
+     * destinataire. A defaut de destinataire explicite — un joueur qui
+     * ecrit au MJ — c'est son auteur, pour que ses autres onglets suivent.
+     */
+    private function diffuser(Message $message): void
+    {
+        if ($message->channel === MessageChannel::PriveMj) {
+            $destinataire = $message->recipient_user_id ?? $message->user_id;
+
+            if ($destinataire !== null) {
+                PrivateMessage::dispatch($message, $destinataire);
+            }
+
+            return;
+        }
+
+        MessagePosted::dispatch($message);
     }
 }
