@@ -5,6 +5,13 @@ import { Head, Link } from '@inertiajs/vue3';
 defineProps({
     parties: Array,
 });
+
+const TONS = {
+    brouillon: 'bg-stone-100 text-stone-600 ring-stone-200',
+    en_cours: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+    en_pause: 'bg-amber-50 text-amber-800 ring-amber-200',
+    terminee: 'bg-stone-100 text-stone-500 ring-stone-200',
+};
 </script>
 
 <template>
@@ -12,13 +19,13 @@ defineProps({
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex items-center justify-between">
-                <h2 class="text-xl font-semibold leading-tight text-gray-800">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h1 class="font-serif text-2xl tracking-tight text-stone-900">
                     Mes parties
-                </h2>
+                </h1>
                 <Link
                     :href="route('parties.create')"
-                    class="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-500"
+                    class="rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 shadow-sm transition hover:bg-stone-700"
                 >
                     Créer une partie
                 </Link>
@@ -26,46 +33,72 @@ defineProps({
         </template>
 
         <div class="py-8">
-            <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+            <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+                <!-- Première visite : on ne laisse pas l'écran vide sans
+                     dire ce qu'il faut faire. -->
                 <div
                     v-if="parties.length === 0"
-                    class="rounded-lg border border-dashed border-gray-300 bg-white p-12 text-center"
+                    class="rounded-lg border border-dashed border-parchemin-200 bg-parchemin-50 px-6 py-16 text-center"
                 >
-                    <p class="text-gray-600">Aucune partie pour le moment.</p>
-                    <p class="mt-2 text-sm text-gray-500">
-                        Créez-en une, puis invitez vos joueurs avec un lien.
+                    <h2 class="font-serif text-xl text-stone-800">
+                        La table est encore vide
+                    </h2>
+                    <p
+                        class="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-stone-600"
+                    >
+                        Créez une partie, invitez vos joueurs avec un lien, et
+                        chacun décrira son personnage. Le MJ écrira la scène
+                        d'ouverture quand tout le monde sera prêt.
                     </p>
+                    <Link
+                        :href="route('parties.create')"
+                        class="mt-6 inline-flex rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 transition hover:bg-stone-700"
+                    >
+                        Créer ma première partie
+                    </Link>
                 </div>
 
                 <ul v-else class="space-y-3">
-                    <li
-                        v-for="partie in parties"
-                        :key="partie.id"
-                        class="overflow-hidden rounded-lg bg-white shadow-sm transition hover:shadow"
-                    >
+                    <li v-for="partie in parties" :key="partie.id">
                         <Link
                             :href="route('parties.show', partie.slug)"
-                            class="block p-5"
+                            class="group block rounded-lg border border-parchemin-200 bg-parchemin-50 p-5 transition hover:border-stone-300 hover:bg-white"
                         >
                             <div
-                                class="flex flex-wrap items-center justify-between gap-2"
+                                class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2"
                             >
-                                <h3 class="font-serif text-lg text-gray-900">
+                                <h2
+                                    class="font-serif text-lg text-stone-900 transition group-hover:text-stone-700"
+                                >
                                     {{ partie.titre }}
-                                </h3>
+                                </h2>
                                 <span
-                                    class="rounded-full bg-stone-100 px-3 py-1 text-xs text-stone-700"
+                                    class="rounded-full px-2.5 py-0.5 text-xs ring-1 ring-inset"
+                                    :class="
+                                        TONS[partie.statutCle] ?? TONS.brouillon
+                                    "
                                 >
                                     {{ partie.statut }}
                                 </span>
                             </div>
-                            <p class="mt-1 text-sm text-gray-500">
+
+                            <p class="mt-1.5 text-sm text-stone-500">
                                 {{ partie.regles }} ·
                                 {{ partie.joueurs }}
                                 {{ partie.joueurs > 1 ? 'joueurs' : 'joueur' }}
                                 <span v-if="partie.role === 'hote'">
-                                    · hôte</span
+                                    · vous êtes l'hôte</span
                                 >
+                            </p>
+
+                            <p
+                                v-if="partie.derniereSeance"
+                                class="mt-1 text-xs text-stone-400"
+                            >
+                                Dernière séance {{ partie.derniereSeance }}
+                            </p>
+                            <p v-else class="mt-1 text-xs text-stone-400">
+                                Jamais jouée
                             </p>
                         </Link>
                     </li>

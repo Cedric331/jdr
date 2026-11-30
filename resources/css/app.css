@@ -1,3 +1,52 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+    html {
+        /* Le fil de jeu défile beaucoup : un défilement doux évite les
+           sauts brusques quand un message arrive. */
+        scroll-behavior: smooth;
+    }
+
+    body {
+        @apply bg-parchemin-100 text-stone-800;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sélection ambre plutôt que le bleu du système : c'est la seule
+       couleur d'accent de l'application. */
+    ::selection {
+        @apply bg-amber-200 text-stone-900;
+    }
+
+    /* Le contour de focus par défaut saute d'une couleur à l'autre selon
+       le navigateur. On l'uniformise, sans jamais le supprimer : il est la
+       seule façon de se repérer au clavier. */
+    :focus-visible {
+        @apply outline-none ring-2 ring-amber-500 ring-offset-2 ring-offset-parchemin-100;
+    }
+}
+
+@layer components {
+    /* Barres de défilement discrètes dans les panneaux : la barre grise
+       épaisse de Windows coupe le fil en deux. */
+    .defilement-discret {
+        scrollbar-width: thin;
+        scrollbar-color: theme('colors.stone.300') transparent;
+    }
+
+    .defilement-discret::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    .defilement-discret::-webkit-scrollbar-thumb {
+        @apply rounded-full bg-stone-300;
+    }
+
+    .defilement-discret::-webkit-scrollbar-track {
+        background: transparent;
+    }
+}

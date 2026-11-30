@@ -48,9 +48,13 @@ class CampaignController extends Controller
                     'slug' => $partie->slug,
                     'titre' => $partie->title,
                     'statut' => $partie->status->libelle(),
+                    // La cle brute en plus du libelle : l'ecran colore la
+                    // pastille sans avoir a comparer des chaines traduites.
+                    'statutCle' => $partie->status->value,
                     'regles' => $partie->ruleset->nomComplet(),
                     'joueurs' => $partie->members_count,
                     'role' => $partie->pivot->role,
+                    'derniereSeance' => $partie->last_played_at?->diffForHumans(),
                 ]),
         ]);
     }

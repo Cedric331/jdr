@@ -1,10 +1,10 @@
 <script setup>
 import Checkbox from '@/Components/Checkbox.vue';
-import GuestLayout from '@/Layouts/GuestLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
+import GuestLayout from '@/Layouts/GuestLayout.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 
 defineProps({
@@ -31,68 +31,74 @@ const submit = () => {
 
 <template>
     <GuestLayout>
-        <Head title="Log in" />
+        <Head title="Connexion" />
 
-        <div v-if="status" class="mb-4 text-sm font-medium text-green-600">
+        <h1 class="font-serif text-xl text-stone-900">
+            Content de vous revoir
+        </h1>
+        <p class="mt-1 text-sm text-stone-500">Vos parties vous attendent.</p>
+
+        <div
+            v-if="status"
+            class="mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+        >
             {{ status }}
         </div>
 
-        <form @submit.prevent="submit">
+        <form class="mt-6 space-y-4" @submit.prevent="submit">
             <div>
-                <InputLabel for="email" value="Email" />
-
+                <InputLabel for="email" value="Adresse électronique" />
                 <TextInput
                     id="email"
+                    v-model="form.email"
                     type="email"
                     class="mt-1 block w-full"
-                    v-model="form.email"
                     required
                     autofocus
                     autocomplete="username"
                 />
-
                 <InputError class="mt-2" :message="form.errors.email" />
             </div>
 
-            <div class="mt-4">
-                <InputLabel for="password" value="Password" />
-
+            <div>
+                <InputLabel for="password" value="Mot de passe" />
                 <TextInput
                     id="password"
+                    v-model="form.password"
                     type="password"
                     class="mt-1 block w-full"
-                    v-model="form.password"
                     required
                     autocomplete="current-password"
                 />
-
                 <InputError class="mt-2" :message="form.errors.password" />
             </div>
 
-            <div class="mt-4 block">
-                <label class="flex items-center">
-                    <Checkbox name="remember" v-model:checked="form.remember" />
-                    <span class="ms-2 text-sm text-gray-600">Remember me</span>
-                </label>
-            </div>
+            <label class="flex items-center">
+                <Checkbox v-model:checked="form.remember" name="remember" />
+                <span class="ms-2 text-sm text-stone-600">
+                    Rester connecté sur cet appareil
+                </span>
+            </label>
 
-            <div class="mt-4 flex items-center justify-end">
+            <div class="flex items-center justify-between gap-4 pt-2">
                 <Link
                     v-if="canResetPassword"
                     :href="route('password.request')"
-                    class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                    class="rounded text-sm text-stone-500 underline underline-offset-2 transition hover:text-stone-800"
                 >
-                    Forgot your password?
+                    Mot de passe oublié ?
                 </Link>
-
-                <PrimaryButton
-                    class="ms-4"
-                    :class="{ 'opacity-25': form.processing }"
-                    :disabled="form.processing"
-                >
-                    Log in
+                <PrimaryButton class="ms-auto" :disabled="form.processing">
+                    {{ form.processing ? 'Connexion…' : 'Se connecter' }}
                 </PrimaryButton>
             </div>
         </form>
+
+        <p
+            class="mt-6 border-t border-parchemin-200 pt-4 text-xs text-stone-500"
+        >
+            L'inscription se fait uniquement sur invitation. Demandez son lien à
+            l'hôte de votre partie.
+        </p>
     </GuestLayout>
 </template>

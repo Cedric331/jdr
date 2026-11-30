@@ -90,7 +90,7 @@ onUnmounted(() => clearInterval(minuteur));
     <AuthenticatedLayout>
         <template #header>
             <div class="flex items-baseline justify-between">
-                <h2 class="text-xl font-semibold leading-tight text-gray-800">
+                <h2 class="text-xl font-semibold leading-tight text-stone-800">
                     Votre personnage
                 </h2>
                 <Link
@@ -157,7 +157,7 @@ onUnmounted(() => clearInterval(minuteur));
                             maxlength="1500"
                             required
                             :disabled="etat === 'en_attente'"
-                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-stone-500 focus:ring-stone-500 disabled:bg-stone-50"
+                            class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-stone-500 focus:ring-stone-500 disabled:bg-stone-50"
                             placeholder="Un forgeron nain de la Montagne Solitaire, parti chercher son frère disparu sur la Route de l'Est. Taciturne, rancunier, loyal."
                         ></textarea>
                         <p

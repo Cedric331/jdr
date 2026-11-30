@@ -1,7 +1,7 @@
 <script setup>
-import { nextTick, ref, watch } from 'vue';
 import DiceRollCard from '@/Components/Jeu/DiceRollCard.vue';
 import SceneImage from '@/Components/Jeu/SceneImage.vue';
+import { nextTick, ref, watch } from 'vue';
 
 const props = defineProps({
     /**
@@ -15,11 +15,25 @@ const props = defineProps({
 
 const fil = ref(null);
 
-// On suit le fil : un nouveau message doit être visible sans avoir à
-// faire défiler soi-même.
+/**
+ * On suit le fil — mais seulement si le lecteur y est déjà.
+ *
+ * Quelqu'un qui remonte pour relire une scène ne doit pas être ramené en
+ * bas à chaque message : c'est la façon la plus sûre de rendre un fil
+ * illisible à plusieurs.
+ */
 const auBas = async () => {
+    const element = fil.value;
+    if (!element) return;
+
+    const proche =
+        element.scrollHeight - element.scrollTop - element.clientHeight < 160;
+
     await nextTick();
-    fil.value?.scrollTo({ top: fil.value.scrollHeight, behavior: 'smooth' });
+
+    if (proche) {
+        element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
+    }
 };
 
 watch(() => props.entrees.length, auBas);
@@ -30,94 +44,122 @@ const heure = (iso) =>
         hour: '2-digit',
         minute: '2-digit',
     });
+
+const estMj = (m) => m.auteurType === 'mj';
+const estSysteme = (m) => m.auteurType === 'systeme';
 </script>
 
 <template>
     <div
         ref="fil"
-        class="flex-1 space-y-4 overflow-y-auto px-4 py-6 sm:px-6"
+        class="defilement-discret flex-1 overflow-y-auto px-4 py-8 sm:px-6"
         role="log"
         aria-live="polite"
     >
-        <p
-            v-if="entrees.length === 0 && !mjEcrit"
-            class="py-12 text-center text-sm text-stone-500"
-        >
-            La partie n'a pas encore commencé.
-        </p>
-
-        <template v-for="entree in entrees" :key="entree.cle">
-            <!-- Un jet de dés, avec son détail : les règles l'exigent. -->
-            <DiceRollCard v-if="entree.type === 'jet'" :jet="entree.donnee" />
-
-            <SceneImage
-                v-else-if="entree.type === 'image'"
-                :image="entree.donnee"
-            />
-
-            <article
-                v-else
-                class="group"
-                :class="{
-                    'rounded-md border-l-2 border-amber-500 bg-amber-50/60 py-2 pl-4 pr-3':
-                        entree.donnee.canal === 'prive_mj',
-                }"
+        <div class="mx-auto w-full max-w-lecture space-y-6">
+            <p
+                v-if="entrees.length === 0 && !mjEcrit"
+                class="py-16 text-center text-sm text-stone-500"
             >
-                <header class="flex flex-wrap items-baseline gap-x-2">
-                    <span
-                        class="text-sm font-medium"
-                        :class="
-                            entree.donnee.auteurType === 'mj'
-                                ? 'font-serif text-amber-800'
-                                : 'text-stone-800'
-                        "
-                    >
-                        {{ entree.donnee.personnage ?? entree.donnee.auteur }}
-                    </span>
+                Le fil est encore vide. Il se remplira dès que le MJ aura ouvert
+                la scène.
+            </p>
 
-                    <span
-                        v-if="entree.donnee.canal === 'prive_mj'"
-                        class="rounded bg-amber-200 px-1.5 py-0.5 text-[11px] text-amber-900"
-                    >
-                        {{
-                            entree.donnee.horsFiction
-                                ? 'Question de règle'
-                                : 'Privé au MJ'
-                        }}
-                    </span>
+            <template v-for="entree in entrees" :key="entree.cle">
+                <!-- Un jet de dés, avec son détail : les règles l'exigent. -->
+                <DiceRollCard
+                    v-if="entree.type === 'jet'"
+                    :jet="entree.donnee"
+                />
 
-                    <time
-                        class="ml-auto text-xs text-stone-400 opacity-0 transition group-hover:opacity-100"
-                        :datetime="entree.donnee.date"
-                    >
-                        {{ heure(entree.donnee.date) }}
-                    </time>
-                </header>
+                <SceneImage
+                    v-else-if="entree.type === 'image'"
+                    :image="entree.donnee"
+                />
 
+                <!-- Message de service : discret, il n'est pas du récit. -->
                 <p
-                    class="mt-1 whitespace-pre-wrap text-[15px] leading-relaxed"
-                    :class="
-                        entree.donnee.auteurType === 'mj'
-                            ? 'font-serif text-stone-800'
-                            : 'text-stone-700'
-                    "
+                    v-else-if="estSysteme(entree.donnee)"
+                    class="text-center text-xs italic text-stone-500"
                 >
                     {{ entree.donnee.contenu }}
                 </p>
-            </article>
-        </template>
 
-        <!-- Narration diffusée au fil de l'écriture (phase 2). -->
-        <article v-if="mjEcrit" class="animate-pulse-slow">
-            <header class="text-sm font-medium text-amber-800">
-                Maître du jeu
-            </header>
-            <p
-                class="mt-1 whitespace-pre-wrap font-serif text-[15px] leading-relaxed text-stone-800"
-            >
-                {{ narrationEnCours
-                }}<span class="ml-0.5 inline-block h-4 w-1 bg-amber-700"></span>
-            </p>
-        </article>
+                <article
+                    v-else
+                    class="group animate-apparait"
+                    :class="{
+                        'rounded-md border-l-2 border-amber-500 bg-amber-50/70 py-3 pl-4 pr-3':
+                            entree.donnee.canal === 'prive_mj',
+                    }"
+                >
+                    <header class="flex flex-wrap items-baseline gap-x-2">
+                        <!-- La narration du MJ n'est pas signée : c'est le
+                             récit lui-même, pas quelqu'un qui parle. -->
+                        <span
+                            v-if="!estMj(entree.donnee)"
+                            class="text-sm font-medium text-stone-800"
+                        >
+                            {{
+                                entree.donnee.personnage ?? entree.donnee.auteur
+                            }}
+                        </span>
+
+                        <span
+                            v-if="entree.donnee.canal === 'prive_mj'"
+                            class="rounded bg-amber-200/80 px-1.5 py-0.5 text-[11px] text-amber-900"
+                        >
+                            {{
+                                entree.donnee.horsFiction
+                                    ? 'Question de règle'
+                                    : 'Privé au MJ'
+                            }}
+                        </span>
+
+                        <time
+                            class="ml-auto text-xs text-stone-400 opacity-0 transition group-hover:opacity-100"
+                            :datetime="entree.donnee.date"
+                        >
+                            {{ heure(entree.donnee.date) }}
+                        </time>
+                    </header>
+
+                    <!-- Deux régimes de lecture : le récit du MJ, posé et
+                         en serif, et les actions des joueurs, plus compactes,
+                         qui s'y intercalent. -->
+                    <p
+                        v-if="estMj(entree.donnee)"
+                        class="whitespace-pre-wrap font-serif text-[17px] leading-[1.75] text-stone-800"
+                    >
+                        {{ entree.donnee.contenu }}
+                    </p>
+                    <p
+                        v-else
+                        class="mt-0.5 whitespace-pre-wrap text-[15px] leading-relaxed text-stone-600"
+                    >
+                        {{ entree.donnee.contenu }}
+                    </p>
+                </article>
+            </template>
+
+            <!-- Narration diffusée au fil de l'écriture.
+
+                 Seul le curseur clignote : faire pulser le paragraphe entier
+                 rendait illisible le texte qu'on est en train de lire. -->
+            <article v-if="mjEcrit">
+                <p
+                    class="whitespace-pre-wrap font-serif text-[17px] leading-[1.75] text-stone-800"
+                >
+                    {{ narrationEnCours
+                    }}<span
+                        class="ml-0.5 inline-block h-[1.1em] w-[2px] translate-y-[0.15em] animate-pulse-slow bg-amber-700 align-middle"
+                        aria-hidden="true"
+                    ></span>
+                </p>
+                <p class="mt-2 text-xs italic text-stone-400">
+                    Le maître du jeu écrit…
+                </p>
+            </article>
+        </div>
     </div>
 </template>

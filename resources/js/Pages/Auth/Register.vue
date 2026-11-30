@@ -101,7 +101,7 @@ const submit = () => {
             <div class="mt-4">
                 <InputLabel
                     for="password_confirmation"
-                    value="Confirmer le mot de passe"
+                    value="Confirmerer le mot de passe"
                 />
 
                 <TextInput
@@ -122,7 +122,7 @@ const submit = () => {
             <div class="mt-6 flex items-center justify-end">
                 <Link
                     :href="route('login')"
-                    class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
+                    class="rounded-md text-sm text-stone-600 underline hover:text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
                 >
                     J'ai déjà un compte
                 </Link>
