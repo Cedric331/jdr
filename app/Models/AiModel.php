@@ -36,6 +36,7 @@ use Illuminate\Support\Carbon;
  * @property bool $supporte_cache
  * @property bool $reflexion_active_par_defaut
  * @property bool $supporte_reflexion
+ * @property string $mode_reflexion
  * @property bool $supporte_temperature
  * @property ?string $notes
  * @property ?Carbon $created_at
@@ -44,7 +45,7 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'provider', 'model_id', 'label', 'usages', 'defaut_pour', 'actif', 'ordre',
     'context_window', 'max_output_default', 'min_cacheable_tokens',
-    'supporte_cache', 'reflexion_active_par_defaut', 'supporte_reflexion',
+    'supporte_cache', 'reflexion_active_par_defaut', 'supporte_reflexion', 'mode_reflexion',
     'supporte_temperature', 'notes',
 ])]
 class AiModel extends Model

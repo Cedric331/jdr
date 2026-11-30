@@ -45,8 +45,11 @@ class AiModelSeeder extends Seeder
                 // sortie, environ cinq fois celui d'entree.
                 'reflexion_active_par_defaut' => true,
                 'supporte_reflexion' => true,
+                // Ce modele accepte `disabled`, qui ne coute strictement
+                // rien. On ne passe en `adaptive` que la ou c'est impose.
+                'mode_reflexion' => 'disabled',
                 'supporte_temperature' => false,
-                'notes' => 'Narration par defaut. Reflexion a eteindre explicitement. '
+                'notes' => 'Repli moins cher. Reflexion eteinte, donc gratuite. '
                     .'temperature, top_p et top_k sont refuses.',
             ],
             [
@@ -88,6 +91,9 @@ class AiModelSeeder extends Seeder
                 // factures au prix de SORTIE, ici vingt dollars le million.
                 'reflexion_active_par_defaut' => true,
                 'supporte_reflexion' => true,
+                // Ce modele REFUSE `disabled` : il faut `adaptive`, et le
+                // volume de reflexion se regle par `effort`, ici `low`.
+                'mode_reflexion' => 'adaptive',
                 'supporte_temperature' => false,
                 'notes' => 'Narration par defaut. Deux fois le prix de Sonnet 5 en '
                     .'sortie, mais la lecture du cache y est quatre fois moins '
@@ -110,6 +116,7 @@ class AiModelSeeder extends Seeder
                 'supporte_cache' => true,
                 'reflexion_active_par_defaut' => true,
                 'supporte_reflexion' => true,
+                'mode_reflexion' => 'adaptive',
                 'supporte_temperature' => false,
                 'notes' => 'Qualite de recit superieure, cout nettement plus eleve. '
                     .'Eteint par defaut.',

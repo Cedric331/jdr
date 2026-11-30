@@ -103,6 +103,19 @@ class ToolRegistry
     public function definitionCloture(Campaign $campagne): array
     {
         $proprietes = [
+            // La narration vit DANS la sortie, et non en texte libre a cote.
+            //
+            // En texte libre, elle se perdait : le MJ reflechit, consulte ses
+            // outils, puis cloture, et arrive au bout sans avoir rien ecrit.
+            // Le joueur voyait alors son tour se resoudre en silence. Ici
+            // elle ne peut plus manquer, et cela respecte le principe du
+            // projet : tout ce que le MJ decide tient dans un seul appel.
+            'narration' => [
+                'type' => 'string',
+                'description' => 'Le recit du tour, lu par tous les joueurs. '
+                    .'C\'est la partie que la table attend : ecris-la en entier, '
+                    .'meme si tu as deja consulte des outils.',
+            ],
             'messages_prives' => [
                 'type' => 'array',
                 'description' => 'Reponses reservees a un joueur : resultat d\'une '
@@ -188,11 +201,14 @@ class ToolRegistry
 
         return [
             'name' => self::CLOTURE,
-            'description' => 'Enregistre tout ce que ce tour a change. Tu termines '
-                .'TOUJOURS par cet appel, une seule fois, apres ta narration.',
+            'description' => 'Enregistre le recit du tour et tout ce qu\'il a '
+                .'change. Tu termines TOUJOURS par cet appel, une seule fois.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => $proprietes,
+                // Sans cela, un tour pouvait se resoudre sans un mot pour
+                // les joueurs.
+                'required' => ['narration'],
             ],
         ];
     }

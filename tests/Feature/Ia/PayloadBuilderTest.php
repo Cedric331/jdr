@@ -189,3 +189,43 @@ it('ajoute l historique des outils apres les blocs du prompt', function (): void
     expect($corps['messages'])->toHaveCount(5)
         ->and(end($corps['messages'])['content'])->toBe('resultat');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Comment eteindre la reflexion depend du modele
+|--------------------------------------------------------------------------
+|
+| Un 400 en pleine partie a appris la regle : les modeles recents REFUSENT
+| `thinking.type = disabled` et exigent `adaptive`, le volume de reflexion
+| se reglant alors par `output_config.effort`. La caracteristique vit dans
+| le registre, pas dans une condition ecrite en dur.
+|
+*/
+
+it('envoie le mode de reflexion declare par le modele', function (string $mode): void {
+    $modele = AiModel::factory()->create([
+        'supporte_reflexion' => true,
+        'reflexion_active_par_defaut' => true,
+        'mode_reflexion' => $mode,
+    ]);
+
+    $corps = $this->payloads->construire(contextePour($modele));
+
+    expect($corps['thinking'])->toBe(['type' => $mode]);
+})->with(['disabled', 'adaptive']);
+
+it('se prononce toujours sur la reflexion, jamais par omission', function (): void {
+    // L'omettre l'ACTIVE sur les modeles concernes, et ses tokens sont
+    // factures au prix de sortie.
+    $modele = AiModel::factory()->create([
+        'supporte_reflexion' => true,
+        'reflexion_active_par_defaut' => true,
+        'mode_reflexion' => 'adaptive',
+    ]);
+
+    $corps = $this->payloads->construire(contextePour($modele));
+
+    expect($corps)->toHaveKey('thinking')
+        // En mode adaptatif, c'est `effort` qui borne la reflexion.
+        ->and($corps['outputConfig']['effort'])->toBe(config('jdr.prompt.effort'));
+});

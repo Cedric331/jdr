@@ -99,7 +99,12 @@ class ResoudreTourJob implements ShouldQueue
 
             $garde->enregistrer($decision->trace, $resultat);
 
-            $this->enregistrerLaNarration($tour, $resultat->narration);
+            // La narration vient de la cloture. Le texte libre reste
+            // accepte en complement : certains modeles ecrivent avant
+            // d'appeler l'outil, et il serait dommage de le jeter.
+            $this->enregistrerLaNarration($tour, trim(
+                (string) ($resultat->cloture['narration'] ?? '')
+            ) ?: $resultat->narration);
 
             if ($resultat->estTronquee()) {
                 // La reponse a ete coupee par max_tokens : `cloturer_tour`

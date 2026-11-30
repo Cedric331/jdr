@@ -39,10 +39,16 @@ class PayloadBuilder
         ];
 
         // Le piege n'est pas d'activer la reflexion, c'est de l'OUBLIER :
-        // sur les modeles concernes, omettre le parametre l'active. On
-        // l'eteint donc explicitement, toujours.
+        // sur les modeles concernes, omettre le parametre l'active, et ses
+        // tokens sont factures au prix de SORTIE. On se prononce donc
+        // toujours explicitement.
+        //
+        // Mais la FACON de se prononcer depend de la generation du modele,
+        // et c'est le registre qui la porte. Les modeles recents refusent
+        // `disabled` par une erreur 400 : il faut `adaptive`, et c'est
+        // `output_config.effort` qui regle alors le volume de reflexion.
         if ($modele->supporte_reflexion || $modele->reflexion_active_par_defaut) {
-            $corps['thinking'] = ['type' => 'disabled'];
+            $corps['thinking'] = ['type' => $modele->mode_reflexion ?: 'disabled'];
         }
 
         // `temperature` est refuse par les modeles recents, et le projet ne
