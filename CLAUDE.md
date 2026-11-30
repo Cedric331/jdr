@@ -186,7 +186,17 @@ changer de modèle change aussi le ton du récit.
 
 La dictée et la lecture à voix haute utilisent l'**API Web Speech du
 navigateur** : gratuite, sans clé, sans un token ajouté au coût d'un tour. Une
-transcription côté serveur se facturerait à la minute.
+transcription côté serveur se facturerait à la minute, et une synthèse
+distante (ElevenLabs, OpenAI, Google) au caractère — une narration de jeu de
+rôle en produit beaucoup.
+
+`useLectureVocale` contourne trois pièges de cette API, sans lesquels elle est
+inutilisable sur un vrai texte : Chrome **coupe** un énoncé au bout d'une
+quinzaine de secondes (d'où le découpage par phrases et le battement),
+`getVoices()` est **vide** au premier appel, et `cancel()` en plein démarrage
+laisse la file incohérente. Le découpage évite volontairement les lookbehind :
+une expression régulière invalide dans un module casserait toute
+l'application, pas seulement la voix.
 
 Le texte dicté s'ajoute à la saisie mais **n'est jamais envoyé seul** : le
 joueur relit et valide. L'interface `TranscriptionProvider` est posée, comme

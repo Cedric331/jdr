@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
 import { useDictee } from '@/Composables/useDictee';
 
@@ -49,12 +49,30 @@ const { supportee, enEcoute, transcriptionPartielle, erreur, basculer } =
         },
     });
 
+/**
+ * Ai-je écrit quelque chose ce tour-ci sans avoir validé ?
+ *
+ * C'est le point de confusion n°1 de l'interface : on écrit, on envoie, et
+ * il ne se passe rien — parce que le MJ attend que TOUT LE MONDE ait
+ * validé. Sans ce rappel, un nouveau joueur reste devant un écran immobile
+ * sans comprendre ce qu'on attend de lui.
+ */
+const jAiEcritCeTour = ref(false);
+
+watch(
+    () => props.tour?.id,
+    () => (jAiEcritCeTour.value = false),
+);
+
 const envoyer = () => {
     if (form.contenu.trim() === '') return;
 
     form.post(route('parties.messages.store', props.partie.slug), {
         preserveScroll: true,
-        onSuccess: () => form.reset('contenu'),
+        onSuccess: () => {
+            form.reset('contenu');
+            jAiEcritCeTour.value = true;
+        },
     });
 };
 
@@ -168,6 +186,17 @@ const jAiJoue = computed(
 
             <p v-if="form.errors.contenu" class="mt-1 text-xs text-red-600">
                 {{ form.errors.contenu }}
+            </p>
+
+            <!-- Le rappel qui manquait : écrire ne suffit pas, il faut
+                 dire qu'on a fini. -->
+            <p
+                v-if="jAiEcritCeTour && !jAiJoue && peutEcrire"
+                class="mt-2 animate-apparait rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            >
+                Votre action est postée. Vous pouvez en écrire d'autres, puis
+                <strong>valider votre tour</strong> : le MJ attend que tout le
+                monde ait fini avant de résoudre.
             </p>
 
             <div class="mt-2 flex flex-wrap items-center gap-2">

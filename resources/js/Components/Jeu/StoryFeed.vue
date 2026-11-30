@@ -1,4 +1,5 @@
 <script setup>
+import BoutonEcoute from '@/Components/Jeu/BoutonEcoute.vue';
 import DiceRollCard from '@/Components/Jeu/DiceRollCard.vue';
 import SceneImage from '@/Components/Jeu/SceneImage.vue';
 import { nextTick, ref, watch } from 'vue';
@@ -127,18 +128,40 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                     <!-- Deux régimes de lecture : le récit du MJ, posé et
                          en serif, et les actions des joueurs, plus compactes,
                          qui s'y intercalent. -->
-                    <p
-                        v-if="estMj(entree.donnee)"
-                        class="whitespace-pre-wrap font-serif text-[17px] leading-[1.75] text-stone-800"
-                    >
-                        {{ entree.donnee.contenu }}
-                    </p>
-                    <p
-                        v-else
-                        class="mt-0.5 whitespace-pre-wrap text-[15px] leading-relaxed text-stone-600"
-                    >
-                        {{ entree.donnee.contenu }}
-                    </p>
+                    <template v-if="estMj(entree.donnee)">
+                        <p
+                            class="whitespace-pre-wrap font-serif text-[17px] leading-[1.75] text-stone-800"
+                        >
+                            {{ entree.donnee.contenu }}
+                        </p>
+
+                        <!-- Un récit de jeu de rôle, ça se lit longtemps.
+                             Pouvoir l'écouter n'est pas un agrément : c'est
+                             ce qui permet de suivre une partie en gardant
+                             les yeux ailleurs. -->
+                        <BoutonEcoute
+                            :texte="entree.donnee.contenu"
+                            :cle="entree.cle"
+                        />
+                    </template>
+                    <template v-else>
+                        <p
+                            class="mt-0.5 whitespace-pre-wrap text-[15px] leading-relaxed text-stone-600"
+                        >
+                            {{ entree.donnee.contenu }}
+                        </p>
+
+                        <!-- Une réponse privée du MJ est du récit elle
+                             aussi : elle mérite le même bouton. -->
+                        <BoutonEcoute
+                            v-if="
+                                entree.donnee.canal === 'prive_mj' &&
+                                entree.donnee.auteurType === 'mj'
+                            "
+                            :texte="entree.donnee.contenu"
+                            :cle="entree.cle"
+                        />
+                    </template>
                 </article>
             </template>
 

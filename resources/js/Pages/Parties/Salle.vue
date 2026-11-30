@@ -1,13 +1,15 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import CharacterSheet from '@/Components/Jeu/CharacterSheet.vue';
+import PremierePartie from '@/Components/Jeu/PremierePartie.vue';
+import ReglagesVoix from '@/Components/Jeu/ReglagesVoix.vue';
 import JournalPanel from '@/Components/Jeu/JournalPanel.vue';
 import StoryFeed from '@/Components/Jeu/StoryFeed.vue';
 import TurnBanner from '@/Components/Jeu/TurnBanner.vue';
 import TurnComposer from '@/Components/Jeu/TurnComposer.vue';
 import { usePartieStore } from '@/Stores/partie';
-import { useLectureVocale } from '@/Composables/useDictee';
+import { useLectureVocale } from '@/Composables/useLectureVocale';
 
 const props = defineProps({
     partie: Object,
@@ -75,10 +77,15 @@ const rafraichirLaMiseEnPlace = () => {
 watch(() => store.fiches, rafraichirLaMiseEnPlace, { deep: true });
 watch(() => store.tour?.id, rafraichirLaMiseEnPlace);
 
-// Lecture à voix haute de la narration : synthèse native du navigateur,
-// donc gratuite. Éteinte par défaut — on ne déclenche pas du son chez
-// quelqu'un sans qu'il l'ait demandé.
+/**
+ * La voix, partagée par toute la salle.
+ *
+ * Un seul moteur de synthèse pour tout le fil : sinon deux messages
+ * pourraient parler en même temps. Chaque bouton « Écouter » et le panneau
+ * de réglages y accèdent par `inject`.
+ */
 const voix = useLectureVocale();
+provide('voix', voix);
 
 /**
  * Lancer la partie : un appel, celui de la scène d'ouverture.
@@ -102,10 +109,12 @@ const lancer = () =>
 watch(
     () => store.messagesDuFil.length,
     () => {
+        if (!voix.auto.value) return;
+
         const dernier = store.messagesDuFil[store.messagesDuFil.length - 1];
 
         if (dernier?.auteurType === 'mj') {
-            voix.lire(dernier.contenu);
+            voix.lire(dernier.contenu, `m${dernier.id}`);
         }
     },
 );
@@ -175,25 +184,7 @@ const copier = async () => {
             </span>
 
             <div class="ml-auto flex items-center gap-2">
-                <button
-                    v-if="voix.supportee.value"
-                    type="button"
-                    class="rounded border px-2.5 py-1 text-xs transition"
-                    :class="
-                        voix.active.value
-                            ? 'border-amber-300 bg-amber-50 text-amber-800'
-                            : 'border-stone-300 text-stone-700 hover:bg-stone-100'
-                    "
-                    :aria-pressed="voix.active.value"
-                    :title="
-                        voix.active.value
-                            ? 'Couper la lecture à voix haute'
-                            : 'Lire la narration à voix haute'
-                    "
-                    @click="voix.basculer"
-                >
-                    {{ voix.active.value ? '🔊' : '🔈' }} Voix
-                </button>
+                <ReglagesVoix />
 
                 <button
                     v-if="partie.imagesActivees"
@@ -294,6 +285,8 @@ const copier = async () => {
         <div class="flex flex-1 overflow-hidden">
             <!-- Fil de l'aventure -->
             <main class="flex flex-1 flex-col bg-white">
+                <PremierePartie />
+
                 <TurnBanner :tour="store.tour" :partie="partie" />
 
                 <StoryFeed

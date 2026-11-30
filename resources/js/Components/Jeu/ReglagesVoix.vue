@@ -1,0 +1,148 @@
+<script setup>
+import { inject, ref } from 'vue';
+
+const voix = inject('voix', null);
+
+const ouvert = ref(false);
+</script>
+
+<template>
+    <div v-if="voix?.supportee.value" class="relative">
+        <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs transition"
+            :class="
+                voix.auto.value || voix.enLecture.value
+                    ? 'border-amber-300 bg-amber-50 text-amber-900'
+                    : 'border-stone-300 text-stone-700 hover:bg-stone-100'
+            "
+            :aria-expanded="ouvert"
+            title="Réglages de la voix"
+            @click="ouvert = !ouvert"
+        >
+            <svg
+                class="h-3.5 w-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+            >
+                <path d="M11 5 6 9H3v6h3l5 4V5z" />
+                <path v-if="voix.auto.value" d="M15.5 8.5a5 5 0 0 1 0 7" />
+                <path v-if="voix.auto.value" d="M18.5 5.5a9 9 0 0 1 0 13" />
+                <path v-else d="m16 9 4 6M20 9l-4 6" />
+            </svg>
+            Voix
+        </button>
+
+        <!-- Cliquer à côté referme : un panneau qui reste ouvert cache le
+             fil pendant qu'on joue. -->
+        <div
+            v-if="ouvert"
+            class="fixed inset-0 z-10"
+            @click="ouvert = false"
+        ></div>
+
+        <div
+            v-if="ouvert"
+            class="absolute right-0 z-20 mt-2 w-72 rounded-lg border border-parchemin-200 bg-parchemin-50 p-4 shadow-lg"
+        >
+            <h3 class="font-serif text-sm text-stone-900">
+                Lecture à voix haute
+            </h3>
+            <p class="mt-1 text-xs leading-relaxed text-stone-500">
+                Elle utilise la voix de votre navigateur. Gratuite, et aucun
+                texte ne quitte votre machine.
+            </p>
+
+            <label class="mt-4 flex items-start gap-2">
+                <input
+                    type="checkbox"
+                    class="mt-0.5 rounded border-stone-300 text-stone-800 focus:ring-amber-500"
+                    :checked="voix.auto.value"
+                    @change="voix.basculerAuto()"
+                />
+                <span class="text-xs text-stone-700">
+                    Lire automatiquement chaque nouvelle narration
+                    <span class="block text-stone-500">
+                        Sinon, le bouton « Écouter » sous chaque message.
+                    </span>
+                </span>
+            </label>
+
+            <div v-if="voix.voix.value.length" class="mt-4">
+                <label
+                    for="choix-voix"
+                    class="block text-xs font-medium text-stone-700"
+                >
+                    Voix
+                </label>
+                <select
+                    id="choix-voix"
+                    class="mt-1 block w-full rounded-md border-stone-300 text-xs focus:border-amber-500 focus:ring-amber-500"
+                    :value="voix.nomVoix.value"
+                    @change="voix.choisirLaVoix($event.target.value)"
+                >
+                    <option value="">Voix par défaut</option>
+                    <option
+                        v-for="v in voix.voix.value"
+                        :key="v.name"
+                        :value="v.name"
+                    >
+                        {{ v.name }}
+                    </option>
+                </select>
+            </div>
+
+            <p v-else class="mt-4 text-xs text-amber-800">
+                Aucune voix française installée sur ce système. La lecture
+                utilisera la voix par défaut du navigateur.
+            </p>
+
+            <div class="mt-4">
+                <label
+                    for="vitesse-voix"
+                    class="flex items-center justify-between text-xs font-medium text-stone-700"
+                >
+                    Vitesse
+                    <span class="font-mono text-stone-500">
+                        {{ voix.vitesse.value.toFixed(2) }}×
+                    </span>
+                </label>
+                <input
+                    id="vitesse-voix"
+                    type="range"
+                    min="0.5"
+                    max="1.6"
+                    step="0.05"
+                    class="mt-1 w-full accent-amber-600"
+                    :value="voix.vitesse.value"
+                    @input="voix.reglerLaVitesse($event.target.value)"
+                />
+            </div>
+
+            <div
+                class="mt-4 flex items-center gap-2 border-t border-parchemin-200 pt-3"
+            >
+                <button
+                    type="button"
+                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100"
+                    @click="voix.essayer()"
+                >
+                    Essayer
+                </button>
+                <button
+                    v-if="voix.enLecture.value"
+                    type="button"
+                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100"
+                    @click="voix.taire()"
+                >
+                    Arrêter
+                </button>
+            </div>
+        </div>
+    </div>
+</template>
