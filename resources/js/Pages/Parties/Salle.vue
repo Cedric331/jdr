@@ -7,6 +7,7 @@ import StoryFeed from '@/Components/Jeu/StoryFeed.vue';
 import TurnBanner from '@/Components/Jeu/TurnBanner.vue';
 import TurnComposer from '@/Components/Jeu/TurnComposer.vue';
 import { usePartieStore } from '@/Stores/partie';
+import { useLectureVocale } from '@/Composables/useDictee';
 
 const props = defineProps({
     partie: Object,
@@ -42,6 +43,22 @@ watch(() => props.tour, (tour) => store.majTour(tour));
 
 onMounted(() => store.ecouter(page.props.auth.user.id));
 onUnmounted(() => store.arreter());
+
+// Lecture à voix haute de la narration : synthèse native du navigateur,
+// donc gratuite. Éteinte par défaut — on ne déclenche pas du son chez
+// quelqu'un sans qu'il l'ait demandé.
+const voix = useLectureVocale();
+
+watch(
+    () => store.fil.length,
+    () => {
+        const dernier = store.fil[store.fil.length - 1];
+
+        if (dernier?.auteurType === 'mj') {
+            voix.lire(dernier.contenu);
+        }
+    },
+);
 
 const ongletActif = ref('fiche');
 const tiroirOuvert = ref(false);
@@ -100,6 +117,26 @@ const copier = async () => {
             </span>
 
             <div class="ml-auto flex items-center gap-2">
+                <button
+                    v-if="voix.supportee.value"
+                    type="button"
+                    class="rounded border px-2.5 py-1 text-xs transition"
+                    :class="
+                        voix.active.value
+                            ? 'border-amber-300 bg-amber-50 text-amber-800'
+                            : 'border-stone-300 text-stone-700 hover:bg-stone-100'
+                    "
+                    :aria-pressed="voix.active.value"
+                    :title="
+                        voix.active.value
+                            ? 'Couper la lecture à voix haute'
+                            : 'Lire la narration à voix haute'
+                    "
+                    @click="voix.basculer"
+                >
+                    {{ voix.active.value ? '🔊' : '🔈' }} Voix
+                </button>
+
                 <button
                     v-if="partie.estHote"
                     type="button"

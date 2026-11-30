@@ -8,8 +8,10 @@ use App\Services\Ai\Anthropic\AnthropicNarrationProvider;
 use App\Services\Ai\Anthropic\PayloadBuilder;
 use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Ai\Contracts\TranscriptionProvider;
 use App\Services\Ai\Fake\FakeNarrationProvider;
 use App\Services\Ai\Null\NullImageProvider;
+use App\Services\Ai\Null\NullTranscriptionProvider;
 use App\Services\Gm\ToolRegistry;
 use App\Services\Gm\Tools\ConsulterFiche;
 use App\Services\Gm\Tools\ConsulterRegle;
@@ -29,6 +31,12 @@ class AppServiceProvider extends ServiceProvider
         // liee. Elle ne genere rien, n'appelle rien, et ne coute rien. La
         // phase 4 remplacera cette liaison par OpenAiImageProvider.
         $this->app->bind(ImageProvider::class, NullImageProvider::class);
+
+        // La dictee se fait dans le navigateur, gratuitement : rien n'a
+        // besoin d'arriver jusqu'au serveur. L'interface existe pour
+        // qu'un service payant puisse etre branche un jour sans toucher
+        // au reste.
+        $this->app->bind(TranscriptionProvider::class, NullTranscriptionProvider::class);
 
         // Sans cle d'API, et en test, c'est le faux fournisseur qui repond.
         // L'application reste donc entierement utilisable et verifiable sans

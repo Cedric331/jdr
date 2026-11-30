@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
+import { useDictee } from '@/Composables/useDictee';
 
 const props = defineProps({
     partie: Object,
@@ -38,6 +39,15 @@ const canalActif = computed(() =>
 const peutEcrire = computed(
     () => props.tour?.statut === 'ouvert' || form.canal === 'hors_jeu',
 );
+
+// Dictée : le texte reconnu s'ajoute à la saisie, mais n'est JAMAIS
+// envoyé tout seul. Le joueur relit et valide — une phrase mal comprise ne
+// doit pas partir à la table.
+const { supportee, enEcoute, transcriptionPartielle, erreur, basculer } = useDictee({
+    surTexteFinal: (texte) => {
+        form.contenu = form.contenu.trim() === '' ? texte : `${form.contenu} ${texte}`;
+    },
+});
 
 const envoyer = () => {
     if (form.contenu.trim() === '') return;
@@ -92,6 +102,7 @@ const jAiJoue = computed(
         <p class="mb-2 text-xs text-stone-500">{{ canalActif.aide }}</p>
 
         <form @submit.prevent="envoyer">
+            <div class="relative">
             <textarea
                 v-model="form.contenu"
                 rows="3"
@@ -104,6 +115,47 @@ const jAiJoue = computed(
                 "
                 @keydown.enter.exact.prevent="envoyer"
             ></textarea>
+
+                <button
+                    v-if="supportee"
+                    type="button"
+                    :disabled="!peutEcrire"
+                    class="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full border transition disabled:opacity-30"
+                    :class="
+                        enEcoute
+                            ? 'animate-pulse border-red-300 bg-red-50 text-red-700'
+                            : 'border-stone-300 bg-white text-stone-500 hover:bg-stone-50'
+                    "
+                    :title="enEcoute ? 'Arrêter la dictée' : 'Dicter mon action'"
+                    :aria-pressed="enEcoute"
+                    @click="basculer"
+                >
+                    <svg
+                        class="h-4 w-4"
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                        aria-hidden="true"
+                    >
+                        <path
+                            d="M10 2a2.5 2.5 0 0 0-2.5 2.5v5a2.5 2.5 0 0 0 5 0v-5A2.5 2.5 0 0 0 10 2Z"
+                        />
+                        <path
+                            d="M5 9a.75.75 0 0 1 1.5 0 3.5 3.5 0 1 0 7 0 .75.75 0 0 1 1.5 0 5 5 0 0 1-4.25 4.95V16h2a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5h2v-2.05A5 5 0 0 1 5 9Z"
+                        />
+                    </svg>
+                    <span class="sr-only">Dicter mon action</span>
+                </button>
+            </div>
+
+            <p
+                v-if="enEcoute"
+                class="mt-1 text-xs italic text-stone-500"
+                aria-live="polite"
+            >
+                {{ transcriptionPartielle || 'Je vous écoute…' }}
+            </p>
+
+            <p v-if="erreur" class="mt-1 text-xs text-amber-700">{{ erreur }}</p>
 
             <p v-if="form.errors.contenu" class="mt-1 text-xs text-red-600">
                 {{ form.errors.contenu }}

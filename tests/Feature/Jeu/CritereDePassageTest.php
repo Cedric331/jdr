@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use App\Events\MessagePosted;
 use App\Events\PlayerReady;
+use App\Jobs\ResoudreTourJob;
 use App\Models\Campaign;
 use App\Models\Invitation;
-use App\Jobs\ResoudreTourJob;
 use App\Models\Ruleset;
 use App\Models\User;
 use Illuminate\Support\Facades\Bus;

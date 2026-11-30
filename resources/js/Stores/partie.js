@@ -20,6 +20,9 @@ export const usePartieStore = defineStore('partie', {
         // Narration diffusée au fil de l'écriture (phase 2).
         narrationEnCours: '',
         mjEcrit: false,
+
+        jets: [],
+        fiches: {},
     }),
 
     getters: {
@@ -57,6 +60,35 @@ export const usePartieStore = defineStore('partie', {
             this.tour = tour;
         },
 
+        /**
+         * Narration diffusée au fil de l'écriture.
+         *
+         * Le message définitif arrive ensuite par `message.poste` : on vide
+         * alors le tampon pour ne pas afficher le texte deux fois.
+         */
+        ajouterMorceau({ morceau, termine }) {
+            if (termine) {
+                this.mjEcrit = false;
+                this.narrationEnCours = '';
+                return;
+            }
+
+            this.mjEcrit = true;
+            this.narrationEnCours += morceau;
+        },
+
+        ajouterJet(jet) {
+            if (this.jets.some((j) => j.id === jet.id)) {
+                return;
+            }
+
+            this.jets.push(jet);
+        },
+
+        majFiche(personnage) {
+            this.fiches[personnage.id] = personnage;
+        },
+
         majPresence(utilisateurs) {
             this.enLigne = utilisateurs.map((u) => u.id);
         },
@@ -84,9 +116,20 @@ export const usePartieStore = defineStore('partie', {
                 .leaving((u) => {
                     this.enLigne = this.enLigne.filter((id) => id !== u.id);
                 })
-                .listen('.message.poste', (e) => this.ajouterMessage(e.message))
+                .listen('.message.poste', (e) => {
+                    // Le texte définitif remplace le tampon de diffusion.
+                    if (e.message.auteurType === 'mj') {
+                        this.narrationEnCours = '';
+                        this.mjEcrit = false;
+                    }
+
+                    this.ajouterMessage(e.message);
+                })
                 .listen('.tour.change', (e) => this.majTour(e.tour))
-                .listen('.joueur.pret', (e) => this.majTour(e.tour));
+                .listen('.joueur.pret', (e) => this.majTour(e.tour))
+                .listen('.narration.morceau', (e) => this.ajouterMorceau(e))
+                .listen('.des.lances', (e) => this.ajouterJet(e.jet))
+                .listen('.fiche.modifiee', (e) => this.majFiche(e.personnage));
 
             window.Echo.private(`${this.canalEcoute}.user.${userId}`).listen(
                 '.message.prive',
