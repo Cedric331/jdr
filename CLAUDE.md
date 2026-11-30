@@ -239,4 +239,23 @@ la consigne d'illustration de la §10 des règles est **exclue du `core_prompt`*
 | **3. Mémoire et confort** | Compactage, résumés de scène et de campagne, journal consultable, messages privés, récap de séance (Batch), mobile, tableau de bord des coûts, chronique | Cache > 60 % de l'entrée, campagne cohérente sur plusieurs séances |
 | **4. Images (option)** | `OpenAiImageProvider`, interrupteurs activés, quotas | — |
 
-**État : phase 1 en cours.**
+**État : phase 1 terminée, en attente de validation.** 138 tests, 10 527
+assertions. Aucune ligne de code n'appelle l'API Anthropic à ce stade.
+
+### Ce qui reste à faire en phase 2
+
+Les fondations sont posées, il reste à les relier :
+
+- `ContextBuilder` : assembler les cinq blocs dans l'ordre et poser les
+  quatre points de cache. `PromptBlock` existe déjà.
+- `AnthropicNarrationProvider` : implémenter `NarrationProvider` avec le SDK
+  officiel. **Penser à `thinking: ['type' => 'disabled']`** — c'est le
+  piège n°1.
+- `FakeNarrationProvider` : à lier dans l'environnement de test, pour que
+  jamais un test ne touche la vraie API.
+- `ToolRegistry` : les quatre outils de lecture. `DiceRoller` et la
+  recherche FULLTEXT sont prêts et testés.
+- `TurnOutcomeApplier` : valider et appliquer `cloturer_tour`.
+- `CostGuard` + `CostCalculator` : estimer avant, mesurer après, écrire dans
+  `ai_calls`. `TokenEstimator` et `ai_prices` sont prêts.
+- `ResoudreTourJob` : le verrou de `TurnService::verrouiller()` l'attend.
