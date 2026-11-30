@@ -37,6 +37,7 @@ use Illuminate\Support\Carbon;
  * @property SheetStatus $sheet_status
  * @property ?string $creation_brief
  * @property ?array<array-key, mixed> $creation_answers
+ * @property ?array<array-key, mixed> $creation_echanges
  * @property ?array<array-key, mixed> $creation_roll
  * @property int $creation_attempts
  */
@@ -44,6 +45,7 @@ use Illuminate\Support\Carbon;
     'campaign_id', 'user_id', 'kind', 'name', 'sheet', 'compact_line',
     'appearance', 'status', 'version', 'sheet_status', 'creation_brief',
     'creation_roll', 'creation_attempts', 'creation_answers',
+    'creation_echanges',
 ])]
 class Character extends Model
 {
@@ -59,6 +61,7 @@ class Character extends Model
             'sheet' => 'array',
             'creation_roll' => 'array',
             'creation_answers' => 'array',
+            'creation_echanges' => 'array',
         ];
     }
 
@@ -101,6 +104,16 @@ class Character extends Model
     public function estPrete(): bool
     {
         return $this->sheet_status === SheetStatus::Prete;
+    }
+
+    /**
+     * Le dialogue de creation, du plus ancien au plus recent.
+     *
+     * @return array<int, array{de: string, texte: string}>
+     */
+    public function echangesDeCreation(): array
+    {
+        return array_values((array) ($this->creation_echanges ?? []));
     }
 
     /**

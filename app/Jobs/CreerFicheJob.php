@@ -142,7 +142,16 @@ class CreerFicheJob implements ShouldQueue
 
         $nom = trim((string) ($rendu['nom'] ?? ''));
 
+        $motDuMj = trim((string) ($rendu['message_au_joueur'] ?? ''))
+            ?: trim((string) ($rendu['resume'] ?? ''));
+
         $personnage->forceFill([
+            'creation_echanges' => [
+                ...$personnage->echangesDeCreation(),
+                ['de' => 'mj', 'texte' => $motDuMj !== ''
+                    ? $motDuMj
+                    : 'Votre fiche est prete.'],
+            ],
             'name' => $nom !== '' ? $nom : $personnage->name,
             'sheet' => $fiche,
             'compact_line' => $lignes->construire($nom !== '' ? $nom : $personnage->name, $fiche),
@@ -165,7 +174,13 @@ class CreerFicheJob implements ShouldQueue
     {
         $fiche = $rendu;
 
-        unset($fiche['compact_line'], $fiche['appearance'], $fiche['nom']);
+        unset(
+            $fiche['compact_line'],
+            $fiche['appearance'],
+            $fiche['nom'],
+            // Il part dans le dialogue de creation, pas dans la fiche.
+            $fiche['message_au_joueur'],
+        );
 
         // Le resume reste dans la fiche : c'est le seul endroit ou le joueur
         // retrouve l'intention de son personnage.

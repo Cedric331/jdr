@@ -622,3 +622,116 @@ it('borne la longueur des reponses, qui partent dans le prompt', function (): vo
     expect(mb_strlen($personnage->creation_answers['motivation']))->toBe(120)
         ->and($personnage->creation_answers)->not->toHaveKey('inconnu');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Le dialogue avec le MJ
+|--------------------------------------------------------------------------
+|
+| Le joueur repond librement : rien ne l'empeche d'inventer un peuple qui
+| n'existe pas. C'est au MJ de le lui dire, et au joueur de corriger.
+|
+*/
+
+it('consigne ce que le MJ dit au joueur en lui remettant sa fiche', function (): void {
+    $this->mj->repondra(narration: '', cloture: ficheRendue([
+        'message_au_joueur' => 'Le peuple « azerty » n existe pas en Terre du '
+            .'Milieu. Je vous ai fait Nain, dites-moi si vous preferez autre chose.',
+    ]));
+
+    $personnage = Character::factory()->enAttente()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->joueur->id,
+        'creation_answers' => ['peuple' => 'azerty', 'role' => 'artisan'],
+    ]);
+
+    (new CreerFicheJob($personnage->id))->handle(...dependances());
+
+    $echanges = $personnage->fresh()->echangesDeCreation();
+
+    expect($echanges)->toHaveCount(1)
+        ->and($echanges[0]['de'])->toBe('mj')
+        ->and($echanges[0]['texte'])->toContain('n existe pas en Terre du Milieu')
+        // Le mot du MJ n'a rien a faire dans la fiche elle-meme.
+        ->and($personnage->fresh()->sheet)->not->toHaveKey('message_au_joueur');
+});
+
+it('garde le fil de la conversation quand le joueur demande une correction', function (): void {
+    $this->mj->repondra(narration: '', cloture: ficheRendue([
+        'message_au_joueur' => 'Voici votre forgeron.',
+    ]));
+
+    $personnage = Character::factory()->enAttente()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->joueur->id,
+        'creation_answers' => ['peuple' => 'Nain', 'role' => 'artisan'],
+    ]);
+
+    (new CreerFicheJob($personnage->id))->handle(...dependances());
+
+    $this->mj->repondra(narration: '', cloture: ficheRendue([
+        'message_au_joueur' => 'Va pour un archer.',
+    ]));
+
+    app(CharacterService::class)->retoucher($personnage->fresh(), 'Plutot un archer.');
+    (new CreerFicheJob($personnage->id))->handle(...dependances());
+
+    $echanges = $personnage->fresh()->echangesDeCreation();
+
+    expect($echanges)->toHaveCount(3)
+        ->and($echanges[0]['de'])->toBe('mj')
+        ->and($echanges[1]['de'])->toBe('joueur')
+        ->and($echanges[1]['texte'])->toBe('Plutot un archer.')
+        ->and($echanges[2]['texte'])->toBe('Va pour un archer.');
+});
+
+it('expose le dialogue et les bonus a l ecran', function (): void {
+    $this->mj->repondra(narration: '', cloture: ficheRendue([
+        'message_au_joueur' => 'Votre forgeron est pret.',
+    ]));
+
+    $personnage = Character::factory()->enAttente()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->joueur->id,
+        'creation_answers' => ['peuple' => 'Nain', 'role' => 'artisan'],
+    ]);
+
+    (new CreerFicheJob($personnage->id))->handle(...dependances());
+
+    $this->actingAs($this->joueur)
+        ->get(route('parties.personnage', $this->partie))
+        ->assertInertia(fn ($page) => $page
+            ->where('personnage.echanges.0.texte', 'Votre forgeron est pret.')
+            // Le joueur doit retrouver d'ou viennent les points ajoutes.
+            ->where('personnage.bonusPeuple', '+3 Endurance, +2 Force, -1 Charisme'));
+});
+
+/*
+|--------------------------------------------------------------------------
+| La sortie de la creation
+|--------------------------------------------------------------------------
+*/
+
+it('ramene le joueur a la table quand il valide sa fiche', function (): void {
+    Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->joueur->id,
+        'name' => 'Thrain',
+    ]);
+
+    $this->actingAs($this->joueur)
+        ->post(route('parties.personnage.valider', $this->partie))
+        ->assertRedirect(route('parties.show', $this->partie))
+        ->assertSessionHas('succes');
+});
+
+it('refuse de valider une fiche qui n est pas prete', function (): void {
+    Character::factory()->enAttente()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->joueur->id,
+    ]);
+
+    $this->actingAs($this->joueur)
+        ->post(route('parties.personnage.valider', $this->partie))
+        ->assertSessionHas('erreur');
+});

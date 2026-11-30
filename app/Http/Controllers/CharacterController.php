@@ -129,6 +129,26 @@ class CharacterController extends Controller
         return back()->with('succes', 'Nouvelle version demandée. Les caractéristiques tirées restent les mêmes.');
     }
 
+    /**
+     * Le joueur accepte sa fiche et rejoint la table.
+     *
+     * Pas d'etape supplementaire en base : la fiche etait deja prete. Ce
+     * geste existe pour que le joueur sorte de la creation par une porte
+     * claire, plutot qu'en cherchant un lien de retour.
+     */
+    public function valider(Campaign $partie): RedirectResponse
+    {
+        $personnage = $this->sien($partie);
+
+        if ($personnage === null || ! $personnage->estPrete()) {
+            return back()->with('erreur', 'Votre fiche n\'est pas encore prête.');
+        }
+
+        return redirect()
+            ->route('parties.show', $partie)
+            ->with('succes', "{$personnage->name} rejoint la table.");
+    }
+
     private function sien(Campaign $partie): ?Character
     {
         return $partie->characters()
@@ -154,6 +174,9 @@ class CharacterController extends Controller
             // tout ressaisir pour demander une autre version.
             'reponses' => $personnage->creation_answers ?? [],
             'erreur' => data_get($personnage->sheet, 'erreur_creation'),
+            // Le va-et-vient avec le MJ : ses explications, et les
+            // corrections demandees par le joueur.
+            'echanges' => $personnage->echangesDeCreation(),
             // Montrees au joueur : les regles veulent que tout jet soit
             // affiche avec son detail, y compris celui-la.
             'tirage' => [
@@ -162,6 +185,11 @@ class CharacterController extends Controller
                 'fortuneBrute' => (int) data_get($personnage->creation_roll, 'jets.fortune_brute', 0),
                 'multiplicateur' => (float) data_get($personnage->creation_roll, 'jets.multiplicateur', 1),
             ],
+            // Le bonus du peuple retenu, pour que le joueur retrouve d'ou
+            // viennent les points ajoutes a ses valeurs tirees.
+            'bonusPeuple' => $this->schema->bonusLisible(
+                (string) data_get($personnage->creation_answers, 'peuple', ''),
+            ),
         ];
     }
 }

@@ -28,6 +28,7 @@ const CARACS = [
 
 const etat = computed(() => props.personnage?.etat ?? null);
 const fiche = computed(() => props.personnage?.fiche ?? null);
+const echanges = computed(() => props.personnage?.echanges ?? []);
 
 const reponses = props.personnage?.reponses ?? {};
 
@@ -96,11 +97,23 @@ const soumettre = () =>
         preserveScroll: true,
     });
 
-const demanderAutreVersion = () =>
+const demanderAutreVersion = () => {
+    if (retouche.precisions.trim() === '') return;
+
     retouche.post(route('parties.personnage.retoucher', props.partie.slug), {
         preserveScroll: true,
         onSuccess: () => retouche.reset(),
     });
+};
+
+/**
+ * Le joueur accepte sa fiche.
+ *
+ * Il repart directement à la table : c'est la seule sortie de la création,
+ * et elle ne doit pas demander de chercher un lien de retour.
+ */
+const validerLaFiche = () =>
+    router.post(route('parties.personnage.valider', props.partie.slug));
 
 /**
  * Tant que le MJ travaille, on redemande la page.
@@ -147,9 +160,10 @@ onUnmounted(() => clearInterval(minuteur));
 
         <div class="py-8">
             <div class="mx-auto max-w-3xl space-y-6 px-4 sm:px-6 lg:px-8">
-                <!-- Formulaire : tant qu'aucune fiche n'est prête. -->
+                <!-- Le formulaire ne reste que tant que rien n'est lancé :
+                     dès la soumission, il cède la place à l'attente. -->
                 <form
-                    v-if="etat !== 'prete'"
+                    v-if="etat === null || etat === 'echec'"
                     @submit.prevent="soumettre"
                     class="space-y-6 rounded-lg bg-white p-6 shadow-sm sm:p-8"
                 >
@@ -412,20 +426,15 @@ onUnmounted(() => clearInterval(minuteur));
                     </div>
 
                     <div class="flex items-center gap-4">
-                        <PrimaryButton
-                            :disabled="form.processing || etat === 'en_attente'"
-                        >
+                        <PrimaryButton :disabled="form.processing">
                             {{
                                 etat === 'echec'
                                     ? 'Relancer la création'
                                     : 'Créer mon personnage'
                             }}
                         </PrimaryButton>
-                        <p
-                            v-if="etat === 'en_attente'"
-                            class="text-sm text-stone-500"
-                        >
-                            Le MJ écrit votre fiche…
+                        <p class="text-xs text-stone-500">
+                            Les dés seront lancés une seule fois, dès l'envoi.
                         </p>
                     </div>
 
@@ -437,9 +446,13 @@ onUnmounted(() => clearInterval(minuteur));
                     </p>
                 </form>
 
-                <!-- Les dés, affichés dès qu'ils sont tombés. -->
+                <!-- Les dés, une fois tombés. Ils ne changeront plus. -->
                 <div
-                    v-if="personnage?.tirage?.valeurs?.length"
+                    v-if="
+                        etat !== null &&
+                        etat !== 'echec' &&
+                        personnage?.tirage?.valeurs?.length
+                    "
                     class="rounded-lg border border-stone-200 bg-stone-50 p-5"
                 >
                     <h3
@@ -472,6 +485,87 @@ onUnmounted(() => clearInterval(minuteur));
                         serveur. Ils ne seront pas relancés : demander une autre
                         version change l'interprétation, jamais les valeurs.
                     </p>
+                </div>
+
+                <!-- Le MJ travaille. L'écran dit ce qui se passe plutôt
+                     que de laisser le joueur devant un formulaire figé. -->
+                <div
+                    v-if="etat === 'en_attente'"
+                    class="animate-apparait rounded-lg border border-parchemin-200 bg-parchemin-50 p-6 sm:p-8"
+                >
+                    <div class="flex items-start gap-3">
+                        <span
+                            class="mt-1.5 inline-block h-2 w-2 shrink-0 animate-pulse-slow rounded-full bg-amber-600"
+                            aria-hidden="true"
+                        ></span>
+                        <div>
+                            <h3 class="font-serif text-lg text-stone-900">
+                                Le maître du jeu écrit votre fiche
+                            </h3>
+                            <p
+                                class="mt-1 text-sm leading-relaxed text-stone-600"
+                            >
+                                Il répartit vos valeurs selon ce que vous avez
+                                décrit, applique les bonus de votre peuple et
+                                choisit votre équipement. Quelques secondes.
+                            </p>
+                        </div>
+                    </div>
+
+                    <ol class="mt-6 space-y-3 text-sm">
+                        <li class="flex items-center gap-2 text-emerald-800">
+                            <span aria-hidden="true">✓</span>
+                            Six d20 lancés par le serveur
+                        </li>
+                        <li class="flex items-center gap-2 text-emerald-800">
+                            <span aria-hidden="true">✓</span>
+                            Fortune de départ tirée
+                        </li>
+                        <li class="flex items-center gap-2 text-stone-500">
+                            <span
+                                class="inline-block h-3 w-3 animate-pulse-slow rounded-full border-2 border-amber-600"
+                                aria-hidden="true"
+                            ></span>
+                            Interprétation par le maître du jeu
+                        </li>
+                    </ol>
+                </div>
+
+                <!-- Le dialogue : ce que le MJ explique, ce que le joueur
+                     demande en retour. -->
+                <div
+                    v-if="echanges.length"
+                    class="space-y-3 rounded-lg border border-parchemin-200 bg-white p-5 sm:p-6"
+                >
+                    <h3
+                        class="text-xs font-medium uppercase tracking-wide text-stone-500"
+                    >
+                        Avec le maître du jeu
+                    </h3>
+
+                    <div
+                        v-for="(echange, i) in echanges"
+                        :key="i"
+                        :class="
+                            echange.de === 'mj'
+                                ? ''
+                                : 'rounded-md bg-stone-50 px-3 py-2'
+                        "
+                    >
+                        <p class="text-xs font-medium text-stone-500">
+                            {{ echange.de === 'mj' ? 'Maître du jeu' : 'Vous' }}
+                        </p>
+                        <p
+                            class="mt-0.5 whitespace-pre-wrap leading-relaxed"
+                            :class="
+                                echange.de === 'mj'
+                                    ? 'font-serif text-[15px] text-stone-800'
+                                    : 'text-sm text-stone-600'
+                            "
+                        >
+                            {{ echange.texte }}
+                        </p>
+                    </div>
                 </div>
 
                 <!-- La fiche, une fois prête. -->
@@ -566,20 +660,20 @@ onUnmounted(() => clearInterval(minuteur));
                         </div>
                     </div>
 
-                    <!-- Retouche : même tirage, autre interprétation. -->
+                    <!-- Corriger : on reparle au MJ, sur les mêmes dés. -->
                     <form
                         v-if="retouchesRestantes > 0"
+                        class="rounded-lg border border-parchemin-200 bg-white p-5"
                         @submit.prevent="demanderAutreVersion"
-                        class="rounded-lg border border-stone-200 bg-white p-5"
                     >
                         <h4 class="text-sm font-medium text-stone-800">
-                            Ce n'est pas tout à fait ça ?
+                            Quelque chose à corriger ?
                         </h4>
-                        <p class="mt-1 text-xs text-stone-500">
-                            Dites ce qui ne va pas : le MJ réécrit la fiche sur
-                            les mêmes dés.
-                            {{ retouchesRestantes }} retouche(s) restante(s)
-                            chacune coûte un appel.
+                        <p class="mt-1 text-xs leading-relaxed text-stone-500">
+                            Répondez au maître du jeu : il reprendra la fiche
+                            sur les mêmes dés, qui ne changeront pas.
+                            {{ retouchesRestantes }} échange(s) restant(s),
+                            chacun coûte un appel.
                         </p>
                         <TextInput
                             v-model="retouche.precisions"
@@ -592,20 +686,25 @@ onUnmounted(() => clearInterval(minuteur));
                         />
                         <SecondaryButton
                             class="mt-3"
-                            :disabled="retouche.processing"
+                            :disabled="
+                                retouche.processing ||
+                                retouche.precisions.trim() === ''
+                            "
                             @click="demanderAutreVersion"
                         >
-                            Demander une autre version
+                            Envoyer au maître du jeu
                         </SecondaryButton>
                     </form>
 
+                    <p v-else class="text-xs text-stone-500">
+                        Vous avez utilisé tous vos échanges. L'hôte de la partie
+                        peut encore corriger la fiche depuis l'administration.
+                    </p>
+
                     <div class="flex justify-end">
-                        <Link
-                            :href="route('parties.show', partie.slug)"
-                            class="rounded-md bg-stone-800 px-4 py-2 text-sm font-semibold text-white hover:bg-stone-700"
-                        >
-                            Rejoindre la table
-                        </Link>
+                        <PrimaryButton @click="validerLaFiche">
+                            Ce personnage me va, rejoindre la table
+                        </PrimaryButton>
                     </div>
                 </div>
 

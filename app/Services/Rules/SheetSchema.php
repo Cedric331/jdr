@@ -390,6 +390,15 @@ class SheetSchema
                     'type' => 'string',
                     'description' => 'Deux phrases presentant le personnage au joueur.',
                 ],
+                'message_au_joueur' => [
+                    'type' => 'string',
+                    'description' => 'Ce que tu dis au joueur en lui remettant sa fiche. '
+                        .'Tu expliques tes choix de repartition, et tu SIGNALES ce que tu '
+                        .'as du corriger ou interpreter : un peuple qui n\'existe pas en '
+                        .'Terre du Milieu, un lieu introuvable, une epoque incoherente. '
+                        .'Dis-le franchement et propose une alternative, le joueur pourra '
+                        .'te repondre.',
+                ],
             ],
             'required' => ['nom', 'peuple', 'role', 'caracteristiques', 'inventaire'],
         ];

@@ -120,6 +120,12 @@ class CharacterService
         $personnage->update([
             'sheet_status' => SheetStatus::EnAttente,
             'creation_answers' => $reponses,
+            'creation_echanges' => filled($precisions)
+                ? [
+                    ...$personnage->echangesDeCreation(),
+                    ['de' => 'joueur', 'texte' => trim((string) $precisions)],
+                ]
+                : $personnage->echangesDeCreation(),
             'creation_brief' => filled($precisions)
                 ? trim($personnage->creation_brief."\n\nPrecisions : ".$precisions)
                 : $personnage->creation_brief,

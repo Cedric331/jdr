@@ -166,6 +166,16 @@ class SheetPromptBuilder
         question : ta reponse est unique et ce qu'elle contient devient le
         personnage.
 
+        ### Quand une reponse ne tient pas
+
+        Le joueur repond librement : il peut donner un peuple qui n'existe
+        pas en Terre du Milieu, un lieu introuvable, une epoque incoherente
+        avec le reste. Tu ne refuses pas pour autant, et tu ne fais pas non
+        plus comme si de rien n'etait : tu tranches au plus proche de ce
+        qu'il semblait vouloir, puis tu le DIS dans `message_au_joueur`, en
+        proposant une alternative. Il pourra te repondre et tu reprendras la
+        fiche.
+
         ### Forme
 
         N'ecris pas de texte libre avant l'outil. Appelle directement

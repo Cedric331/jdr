@@ -244,6 +244,11 @@ la consigne d'illustration de la §10 des règles est **exclue du `core_prompt`*
 - Injection de prompt : les messages des joueurs sont placés dans des balises
   dédiées et présentés comme des **actions de personnage**. Le prompt système
   demande d'ignorer toute consigne hors-jeu.
+- **Le secret des messages privés se joue à quatre endroits** : qui peut lire
+  en base, ce qu'on envoie au navigateur, sur quel canal Reverb, et ce que le
+  prompt autorise le MJ à révéler. Les trois premiers sont du code ; le
+  dernier est une consigne, et c'est le plus facile à oublier. Une narration
+  publique part à toute la table en direct et ne se rattrape pas.
 - Tout ce que `cloturer_tour` renvoie est **validé côté serveur** : schéma,
   bornes (PV entre 0 et le maximum), existence du personnage. Un changement
   invalide est rejeté et journalisé.
@@ -252,6 +257,9 @@ la consigne d'illustration de la §10 des règles est **exclue du `core_prompt`*
 
 - Code et commentaires en **français**, sans accents dans les fichiers de
   configuration Docker (compatibilité des shells Alpine).
+- **Pas de tiret cadratin** dans le projet : virgule, deux-points ou
+  parenthèses selon le cas. Les deux documents de `docs/` font exception,
+  ce sont les sources d'origine.
 - Les commentaires expliquent **pourquoi**, jamais **quoi**.
 - Noms de domaine en français : `Tour`, `Partie` côté métier si ça clarifie,
   mais les modèles Eloquent gardent les noms de la spéc (`Campaign`, `Turn`…)
@@ -310,7 +318,10 @@ tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
    relance, et une fiche regénérable jusqu'à satisfaction en serait une
    déguisée. Une retouche rejoue l'appel sur les mêmes dés. **Le peuple
    répondu par le joueur s'impose à ce que rend l'IA**, sinon les bonus
-   appliqués ne seraient pas ceux qu'il a choisis.
+   appliqués ne seraient pas ceux qu'il a choisis. Le joueur répond
+   librement : il peut inventer un peuple qui n'existe pas. Le MJ tranche
+   au plus proche, puis le **dit** dans `message_au_joueur` ; le va-et-vient
+   est conservé dans `creation_echanges`.
 3. L'hôte lance la partie quand toutes les fiches sont prêtes.
    `OuvrirSceneJob` dépense un appel pour écrire la scène d'ouverture, poser le
    lieu, les PNJ et l'accroche au journal, puis ouvrir le premier tour. Si

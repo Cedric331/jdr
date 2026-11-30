@@ -56,6 +56,8 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/personnage/retoucher', [CharacterController::class, 'retoucher'])
             ->middleware('throttle:messages')
             ->name('parties.personnage.retoucher');
+        Route::post('/personnage/valider', [CharacterController::class, 'valider'])
+            ->name('parties.personnage.valider');
 
         Route::post('/invitations', [InvitationController::class, 'store'])
             ->name('parties.invitations.store');
