@@ -16,7 +16,8 @@ use Illuminate\Database\Seeder;
  * appels passes restent chiffres au tarif de leur jour.
  *
  * VALEURS A VERIFIER sur la page tarifs d'Anthropic avant la premiere vraie
- * partie. Elles sont justes au 30 novembre 2026, mais un tarif bouge.
+ * partie. Verifiees le 30 novembre 2026 contre la documentation officielle,
+ * mais un tarif bouge.
  *
  * Les coefficients de cache suivent la regle d'Anthropic : ecriture x1,25
  * pour 5 minutes, x2 pour 1 heure, lecture x0,1.
@@ -29,9 +30,11 @@ class AiPriceSeeder extends Seeder
             [
                 'provider' => 'anthropic',
                 'model' => 'claude-sonnet-5',
-                'entree' => 3.00,
-                'sortie' => 15.00,
-                'note' => 'Narration et creation de fiches. Tarif d\'introduction a 2,00 / 10,00 jusqu\'au 31/08/2026.',
+                'entree' => 2.00,
+                'sortie' => 10.00,
+                'note' => 'Narration et creation de fiches. Les 2,00 / 10,00 annonces '
+                    .'comme tarif d\'introduction sont devenus le tarif STANDARD : la '
+                    .'hausse a 3,00 / 15,00 prevue au 01/09/2026 n\'a pas eu lieu.',
             ],
             [
                 'provider' => 'anthropic',
