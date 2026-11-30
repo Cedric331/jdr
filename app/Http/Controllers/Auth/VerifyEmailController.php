@@ -14,12 +14,19 @@ class VerifyEmailController extends Controller
      */
     public function __invoke(EmailVerificationRequest $request): RedirectResponse
     {
-        if ($request->user()->hasVerifiedEmail()) {
+        $utilisateur = $request->user();
+
+        if ($utilisateur === null || $utilisateur->hasVerifiedEmail()) {
             return redirect()->intended(route('dashboard', absolute: false).'?verified=1');
         }
 
-        if ($request->user()->markEmailAsVerified()) {
-            event(new Verified($request->user()));
+        // `User` n'annonce pas le contrat MustVerifyEmail — le declarer
+        // rendrait la verification d'adresse OBLIGATOIRE, ce que cette
+        // application sur invitation ne veut pas. Les methodes existent
+        // bien : Authenticatable en porte le trait.
+        if ($utilisateur->markEmailAsVerified()) {
+            /** @phpstan-ignore argument.type */
+            event(new Verified($utilisateur));
         }
 
         return redirect()->intended(route('dashboard', absolute: false).'?verified=1');

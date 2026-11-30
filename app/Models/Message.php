@@ -6,12 +6,30 @@ namespace App\Models;
 
 use App\Enums\AuthorType;
 use App\Enums\MessageChannel;
+use Database\Factories\MessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $campaign_id
+ * @property ?int $turn_id
+ * @property AuthorType $author_type
+ * @property ?int $user_id
+ * @property ?int $character_id
+ * @property MessageChannel $channel
+ * @property ?int $recipient_user_id
+ * @property string $content
+ * @property ?array<array-key, mixed> $meta
+ * @property bool $compacted
+ * @property ?Carbon $hidden_at
+ * @property ?Carbon $created_at
+ * @property ?Carbon $updated_at
+ */
 #[Fillable([
     'campaign_id', 'turn_id', 'author_type', 'user_id', 'character_id',
     'channel', 'recipient_user_id', 'content', 'meta', 'compacted',
@@ -19,6 +37,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class Message extends Model
 {
+    /** @use HasFactory<MessageFactory> */
     use HasFactory;
 
     protected function casts(): array

@@ -4,16 +4,33 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Database\Factories\DiceRollFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Jet de des lance par le SERVEUR.
  *
  * L'IA ne lance jamais de des : elle demande un jet, le serveur le calcule et
  * lui renvoie le resultat. Cette table en est la trace verifiable.
+ *
+ * @property int $id
+ * @property int $campaign_id
+ * @property ?int $turn_id
+ * @property ?int $character_id
+ * @property string $expression
+ * @property array<array-key, mixed> $results
+ * @property int $modifier
+ * @property int $total
+ * @property ?int $difficulty
+ * @property bool $critical_success
+ * @property bool $critical_failure
+ * @property ?string $reason
+ * @property ?Carbon $created_at
+ * @property ?Carbon $updated_at
  */
 #[Fillable([
     'campaign_id', 'turn_id', 'character_id', 'expression', 'results',
@@ -22,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class DiceRoll extends Model
 {
+    /** @use HasFactory<DiceRollFactory> */
     use HasFactory;
 
     protected function casts(): array

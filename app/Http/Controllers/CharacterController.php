@@ -27,7 +27,6 @@ class CharacterController extends Controller
 {
     public function __construct(
         private readonly CharacterService $personnages,
-        private readonly SheetSchema $schema,
     ) {}
 
     public function show(Campaign $partie): Response

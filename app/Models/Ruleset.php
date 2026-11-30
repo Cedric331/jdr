@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Database\Factories\RulesetFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Une VERSION d'un systeme de regles.
@@ -17,6 +19,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Un import ne modifie jamais une ligne existante : il en cree une nouvelle.
  * Les parties epinglent la version qu'elles utilisent, et ne montent que si
  * leur hote l'accepte, entre deux seances.
+ *
+ * @property int $id
+ * @property string $slug
+ * @property int $version
+ * @property string $label
+ * @property string $core_prompt
+ * @property int $core_prompt_tokens
+ * @property ?string $source_path
+ * @property ?string $source_hash
+ * @property ?int $parent_id
+ * @property ?Carbon $published_at
+ * @property ?Carbon $created_at
+ * @property ?Carbon $updated_at
  */
 #[Fillable([
     'slug', 'version', 'label', 'core_prompt', 'core_prompt_tokens',
@@ -24,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Ruleset extends Model
 {
+    /** @use HasFactory<RulesetFactory> */
     use HasFactory;
 
     protected function casts(): array

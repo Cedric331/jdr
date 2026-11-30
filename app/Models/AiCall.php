@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\AiCallStatus;
 use App\Enums\AiPurpose;
+use Database\Factories\AiCallFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,6 +20,29 @@ use Illuminate\Support\Carbon;
  * Ecrite deux fois : par CostGuard avant l'appel (statut `estime`, ou
  * `refuse` si un plafond est atteint), puis completee avec les compteurs
  * reels apres la reponse.
+ *
+ * @property int $id
+ * @property ?int $campaign_id
+ * @property ?int $turn_id
+ * @property ?int $ruleset_id
+ * @property string $provider
+ * @property string $model
+ * @property AiPurpose $purpose
+ * @property ?string $prompt_version
+ * @property int $input_tokens
+ * @property int $cache_write_tokens
+ * @property int $cache_read_tokens
+ * @property int $output_tokens
+ * @property int $images
+ * @property float $estimated_cost_usd
+ * @property float $cost_usd
+ * @property ?int $latency_ms
+ * @property ?string $cache_ttl
+ * @property bool $batched
+ * @property AiCallStatus $status
+ * @property ?array<array-key, mixed> $error_payload
+ * @property ?Carbon $created_at
+ * @property ?Carbon $updated_at
  */
 #[Fillable([
     'campaign_id', 'turn_id', 'ruleset_id', 'provider', 'model', 'purpose',
@@ -29,6 +53,7 @@ use Illuminate\Support\Carbon;
 ])]
 class AiCall extends Model
 {
+    /** @use HasFactory<AiCallFactory> */
     use HasFactory;
 
     protected function casts(): array

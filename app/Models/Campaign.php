@@ -10,19 +10,36 @@ use App\Enums\CharacterKind;
 use App\Enums\MemoryLevel;
 use App\Enums\SceneStatus;
 use App\Enums\TurnStatus;
+use Database\Factories\CampaignFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property string $title
+ * @property string $slug
+ * @property int $ruleset_id
+ * @property int $owner_id
+ * @property CampaignStatus $status
+ * @property ?string $world_prompt
+ * @property array<array-key, mixed> $settings
+ * @property ?Carbon $last_played_at
+ * @property ?Carbon $created_at
+ * @property ?Carbon $updated_at
+ * @property ?Carbon $session_started_at
+ */
 #[Fillable([
     'title', 'slug', 'ruleset_id', 'owner_id', 'status', 'world_prompt',
     'settings', 'last_played_at', 'session_started_at',
 ])]
 class Campaign extends Model
 {
+    /** @use HasFactory<CampaignFactory> */
     use HasFactory;
 
     /**

@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\TurnParticipationStatus;
 use App\Enums\TurnStatus;
+use Database\Factories\TurnFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,12 +15,27 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $campaign_id
+ * @property int $scene_id
+ * @property int $number
+ * @property TurnStatus $status
+ * @property ?Carbon $opened_at
+ * @property ?Carbon $first_ready_at
+ * @property ?Carbon $resolved_at
+ * @property ?string $lock_token
+ * @property int $resolution_attempts
+ * @property ?Carbon $created_at
+ * @property ?Carbon $updated_at
+ */
 #[Fillable([
     'campaign_id', 'scene_id', 'number', 'status', 'opened_at',
     'first_ready_at', 'resolved_at', 'lock_token', 'resolution_attempts',
 ])]
 class Turn extends Model
 {
+    /** @use HasFactory<TurnFactory> */
     use HasFactory;
 
     protected function casts(): array
@@ -105,8 +121,11 @@ class Turn extends Model
             return false;
         }
 
+        // `isPast()` ne prend AUCUN argument : l'instant passe ici etait
+        // ignore en silence, et le minuteur se comparait toujours a l'heure
+        // reelle — y compris dans un test qui simule une autre heure.
         return $this->first_ready_at->addSeconds($secondes)
-            ->isPast($maintenant ?? now());
+            ->lessThanOrEqualTo($maintenant ?? now());
     }
 
     /**

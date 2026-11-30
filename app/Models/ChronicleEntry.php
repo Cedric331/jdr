@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\ChronicleFate;
+use Database\Factories\ChronicleEntryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Chronique du monde (regles, section 12).
@@ -19,6 +21,20 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * Injectee tres condensee dans le `world_prompt` a la CREATION d'une partie
  * seulement. Zero token par tour.
+ *
+ * @property int $id
+ * @property ?int $character_id
+ * @property ?int $campaign_id
+ * @property string $name
+ * @property ?string $people
+ * @property ?string $era
+ * @property ?string $rank
+ * @property string $acts
+ * @property ChronicleFate $fate
+ * @property ?string $world_changes
+ * @property bool $published
+ * @property ?Carbon $created_at
+ * @property ?Carbon $updated_at
  */
 #[Fillable([
     'character_id', 'campaign_id', 'name', 'people', 'era', 'rank', 'acts',
@@ -26,6 +42,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class ChronicleEntry extends Model
 {
+    /** @use HasFactory<ChronicleEntryFactory> */
     use HasFactory;
 
     protected function casts(): array

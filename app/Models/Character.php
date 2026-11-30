@@ -7,11 +7,13 @@ namespace App\Models;
 use App\Enums\CharacterKind;
 use App\Enums\CharacterStatus;
 use App\Enums\SheetStatus;
+use Database\Factories\CharacterFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Personnage joueur ou non joueur.
@@ -19,6 +21,23 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * `sheet` est un JSON valide par le schema du systeme de regles. L'IA ne le
  * reecrit jamais en entier : elle envoie des modifications ciblees que le
  * serveur valide avant d'appliquer.
+ *
+ * @property int $id
+ * @property int $campaign_id
+ * @property ?int $user_id
+ * @property CharacterKind $kind
+ * @property string $name
+ * @property array<array-key, mixed> $sheet
+ * @property ?string $compact_line
+ * @property ?string $appearance
+ * @property CharacterStatus $status
+ * @property int $version
+ * @property ?Carbon $created_at
+ * @property ?Carbon $updated_at
+ * @property SheetStatus $sheet_status
+ * @property ?string $creation_brief
+ * @property ?array<array-key, mixed> $creation_roll
+ * @property int $creation_attempts
  */
 #[Fillable([
     'campaign_id', 'user_id', 'kind', 'name', 'sheet', 'compact_line',
@@ -27,6 +46,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Character extends Model
 {
+    /** @use HasFactory<CharacterFactory> */
     use HasFactory;
 
     protected function casts(): array

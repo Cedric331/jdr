@@ -1,0 +1,31 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app
+        - database
+        - routes
+
+    # Niveau 6 : les types manquants sont signales, sans exiger encore la
+    # rigueur de niveau 8 sur les null. A monter quand le code aura cesse
+    # de bouger.
+    level: 6
+
+    ignoreErrors:
+        # Larastan deduit le type d'un accesseur de relation de la signature
+        # `BelongsTo<User, $this>`, donc toujours non nul. C'est faux : la
+        # colonne est nullable (`user_id` d'un message du MJ, `scene_id`,
+        # `character_id` d'un jet sans personnage). Retirer ces `?->` pour
+        # faire taire l'analyseur introduirait de vraies erreurs a
+        # l'execution. Meme chose pour `first()`, que Larastan type non nul.
+        -
+            identifier: nullsafe.neverNull
+
+        # `$pivot` et ses attributs viennent de `withPivot()` : ils
+        # existent a l'execution sur les modeles charges par une relation
+        # plusieurs-a-plusieurs, mais aucune classe ne les declare.
+        -
+            message: '#Access to an undefined property .*::\$pivot#'
+        -
+            message: '#Access to an undefined property Illuminate\\Database\\Eloquent\\Relations\\Pivot::\$#'

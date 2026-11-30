@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Database\Factories\AiPriceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,21 @@ use Illuminate\Support\Carbon;
  * Grille tarifaire. AUCUN tarif n'est code en dur ailleurs.
  *
  * Les prix sont par million de tokens, comme les grilles publiques.
+ *
+ * @property int $id
+ * @property string $provider
+ * @property string $model
+ * @property float $input_usd_per_mtok
+ * @property float $output_usd_per_mtok
+ * @property float $cache_write_5m_usd_per_mtok
+ * @property float $cache_write_1h_usd_per_mtok
+ * @property float $cache_read_usd_per_mtok
+ * @property ?float $image_usd_per_unit
+ * @property float $batch_multiplier
+ * @property Carbon $effective_from
+ * @property ?string $note
+ * @property ?Carbon $created_at
+ * @property ?Carbon $updated_at
  */
 #[Fillable([
     'provider', 'model', 'input_usd_per_mtok', 'output_usd_per_mtok',
@@ -22,6 +38,7 @@ use Illuminate\Support\Carbon;
 ])]
 class AiPrice extends Model
 {
+    /** @use HasFactory<AiPriceFactory> */
     use HasFactory;
 
     protected function casts(): array

@@ -64,7 +64,7 @@ class ImporterReglesCommand extends Command
     {
         $lignes = $ruleset->sections
             ->map(fn ($section) => [
-                $section->order + 1,
+                (string) ($section->order + 1),
                 $section->slug,
                 $section->title,
                 number_format($section->token_count, 0, ',', ' '),

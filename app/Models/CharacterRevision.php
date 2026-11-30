@@ -4,20 +4,32 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Database\Factories\CharacterRevisionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Trace de chaque modification de fiche.
  *
  * C'est la preuve qu'un PV n'a pas ete invente, et le moyen de revenir en
  * arriere quand l'IA s'est trompee.
+ *
+ * @property int $id
+ * @property int $character_id
+ * @property ?int $turn_id
+ * @property array<array-key, mixed> $diff
+ * @property ?string $reason
+ * @property string $source
+ * @property ?Carbon $created_at
+ * @property ?Carbon $updated_at
  */
 #[Fillable(['character_id', 'turn_id', 'diff', 'reason', 'source'])]
 class CharacterRevision extends Model
 {
+    /** @use HasFactory<CharacterRevisionFactory> */
     use HasFactory;
 
     protected function casts(): array

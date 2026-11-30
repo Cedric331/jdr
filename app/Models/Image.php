@@ -5,16 +5,32 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\ImageStatus;
+use Database\Factories\ImageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Illustration generee. Module optionnel, ETEINT par defaut.
  *
  * Rien n'ecrit ici tant que les deux interrupteurs (global et par partie) ne
  * sont pas actifs.
+ *
+ * @property int $id
+ * @property int $campaign_id
+ * @property ?int $turn_id
+ * @property ?int $character_id
+ * @property string $prompt
+ * @property string $provider
+ * @property ?string $path
+ * @property ImageStatus $status
+ * @property float $cost_usd
+ * @property string $requested_by
+ * @property ?int $requested_by_user_id
+ * @property ?Carbon $created_at
+ * @property ?Carbon $updated_at
  */
 #[Fillable([
     'campaign_id', 'turn_id', 'character_id', 'prompt', 'provider', 'path',
@@ -22,6 +38,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class Image extends Model
 {
+    /** @use HasFactory<ImageFactory> */
     use HasFactory;
 
     protected function casts(): array

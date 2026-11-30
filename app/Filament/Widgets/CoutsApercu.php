@@ -65,13 +65,14 @@ class CoutsApercu extends BaseWidget
      */
     private function statCache(): Stat
     {
-        $agregats = AiCall::query()
-            ->facture()
-            ->selectRaw('SUM(cache_read_tokens) AS lus, SUM(input_tokens + cache_write_tokens + cache_read_tokens) AS total')
-            ->first();
+        $base = AiCall::query()->facture();
 
-        $total = (int) ($agregats->total ?? 0);
-        $taux = $total > 0 ? ((int) $agregats->lus) / $total : 0.0;
+        $lus = (int) (clone $base)->sum('cache_read_tokens');
+        $total = (int) (clone $base)
+            ->selectRaw('SUM(input_tokens + cache_write_tokens + cache_read_tokens) AS total')
+            ->value('total');
+
+        $taux = $total > 0 ? $lus / $total : 0.0;
 
         return Stat::make('Lecture depuis le cache', number_format($taux * 100, 1, ',', ' ').' %')
             ->description($taux >= 0.6 ? 'Au-dessus de la cible de 60 %' : 'Sous la cible de 60 %')

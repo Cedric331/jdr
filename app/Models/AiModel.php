@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\AiUsage;
+use Database\Factories\AiModelFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /**
  * Un modele utilisable, avec ce qu'il faut savoir pour l'appeler sans se
@@ -19,6 +21,25 @@ use Illuminate\Database\Eloquent\Model;
  * changer de modele devient un geste d'administration, pas un deploiement.
  * C'est aussi ce qui permet a CostGuard de basculer vers un modele moins
  * cher sans rien coder de specifique.
+ *
+ * @property int $id
+ * @property string $provider
+ * @property string $model_id
+ * @property string $label
+ * @property array<array-key, mixed> $usages
+ * @property ?array<array-key, mixed> $defaut_pour
+ * @property bool $actif
+ * @property int $ordre
+ * @property ?int $context_window
+ * @property int $max_output_default
+ * @property int $min_cacheable_tokens
+ * @property bool $supporte_cache
+ * @property bool $reflexion_active_par_defaut
+ * @property bool $supporte_reflexion
+ * @property bool $supporte_temperature
+ * @property ?string $notes
+ * @property ?Carbon $created_at
+ * @property ?Carbon $updated_at
  */
 #[Fillable([
     'provider', 'model_id', 'label', 'usages', 'defaut_pour', 'actif', 'ordre',
@@ -28,6 +49,7 @@ use Illuminate\Database\Eloquent\Model;
 ])]
 class AiModel extends Model
 {
+    /** @use HasFactory<AiModelFactory> */
     use HasFactory;
 
     protected $table = 'ai_models';
