@@ -46,8 +46,19 @@ it('applique les reglages par defaut d une partie', function (): void {
     $partie = Campaign::factory()->create();
 
     expect($partie->reglage('max_tokens'))->toBe(900)
-        ->and($partie->reglage('modele_narration'))->toBe('claude-sonnet-5')
-        ->and($partie->reglage('modele_resume'))->toBe('claude-haiku-4-5');
+        ->and($partie->reglage('minuteur_secondes'))->toBe(180)
+        ->and($partie->reglage('longueur_narration'))->toBe('moyen');
+});
+
+/**
+ * Les modeles ne sont plus figes dans les reglages : une partie qui n'en
+ * impose aucun suit le defaut du registre, qui se pilote depuis Filament.
+ */
+it('ne fige aucun modele dans les reglages par defaut', function (): void {
+    $partie = Campaign::factory()->create();
+
+    expect($partie->reglage('modele_narration'))->toBeNull()
+        ->and($partie->reglage('modele_resume'))->toBeNull();
 });
 
 it('calcule les points de vie selon les regles', function (): void {

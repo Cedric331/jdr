@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\AiUsage;
 use App\Enums\CampaignStatus;
 use App\Enums\CharacterKind;
 use App\Enums\MemoryLevel;
@@ -33,8 +34,11 @@ class Campaign extends Model
      * @var array<string, mixed>
      */
     public const REGLAGES_PAR_DEFAUT = [
-        'modele_narration' => 'claude-sonnet-5',
-        'modele_resume' => 'claude-haiku-4-5',
+        // Vides : les modeles viennent du registre `ai_models`, qui se
+        // pilote depuis Filament. Une partie ne fige un identifiant que si
+        // son hote a explicitement choisi autre chose que le defaut.
+        'modele_narration' => null,
+        'modele_resume' => null,
         'longueur_narration' => 'moyen',   // court | moyen | long
         'max_tokens' => 900,
         'minuteur_secondes' => 180,
@@ -178,6 +182,44 @@ class Campaign extends Model
             ->where('level', MemoryLevel::Campagne)
             ->latest('id')
             ->first();
+    }
+
+    /**
+     * Modele retenu pour un usage donne.
+     *
+     * L'hote peut en imposer un dans les reglages de la partie ; sinon on
+     * prend le defaut du registre. Un modele choisi puis desactive dans
+     * Filament ne bloque pas la partie : on retombe sur le defaut.
+     */
+    public function modelePour(AiUsage $usage): ?AiModel
+    {
+        $cle = match ($usage) {
+            AiUsage::Narration => 'modele_narration',
+            AiUsage::Resume => 'modele_resume',
+            AiUsage::Image => 'modele_image',
+        };
+
+        $choisi = data_get($this->settings, $cle);
+
+        if (is_string($choisi) && $choisi !== '') {
+            $modele = AiModel::parIdentifiant($choisi);
+
+            if ($modele?->actif === true && $modele->sertA($usage)) {
+                return $modele;
+            }
+        }
+
+        return AiModel::defautPour($usage);
+    }
+
+    public function modeleNarration(): ?AiModel
+    {
+        return $this->modelePour(AiUsage::Narration);
+    }
+
+    public function modeleResume(): ?AiModel
+    {
+        return $this->modelePour(AiUsage::Resume);
     }
 
     /**

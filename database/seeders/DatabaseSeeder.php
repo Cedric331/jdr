@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
         // redige a la main.
         $this->call([
             AiPriceSeeder::class,
+            AiModelSeeder::class,
             RulesetSeeder::class,
         ]);
 

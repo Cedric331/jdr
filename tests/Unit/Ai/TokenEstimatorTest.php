@@ -34,14 +34,11 @@ it('surevalue plutot que de sous-evaluer', function (): void {
 });
 
 it('refuse de poser un point de cache sous le minimum du modele', function (): void {
-    config()->set('jdr.prompt.minimum_cacheable', [
-        'claude-sonnet-5' => 1024,
-        'claude-haiku-4-5' => 4096,
-    ]);
-
-    // Un meme prefixe est cachable sur Sonnet et ne l'est pas sur Haiku :
-    // sous le minimum, l'API ignore le point de cache sans prevenir.
-    expect($this->estimateur->estCacheable(2000, 'claude-sonnet-5'))->toBeTrue()
-        ->and($this->estimateur->estCacheable(2000, 'claude-haiku-4-5'))->toBeFalse()
-        ->and($this->estimateur->estCacheable(500, 'claude-sonnet-5'))->toBeFalse();
+    // Un meme prefixe est cachable sur un modele a 1 024 et ne l'est pas sur
+    // un modele a 4 096 : sous le minimum, l'API ignore le point de cache
+    // sans prevenir, et on paie l'ecriture sans jamais relire.
+    expect($this->estimateur->estCacheable(2000, 1024))->toBeTrue()
+        ->and($this->estimateur->estCacheable(2000, 4096))->toBeFalse()
+        ->and($this->estimateur->estCacheable(500, 1024))->toBeFalse()
+        ->and($this->estimateur->estCacheable(5000, 0))->toBeFalse();
 });

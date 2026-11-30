@@ -15,17 +15,18 @@ return [
 
     /*
     |---------------------------------------------------------------------
-    | Modeles par defaut
+    | Modeles
     |---------------------------------------------------------------------
     |
-    | Sonnet pour ce qui demande de la qualite de recit, Haiku pour les
-    | taches simples. Surchargeable par partie dans `campaigns.settings`.
+    | Les modeles ne sont PAS configures ici : ils vivent dans la table
+    | `ai_models`, pilotable depuis Filament. Changer de modele, en activer
+    | un nouveau ou basculer le defaut d'un usage sont des gestes
+    | d'administration, pas des deploiements.
+    |
+    | Une partie peut imposer le sien dans `campaigns.settings` ; sinon elle
+    | suit le defaut du registre.
     |
     */
-    'modeles' => [
-        'narration' => env('AI_MODEL_NARRATION', 'claude-sonnet-5'),
-        'resume' => env('AI_MODEL_RESUME', 'claude-haiku-4-5'),
-    ],
 
     /*
     |---------------------------------------------------------------------
@@ -40,7 +41,9 @@ return [
         'mensuel_usd' => (float) env('AI_BUDGET_MENSUEL_USD', 10),
         'seance_usd' => (float) env('AI_BUDGET_SEANCE_USD', 2),
         'alerte_pourcent' => (int) env('AI_ALERTE_POURCENT', 80),
-        'bascule_haiku' => (bool) env('AI_BASCULE_HAIKU', false),
+        // Bascule automatique vers le modele actif le moins cher du
+        // registre quand le seuil d'alerte est franchi.
+        'bascule_modele_moins_cher' => (bool) env('AI_BASCULE_MODELE', false),
     ],
 
     /*
@@ -79,13 +82,6 @@ return [
         // pauses : il est active quand les joueurs mettent plus de 5 minutes
         // entre deux tours.
         'bascule_cache_1h_apres_secondes' => 300,
-
-        // Prefixe minimum cacheable, par modele. En dessous, poser un point
-        // de cache ne sert a rien : l'API l'ignore sans prevenir.
-        'minimum_cacheable' => [
-            'claude-sonnet-5' => 1024,
-            'claude-haiku-4-5' => 4096,
-        ],
     ],
 
     /*

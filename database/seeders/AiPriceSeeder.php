@@ -38,7 +38,16 @@ class AiPriceSeeder extends Seeder
                 'model' => 'claude-haiku-4-5',
                 'entree' => 1.00,
                 'sortie' => 5.00,
-                'note' => 'Resumes, compactage, recapitulatif de seance.',
+                'note' => 'Resumes, compactage, recapitulatif de seance. Sert aussi '
+                    .'de repli quand le budget approche de sa limite.',
+            ],
+            [
+                'provider' => 'anthropic',
+                'model' => 'claude-opus-5',
+                'entree' => 5.00,
+                'sortie' => 25.00,
+                'note' => 'Narration de qualite superieure. Modele eteint par defaut '
+                    .'dans le registre : nettement plus cher.',
             ],
         ];
 

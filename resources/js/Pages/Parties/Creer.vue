@@ -9,6 +9,7 @@ import { Head, useForm } from '@inertiajs/vue3';
 const props = defineProps({
     systemes: Array,
     defauts: Object,
+    modeles: Array,
 });
 
 const form = useForm({
@@ -20,6 +21,9 @@ const form = useForm({
         minuteur_secondes: props.defauts.minuteur_secondes,
         max_tokens: props.defauts.max_tokens,
         budget_seance_usd: props.defauts.budget_seance_usd,
+        // Vide = on suit le défaut du registre. L'hôte n'impose un modèle
+        // que s'il le choisit explicitement.
+        modele_narration: props.modeles.find((m) => m.defaut)?.id ?? null,
     },
 });
 
@@ -137,6 +141,28 @@ const submit = () => form.post(route('parties.store'));
                                 <p class="mt-1 text-xs text-gray-500">
                                     Démarre à la première validation. 0 pour le
                                     désactiver.
+                                </p>
+                            </div>
+
+                            <div>
+                                <InputLabel for="modele" value="Modèle du MJ" />
+                                <select
+                                    id="modele"
+                                    v-model="form.settings.modele_narration"
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-amber-500 focus:ring-amber-500"
+                                >
+                                    <option
+                                        v-for="modele in modeles"
+                                        :key="modele.id"
+                                        :value="modele.id"
+                                    >
+                                        {{ modele.nom }}
+                                    </option>
+                                </select>
+                                <p class="mt-1 text-xs text-gray-500">
+                                    Modifiable à tout moment. Les modèles
+                                    disponibles se gèrent dans
+                                    l'administration.
                                 </p>
                             </div>
 

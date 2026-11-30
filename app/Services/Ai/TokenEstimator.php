@@ -67,14 +67,14 @@ class TokenEstimator
      * Un prefixe de cette taille est-il assez long pour etre mis en cache ?
      *
      * En dessous du minimum, l'API ignore le point de cache SANS PREVENIR :
-     * on paie l'ecriture sans jamais pouvoir relire. Mieux vaut le savoir.
+     * on paie l'ecriture sans jamais pouvoir relire.
+     *
+     * Le minimum est propre au modele et vit dans le registre `ai_models` ;
+     * il est passe en argument pour que ce service reste calculable sans
+     * base de donnees.
      */
-    public function estCacheable(int $tokens, string $modele): bool
+    public function estCacheable(int $tokens, int $minimumDuModele): bool
     {
-        $minimums = config('jdr.prompt.minimum_cacheable', []);
-
-        $minimum = $minimums[$modele] ?? 1024;
-
-        return $tokens >= $minimum;
+        return $minimumDuModele > 0 && $tokens >= $minimumDuModele;
     }
 }

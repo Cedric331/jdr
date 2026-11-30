@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Database\Seeders;
+
+use App\Enums\AiUsage;
+use App\Models\AiModel;
+use Illuminate\Database\Seeder;
+
+/**
+ * Registre de depart des modeles.
+ *
+ * Ce n'est qu'une amorce : tout se modifie ensuite dans Filament, sans
+ * deploiement. Activer un modele, en desactiver un autre, ou changer le
+ * defaut d'un usage sont des gestes d'administration.
+ *
+ * Les caracteristiques techniques comptent autant que le nom : c'est en les
+ * lisant que le fournisseur sait qu'il doit eteindre la reflexion, et que
+ * ContextBuilder sait si un point de cache servira a quelque chose.
+ */
+class AiModelSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $modeles = [
+            [
+                'provider' => 'anthropic',
+                'model_id' => 'claude-sonnet-5',
+                'label' => 'Claude Sonnet 5',
+                'usages' => [AiUsage::Narration->value, AiUsage::Resume->value],
+                'defaut_pour' => [AiUsage::Narration->value],
+                'ordre' => 1,
+                'actif' => true,
+                'context_window' => 1_000_000,
+                'max_output_default' => 900,
+                'min_cacheable_tokens' => 1024,
+                'supporte_cache' => true,
+                // Le piege du projet : la reflexion adaptative est ACTIVE si
+                // le parametre est omis. Il faut l'eteindre explicitement,
+                // sinon chaque tour paie des tokens de reflexion au prix de
+                // sortie, environ cinq fois celui d'entree.
+                'reflexion_active_par_defaut' => true,
+                'supporte_reflexion' => true,
+                'supporte_temperature' => false,
+                'notes' => 'Narration par defaut. Reflexion a eteindre explicitement. '
+                    .'temperature, top_p et top_k sont refuses.',
+            ],
+            [
+                'provider' => 'anthropic',
+                'model_id' => 'claude-haiku-4-5',
+                'label' => 'Claude Haiku 4.5',
+                'usages' => [AiUsage::Resume->value, AiUsage::Narration->value],
+                'defaut_pour' => [AiUsage::Resume->value],
+                'ordre' => 2,
+                'actif' => true,
+                'context_window' => 200_000,
+                'max_output_default' => 1500,
+                // Quatre fois plus eleve que Sonnet : les jobs de compactage
+                // ne beneficieront pas du cache, et c'est sans consequence,
+                // ils sont ponctuels.
+                'min_cacheable_tokens' => 4096,
+                'supporte_cache' => true,
+                'reflexion_active_par_defaut' => false,
+                'supporte_reflexion' => false,
+                'supporte_temperature' => true,
+                'notes' => 'Resumes et compactage. Sert aussi de repli quand le '
+                    .'budget approche de sa limite : environ trois fois moins cher '
+                    .'que Sonnet.',
+            ],
+            [
+                'provider' => 'anthropic',
+                'model_id' => 'claude-opus-5',
+                'label' => 'Claude Opus 5',
+                'usages' => [AiUsage::Narration->value],
+                'defaut_pour' => null,
+                'ordre' => 3,
+                // Inactif par defaut : nettement plus cher. A allumer en
+                // connaissance de cause, depuis Filament.
+                'actif' => false,
+                'context_window' => 1_000_000,
+                'max_output_default' => 900,
+                'min_cacheable_tokens' => 512,
+                'supporte_cache' => true,
+                'reflexion_active_par_defaut' => true,
+                'supporte_reflexion' => true,
+                'supporte_temperature' => false,
+                'notes' => 'Qualite de recit superieure, cout nettement plus eleve. '
+                    .'Eteint par defaut.',
+            ],
+            [
+                'provider' => 'openai',
+                'model_id' => 'image',
+                'label' => 'Images OpenAI',
+                'usages' => [AiUsage::Image->value],
+                'defaut_pour' => [AiUsage::Image->value],
+                'ordre' => 10,
+                // Module images eteint : le modele existe pour que la grille
+                // soit complete, pas pour servir.
+                'actif' => false,
+                'min_cacheable_tokens' => 0,
+                'supporte_cache' => false,
+                'supporte_reflexion' => false,
+                'supporte_temperature' => false,
+                'notes' => 'Module images eteint. Identifiant et tarif a verifier '
+                    .'chez OpenAI avant de l\'allumer.',
+            ],
+        ];
+
+        foreach ($modeles as $modele) {
+            AiModel::updateOrCreate(
+                ['model_id' => $modele['model_id']],
+                $modele,
+            );
+        }
+    }
+}

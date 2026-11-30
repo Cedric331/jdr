@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Enums\AiUsage;
+use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Ruleset;
 use App\Services\Jeu\CampaignService;
@@ -63,6 +65,18 @@ class CampaignController extends Controller
                     'nom' => $r->nomComplet(),
                 ]),
             'defauts' => Campaign::REGLAGES_PAR_DEFAUT,
+            // Le choix du modele vient du registre, pas d'une liste en dur :
+            // activer ou retirer un modele est un geste d'administration.
+            'modeles' => AiModel::disponiblesPour(AiUsage::Narration)
+                ->map(fn (AiModel $m) => [
+                    'id' => $m->model_id,
+                    'nom' => $m->label,
+                    'defaut' => in_array(
+                        AiUsage::Narration->value,
+                        $m->defaut_pour ?? [],
+                        true,
+                    ),
+                ]),
         ]);
     }
 
@@ -78,6 +92,7 @@ class CampaignController extends Controller
             'settings.minuteur_secondes' => ['nullable', 'integer', 'min:0', 'max:3600'],
             'settings.max_tokens' => ['nullable', 'integer', 'min:200', 'max:4000'],
             'settings.budget_seance_usd' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'settings.modele_narration' => ['nullable', 'string', 'exists:ai_models,model_id'],
         ]);
 
         $partie = $this->parties->creer(Auth::user(), $donnees);
