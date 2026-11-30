@@ -74,7 +74,9 @@ const surveiller = () => {
     if (etat.value !== 'en_attente') return;
 
     minuteur = setInterval(() => {
-        router.reload({ only: ['personnage', 'retouchesRestantes', 'enAttente'] });
+        router.reload({
+            only: ['personnage', 'retouchesRestantes', 'enAttente'],
+        });
     }, 3000);
 };
 
@@ -121,11 +123,18 @@ onUnmounted(() => clearInterval(minuteur));
 
                     <div>
                         <div class="flex items-center justify-between">
-                            <InputLabel for="description" value="Votre personnage" />
+                            <InputLabel
+                                for="description"
+                                value="Votre personnage"
+                            />
                             <button
                                 v-if="dictee.supportee.value"
                                 type="button"
-                                @click="dictee.enEcoute.value ? dictee.arreter() : dictee.demarrer()"
+                                @click="
+                                    dictee.enEcoute.value
+                                        ? dictee.arreter()
+                                        : dictee.demarrer()
+                                "
                                 class="rounded px-2 py-1 text-xs"
                                 :class="
                                     dictee.enEcoute.value
@@ -133,7 +142,11 @@ onUnmounted(() => clearInterval(minuteur));
                                         : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
                                 "
                             >
-                                {{ dictee.enEcoute.value ? '● Dictée en cours' : '🎤 Dicter' }}
+                                {{
+                                    dictee.enEcoute.value
+                                        ? '● Dictée en cours'
+                                        : '🎤 Dicter'
+                                }}
                             </button>
                         </div>
                         <textarea
@@ -153,11 +166,17 @@ onUnmounted(() => clearInterval(minuteur));
                         >
                             {{ dictee.transcriptionPartielle.value }}
                         </p>
-                        <InputError class="mt-2" :message="form.errors.description" />
+                        <InputError
+                            class="mt-2"
+                            :message="form.errors.description"
+                        />
                     </div>
 
                     <div>
-                        <InputLabel for="role" value="Rôle dans la société (facultatif)" />
+                        <InputLabel
+                            for="role"
+                            value="Rôle dans la société (facultatif)"
+                        />
                         <TextInput
                             id="role"
                             v-model="form.role"
@@ -180,9 +199,16 @@ onUnmounted(() => clearInterval(minuteur));
                         <PrimaryButton
                             :disabled="form.processing || etat === 'en_attente'"
                         >
-                            {{ etat === 'echec' ? 'Relancer la création' : 'Créer mon personnage' }}
+                            {{
+                                etat === 'echec'
+                                    ? 'Relancer la création'
+                                    : 'Créer mon personnage'
+                            }}
                         </PrimaryButton>
-                        <p v-if="etat === 'en_attente'" class="text-sm text-stone-500">
+                        <p
+                            v-if="etat === 'en_attente'"
+                            class="text-sm text-stone-500"
+                        >
                             Le MJ écrit votre fiche…
                         </p>
                     </div>
@@ -200,7 +226,9 @@ onUnmounted(() => clearInterval(minuteur));
                     v-if="personnage?.tirage?.valeurs?.length"
                     class="rounded-lg border border-stone-200 bg-stone-50 p-5"
                 >
-                    <h3 class="text-xs font-medium uppercase tracking-wide text-stone-500">
+                    <h3
+                        class="text-xs font-medium uppercase tracking-wide text-stone-500"
+                    >
                         Vos dés
                     </h3>
                     <div class="mt-2 flex flex-wrap items-center gap-2">
@@ -214,15 +242,19 @@ onUnmounted(() => clearInterval(minuteur));
                     </div>
                     <p class="mt-3 text-sm text-stone-600">
                         Fortune de départ :
-                        <span class="font-mono">{{ personnage.tirage.fortuneBrute }}</span>
+                        <span class="font-mono">{{
+                            personnage.tirage.fortuneBrute
+                        }}</span>
                         × {{ personnage.tirage.multiplicateur }} =
-                        <span class="font-mono">{{ personnage.tirage.fortune }}</span> pa
+                        <span class="font-mono">{{
+                            personnage.tirage.fortune
+                        }}</span>
+                        pa
                     </p>
                     <p class="mt-2 text-xs text-stone-500">
                         Ces six dés ont été lancés une seule fois, par le
-                        serveur. Ils ne seront pas relancés : demander une
-                        autre version change l'interprétation, jamais les
-                        valeurs.
+                        serveur. Ils ne seront pas relancés : demander une autre
+                        version change l'interprétation, jamais les valeurs.
                     </p>
                 </div>
 
@@ -234,29 +266,45 @@ onUnmounted(() => clearInterval(minuteur));
                         </h3>
                         <p class="mt-1 text-sm text-stone-500">
                             {{ fiche.peuple }} · {{ fiche.role }}
-                            <span v-if="fiche.origine"> · {{ fiche.origine }}</span>
+                            <span v-if="fiche.origine">
+                                · {{ fiche.origine }}</span
+                            >
                         </p>
 
                         <p v-if="fiche.resume" class="mt-4 text-stone-700">
                             {{ fiche.resume }}
                         </p>
 
-                        <dl class="mt-6 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-                            <template v-for="[cle, libelle] in CARACS" :key="cle">
-                                <div class="flex justify-between border-b border-stone-100 pb-1">
-                                    <dt class="text-stone-600">{{ libelle }}</dt>
+                        <dl
+                            class="mt-6 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3"
+                        >
+                            <template
+                                v-for="[cle, libelle] in CARACS"
+                                :key="cle"
+                            >
+                                <div
+                                    class="flex justify-between border-b border-stone-100 pb-1"
+                                >
+                                    <dt class="text-stone-600">
+                                        {{ libelle }}
+                                    </dt>
                                     <dd class="font-mono text-stone-900">
-                                        {{ fiche.caracteristiques?.[cle] ?? '—' }}
+                                        {{
+                                            fiche.caracteristiques?.[cle] ?? '—'
+                                        }}
                                     </dd>
                                 </div>
                             </template>
                         </dl>
 
-                        <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+                        <dl
+                            class="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3"
+                        >
                             <div class="flex justify-between">
                                 <dt class="text-stone-600">Points de vie</dt>
                                 <dd class="font-mono">
-                                    {{ fiche.pv?.actuels }} / {{ fiche.pv?.max }}
+                                    {{ fiche.pv?.actuels }} /
+                                    {{ fiche.pv?.max }}
                                 </dd>
                             </div>
                             <div class="flex justify-between">
@@ -265,12 +313,16 @@ onUnmounted(() => clearInterval(minuteur));
                             </div>
                             <div class="flex justify-between">
                                 <dt class="text-stone-600">Argent</dt>
-                                <dd class="font-mono">{{ fiche.argent_pa }} pa</dd>
+                                <dd class="font-mono">
+                                    {{ fiche.argent_pa }} pa
+                                </dd>
                             </div>
                         </dl>
 
                         <div v-if="fiche.inventaire?.length" class="mt-6">
-                            <h4 class="mb-2 text-xs font-medium uppercase tracking-wide text-stone-500">
+                            <h4
+                                class="mb-2 text-xs font-medium uppercase tracking-wide text-stone-500"
+                            >
                                 Équipement
                             </h4>
                             <ul class="space-y-1 text-sm text-stone-700">
@@ -280,10 +332,18 @@ onUnmounted(() => clearInterval(minuteur));
                                     class="flex justify-between gap-2 border-b border-stone-100 pb-1"
                                 >
                                     <span>{{ objet.nom }}</span>
-                                    <span class="font-mono text-xs text-stone-500">
-                                        <template v-if="objet.quantite">×{{ objet.quantite }}</template>
-                                        <template v-else-if="objet.degats">{{ objet.degats }}</template>
-                                        <template v-else-if="objet.protection">−{{ objet.protection }}</template>
+                                    <span
+                                        class="font-mono text-xs text-stone-500"
+                                    >
+                                        <template v-if="objet.quantite"
+                                            >×{{ objet.quantite }}</template
+                                        >
+                                        <template v-else-if="objet.degats">{{
+                                            objet.degats
+                                        }}</template>
+                                        <template v-else-if="objet.protection"
+                                            >−{{ objet.protection }}</template
+                                        >
                                     </span>
                                 </li>
                             </ul>
@@ -310,7 +370,10 @@ onUnmounted(() => clearInterval(minuteur));
                             class="mt-2 block w-full"
                             placeholder="Plutôt un archer qu'un bretteur, et un nom sindarin."
                         />
-                        <InputError class="mt-2" :message="retouche.errors.precisions" />
+                        <InputError
+                            class="mt-2"
+                            :message="retouche.errors.precisions"
+                        />
                         <SecondaryButton
                             class="mt-3"
                             :disabled="retouche.processing"
@@ -331,12 +394,11 @@ onUnmounted(() => clearInterval(minuteur));
                 </div>
 
                 <!-- Qui manque encore à l'appel. -->
-                <p
-                    v-if="enAttente.length"
-                    class="text-sm text-stone-500"
-                >
+                <p v-if="enAttente.length" class="text-sm text-stone-500">
                     En attente de fiche :
-                    <span class="text-stone-700">{{ enAttente.join(', ') }}</span>
+                    <span class="text-stone-700">{{
+                        enAttente.join(', ')
+                    }}</span>
                 </p>
             </div>
         </div>

@@ -13,8 +13,8 @@ import { Head, Link } from '@inertiajs/vue3';
                 Une table de jeu de rôle
             </h1>
             <p class="mt-4 text-lg text-stone-400">
-                Plusieurs joueurs, chacun chez soi, une même partie. Claude tient
-                le rôle du maître du jeu.
+                Plusieurs joueurs, chacun chez soi, une même partie. Claude
+                tient le rôle du maître du jeu.
             </p>
 
             <div class="mt-10">

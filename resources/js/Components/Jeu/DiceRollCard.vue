@@ -16,15 +16,16 @@ const detail = computed(() => {
 
     if (!des) return String(props.jet.total);
 
-    return mod === 0
-        ? des
-        : `${des} ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}`;
+    return mod === 0 ? des : `${des} ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}`;
 });
 
 const verdict = computed(() => {
-    if (props.jet.critique) return { texte: 'Réussite critique', ton: 'critique' };
-    if (props.jet.echecCritique) return { texte: 'Échec critique', ton: 'echec-critique' };
-    if (props.jet.reussi === true) return { texte: 'Réussite', ton: 'reussite' };
+    if (props.jet.critique)
+        return { texte: 'Réussite critique', ton: 'critique' };
+    if (props.jet.echecCritique)
+        return { texte: 'Échec critique', ton: 'echec-critique' };
+    if (props.jet.reussi === true)
+        return { texte: 'Réussite', ton: 'reussite' };
     if (props.jet.reussi === false) return { texte: 'Échec', ton: 'echec' };
 
     // Sans difficulté annoncée, il n'y a rien à réussir ou à rater : c'est
@@ -43,7 +44,11 @@ const couleurs = {
 <template>
     <div
         class="rounded-md border px-3 py-2 text-sm"
-        :class="verdict ? couleurs[verdict.ton] : 'border-stone-200 bg-stone-50 text-stone-700'"
+        :class="
+            verdict
+                ? couleurs[verdict.ton]
+                : 'border-stone-200 bg-stone-50 text-stone-700'
+        "
     >
         <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span class="text-base" aria-hidden="true">🎲</span>
@@ -74,7 +79,9 @@ const couleurs = {
             <span class="opacity-75">{{ detail }}</span>
             =
             <span class="text-sm font-bold">{{ jet.total }}</span>
-            <template v-if="jet.difficulte !== null && jet.difficulte !== undefined">
+            <template
+                v-if="jet.difficulte !== null && jet.difficulte !== undefined"
+            >
                 <span class="opacity-75"> contre {{ jet.difficulte }}</span>
             </template>
         </p>

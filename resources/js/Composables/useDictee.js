@@ -21,7 +21,9 @@ export function useDictee(options = {}) {
             ? window.SpeechRecognition || window.webkitSpeechRecognition
             : null;
 
-    const supportee = computed(() => Reconnaissance !== null && Reconnaissance !== undefined);
+    const supportee = computed(
+        () => Reconnaissance !== null && Reconnaissance !== undefined,
+    );
 
     const enEcoute = ref(false);
     const transcriptionPartielle = ref('');
@@ -45,7 +47,11 @@ export function useDictee(options = {}) {
             let partiel = '';
             let final = '';
 
-            for (let i = evenement.resultIndex; i < evenement.results.length; i++) {
+            for (
+                let i = evenement.resultIndex;
+                i < evenement.results.length;
+                i++
+            ) {
                 const resultat = evenement.results[i];
 
                 if (resultat.isFinal) {
@@ -71,7 +77,7 @@ export function useDictee(options = {}) {
 
             erreur.value =
                 evenement.error === 'not-allowed'
-                    ? "Le micro est bloqué. Autorisez-le dans votre navigateur."
+                    ? 'Le micro est bloqué. Autorisez-le dans votre navigateur.'
                     : "La dictée s'est interrompue.";
             enEcoute.value = false;
         };
@@ -114,7 +120,15 @@ export function useDictee(options = {}) {
         moteur?.abort();
     });
 
-    return { supportee, enEcoute, transcriptionPartielle, erreur, demarrer, arreter, basculer };
+    return {
+        supportee,
+        enEcoute,
+        transcriptionPartielle,
+        erreur,
+        demarrer,
+        arreter,
+        basculer,
+    };
 }
 
 /**

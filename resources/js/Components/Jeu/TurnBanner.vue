@@ -36,9 +36,13 @@ const minuteur = computed(() => {
 
 const forcer = () => {
     if (confirm('Résoudre le tour sans attendre les joueurs manquants ?')) {
-        router.post(route('parties.tour.forcer', props.partie.slug), {}, {
-            preserveScroll: true,
-        });
+        router.post(
+            route('parties.tour.forcer', props.partie.slug),
+            {},
+            {
+                preserveScroll: true,
+            },
+        );
     }
 };
 </script>
@@ -56,7 +60,9 @@ const forcer = () => {
             v-if="tour.statut === 'en_resolution'"
             class="flex items-center gap-2 text-sm text-amber-700"
         >
-            <span class="h-2 w-2 animate-pulse rounded-full bg-amber-600"></span>
+            <span
+                class="h-2 w-2 animate-pulse rounded-full bg-amber-600"
+            ></span>
             Le MJ écrit…
         </span>
 

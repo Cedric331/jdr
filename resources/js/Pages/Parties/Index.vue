@@ -63,7 +63,9 @@ defineProps({
                                 {{ partie.regles }} ·
                                 {{ partie.joueurs }}
                                 {{ partie.joueurs > 1 ? 'joueurs' : 'joueur' }}
-                                <span v-if="partie.role === 'hote'"> · hôte</span>
+                                <span v-if="partie.role === 'hote'">
+                                    · hôte</span
+                                >
                             </p>
                         </Link>
                     </li>

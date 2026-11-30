@@ -50,8 +50,7 @@ const gravementBlesse = computed(
                     class="h-full rounded-full transition-all"
                     :class="gravementBlesse ? 'bg-red-600' : 'bg-emerald-600'"
                     :style="{
-                        width:
-                            (pv.max ? (pv.actuels / pv.max) * 100 : 0) + '%',
+                        width: (pv.max ? (pv.actuels / pv.max) * 100 : 0) + '%',
                     }"
                 ></div>
             </div>
@@ -69,7 +68,9 @@ const gravementBlesse = computed(
             </template>
         </dl>
 
-        <dl class="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-stone-200 pt-3 text-sm">
+        <dl
+            class="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-stone-200 pt-3 text-sm"
+        >
             <dt class="text-stone-600">Défense</dt>
             <dd class="text-right font-mono">{{ sheet.defense ?? '—' }}</dd>
             <dt class="text-stone-600">Niveau</dt>
@@ -81,7 +82,9 @@ const gravementBlesse = computed(
         </dl>
 
         <div v-if="sheet.inventaire?.length">
-            <h4 class="mb-1 text-xs font-medium uppercase tracking-wide text-stone-500">
+            <h4
+                class="mb-1 text-xs font-medium uppercase tracking-wide text-stone-500"
+            >
                 Inventaire
             </h4>
             <ul class="space-y-1 text-sm text-stone-700">
@@ -92,16 +95,24 @@ const gravementBlesse = computed(
                 >
                     <span>{{ objet.nom }}</span>
                     <span class="font-mono text-xs text-stone-500">
-                        <template v-if="objet.quantite">×{{ objet.quantite }}</template>
-                        <template v-else-if="objet.degats">{{ objet.degats }}</template>
-                        <template v-else-if="objet.protection">−{{ objet.protection }}</template>
+                        <template v-if="objet.quantite"
+                            >×{{ objet.quantite }}</template
+                        >
+                        <template v-else-if="objet.degats">{{
+                            objet.degats
+                        }}</template>
+                        <template v-else-if="objet.protection"
+                            >−{{ objet.protection }}</template
+                        >
                     </span>
                 </li>
             </ul>
         </div>
 
         <div v-if="sheet.sequelles?.length">
-            <h4 class="mb-1 text-xs font-medium uppercase tracking-wide text-stone-500">
+            <h4
+                class="mb-1 text-xs font-medium uppercase tracking-wide text-stone-500"
+            >
                 Séquelles
             </h4>
             <ul class="list-inside list-disc text-sm text-stone-700">

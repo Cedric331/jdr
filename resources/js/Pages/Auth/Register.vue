@@ -39,7 +39,9 @@ const submit = () => {
                     Vous avez été invité à rejoindre la partie
                     <strong>{{ partie.title }}</strong>
                 </template>
-                <template v-else> Vous avez été invité à rejoindre la table </template>
+                <template v-else>
+                    Vous avez été invité à rejoindre la table
+                </template>
                 <template v-if="parrain"> par {{ parrain }}</template
                 >.
             </p>

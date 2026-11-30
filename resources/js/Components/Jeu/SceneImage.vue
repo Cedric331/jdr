@@ -9,7 +9,9 @@ const agrandie = ref(false);
 </script>
 
 <template>
-    <figure class="overflow-hidden rounded-lg border border-stone-200 bg-stone-50">
+    <figure
+        class="overflow-hidden rounded-lg border border-stone-200 bg-stone-50"
+    >
         <img
             :src="image.url"
             :alt="image.prompt ?? 'Illustration de la scène'"

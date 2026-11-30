@@ -161,8 +161,7 @@ const submit = () => form.post(route('parties.store'));
                                 </select>
                                 <p class="mt-1 text-xs text-gray-500">
                                     Modifiable à tout moment. Les modèles
-                                    disponibles se gèrent dans
-                                    l'administration.
+                                    disponibles se gèrent dans l'administration.
                                 </p>
                             </div>
 

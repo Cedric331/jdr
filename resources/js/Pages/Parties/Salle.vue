@@ -36,16 +36,20 @@ store.initialiser({
 // sinon l'écran affiche l'état du tour précédent.
 watch(
     () => props.messages,
-    (messages) => store.initialiser({
-        partieId: props.partie.id,
-        messages,
-        tour: props.tour,
-        joueurs: props.joueurs,
-        jets: props.jets,
-        images: props.images,
-    }),
+    (messages) =>
+        store.initialiser({
+            partieId: props.partie.id,
+            messages,
+            tour: props.tour,
+            joueurs: props.joueurs,
+            jets: props.jets,
+            images: props.images,
+        }),
 );
-watch(() => props.tour, (tour) => store.majTour(tour));
+watch(
+    () => props.tour,
+    (tour) => store.majTour(tour),
+);
 
 onMounted(() => store.ecouter(page.props.auth.user.id));
 onUnmounted(() => store.arreter());
@@ -105,7 +109,8 @@ const inviter = () =>
         {
             preserveScroll: true,
             onSuccess: () => {
-                lienInvitation.value = page.props.flash?.invitation?.lien ?? null;
+                lienInvitation.value =
+                    page.props.flash?.invitation?.lien ?? null;
             },
         },
     );
@@ -255,7 +260,11 @@ const copier = async () => {
                         :disabled="lancementEnCours"
                         @click="lancer"
                     >
-                        {{ lancementEnCours ? 'Le MJ écrit…' : 'Lancer la partie' }}
+                        {{
+                            lancementEnCours
+                                ? 'Le MJ écrit…'
+                                : 'Lancer la partie'
+                        }}
                     </button>
                 </div>
             </div>
@@ -325,15 +334,17 @@ const copier = async () => {
                         v-if="store.horsJeu.length === 0"
                         class="text-sm text-stone-500"
                     >
-                        Rien ici. Ce canal reste entre joueurs : le maître du jeu
-                        ne le lit jamais.
+                        Rien ici. Ce canal reste entre joueurs : le maître du
+                        jeu ne le lit jamais.
                     </p>
                     <ul v-else class="space-y-3">
                         <li v-for="m in store.horsJeu" :key="m.id">
                             <p class="text-xs font-medium text-stone-700">
                                 {{ m.auteur }}
                             </p>
-                            <p class="whitespace-pre-wrap text-sm text-stone-600">
+                            <p
+                                class="whitespace-pre-wrap text-sm text-stone-600"
+                            >
                                 {{ m.contenu }}
                             </p>
                         </li>

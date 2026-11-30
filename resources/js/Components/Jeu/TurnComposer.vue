@@ -32,9 +32,7 @@ const form = useForm({
     hors_fiction: false,
 });
 
-const canalActif = computed(() =>
-    CANAUX.find((c) => c.valeur === form.canal),
-);
+const canalActif = computed(() => CANAUX.find((c) => c.valeur === form.canal));
 
 const peutEcrire = computed(
     () => props.tour?.statut === 'ouvert' || form.canal === 'hors_jeu',
@@ -43,11 +41,13 @@ const peutEcrire = computed(
 // Dictée : le texte reconnu s'ajoute à la saisie, mais n'est JAMAIS
 // envoyé tout seul. Le joueur relit et valide — une phrase mal comprise ne
 // doit pas partir à la table.
-const { supportee, enEcoute, transcriptionPartielle, erreur, basculer } = useDictee({
-    surTexteFinal: (texte) => {
-        form.contenu = form.contenu.trim() === '' ? texte : `${form.contenu} ${texte}`;
-    },
-});
+const { supportee, enEcoute, transcriptionPartielle, erreur, basculer } =
+    useDictee({
+        surTexteFinal: (texte) => {
+            form.contenu =
+                form.contenu.trim() === '' ? texte : `${form.contenu} ${texte}`;
+        },
+    });
 
 const envoyer = () => {
     if (form.contenu.trim() === '') return;
@@ -59,12 +59,17 @@ const envoyer = () => {
 };
 
 const action = (nom) =>
-    router.post(route(`parties.tour.${nom}`, props.partie.slug), {}, {
-        preserveScroll: true,
-    });
+    router.post(
+        route(`parties.tour.${nom}`, props.partie.slug),
+        {},
+        {
+            preserveScroll: true,
+        },
+    );
 
 const jAiJoue = computed(
-    () => props.tour?.monStatut === 'valide' || props.tour?.monStatut === 'passe',
+    () =>
+        props.tour?.monStatut === 'valide' || props.tour?.monStatut === 'passe',
 );
 </script>
 
@@ -103,18 +108,18 @@ const jAiJoue = computed(
 
         <form @submit.prevent="envoyer">
             <div class="relative">
-            <textarea
-                v-model="form.contenu"
-                rows="3"
-                :disabled="!peutEcrire"
-                class="block w-full resize-none rounded-md border-stone-300 text-[15px] shadow-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-stone-50 disabled:text-stone-400"
-                :placeholder="
-                    peutEcrire
-                        ? 'Que fais-tu ?'
-                        : 'Le tour est en cours de résolution.'
-                "
-                @keydown.enter.exact.prevent="envoyer"
-            ></textarea>
+                <textarea
+                    v-model="form.contenu"
+                    rows="3"
+                    :disabled="!peutEcrire"
+                    class="block w-full resize-none rounded-md border-stone-300 text-[15px] shadow-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-stone-50 disabled:text-stone-400"
+                    :placeholder="
+                        peutEcrire
+                            ? 'Que fais-tu ?'
+                            : 'Le tour est en cours de résolution.'
+                    "
+                    @keydown.enter.exact.prevent="envoyer"
+                ></textarea>
 
                 <button
                     v-if="supportee"
@@ -126,7 +131,9 @@ const jAiJoue = computed(
                             ? 'animate-pulse border-red-300 bg-red-50 text-red-700'
                             : 'border-stone-300 bg-white text-stone-500 hover:bg-stone-50'
                     "
-                    :title="enEcoute ? 'Arrêter la dictée' : 'Dicter mon action'"
+                    :title="
+                        enEcoute ? 'Arrêter la dictée' : 'Dicter mon action'
+                    "
                     :aria-pressed="enEcoute"
                     @click="basculer"
                 >
@@ -155,7 +162,9 @@ const jAiJoue = computed(
                 {{ transcriptionPartielle || 'Je vous écoute…' }}
             </p>
 
-            <p v-if="erreur" class="mt-1 text-xs text-amber-700">{{ erreur }}</p>
+            <p v-if="erreur" class="mt-1 text-xs text-amber-700">
+                {{ erreur }}
+            </p>
 
             <p v-if="form.errors.contenu" class="mt-1 text-xs text-red-600">
                 {{ form.errors.contenu }}
@@ -195,7 +204,11 @@ const jAiJoue = computed(
                         class="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 transition hover:bg-emerald-100"
                         @click="action('devalider')"
                     >
-                        {{ tour?.monStatut === 'passe' ? 'J\'ai passé' : 'Validé' }}
+                        {{
+                            tour?.monStatut === 'passe'
+                                ? "J'ai passé"
+                                : 'Validé'
+                        }}
                         — revenir
                     </button>
                 </div>

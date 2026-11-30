@@ -42,7 +42,12 @@ export const usePartieStore = defineStore('partie', {
             const entrees = [
                 ...state.messages
                     .filter((m) => m.canal !== 'hors_jeu')
-                    .map((m) => ({ type: 'message', cle: `m${m.id}`, date: m.date, donnee: m })),
+                    .map((m) => ({
+                        type: 'message',
+                        cle: `m${m.id}`,
+                        date: m.date,
+                        donnee: m,
+                    })),
                 ...state.jets.map((j) => ({
                     type: 'jet',
                     cle: `j${j.id}`,
@@ -73,12 +78,14 @@ export const usePartieStore = defineStore('partie', {
         messagesDuFil: (state) =>
             state.messages.filter((m) => m.canal !== 'hors_jeu'),
 
-        horsJeu: (state) => state.messages.filter((m) => m.canal === 'hors_jeu'),
+        horsJeu: (state) =>
+            state.messages.filter((m) => m.canal === 'hors_jeu'),
 
         attendus: (state) => state.tour?.attendus ?? [],
 
         jAiValide: (state) =>
-            state.tour?.monStatut === 'valide' || state.tour?.monStatut === 'passe',
+            state.tour?.monStatut === 'valide' ||
+            state.tour?.monStatut === 'passe',
     },
 
     actions: {

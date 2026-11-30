@@ -48,7 +48,9 @@ const LIBELLES = {
                             <span v-if="entree.attitude">
                                 Attitude : {{ entree.attitude }}
                             </span>
-                            <span v-if="entree.statut"> · {{ entree.statut }}</span>
+                            <span v-if="entree.statut">
+                                · {{ entree.statut }}</span
+                            >
                         </p>
                     </li>
                 </ul>
