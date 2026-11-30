@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -17,6 +18,19 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
+
+// Les tests unitaires n'ont pas de base de donnees, mais ils ont besoin du
+// conteneur : la configuration de cout (plafonds, minimums de cache) y est
+// lue.
+pest()->extend(TestCase::class)
+    ->in('Unit');
+
+// InnoDB ne met son index FULLTEXT a jour qu'au commit. Ces tests tronquent
+// les tables au lieu d'ouvrir une transaction, sans quoi `consulter_regle`
+// et `rechercher_journal` ne pourraient tout simplement pas etre testes.
+pest()->extend(TestCase::class)
+    ->use(DatabaseTruncation::class)
+    ->in('Integration');
 
 /*
 |--------------------------------------------------------------------------

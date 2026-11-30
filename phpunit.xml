@@ -11,6 +11,13 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
+        <!-- Tests qui ont besoin d'un vrai COMMIT. InnoDB ne met son index
+             FULLTEXT a jour qu'au commit : sous RefreshDatabase, qui garde
+             une transaction ouverte, une recherche ne verrait jamais les
+             lignes inserees par le test. -->
+        <testsuite name="Integration">
+            <directory>tests/Integration</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
