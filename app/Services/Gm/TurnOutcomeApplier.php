@@ -299,6 +299,10 @@ class TurnOutcomeApplier
         $fiche = $personnage->sheet;
         $statut = $personnage->status;
 
+        // L'etat d'avant, releve AVANT toute modification : c'est ce qui
+        // rend la revision annulable plutot que simplement consultable.
+        $avant = $this->releverAvant($personnage, $diff);
+
         foreach ($diff as $chemin => $valeur) {
             match ($chemin) {
                 'statut' => $statut = $valeur,
@@ -332,6 +336,7 @@ class TurnOutcomeApplier
         $personnage->revisions()->create([
             'turn_id' => $tour->id,
             'diff' => $diff,
+            'before' => $avant,
             'reason' => $raison !== '' ? $raison : null,
             'source' => 'mj',
         ]);
@@ -341,6 +346,30 @@ class TurnOutcomeApplier
         }
 
         CharacterUpdated::dispatch($personnage);
+    }
+
+    /**
+     * Valeurs actuelles des chemins que ce diff va toucher.
+     *
+     * Les deux chemins d'inventaire sont traites a part : ils decrivent une
+     * operation, pas une valeur, donc on retient l'inventaire entier.
+     *
+     * @param  array<string, mixed>  $diff
+     * @return array<string, mixed>
+     */
+    private function releverAvant(Character $personnage, array $diff): array
+    {
+        $avant = [];
+
+        foreach (array_keys($diff) as $chemin) {
+            $avant[$chemin] = match ($chemin) {
+                'statut' => $personnage->status->value,
+                'inventaire_ajoute', 'inventaire_retire' => data_get($personnage->sheet, 'inventaire', []),
+                default => data_get($personnage->sheet, $chemin),
+            };
+        }
+
+        return $avant;
     }
 
     /**

@@ -21,12 +21,13 @@ use Illuminate\Support\Carbon;
  * @property int $character_id
  * @property ?int $turn_id
  * @property array<array-key, mixed> $diff
+ * @property ?array<array-key, mixed> $before
  * @property ?string $reason
  * @property string $source
  * @property ?Carbon $created_at
  * @property ?Carbon $updated_at
  */
-#[Fillable(['character_id', 'turn_id', 'diff', 'reason', 'source'])]
+#[Fillable(['character_id', 'turn_id', 'diff', 'before', 'reason', 'source'])]
 class CharacterRevision extends Model
 {
     /** @use HasFactory<CharacterRevisionFactory> */
@@ -36,7 +37,19 @@ class CharacterRevision extends Model
     {
         return [
             'diff' => 'array',
+            'before' => 'array',
         ];
+    }
+
+    /**
+     * Cette revision peut-elle etre annulee ?
+     *
+     * Les revisions ecrites avant l'ajout de `before` n'ont pas d'etat
+     * d'origine : on peut les lire, pas les defaire.
+     */
+    public function estAnnulable(): bool
+    {
+        return filled($this->before);
     }
 
     /** @return BelongsTo<Character, $this> */
