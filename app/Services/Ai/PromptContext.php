@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Ai;
+
+use App\Models\AiModel;
+
+/**
+ * Le prompt assemble, pret a partir.
+ *
+ * Les blocs sont deja ordonnes du plus stable au plus changeant et portent
+ * leurs points de cache. Le fournisseur ne doit ni les reordonner, ni en
+ * deplacer un : tout l'interet du cache tient dans cet ordre.
+ */
+final readonly class PromptContext
+{
+    /**
+     * @param  array<int, PromptBlock>  $blocs
+     * @param  array<int, array<string, mixed>>  $outils
+     * @param  array<string, int>  $tokensParBloc
+     */
+    public function __construct(
+        public array $blocs,
+        public array $outils,
+        public AiModel $modele,
+        public int $maxTokens,
+        public string $cacheTtl,
+        public string $promptVersion,
+        public array $tokensParBloc = [],
+    ) {}
+
+    /**
+     * Blocs destines au champ `system` de l'API.
+     *
+     * @return array<int, PromptBlock>
+     */
+    public function blocsSysteme(): array
+    {
+        return array_values(array_filter(
+            $this->blocs,
+            fn (PromptBlock $bloc) => $bloc->role === 'system',
+        ));
+    }
+
+    /**
+     * Blocs destines au champ `messages` de l'API, dans l'ordre.
+     *
+     * @return array<int, PromptBlock>
+     */
+    public function blocsMessages(): array
+    {
+        return array_values(array_filter(
+            $this->blocs,
+            fn (PromptBlock $bloc) => $bloc->role !== 'system',
+        ));
+    }
+
+    /**
+     * @return array<int, PromptBlock>
+     */
+    public function blocsCachables(): array
+    {
+        return array_values(array_filter(
+            $this->blocs,
+            fn (PromptBlock $bloc) => $bloc->cachable,
+        ));
+    }
+
+    public function totalTokensEstime(): int
+    {
+        return array_sum($this->tokensParBloc);
+    }
+
+    /**
+     * Part du prompt qui pourra etre relue depuis le cache au prochain tour.
+     *
+     * Sert a verifier qu'on reste bien au-dessus des 60 % vises, avant meme
+     * d'avoir les chiffres reels de l'API.
+     */
+    public function partCachableEstimee(): float
+    {
+        $total = $this->totalTokensEstime();
+
+        if ($total === 0) {
+            return 0.0;
+        }
+
+        // Tout ce qui precede le dernier point de cache est relisible.
+        $dernier = null;
+        foreach ($this->blocs as $index => $bloc) {
+            if ($bloc->cachable) {
+                $dernier = $index;
+            }
+        }
+
+        if ($dernier === null) {
+            return 0.0;
+        }
+
+        $cachable = 0;
+        foreach (array_slice($this->blocs, 0, $dernier + 1) as $bloc) {
+            $cachable += $this->tokensParBloc[$bloc->nom] ?? 0;
+        }
+
+        return $cachable / $total;
+    }
+}

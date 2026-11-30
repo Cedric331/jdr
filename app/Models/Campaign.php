@@ -42,7 +42,10 @@ class Campaign extends Model
         'longueur_narration' => 'moyen',   // court | moyen | long
         'max_tokens' => 900,
         'minuteur_secondes' => 180,
-        'cache_ttl' => '5m',               // bascule en 1h si les tours trainent
+        // `auto` laisse ContextBuilder decider : cache court quand les
+        // tours s'enchainent, long quand les joueurs trainent. Mettre
+        // `5m` ou `1h` fige le choix et desactive la bascule.
+        'cache_ttl' => 'auto',
         'seuil_compactage_tokens' => 6000,
         'budget_seance_usd' => 2.0,
         'budget_mensuel_usd' => 10.0,

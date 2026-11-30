@@ -1,0 +1,199 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Gm;
+
+use App\Enums\JournalType;
+use App\Models\Campaign;
+use App\Models\Turn;
+use App\Services\Gm\Tools\OutilDeLecture;
+use RuntimeException;
+
+/**
+ * Les outils mis a la disposition du MJ.
+ *
+ * Quatre outils de LECTURE, executes cote serveur sans cout IA, et une
+ * unique sortie d'ECRITURE. C'est ce partage qui permet de tenir un seul
+ * appel par tour : l'IA va chercher ce qui lui manque, puis rend tout ce
+ * qu'elle a decide en une fois.
+ */
+class ToolRegistry
+{
+    public const CLOTURE = 'cloturer_tour';
+
+    /**
+     * @param  iterable<OutilDeLecture>  $outils
+     */
+    public function __construct(
+        private readonly iterable $outils,
+    ) {}
+
+    /**
+     * Definitions envoyees a l'API, dans un ORDRE STABLE.
+     *
+     * L'ordre compte : les definitions occupent le premier bloc du prompt,
+     * donc le prefixe cache. Les reordonner d'un appel a l'autre ferait
+     * sauter le cache entier sans aucune raison.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function definitions(Campaign $campagne): array
+    {
+        $definitions = [];
+
+        foreach ($this->outils as $outil) {
+            $definitions[$outil->nom()] = $outil->definition();
+        }
+
+        ksort($definitions);
+
+        $definitions[self::CLOTURE] = $this->definitionCloture($campagne);
+
+        return array_values($definitions);
+    }
+
+    public function connait(string $nom): bool
+    {
+        foreach ($this->outils as $outil) {
+            if ($outil->nom() === $nom) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Execute un outil de lecture.
+     *
+     * `cloturer_tour` n'est PAS execute ici : c'est une sortie, appliquee
+     * par TurnOutcomeApplier apres validation cote serveur.
+     *
+     * @param  array<string, mixed>  $entree
+     * @return array<string, mixed>
+     */
+    public function executer(
+        string $nom,
+        array $entree,
+        Campaign $campagne,
+        ?Turn $tour = null,
+    ): array {
+        foreach ($this->outils as $outil) {
+            if ($outil->nom() === $nom) {
+                return $outil->executer($entree, $campagne, $tour);
+            }
+        }
+
+        throw new RuntimeException("Outil inconnu : {$nom}");
+    }
+
+    /**
+     * Schema de l'unique sortie d'ecriture.
+     *
+     * Tout ce que le MJ decide passe par la, en un seul appel : le serveur
+     * applique sans jamais rappeler l'IA. C'est ce qui fait tenir un tour en
+     * un appel.
+     *
+     * Le champ `demande_image` n'apparait QUE si le module images est
+     * allume. Eteint, il n'ajoute pas un seul token au prompt.
+     *
+     * @return array<string, mixed>
+     */
+    public function definitionCloture(Campaign $campagne): array
+    {
+        $proprietes = [
+            'messages_prives' => [
+                'type' => 'array',
+                'description' => 'Reponses reservees a un joueur : resultat d\'une '
+                    .'action discrete, reponse a une question de regles. Chaque '
+                    .'message n\'est vu que de son destinataire.',
+                'items' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'joueur' => ['type' => 'string', 'description' => 'Nom du joueur ou de son personnage.'],
+                        'contenu' => ['type' => 'string'],
+                    ],
+                    'required' => ['joueur', 'contenu'],
+                ],
+            ],
+            'modifications_personnages' => [
+                'type' => 'array',
+                'description' => 'Modifications CIBLEES des fiches. Ne renvoie jamais '
+                    .'une fiche entiere : seulement ce qui change. Le serveur valide '
+                    .'les bornes et rejette ce qui est impossible.',
+                'items' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'personnage' => ['type' => 'string'],
+                        'pv' => ['type' => 'integer', 'description' => 'Nouveaux PV actuels.'],
+                        'xp' => ['type' => 'integer', 'description' => 'Nouveau total d\'XP.'],
+                        'argent_pa' => ['type' => 'integer', 'description' => 'Nouveau total en pieces d\'argent.'],
+                        'inventaire_ajoute' => ['type' => 'array', 'items' => ['type' => 'object']],
+                        'inventaire_retire' => ['type' => 'array', 'items' => ['type' => 'string']],
+                        'etats' => ['type' => 'array', 'items' => ['type' => 'string']],
+                        'sequelles' => ['type' => 'array', 'items' => ['type' => 'string']],
+                        'statut' => [
+                            'type' => 'string',
+                            'enum' => ['vivant', 'mort', 'disparu', 'exile'],
+                            'description' => 'La mort est definitive : pas de resurrection.',
+                        ],
+                        'raison' => ['type' => 'string'],
+                    ],
+                    'required' => ['personnage'],
+                ],
+            ],
+            'journal' => [
+                'type' => 'array',
+                'description' => 'Faits durables a creer ou mettre a jour : PNJ '
+                    .'rencontres et leur attitude, lieux et distances etablies, '
+                    .'objets, quetes. Une distance inscrite ici devient definitive.',
+                'items' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'type' => [
+                            'type' => 'string',
+                            'enum' => array_map(fn (JournalType $t) => $t->value, JournalType::cases()),
+                        ],
+                        'cle' => [
+                            'type' => 'string',
+                            'description' => 'Identifiant stable, pour qu\'une mise a jour '
+                                .'retrouve l\'entree au lieu d\'en creer une seconde.',
+                        ],
+                        'titre' => ['type' => 'string'],
+                        'contenu' => ['type' => 'string'],
+                        'statut' => ['type' => 'string'],
+                        'meta' => ['type' => 'object', 'description' => 'Attitude d\'un PNJ, reputation, distance.'],
+                    ],
+                    'required' => ['type', 'cle', 'titre', 'contenu'],
+                ],
+            ],
+            'fin_de_scene' => [
+                'type' => 'boolean',
+                'description' => 'Vrai si la scene s\'acheve. Declenche la '
+                    .'reconsolidation des resumes.',
+            ],
+        ];
+
+        // Le module images ne doit rien ajouter au prompt tant qu'il est
+        // eteint : pas meme la description de ce champ.
+        if ($campagne->imagesActivees()) {
+            $proprietes['demande_image'] = [
+                'type' => 'string',
+                'description' => 'Description courte en anglais, dans le style '
+                    .'« dark fantasy painting, cinematic lighting ». Uniquement aux '
+                    .'moments forts : nouveau lieu, rencontre importante, boss.',
+            ];
+        }
+
+        return [
+            'name' => self::CLOTURE,
+            'description' => 'Enregistre tout ce que ce tour a change. Tu termines '
+                .'TOUJOURS par cet appel, une seule fois, apres ta narration.',
+            'input_schema' => [
+                'type' => 'object',
+                'properties' => $proprietes,
+            ],
+        ];
+    }
+}

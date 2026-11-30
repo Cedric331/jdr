@@ -6,6 +6,11 @@ namespace App\Providers;
 
 use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Ai\Null\NullImageProvider;
+use App\Services\Gm\ToolRegistry;
+use App\Services\Gm\Tools\ConsulterFiche;
+use App\Services\Gm\Tools\ConsulterRegle;
+use App\Services\Gm\Tools\LancerDes;
+use App\Services\Gm\Tools\RechercherJournal;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -20,6 +25,17 @@ class AppServiceProvider extends ServiceProvider
         // liee. Elle ne genere rien, n'appelle rien, et ne coute rien. La
         // phase 4 remplacera cette liaison par OpenAiImageProvider.
         $this->app->bind(ImageProvider::class, NullImageProvider::class);
+
+        // Les outils de lecture sont declares ici, dans un ordre qui n'a pas
+        // a etre stable : ToolRegistry les trie lui-meme avant de les
+        // envoyer, pour que le prefixe du prompt ne bouge pas d'un appel a
+        // l'autre.
+        $this->app->singleton(ToolRegistry::class, fn ($app) => new ToolRegistry([
+            $app->make(ConsulterFiche::class),
+            $app->make(ConsulterRegle::class),
+            $app->make(RechercherJournal::class),
+            $app->make(LancerDes::class),
+        ]));
     }
 
     public function boot(): void
