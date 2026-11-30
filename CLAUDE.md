@@ -191,6 +191,30 @@ est présent mais **éteint** (nettement plus cher).
 un modèle moins cher quand le budget approche. Option **éteinte par défaut** :
 changer de modèle change aussi le ton du récit.
 
+### La voix du MJ, locale et gratuite
+
+La synthèse tourne dans le conteneur **`tts`** (Piper), sous le profil Docker
+`voix` : `make voix`. Le modèle français est embarqué dans l'image, donc
+aucun téléchargement au démarrage et aucun accès à Internet requis.
+
+Pourquoi local plutôt qu'une API : une narration de jeu de rôle produit
+beaucoup de caractères, et c'est exactement ce que les services de synthèse
+facturent. Ici le coût est nul, et surtout **le son ne dépend plus du
+navigateur du joueur** : sous Chrome, les voix françaises du système sont de
+vieilles voix robotiques.
+
+Mesuré : plus de **50 fois le temps réel**, modèle chargé une seule fois au
+démarrage. L'audio est gardé sur disque sous l'**empreinte du texte**, pas
+sous l'identifiant du message : une narration écoutée par quatre joueurs
+n'est synthétisée qu'une fois.
+
+**La route qui sert le son applique la même autorisation que le texte.** Sans
+cela, l'audio d'un message privé serait téléchargeable par les autres et
+annulerait ce que la policy protège.
+
+Service éteint, l'application retombe sur la voix du navigateur : rien ne
+casse, la qualité change.
+
 ### Commande vocale, coût zéro
 
 La dictée et la lecture à voix haute utilisent l'**API Web Speech du
