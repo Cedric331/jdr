@@ -130,21 +130,26 @@ onUnmounted(() => clearInterval(minuteur));
                             <button
                                 v-if="dictee.supportee.value"
                                 type="button"
-                                @click="
-                                    dictee.enEcoute.value
-                                        ? dictee.arreter()
-                                        : dictee.demarrer()
-                                "
-                                class="rounded px-2 py-1 text-xs"
+                                class="rounded px-2 py-1 text-xs transition"
                                 :class="
                                     dictee.enEcoute.value
                                         ? 'bg-red-100 text-red-800'
                                         : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
                                 "
+                                :title="
+                                    dictee.enEcoute.value
+                                        ? 'Terminer la dictée'
+                                        : 'Le micro restera ouvert jusqu\'à ce que vous le refermiez'
+                                "
+                                @click="
+                                    dictee.enEcoute.value
+                                        ? dictee.arreter()
+                                        : dictee.demarrer()
+                                "
                             >
                                 {{
                                     dictee.enEcoute.value
-                                        ? '● Dictée en cours'
+                                        ? '● Terminer la dictée'
                                         : '🎤 Dicter'
                                 }}
                             </button>
@@ -161,10 +166,14 @@ onUnmounted(() => clearInterval(minuteur));
                             placeholder="Un forgeron nain de la Montagne Solitaire, parti chercher son frère disparu sur la Route de l'Est. Taciturne, rancunier, loyal."
                         ></textarea>
                         <p
-                            v-if="dictee.transcriptionPartielle.value"
+                            v-if="dictee.enEcoute.value"
                             class="mt-1 text-xs italic text-stone-400"
+                            aria-live="polite"
                         >
-                            {{ dictee.transcriptionPartielle.value }}
+                            {{
+                                dictee.transcriptionPartielle.value ||
+                                'Je vous écoute. Prenez le temps de réfléchir, le micro reste ouvert.'
+                            }}
                         </p>
                         <InputError
                             class="mt-2"

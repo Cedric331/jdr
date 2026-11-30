@@ -41,13 +41,19 @@ const peutEcrire = computed(
 // Dictée : le texte reconnu s'ajoute à la saisie, mais n'est JAMAIS
 // envoyé tout seul. Le joueur relit et valide — une phrase mal comprise ne
 // doit pas partir à la table.
-const { supportee, enEcoute, transcriptionPartielle, erreur, basculer } =
-    useDictee({
-        surTexteFinal: (texte) => {
-            form.contenu =
-                form.contenu.trim() === '' ? texte : `${form.contenu} ${texte}`;
-        },
-    });
+const {
+    supportee,
+    enEcoute,
+    transcriptionPartielle,
+    erreur,
+    basculer,
+    arreter,
+} = useDictee({
+    surTexteFinal: (texte) => {
+        form.contenu =
+            form.contenu.trim() === '' ? texte : `${form.contenu} ${texte}`;
+    },
+});
 
 /**
  * Ai-je écrit quelque chose ce tour-ci sans avoir validé ?
@@ -150,7 +156,9 @@ const jAiJoue = computed(
                             : 'border-stone-300 bg-white text-stone-500 hover:bg-stone-50'
                     "
                     :title="
-                        enEcoute ? 'Arrêter la dictée' : 'Dicter mon action'
+                        enEcoute
+                            ? 'Terminer la dictée'
+                            : 'Dicter mon action — le micro restera ouvert jusqu\'à ce que vous le refermiez'
                     "
                     :aria-pressed="enEcoute"
                     @click="basculer"
@@ -172,12 +180,28 @@ const jAiJoue = computed(
                 </button>
             </div>
 
+            <!-- Le micro ne se referme que sur un second clic : on le dit,
+                 sinon un silence pour réfléchir donne l'impression d'un
+                 plantage. -->
             <p
                 v-if="enEcoute"
-                class="mt-1 text-xs italic text-stone-500"
+                class="mt-1 flex flex-wrap items-center gap-x-2 text-xs italic text-stone-500"
                 aria-live="polite"
             >
-                {{ transcriptionPartielle || 'Je vous écoute…' }}
+                <span v-if="transcriptionPartielle">
+                    {{ transcriptionPartielle }}
+                </span>
+                <span v-else>
+                    Je vous écoute. Prenez le temps de réfléchir, le micro reste
+                    ouvert.
+                </span>
+                <button
+                    type="button"
+                    class="rounded border border-stone-300 px-2 py-0.5 text-xs not-italic text-stone-600 transition hover:bg-stone-100"
+                    @click="arreter"
+                >
+                    Terminer
+                </button>
             </p>
 
             <p v-if="erreur" class="mt-1 text-xs text-amber-700">
