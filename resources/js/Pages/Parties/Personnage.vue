@@ -86,10 +86,25 @@ const champ = ref(null);
  * Dictée : le texte s'ajoute au champ, il n'est jamais envoyé tout seul.
  * Décrire son personnage à voix haute est plus naturel que de l'écrire.
  */
+let socle = '';
+
 const dictee = useDictee({
     surTexteFinal: (texte) => {
-        form.description = (form.description + ' ' + texte).trim();
+        socle = (socle + ' ' + texte).trim();
+        form.description = socle;
     },
+});
+
+watch(dictee.enEcoute, (actif) => {
+    if (actif) socle = form.description;
+});
+
+// Le texte reconnu s'écrit dans le champ au fil de la parole : on voit sa
+// phrase se former là où on la corrigera.
+watch(dictee.transcriptionPartielle, (partiel) => {
+    if (!dictee.enEcoute.value) return;
+
+    form.description = (socle + ' ' + partiel).trim();
 });
 
 const soumettre = () =>
@@ -417,10 +432,10 @@ onUnmounted(() => clearInterval(minuteur));
                             id="description"
                             ref="champ"
                             v-model="form.description"
-                            rows="4"
+                            rows="5"
                             maxlength="1500"
                             :disabled="etat === 'en_attente'"
-                            class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-stone-50 dark:border-encre-700"
+                            class="mt-1 block max-h-96 min-h-[7rem] w-full resize-y rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-stone-50 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200 dark:placeholder:text-stone-500"
                             placeholder="Son caractère, son passé, une cicatrice, une haine tenace… Tout ce qui ne rentrait pas dans les cases."
                         ></textarea>
                         <p
@@ -428,10 +443,8 @@ onUnmounted(() => clearInterval(minuteur));
                             class="mt-1 text-xs italic text-stone-400 dark:text-stone-500"
                             aria-live="polite"
                         >
-                            {{
-                                dictee.transcriptionPartielle.value ||
-                                'Je vous écoute. Prenez le temps de réfléchir, le micro reste ouvert.'
-                            }}
+                            Je vous écoute. Prenez le temps de réfléchir, le
+                            micro reste ouvert.
                         </p>
                         <InputError
                             class="mt-2"

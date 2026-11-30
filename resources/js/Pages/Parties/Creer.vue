@@ -65,7 +65,7 @@ const submit = () => form.post(route('parties.store'));
                         <select
                             id="ruleset"
                             v-model="form.ruleset_id"
-                            class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700"
+                            class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                         >
                             <option
                                 v-for="systeme in systemes"
@@ -94,7 +94,7 @@ const submit = () => form.post(route('parties.store'));
                             id="monde"
                             v-model="form.world_prompt"
                             rows="4"
-                            class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700"
+                            class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200 dark:placeholder:text-stone-500"
                             placeholder="Troisième Âge, environs de Bree. Ton sombre et réaliste, peu de merveilleux."
                         ></textarea>
                         <InputError
@@ -127,7 +127,7 @@ const submit = () => form.post(route('parties.store'));
                                 <select
                                     id="longueur"
                                     v-model="form.settings.longueur_narration"
-                                    class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700"
+                                    class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                                 >
                                     <option value="court">Court</option>
                                     <option value="moyen">Moyen</option>
@@ -163,7 +163,7 @@ const submit = () => form.post(route('parties.store'));
                                 <select
                                     id="modele"
                                     v-model="form.settings.modele_narration"
-                                    class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700"
+                                    class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                                 >
                                     <option
                                         v-for="modele in modeles"

@@ -98,7 +98,7 @@ const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
                 </label>
                 <select
                     id="choix-voix"
-                    class="mt-1 block w-full rounded-md border-stone-300 text-xs focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700"
+                    class="mt-1 block w-full rounded-md border-stone-300 text-xs focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                     :value="voix.nomVoix.value"
                     @change="voix.choisirLaVoix($event.target.value)"
                 >

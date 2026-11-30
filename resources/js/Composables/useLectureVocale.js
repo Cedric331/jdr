@@ -252,12 +252,16 @@ export function useLectureVocale(options = {}) {
         erreur.value = null;
 
         if (serveur.value) {
-            lireDepuisLeServeur(cle);
+            lireDepuisLeServeur(texte, cle);
 
             return;
         }
 
-        if (!disponible) return;
+        lireAvecLeNavigateur(texte, cle);
+    };
+
+    const lireAvecLeNavigateur = (texte, cle = null) => {
+        if (!disponible || !texte?.trim()) return;
 
         const parlaitDeja = window.speechSynthesis.speaking;
 
@@ -292,12 +296,42 @@ export function useLectureVocale(options = {}) {
      * L'URL est stable et le fichier immuable, donc le navigateur le garde
      * en cache : une narration reecoutee ne retelecharge rien.
      */
-    const lireDepuisLeServeur = (cle) => {
+    /** Ce que le navigateur reproche au fichier, en clair. */
+    const causeMedia = (element) => {
+        switch (element?.error?.code) {
+            case 1:
+                return 'lecture interrompue';
+            case 2:
+                return 'le fichier n’a pas pu être téléchargé';
+            case 3:
+                return 'le son n’a pas pu être décodé';
+            case 4:
+                return 'format refusé par le navigateur';
+            default:
+                return 'cause inconnue';
+        }
+    };
+
+    /**
+     * Lecture par le serveur : un simple élément audio.
+     *
+     * L'URL est stable et le fichier immuable, donc le navigateur le garde
+     * en cache : une narration réécoutée ne retélécharge rien.
+     *
+     * En cas d'échec, on NE S'ARRÊTE PAS : la voix du navigateur prend le
+     * relais. Le joueur veut entendre le texte, pas apprendre qu'un service
+     * est en panne.
+     */
+    const lireDepuisLeServeur = (texte, cle) => {
         taire();
 
         const url = audioServeur(cle);
 
-        if (!url) return;
+        if (!url) {
+            replier(texte, cle);
+
+            return;
+        }
 
         lecteur = new Audio(url);
         lecteur.playbackRate = vitesse.value;
@@ -309,24 +343,59 @@ export function useLectureVocale(options = {}) {
         };
 
         lecteur.onerror = () => {
-            erreur.value = "Le serveur n'a pas pu produire le son.";
-            enLecture.value = false;
-            cleEnCours.value = null;
+            erreur.value =
+                `Voix du serveur indisponible (${causeMedia(lecteur)}), ` +
+                'lecture par le navigateur.';
+
+            replier(texte, cle);
         };
 
         enLecture.value = true;
         enPause.value = false;
         cleEnCours.value = cle;
 
-        lecteur.play().catch(() => {
-            // Le navigateur refuse de jouer sans geste de l'utilisateur :
-            // c'est le cas de la lecture automatique a la premiere visite.
+        lecteur.play().catch((e) => {
+            // Un refus de lecture automatique n'est pas une panne : le
+            // navigateur attend un geste, et le dire suffit.
+            if (e?.name === 'NotAllowedError') {
+                erreur.value =
+                    'Le navigateur a bloqué la lecture automatique. Cliquez ' +
+                    'sur « Écouter » une première fois.';
+                enLecture.value = false;
+                cleEnCours.value = null;
+
+                return;
+            }
+
             erreur.value =
-                'Le navigateur a bloqué la lecture automatique. Cliquez sur ' +
-                '« Écouter » une première fois.';
+                `Voix du serveur indisponible (${e?.name ?? 'erreur'}), ` +
+                'lecture par le navigateur.';
+
+            replier(texte, cle);
+        });
+    };
+
+    /**
+     * Repli sur la voix du navigateur.
+     *
+     * Moins bonne, et différente d'un joueur à l'autre, mais c'est tout de
+     * même du son.
+     */
+    const replier = (texte, cle) => {
+        if (lecteur !== null) {
+            lecteur.onerror = null;
+            lecteur.pause();
+            lecteur = null;
+        }
+
+        if (!disponible || !texte?.trim()) {
             enLecture.value = false;
             cleEnCours.value = null;
-        });
+
+            return;
+        }
+
+        lireAvecLeNavigateur(texte, cle);
     };
 
     /** Lire, ou arrêter si c'est déjà ce message qu'on écoute. */
@@ -427,7 +496,7 @@ export function useLectureVocale(options = {}) {
     const essayer = () => {
         if (serveur.value) return;
 
-        lire(
+        lireAvecLeNavigateur(
             'La pluie bat les volets de l\u2019auberge. Un homme encapuchonné ' +
                 'vous observe depuis le fond de la salle.',
             '__essai__',

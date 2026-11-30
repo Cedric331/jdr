@@ -41,6 +41,14 @@ const peutEcrire = computed(
 // Dictée : le texte reconnu s'ajoute à la saisie, mais n'est JAMAIS
 // envoyé tout seul. Le joueur relit et valide, une phrase mal comprise ne
 // doit pas partir à la table.
+//
+// Il s'écrit DANS le champ au fil de la parole, et non dans une ligne à
+// part : on voit sa phrase se former là où on la corrigera, qui est le
+// seul endroit qui compte. `socle` retient ce qui était déjà écrit plus
+// les segments confirmés ; le provisoire s'affiche par-dessus et sera
+// remplacé par sa version définitive.
+let socle = '';
+
 const {
     supportee,
     enEcoute,
@@ -50,9 +58,19 @@ const {
     arreter,
 } = useDictee({
     surTexteFinal: (texte) => {
-        form.contenu =
-            form.contenu.trim() === '' ? texte : `${form.contenu} ${texte}`;
+        socle = socle.trim() === '' ? texte : `${socle} ${texte}`;
+        form.contenu = socle;
     },
+});
+
+watch(enEcoute, (actif) => {
+    if (actif) socle = form.contenu;
+});
+
+watch(transcriptionPartielle, (partiel) => {
+    if (!enEcoute.value) return;
+
+    form.contenu = (socle + ' ' + partiel).trim();
 });
 
 /**
@@ -149,9 +167,9 @@ const jAiJoue = computed(
             <div class="relative">
                 <textarea
                     v-model="form.contenu"
-                    rows="3"
+                    rows="4"
                     :disabled="!peutEcrire"
-                    class="block w-full resize-none rounded-md border-stone-300 text-[15px] shadow-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-stone-50 disabled:text-stone-400 dark:border-encre-700"
+                    class="block max-h-80 min-h-[5.5rem] w-full resize-y rounded-md border-stone-300 text-[15px] shadow-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-stone-50 disabled:text-stone-400 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200 dark:placeholder:text-stone-500"
                     :placeholder="
                         peutEcrire
                             ? 'Que fais-tu ?'
@@ -203,10 +221,9 @@ const jAiJoue = computed(
                 class="mt-1 flex flex-wrap items-center gap-x-2 text-xs italic text-stone-500 dark:text-stone-400"
                 aria-live="polite"
             >
-                <span v-if="transcriptionPartielle">
-                    {{ transcriptionPartielle }}
-                </span>
-                <span v-else>
+                <!-- Le texte reconnu s'écrit dans le champ, pas ici : on
+                     voit sa phrase se former là où on la corrigera. -->
+                <span>
                     Je vous écoute. Prenez le temps de réfléchir, le micro reste
                     ouvert.
                 </span>
