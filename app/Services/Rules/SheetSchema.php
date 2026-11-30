@@ -54,6 +54,59 @@ class SheetSchema
         'roi' => 50.0, 'prince' => 50.0, 'grand seigneur' => 50.0,
     ];
 
+    /**
+     * Les sept questions de creation (regles, section 2.1) :
+     * « peuple, origine, epoque, lieu de depart, role ou metier, motivation,
+     * ambiance souhaitee », avec « choix proposes, reponse libre possible ».
+     *
+     * D'ou des listes de SUGGESTIONS et non des enumerations fermees : le
+     * joueur doit pouvoir repondre autre chose. Seuls les peuples du tableau
+     * des bonus ont un effet chiffre ; un peuple absent « recoit des bonus
+     * fixes par le MJ avant le tirage ».
+     */
+    public const CHAMPS_DE_CREATION = [
+        'peuple', 'origine', 'epoque', 'lieu_depart', 'role', 'motivation',
+        'ambiance', 'nom',
+    ];
+
+    /** @var array<int, string> */
+    public const PEUPLES = [
+        'Homme', 'Dunadan', 'Elfe', 'Nain', 'Hobbit', 'Orque', 'Uruk-hai',
+    ];
+
+    /**
+     * Lieux cites par les regles (sections 6 et 15). On ne propose que ce
+     * que le document nomme : inventer une geographie irait contre la
+     * section 15, qui impose de respecter la carte de Tolkien.
+     *
+     * @var array<int, string>
+     */
+    public const LIEUX = [
+        'Hobbitebourg (la Comte)', 'Bree', 'Fondcombe', 'La Moria',
+        'Caras Galadhon (Lorien)', 'Isengard', 'Edoras (Rohan)',
+        'Minas Tirith (Gondor)', 'Osgiliath', 'Les Monts Brumeux',
+        'Le Mordor',
+    ];
+
+    /** @var array<int, string> */
+    public const EPOQUES = [
+        'Troisieme Age, avant la Guerre de l\'Anneau',
+        'Troisieme Age, pendant la Guerre de l\'Anneau',
+        'Troisieme Age, apres la Guerre de l\'Anneau',
+        'Deuxieme Age',
+        'Quatrieme Age',
+    ];
+
+    /** @var array<int, string> */
+    public const AMBIANCES = [
+        'Aventure et grands espaces',
+        'Sombre et dangereuse',
+        'Enquete et intrigue',
+        'Guerre et batailles',
+        'Voyage et decouverte',
+        'Legere, presque bucolique',
+    ];
+
     private const MIN_CARAC = 1;
 
     private const MAX_CARAC = 20;
@@ -244,6 +297,54 @@ class SheetSchema
         }
 
         return 0;
+    }
+
+    /**
+     * Le bonus de peuple, redige pour le joueur.
+     *
+     * Il s'affiche a cote du choix : savoir qu'un Nain gagne +3 Endurance
+     * fait partie de la decision, et le joueur ne devrait pas avoir a
+     * ouvrir les regles pour le decouvrir.
+     */
+    public function bonusLisible(string $peuple): ?string
+    {
+        if (mb_strtolower(trim($peuple)) === 'homme') {
+            return '+2 a une caracteristique au choix, +1 a une autre';
+        }
+
+        $bonus = $this->bonusDePeuple($peuple);
+
+        if ($bonus === []) {
+            return null;
+        }
+
+        $libelles = [];
+
+        foreach ($bonus as $carac => $valeur) {
+            $libelles[] = sprintf('%+d %s', $valeur, ucfirst($carac));
+        }
+
+        return implode(', ', $libelles);
+    }
+
+    /**
+     * Les roles connus, groupes par multiplicateur de fortune.
+     *
+     * Le role n'est pas qu'une etiquette : il decide de la fortune de
+     * depart (regles, section 6). Le joueur doit le voir en choisissant.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public function rolesParFortune(): array
+    {
+        $groupes = [];
+
+        foreach (self::MULTIPLICATEURS_DE_ROLE as $role => $multiplicateur) {
+            $cle = rtrim(rtrim(number_format($multiplicateur, 1, ',', ''), '0'), ',');
+            $groupes[$cle][] = ucfirst($role);
+        }
+
+        return $groupes;
     }
 
     /**

@@ -36,13 +36,14 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $updated_at
  * @property SheetStatus $sheet_status
  * @property ?string $creation_brief
+ * @property ?array<array-key, mixed> $creation_answers
  * @property ?array<array-key, mixed> $creation_roll
  * @property int $creation_attempts
  */
 #[Fillable([
     'campaign_id', 'user_id', 'kind', 'name', 'sheet', 'compact_line',
     'appearance', 'status', 'version', 'sheet_status', 'creation_brief',
-    'creation_roll', 'creation_attempts',
+    'creation_roll', 'creation_attempts', 'creation_answers',
 ])]
 class Character extends Model
 {
@@ -57,6 +58,7 @@ class Character extends Model
             'sheet_status' => SheetStatus::class,
             'sheet' => 'array',
             'creation_roll' => 'array',
+            'creation_answers' => 'array',
         ];
     }
 

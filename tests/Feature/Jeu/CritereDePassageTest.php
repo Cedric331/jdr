@@ -101,13 +101,19 @@ it('fait jouer deux joueurs ensemble, de l invitation a l echange', function ():
     $mj->repondra(narration: '', cloture: ficheDeTest('Elwen des Bois'));
 
     $this->actingAs($hote)->post(route('parties.personnage.store', $partie), [
-        'description' => 'Un pisteur du Nord, taciturne, qui connait les routes de Bree.',
+        'peuple' => 'Homme',
         'role' => 'pisteur',
+        'origine' => 'Le Nord',
+        'lieu_depart' => 'Bree',
+        'motivation' => 'Veiller sur les routes',
+        'description' => 'Taciturne, connait les chemins.',
     ]);
 
     $this->actingAs($joueur)->post(route('parties.personnage.store', $partie), [
-        'description' => 'Une archere sylvaine partie chercher un frere disparu.',
+        'peuple' => 'Elfe',
         'role' => 'pisteur',
+        'motivation' => 'Retrouver un frere disparu',
+        'description' => 'Archere sylvaine.',
     ]);
 
     $fiches = $partie->playerCharacters()->get();

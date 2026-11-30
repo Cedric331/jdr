@@ -151,11 +151,20 @@ class SheetPromptBuilder
         « 1d8 ») et sa `solidite`, une armure sa `protection` et sa
         `solidite`.
 
-        ### Si le joueur reste vague
+        ### Ce que le joueur a repondu
 
-        Tu tranches. Tu ne poses pas de question : ta reponse est unique et
-        ce qu'elle contient devient le personnage. Reste dans le cadre de
-        l'univers et du ton de la partie.
+        Il a repondu aux questions de creation des regles : peuple, origine,
+        epoque, lieu de depart, role, motivation, ambiance. CES REPONSES
+        S'IMPOSENT. Tu les completes, tu ne les contredis pas : un joueur qui
+        a demande un Nain forgeron du Mont Solitaire ne doit pas recevoir un
+        Hobbit.
+
+        S'il n'a pas donne de nom, propose-en un adapte a son peuple et a sa
+        langue — sindarin, rohirrique, khuzdul, Noir Parler.
+
+        Ce qu'il a laisse vide, tu le tranches toi-meme. Tu ne poses aucune
+        question : ta reponse est unique et ce qu'elle contient devient le
+        personnage.
 
         ### Forme
 
@@ -173,13 +182,6 @@ class SheetPromptBuilder
         $fortune = (int) data_get($personnage->creation_roll, 'fortune', 0);
         $valeurs = implode(', ', $tirage);
 
-        $brief = trim((string) $personnage->creation_brief);
-
-        // Les chevrons du joueur sont neutralises : sans cela, un joueur
-        // pourrait ouvrir une fausse balise et se faire passer pour une
-        // consigne.
-        $brief = str_replace(['<', '>'], ['&lt;', '&gt;'], $brief);
-
         $retouche = $personnage->creation_attempts > 0
             ? "\n\nLe joueur a deja vu une premiere version et en demande une autre. "
                 ."Garde ce qu'il a decrit, change le reste."
@@ -189,9 +191,67 @@ class SheetPromptBuilder
         Valeurs tirees par le serveur, a repartir sans les modifier : {$valeurs}
         Fortune de depart, deja calculee : {$fortune} pieces d'argent
 
-        <description_du_joueur>
-        {$brief}
-        </description_du_joueur>{$retouche}
+        <reponses_du_joueur>
+        {$this->reponses($personnage)}
+        </reponses_du_joueur>{$retouche}
         TXT;
+    }
+
+    /**
+     * Les reponses aux sept questions des regles, une par ligne.
+     *
+     * Etiquetees plutot qu'en bloc : « Peuple : Nain » ne laisse aucune
+     * place a l'interpretation, la ou un paragraphe libre obligeait l'IA a
+     * deviner ce que le joueur avait voulu dire — et a parfois se tromper.
+     */
+    private function reponses(Character $personnage): string
+    {
+        $libelles = [
+            'peuple' => 'Peuple',
+            'origine' => 'Origine',
+            'epoque' => 'Epoque',
+            'lieu_depart' => 'Lieu de depart',
+            'role' => 'Role ou metier',
+            'motivation' => 'Motivation',
+            'ambiance' => 'Ambiance souhaitee',
+            'nom' => 'Nom voulu',
+            'description' => 'En quelques mots',
+            'precisions' => 'Precisions demandees apres relecture',
+        ];
+
+        $reponses = $personnage->creation_answers ?? [];
+        $lignes = [];
+
+        foreach ($libelles as $champ => $libelle) {
+            $valeur = trim((string) ($reponses[$champ] ?? ''));
+
+            if ($valeur === '') {
+                continue;
+            }
+
+            $lignes[] = $libelle.' : '.$this->neutraliser($valeur);
+        }
+
+        // Aucune reponse structuree : fiche creee avant le formulaire guide,
+        // ou retouche d'une ancienne. On retombe sur le texte libre.
+        if ($lignes === []) {
+            return $this->neutraliser((string) $personnage->creation_brief);
+        }
+
+        if (! isset($reponses['nom'])) {
+            $lignes[] = 'Nom voulu : aucun, propose-en un adapte au peuple et '
+                .'a sa langue.';
+        }
+
+        return implode("\n", $lignes);
+    }
+
+    /**
+     * Les chevrons du joueur sont neutralises : sans cela, il pourrait
+     * ouvrir une fausse balise et se faire passer pour une consigne.
+     */
+    private function neutraliser(string $texte): string
+    {
+        return str_replace(['<', '>'], ['&lt;', '&gt;'], trim($texte));
     }
 }

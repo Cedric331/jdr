@@ -41,9 +41,15 @@ class CharacterService
      *
      * Aucun appel a l'API ici : on est dans le cycle d'une requete HTTP.
      */
-    public function demander(Campaign $campagne, User $joueur, string $description, string $role = ''): Character
+    /**
+     * @param  array<string, mixed>  $reponses  Les sept questions des regles
+     */
+    public function demander(Campaign $campagne, User $joueur, array $reponses): Character
     {
-        $personnage = DB::transaction(function () use ($campagne, $joueur, $description, $role): Character {
+        $reponses = $this->nettoyer($reponses);
+        $role = (string) ($reponses['role'] ?? '');
+
+        $personnage = DB::transaction(function () use ($campagne, $joueur, $reponses, $role): Character {
             $existant = $campagne->characters()
                 ->where('user_id', $joueur->id)
                 ->where('kind', CharacterKind::Pj)
@@ -62,7 +68,8 @@ class CharacterService
 
             $attributs = [
                 'sheet_status' => SheetStatus::EnAttente,
-                'creation_brief' => $description,
+                'creation_answers' => $reponses,
+                'creation_brief' => (string) ($reponses['description'] ?? ''),
                 'creation_roll' => $tirage,
             ];
 
@@ -102,8 +109,17 @@ class CharacterService
             );
         }
 
+        $reponses = $personnage->creation_answers ?? [];
+
+        if (filled($precisions)) {
+            $reponses['precisions'] = trim(
+                trim((string) ($reponses['precisions'] ?? ''))."\n".$precisions,
+            );
+        }
+
         $personnage->update([
             'sheet_status' => SheetStatus::EnAttente,
+            'creation_answers' => $reponses,
             'creation_brief' => filled($precisions)
                 ? trim($personnage->creation_brief."\n\nPrecisions : ".$precisions)
                 : $personnage->creation_brief,
@@ -112,6 +128,30 @@ class CharacterService
         CreerFicheJob::dispatch($personnage->id);
 
         return $personnage;
+    }
+
+    /**
+     * Ne garde que les champs attendus, et coupe ce qui est trop long.
+     *
+     * Ces reponses partent dans le prompt : un champ laisse libre et sans
+     * borne serait le moyen le plus simple d'alourdir un appel.
+     *
+     * @param  array<string, mixed>  $reponses
+     * @return array<string, string>
+     */
+    private function nettoyer(array $reponses): array
+    {
+        $propres = [];
+
+        foreach ([...SheetSchema::CHAMPS_DE_CREATION, 'description'] as $champ) {
+            $valeur = trim((string) ($reponses[$champ] ?? ''));
+
+            if ($valeur !== '') {
+                $propres[$champ] = mb_substr($valeur, 0, $champ === 'description' ? 1500 : 120);
+            }
+        }
+
+        return $propres;
     }
 
     /**

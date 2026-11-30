@@ -27,6 +27,7 @@ class CharacterController extends Controller
 {
     public function __construct(
         private readonly CharacterService $personnages,
+        private readonly SheetSchema $schema,
     ) {}
 
     public function show(Campaign $partie): Response
@@ -46,10 +47,23 @@ class CharacterController extends Controller
             'retouchesRestantes' => $personnage === null
                 ? CharacterService::RETOUCHES_MAX
                 : max(0, CharacterService::RETOUCHES_MAX - $personnage->creation_attempts),
-            // Affiches au joueur pour qu'il sache a quoi s'attendre : les
-            // roles ne changent pas la narration, ils changent la fortune
-            // de depart (regles, section 6).
-            'roles' => array_keys(SheetSchema::MULTIPLICATEURS_DE_ROLE),
+            // Les sept questions des regles (section 2.1), avec leurs choix
+            // proposes. Le joueur peut toujours repondre autre chose : les
+            // regles disent « choix proposes, reponse libre possible ».
+            'choix' => [
+                'peuples' => collect(SheetSchema::PEUPLES)
+                    ->map(fn (string $p) => [
+                        'nom' => $p,
+                        'bonus' => $this->schema->bonusLisible($p),
+                    ])
+                    ->all(),
+                'lieux' => SheetSchema::LIEUX,
+                'epoques' => SheetSchema::EPOQUES,
+                'ambiances' => SheetSchema::AMBIANCES,
+                // Groupes par multiplicateur : le role decide de la fortune
+                // de depart, le joueur doit le voir en choisissant.
+                'roles' => $this->schema->rolesParFortune(),
+            ],
             'enAttente' => $this->personnages->enAttenteDeFiche($partie),
         ]);
     }
@@ -59,19 +73,28 @@ class CharacterController extends Controller
         $this->authorize('create', [Character::class, $partie]);
 
         $donnees = $request->validate([
-            'description' => ['required', 'string', 'min:20', 'max:1500'],
-            'role' => ['nullable', 'string', 'max:60'],
+            // Le peuple et le role sont les deux seules reponses qui ont un
+            // effet CHIFFRE : bonus de caracteristiques et fortune de
+            // depart. Le reste nourrit le recit.
+            'peuple' => ['required', 'string', 'max:60'],
+            'role' => ['required', 'string', 'max:60'],
+            'origine' => ['nullable', 'string', 'max:120'],
+            'epoque' => ['nullable', 'string', 'max:120'],
+            'lieu_depart' => ['nullable', 'string', 'max:120'],
+            'motivation' => ['nullable', 'string', 'max:120'],
+            'ambiance' => ['nullable', 'string', 'max:120'],
+            'nom' => ['nullable', 'string', 'max:60'],
+            'description' => ['nullable', 'string', 'max:1500'],
         ]);
 
         try {
             $this->personnages->demander(
                 campagne: $partie,
                 joueur: Auth::user(),
-                description: $donnees['description'],
-                role: $donnees['role'] ?? '',
+                reponses: $donnees,
             );
         } catch (RuntimeException $e) {
-            return back()->withErrors(['description' => $e->getMessage()]);
+            return back()->withErrors(['peuple' => $e->getMessage()]);
         }
 
         return back()->with(
@@ -127,6 +150,9 @@ class CharacterController extends Controller
             'fiche' => $personnage->estPrete() ? $personnage->sheet : null,
             'ligne' => $personnage->compact_line,
             'brief' => $personnage->creation_brief,
+            // Pour reafficher le formulaire rempli : le joueur ne doit pas
+            // tout ressaisir pour demander une autre version.
+            'reponses' => $personnage->creation_answers ?? [],
             'erreur' => data_get($personnage->sheet, 'erreur_creation'),
             // Montrees au joueur : les regles veulent que tout jet soit
             // affiche avec son detail, y compris celui-la.

@@ -13,7 +13,7 @@ const props = defineProps({
     partie: Object,
     personnage: Object,
     retouchesRestantes: Number,
-    roles: Array,
+    choix: Object,
     enAttente: Array,
 });
 
@@ -29,9 +29,52 @@ const CARACS = [
 const etat = computed(() => props.personnage?.etat ?? null);
 const fiche = computed(() => props.personnage?.fiche ?? null);
 
+const reponses = props.personnage?.reponses ?? {};
+
+/**
+ * Les sept questions de création des règles (section 2.1).
+ *
+ * Elles proposent des choix sans jamais les imposer : les règles disent
+ * « choix proposés, réponse libre possible ». D'où des champs avec
+ * suggestions plutôt que des listes fermées.
+ */
 const form = useForm({
-    description: props.personnage?.brief ?? '',
-    role: '',
+    peuple: reponses.peuple ?? '',
+    role: reponses.role ?? '',
+    origine: reponses.origine ?? '',
+    epoque: reponses.epoque ?? '',
+    lieu_depart: reponses.lieu_depart ?? '',
+    motivation: reponses.motivation ?? '',
+    ambiance: reponses.ambiance ?? '',
+    nom: reponses.nom ?? '',
+    description: reponses.description ?? props.personnage?.brief ?? '',
+});
+
+/** Le bonus du peuple choisi, s'il figure au tableau des règles. */
+const bonusDuPeuple = computed(
+    () =>
+        props.choix.peuples.find(
+            (p) => p.nom.toLowerCase() === form.peuple.trim().toLowerCase(),
+        )?.bonus ?? null,
+);
+
+/**
+ * Le multiplicateur de fortune du rôle saisi.
+ *
+ * Le rôle n'est pas qu'une étiquette : il décide de la fortune de départ
+ * (règles, section 6). Le joueur doit le voir au moment de choisir.
+ */
+const multiplicateurDuRole = computed(() => {
+    const saisi = form.role.trim().toLowerCase();
+    if (!saisi) return null;
+
+    for (const [mult, roles] of Object.entries(props.choix.roles)) {
+        if (roles.some((r) => saisi.includes(r.toLowerCase()))) {
+            return mult;
+        }
+    }
+
+    return null;
 });
 
 const retouche = useForm({ precisions: '' });
@@ -112,12 +155,200 @@ onUnmounted(() => clearInterval(minuteur));
                 >
                     <div>
                         <h3 class="font-serif text-lg text-stone-900">
-                            Décrivez qui vous voulez être
+                            Qui voulez-vous incarner ?
                         </h3>
-                        <p class="mt-1 text-sm text-stone-600">
-                            Quelques lignes suffisent : d'où il vient, ce qu'il
-                            fait, ce qui le pousse sur les routes. Le MJ en
-                            tirera une fiche complète.
+                        <p class="mt-1 text-sm leading-relaxed text-stone-600">
+                            Ce sont les questions que pose le maître du jeu
+                            avant toute partie. Seuls le peuple et le rôle sont
+                            obligatoires : ils décident de vos bonus et de votre
+                            fortune. Laissez le reste vide et le MJ tranchera
+                            pour vous.
+                        </p>
+                    </div>
+
+                    <!-- Les deux réponses qui ont un effet chiffré. -->
+                    <div class="grid gap-5 sm:grid-cols-2">
+                        <div>
+                            <InputLabel for="peuple" value="Peuple" />
+                            <TextInput
+                                id="peuple"
+                                v-model="form.peuple"
+                                list="liste-peuples"
+                                class="mt-1 block w-full"
+                                required
+                                :disabled="etat === 'en_attente'"
+                                placeholder="Nain, Elfe, Hobbit…"
+                            />
+                            <datalist id="liste-peuples">
+                                <option
+                                    v-for="p in choix.peuples"
+                                    :key="p.nom"
+                                    :value="p.nom"
+                                />
+                            </datalist>
+                            <p
+                                v-if="bonusDuPeuple"
+                                class="mt-1 text-xs text-emerald-800"
+                            >
+                                {{ bonusDuPeuple }}
+                            </p>
+                            <p v-else class="mt-1 text-xs text-stone-500">
+                                Un peuple hors de la liste : le MJ fixera ses
+                                bonus avant le tirage.
+                            </p>
+                            <InputError
+                                class="mt-1"
+                                :message="form.errors.peuple"
+                            />
+                        </div>
+
+                        <div>
+                            <InputLabel for="role" value="Rôle ou métier" />
+                            <TextInput
+                                id="role"
+                                v-model="form.role"
+                                list="liste-roles"
+                                class="mt-1 block w-full"
+                                required
+                                :disabled="etat === 'en_attente'"
+                                placeholder="pisteur, marchand, capitaine…"
+                            />
+                            <datalist id="liste-roles">
+                                <template
+                                    v-for="(roles, mult) in choix.roles"
+                                    :key="mult"
+                                >
+                                    <option
+                                        v-for="r in roles"
+                                        :key="r"
+                                        :value="r"
+                                    />
+                                </template>
+                            </datalist>
+                            <p
+                                v-if="multiplicateurDuRole"
+                                class="mt-1 text-xs text-emerald-800"
+                            >
+                                Fortune de départ : 1d100 ×
+                                {{ multiplicateurDuRole }}
+                            </p>
+                            <p v-else class="mt-1 text-xs text-stone-500">
+                                Le rôle décide de votre fortune de départ.
+                            </p>
+                            <InputError
+                                class="mt-1"
+                                :message="form.errors.role"
+                            />
+                        </div>
+                    </div>
+
+                    <!-- Le décor : facultatif, mais c'est lui qui donne au
+                         MJ de quoi écrire une scène d'ouverture qui vous
+                         ressemble. -->
+                    <div class="grid gap-5 sm:grid-cols-2">
+                        <div>
+                            <InputLabel for="origine" value="Origine" />
+                            <TextInput
+                                id="origine"
+                                v-model="form.origine"
+                                list="liste-lieux"
+                                class="mt-1 block w-full"
+                                :disabled="etat === 'en_attente'"
+                                placeholder="D'où vient-il ?"
+                            />
+                        </div>
+
+                        <div>
+                            <InputLabel
+                                for="lieu_depart"
+                                value="Lieu de départ"
+                            />
+                            <TextInput
+                                id="lieu_depart"
+                                v-model="form.lieu_depart"
+                                list="liste-lieux"
+                                class="mt-1 block w-full"
+                                :disabled="etat === 'en_attente'"
+                                placeholder="Où commence l'aventure ?"
+                            />
+                        </div>
+
+                        <datalist id="liste-lieux">
+                            <option
+                                v-for="l in choix.lieux"
+                                :key="l"
+                                :value="l"
+                            />
+                        </datalist>
+
+                        <div>
+                            <InputLabel for="epoque" value="Époque" />
+                            <TextInput
+                                id="epoque"
+                                v-model="form.epoque"
+                                list="liste-epoques"
+                                class="mt-1 block w-full"
+                                :disabled="etat === 'en_attente'"
+                                placeholder="Troisième Âge…"
+                            />
+                            <datalist id="liste-epoques">
+                                <option
+                                    v-for="e in choix.epoques"
+                                    :key="e"
+                                    :value="e"
+                                />
+                            </datalist>
+                        </div>
+
+                        <div>
+                            <InputLabel
+                                for="ambiance"
+                                value="Ambiance souhaitée"
+                            />
+                            <TextInput
+                                id="ambiance"
+                                v-model="form.ambiance"
+                                list="liste-ambiances"
+                                class="mt-1 block w-full"
+                                :disabled="etat === 'en_attente'"
+                                placeholder="Sombre, aventureuse…"
+                            />
+                            <datalist id="liste-ambiances">
+                                <option
+                                    v-for="a in choix.ambiances"
+                                    :key="a"
+                                    :value="a"
+                                />
+                            </datalist>
+                        </div>
+                    </div>
+
+                    <div>
+                        <InputLabel
+                            for="motivation"
+                            value="Motivation — qu'est-ce qui le pousse sur les routes ?"
+                        />
+                        <TextInput
+                            id="motivation"
+                            v-model="form.motivation"
+                            class="mt-1 block w-full"
+                            :disabled="etat === 'en_attente'"
+                            placeholder="Retrouver son frère disparu, laver une dette, fuir un serment…"
+                        />
+                    </div>
+
+                    <div>
+                        <InputLabel for="nom" value="Nom (facultatif)" />
+                        <TextInput
+                            id="nom"
+                            v-model="form.nom"
+                            class="mt-1 block w-full"
+                            :disabled="etat === 'en_attente'"
+                            placeholder="Laissez vide : le MJ en proposera un"
+                        />
+                        <p class="mt-1 text-xs text-stone-500">
+                            Le MJ choisira un nom adapté à votre peuple et à sa
+                            langue — sindarin, rohirrique, khuzdul.
                         </p>
                     </div>
 
@@ -125,7 +356,7 @@ onUnmounted(() => clearInterval(minuteur));
                         <div class="flex items-center justify-between">
                             <InputLabel
                                 for="description"
-                                value="Votre personnage"
+                                value="Autre chose à ajouter ? (facultatif)"
                             />
                             <button
                                 v-if="dictee.supportee.value"
@@ -158,12 +389,11 @@ onUnmounted(() => clearInterval(minuteur));
                             id="description"
                             ref="champ"
                             v-model="form.description"
-                            rows="7"
+                            rows="4"
                             maxlength="1500"
-                            required
                             :disabled="etat === 'en_attente'"
-                            class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-stone-500 focus:ring-stone-500 disabled:bg-stone-50"
-                            placeholder="Un forgeron nain de la Montagne Solitaire, parti chercher son frère disparu sur la Route de l'Est. Taciturne, rancunier, loyal."
+                            class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-stone-50"
+                            placeholder="Son caractère, son passé, une cicatrice, une haine tenace… Tout ce qui ne rentrait pas dans les cases."
                         ></textarea>
                         <p
                             v-if="dictee.enEcoute.value"
@@ -179,29 +409,6 @@ onUnmounted(() => clearInterval(minuteur));
                             class="mt-2"
                             :message="form.errors.description"
                         />
-                    </div>
-
-                    <div>
-                        <InputLabel
-                            for="role"
-                            value="Rôle dans la société (facultatif)"
-                        />
-                        <TextInput
-                            id="role"
-                            v-model="form.role"
-                            list="roles-connus"
-                            class="mt-1 block w-full"
-                            :disabled="etat === 'en_attente'"
-                            placeholder="pisteur, marchand, capitaine…"
-                        />
-                        <datalist id="roles-connus">
-                            <option v-for="r in roles" :key="r" :value="r" />
-                        </datalist>
-                        <p class="mt-1 text-xs text-stone-500">
-                            Le rôle décide de votre fortune de départ : un
-                            vagabond part avec la moitié d'un jet, un seigneur
-                            avec dix fois plus.
-                        </p>
                     </div>
 
                     <div class="flex items-center gap-4">

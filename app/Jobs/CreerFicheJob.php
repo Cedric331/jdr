@@ -116,8 +116,19 @@ class CreerFicheJob implements ShouldQueue
         SheetSchema $schema,
         CompactLineBuilder $lignes,
     ): void {
+        $brut = $this->nettoyer($rendu);
+
+        // Le peuple choisi par le joueur fait foi : c'est lui qui decide des
+        // bonus appliques ensuite. Laisser l'IA le reinterpreter revenait a
+        // ce qu'un joueur demande un Nain et recoive les bonus d'un Homme.
+        $peupleVoulu = trim((string) data_get($personnage->creation_answers, 'peuple', ''));
+
+        if ($peupleVoulu !== '') {
+            $brut['peuple'] = $peupleVoulu;
+        }
+
         [$fiche, $corrections] = $schema->normaliser(
-            fiche: $this->nettoyer($rendu),
+            fiche: $brut,
             valeursTirees: $personnage->valeursTirees(),
             fortune: (int) data_get($personnage->creation_roll, 'fortune', 0),
         );

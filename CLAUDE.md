@@ -300,12 +300,17 @@ tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 1. L'hôte crée la partie — elle naît en **brouillon**, sans scène ni tour.
    Ouvrir un tour tout de suite ferait payer une narration pour une table de
    fiches vides. Seul le hors-jeu est ouvert pendant la mise en place.
-2. Chaque joueur décrit son personnage en quelques lignes. Le serveur lance
-   **les six d20 et la fortune, une seule fois**, puis `CreerFicheJob` dépense
-   un appel pour en faire une fiche. L'IA répartit, elle ne tire pas : les
-   règles (§2) n'admettent aucune relance, et une fiche regénérable jusqu'à
-   satisfaction en serait une déguisée. Une retouche rejoue l'appel sur les
-   mêmes dés.
+2. Chaque joueur répond aux **sept questions de création de la §2.1** —
+   peuple, origine, époque, lieu de départ, rôle, motivation, ambiance — avec
+   « choix proposés, réponse libre possible ». Le peuple et le rôle sont les
+   seuls à effet **chiffré** : bonus de caractéristiques et multiplicateur de
+   fortune. Le serveur lance ensuite **les six d20 et la fortune, une seule
+   fois**, puis `CreerFicheJob` dépense un appel pour en faire une fiche.
+   L'IA répartit et habille, elle ne tire pas : les règles n'admettent aucune
+   relance, et une fiche regénérable jusqu'à satisfaction en serait une
+   déguisée. Une retouche rejoue l'appel sur les mêmes dés. **Le peuple
+   répondu par le joueur s'impose à ce que rend l'IA**, sinon les bonus
+   appliqués ne seraient pas ceux qu'il a choisis.
 3. L'hôte lance la partie quand toutes les fiches sont prêtes.
    `OuvrirSceneJob` dépense un appel pour écrire la scène d'ouverture, poser le
    lieu, les PNJ et l'accroche au journal, puis ouvrir le premier tour. Si
