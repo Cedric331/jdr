@@ -1,25 +1,48 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
+use App\Services\Ai\Contracts\ImageProvider;
+use App\Services\Ai\Null\NullImageProvider;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
-        //
+        // Le module images est ETEINT : c'est l'implementation inerte qui est
+        // liee. Elle ne genere rien, n'appelle rien, et ne coute rien. La
+        // phase 4 remplacera cette liaison par OpenAiImageProvider.
+        $this->app->bind(ImageProvider::class, NullImageProvider::class);
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         Vite::prefetch(concurrency: 3);
+
+        $this->limiterLeDebit();
+    }
+
+    /**
+     * Limitation de debit.
+     *
+     * Un joueur qui noie la table gonfle aussi le bloc des « tours recents »
+     * du prompt : c'est donc autant une mesure de cout qu'une mesure
+     * d'usage.
+     */
+    private function limiterLeDebit(): void
+    {
+        RateLimiter::for('messages', function (Request $request): Limit {
+            $parMinute = (int) config('jdr.tour.messages_par_minute', 10);
+
+            return Limit::perMinute($parMinute)
+                ->by($request->user()?->id ?: $request->ip());
+        });
     }
 }

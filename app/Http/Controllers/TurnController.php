@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Enums\TurnParticipationStatus;
+use App\Models\Campaign;
+use App\Services\Jeu\TurnService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
+
+/**
+ * Validation du tour par les joueurs.
+ *
+ * En phase 1, un tour qui remplit ses conditions reste simplement ouvert :
+ * c'est la phase 2 qui branchera ResoudreTourJob ici. Toute la mecanique de
+ * « qui est attendu » est deja en place et testee.
+ */
+class TurnController extends Controller
+{
+    public function __construct(
+        private readonly TurnService $tours,
+    ) {}
+
+    public function valider(Campaign $partie): RedirectResponse
+    {
+        return $this->marquer($partie, TurnParticipationStatus::Valide);
+    }
+
+    public function passer(Campaign $partie): RedirectResponse
+    {
+        return $this->marquer($partie, TurnParticipationStatus::Passe);
+    }
+
+    public function devalider(Campaign $partie): RedirectResponse
+    {
+        return $this->marquer($partie, TurnParticipationStatus::EnAttente);
+    }
+
+    /**
+     * L'hote resout sans attendre les retardataires.
+     *
+     * Reserve a l'hote : cette action declenchera un appel facture.
+     */
+    public function forcer(Campaign $partie): RedirectResponse
+    {
+        $this->authorize('forcerResolution', $partie);
+
+        $tour = $partie->tourCourant();
+
+        if ($tour === null) {
+            return back();
+        }
+
+        foreach ($this->tours->attendus($tour) as $joueur) {
+            $tour->participants()->updateExistingPivot($joueur['id'], [
+                'status' => TurnParticipationStatus::Passe->value,
+                'ready_at' => now(),
+            ]);
+        }
+
+        return back()->with('succes', 'Tour force : les joueurs manquants sont passes.');
+    }
+
+    private function marquer(Campaign $partie, TurnParticipationStatus $statut): RedirectResponse
+    {
+        $this->authorize('view', $partie);
+
+        $tour = $partie->tourCourant();
+
+        if ($tour === null) {
+            return back();
+        }
+
+        $this->tours->marquer($tour, Auth::user(), $statut);
+
+        return back();
+    }
+}

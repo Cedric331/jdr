@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\CampaignRole;
+use App\Enums\TurnStatus;
+use App\Models\Campaign;
+use App\Models\Ruleset;
+use App\Models\User;
+use App\Services\Rules\RulesImporter;
+
+beforeEach(function (): void {
+    $this->hote = User::factory()->create();
+    Ruleset::factory()->create();
+});
+
+it('cree une partie, son hote, sa premiere scene et son premier tour', function (): void {
+    $this->actingAs($this->hote)
+        ->post(route('parties.store'), [
+            'title' => 'Les Ombres de Bree',
+            'world_prompt' => 'Troisieme Age, ton sombre.',
+        ])
+        ->assertRedirect();
+
+    $partie = Campaign::firstWhere('title', 'Les Ombres de Bree');
+
+    expect($partie)->not->toBeNull()
+        ->and($partie->slug)->toBe('les-ombres-de-bree')
+        ->and($partie->owner_id)->toBe($this->hote->id)
+        ->and($partie->scenes()->count())->toBe(1)
+        ->and($partie->turns()->count())->toBe(1)
+        ->and($partie->tourCourant()->status)->toBe(TurnStatus::Ouvert);
+});
+
+it('inscrit le createur comme hote et comme joueur attendu', function (): void {
+    $this->actingAs($this->hote)
+        ->post(route('parties.store'), ['title' => 'Table de test']);
+
+    $partie = Campaign::firstWhere('title', 'Table de test');
+
+    expect($this->hote->estHoteDe($partie))->toBeTrue()
+        ->and($partie->tourCourant()->participants()->count())->toBe(1);
+});
+
+it('epingle la partie a la derniere version publiee des regles', function (): void {
+    $importeur = app(RulesImporter::class);
+    $importeur->importer('docs/regles.md', 'database/data/core-prompt-terre-du-milieu.md', slug: 'test-regles');
+    $v2 = $importeur->importer('docs/regles.md', 'database/data/core-prompt-terre-du-milieu.md', slug: 'test-regles');
+
+    $this->actingAs($this->hote)->post(route('parties.store'), [
+        'title' => 'Partie epinglee',
+        'ruleset_id' => $v2->id,
+    ]);
+
+    expect(Campaign::firstWhere('title', 'Partie epinglee')->ruleset_id)->toBe($v2->id);
+});
+
+it('ne retient que les reglages connus du formulaire', function (): void {
+    $this->actingAs($this->hote)->post(route('parties.store'), [
+        'title' => 'Reglages',
+        'settings' => [
+            'max_tokens' => 1200,
+            // Un reglage inconnu ne doit pas se retrouver en base : c'est
+            // `settings` qui pilote le cout d'un tour.
+            'modele_secret' => 'gpt-maison',
+        ],
+    ]);
+
+    $partie = Campaign::firstWhere('title', 'Reglages');
+
+    expect($partie->reglage('max_tokens'))->toBe(1200)
+        ->and($partie->settings)->not->toHaveKey('modele_secret');
+});
+
+it('refuse l acces a la salle d une partie dont on n est pas membre', function (): void {
+    $partie = Campaign::factory()->create();
+    $etranger = User::factory()->create();
+
+    $this->actingAs($etranger)
+        ->get(route('parties.show', $partie))
+        ->assertForbidden();
+});
+
+it('ouvre la salle a un membre de la partie', function (): void {
+    $partie = Campaign::factory()->create(['owner_id' => $this->hote->id]);
+    $partie->members()->attach($this->hote->id, ['role' => CampaignRole::Hote->value]);
+
+    $this->actingAs($this->hote)
+        ->get(route('parties.show', $partie))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Parties/Salle')
+            ->where('partie.estHote', true));
+});
+
+it('ne liste que les parties du joueur', function (): void {
+    $sienne = Campaign::factory()->create();
+    $sienne->members()->attach($this->hote->id);
+    Campaign::factory()->create(); // celle d'un autre
+
+    $this->actingAs($this->hote)
+        ->get(route('parties.index'))
+        ->assertInertia(fn ($page) => $page->has('parties', 1));
+});
+
+it('reserve la creation d invitations a l hote', function (): void {
+    $partie = Campaign::factory()->create(['owner_id' => $this->hote->id]);
+    $partie->members()->attach($this->hote->id, ['role' => CampaignRole::Hote->value]);
+
+    $joueur = User::factory()->create();
+    $partie->members()->attach($joueur->id, ['role' => CampaignRole::Joueur->value]);
+
+    $this->actingAs($joueur)
+        ->post(route('parties.invitations.store', $partie))
+        ->assertForbidden();
+
+    $this->actingAs($this->hote)
+        ->post(route('parties.invitations.store', $partie))
+        ->assertRedirect()
+        ->assertSessionHas('invitation');
+
+    expect($partie->invitations()->count())->toBe(1);
+});

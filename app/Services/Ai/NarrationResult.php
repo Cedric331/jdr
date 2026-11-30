@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Ai;
+
+/**
+ * Resultat d'un appel de narration.
+ *
+ * Porte le texte diffuse aux joueurs, la sortie structuree de
+ * `cloturer_tour`, et surtout les COMPTEURS renvoyes par l'API : ce sont eux
+ * qui alimentent `ai_calls` et permettent de chiffrer le tour reellement,
+ * plutot que de s'en tenir a l'estimation d'avant appel.
+ */
+final readonly class NarrationResult
+{
+    /**
+     * @param  array<string, mixed>  $cloture  Contenu de `cloturer_tour`
+     * @param  array<int, array<string, mixed>>  $appelsOutils  Outils de lecture utilises
+     */
+    public function __construct(
+        public string $narration,
+        public array $cloture = [],
+        public array $appelsOutils = [],
+        public int $inputTokens = 0,
+        public int $cacheWriteTokens = 0,
+        public int $cacheReadTokens = 0,
+        public int $outputTokens = 0,
+        public int $latenceMs = 0,
+        public ?string $modele = null,
+        public ?string $stopReason = null,
+    ) {}
+
+    public function tokensEntree(): int
+    {
+        return $this->inputTokens + $this->cacheWriteTokens + $this->cacheReadTokens;
+    }
+
+    /**
+     * Part de l'entree servie depuis le cache.
+     *
+     * Indicateur principal du projet : on vise plus de 60 %.
+     */
+    public function tauxCacheLecture(): float
+    {
+        $total = $this->tokensEntree();
+
+        return $total > 0 ? $this->cacheReadTokens / $total : 0.0;
+    }
+
+    /**
+     * La reponse a-t-elle ete coupee par max_tokens ?
+     *
+     * Si oui, `cloturer_tour` peut manquer : le tour doit etre traite comme
+     * incomplet plutot que partiellement applique.
+     */
+    public function estTronquee(): bool
+    {
+        return $this->stopReason === 'max_tokens';
+    }
+}

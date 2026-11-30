@@ -4,12 +4,11 @@ import './bootstrap';
 import { createInertiaApp } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, h } from 'vue';
+import { createPinia } from 'pinia';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
-import { configureEcho } from '@laravel/echo-vue';
 
-configureEcho({
-    broadcaster: 'reverb',
-});
+// Echo est configure dans ./bootstrap : il n'est branche que si Reverb est
+// renseigne, pour que l'application reste utilisable sans serveur WebSocket.
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -23,6 +22,7 @@ createInertiaApp({
     setup({ el, App, props, plugin }) {
         return createApp({ render: () => h(App, props) })
             .use(plugin)
+            .use(createPinia())
             .use(ZiggyVue)
             .mount(el);
     },

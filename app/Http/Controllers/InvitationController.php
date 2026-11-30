@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Models\Campaign;
+use App\Services\Invitations\InvitationService;
+use App\Services\Jeu\CampaignService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+class InvitationController extends Controller
+{
+    public function __construct(
+        private readonly InvitationService $invitations,
+        private readonly CampaignService $parties,
+    ) {}
+
+    /**
+     * L'hote fabrique un lien d'invitation a sa partie.
+     */
+    public function store(Request $request, Campaign $partie): RedirectResponse
+    {
+        $this->authorize('invite', $partie);
+
+        $donnees = $request->validate([
+            'email' => ['nullable', 'email', 'max:255'],
+        ]);
+
+        $invitation = $this->invitations->pourUnePartie(
+            campagne: $partie,
+            parrain: Auth::user(),
+            email: $donnees['email'] ?? null,
+        );
+
+        return back()->with('invitation', [
+            'lien' => route('invitations.rejoindre', $invitation->token),
+            'expire' => $invitation->expires_at?->toIso8601String(),
+            'utilisations' => $invitation->max_uses,
+        ]);
+    }
+
+    /**
+     * Quelqu'un clique sur un lien d'invitation.
+     *
+     * Deja inscrit : il rejoint directement. Sinon il est envoye vers le
+     * formulaire d'inscription, qui porte le meme jeton — ce qui evite de
+     * demander a l'hote d'envoyer deux liens.
+     */
+    public function rejoindre(string $token): RedirectResponse
+    {
+        $invitation = $this->invitations->trouverValide($token);
+
+        if ($invitation === null) {
+            throw new NotFoundHttpException('Invitation introuvable ou expiree.');
+        }
+
+        if (! Auth::check()) {
+            return redirect()->route('inscription', $token);
+        }
+
+        $campagne = $this->invitations->accepter($invitation, Auth::user());
+
+        if ($campagne === null) {
+            return redirect()->route('parties.index');
+        }
+
+        // Un tour peut deja etre ouvert : le nouvel arrivant doit y figurer,
+        // sinon le tour se resoudrait sans l'attendre.
+        $this->parties->rejoindre($campagne, Auth::user(), $invitation->role);
+
+        return redirect()
+            ->route('parties.show', $campagne)
+            ->with('succes', "Vous avez rejoint « {$campagne->title} ».");
+    }
+
+    public function destroy(Campaign $partie, string $token): RedirectResponse
+    {
+        $this->authorize('invite', $partie);
+
+        $invitation = $partie->invitations()->where('token', $token)->firstOrFail();
+
+        $this->invitations->revoquer($invitation);
+
+        return back()->with('succes', 'Lien revoque.');
+    }
+}

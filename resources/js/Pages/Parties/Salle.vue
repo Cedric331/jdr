@@ -1,0 +1,247 @@
+<script setup>
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import CharacterSheet from '@/Components/Jeu/CharacterSheet.vue';
+import JournalPanel from '@/Components/Jeu/JournalPanel.vue';
+import StoryFeed from '@/Components/Jeu/StoryFeed.vue';
+import TurnBanner from '@/Components/Jeu/TurnBanner.vue';
+import TurnComposer from '@/Components/Jeu/TurnComposer.vue';
+import { usePartieStore } from '@/Stores/partie';
+
+const props = defineProps({
+    partie: Object,
+    tour: Object,
+    joueurs: Array,
+    messages: Array,
+    maFiche: Object,
+    journal: { type: Array, default: () => [] },
+});
+
+const page = usePage();
+const store = usePartieStore();
+
+store.initialiser({
+    partieId: props.partie.id,
+    messages: props.messages,
+    tour: props.tour,
+    joueurs: props.joueurs,
+});
+
+// Inertia remplace les props à chaque navigation : le store doit suivre,
+// sinon l'écran affiche l'état du tour précédent.
+watch(
+    () => props.messages,
+    (messages) => store.initialiser({
+        partieId: props.partie.id,
+        messages,
+        tour: props.tour,
+        joueurs: props.joueurs,
+    }),
+);
+watch(() => props.tour, (tour) => store.majTour(tour));
+
+onMounted(() => store.ecouter(page.props.auth.user.id));
+onUnmounted(() => store.arreter());
+
+const ongletActif = ref('fiche');
+const tiroirOuvert = ref(false);
+
+const ONGLETS = [
+    { cle: 'fiche', libelle: 'Ma fiche' },
+    { cle: 'journal', libelle: 'Journal' },
+    { cle: 'horsjeu', libelle: 'Hors-jeu' },
+    { cle: 'table', libelle: 'Table' },
+];
+
+const lienInvitation = ref(null);
+const copie = ref(false);
+
+const inviter = () =>
+    router.post(
+        route('parties.invitations.store', props.partie.slug),
+        {},
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                lienInvitation.value = page.props.flash?.invitation?.lien ?? null;
+            },
+        },
+    );
+
+const copier = async () => {
+    await navigator.clipboard.writeText(lienInvitation.value);
+    copie.value = true;
+    setTimeout(() => (copie.value = false), 2000);
+};
+</script>
+
+<template>
+    <Head :title="partie.titre" />
+
+    <div class="flex h-screen flex-col bg-stone-100">
+        <!-- Bandeau de partie -->
+        <header
+            class="flex items-center gap-3 border-b border-stone-200 bg-white px-4 py-2.5 sm:px-6"
+        >
+            <Link
+                :href="route('parties.index')"
+                class="text-stone-400 transition hover:text-stone-700"
+                title="Mes parties"
+            >
+                ←
+            </Link>
+
+            <h1 class="truncate font-serif text-base text-stone-900">
+                {{ partie.titre }}
+            </h1>
+
+            <span class="hidden text-xs text-stone-500 sm:inline">
+                {{ partie.regles }}
+            </span>
+
+            <div class="ml-auto flex items-center gap-2">
+                <button
+                    v-if="partie.estHote"
+                    type="button"
+                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100"
+                    @click="inviter"
+                >
+                    Inviter
+                </button>
+
+                <button
+                    type="button"
+                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 lg:hidden"
+                    @click="tiroirOuvert = !tiroirOuvert"
+                >
+                    Panneau
+                </button>
+            </div>
+        </header>
+
+        <div
+            v-if="lienInvitation"
+            class="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm sm:px-6"
+        >
+            <span class="text-amber-900">Lien d'invitation :</span>
+            <code
+                class="flex-1 truncate rounded bg-white px-2 py-1 text-xs text-stone-700"
+            >
+                {{ lienInvitation }}
+            </code>
+            <button
+                type="button"
+                class="rounded bg-amber-600 px-2.5 py-1 text-xs text-white transition hover:bg-amber-500"
+                @click="copier"
+            >
+                {{ copie ? 'Copié' : 'Copier' }}
+            </button>
+        </div>
+
+        <div class="flex flex-1 overflow-hidden">
+            <!-- Fil de l'aventure -->
+            <main class="flex flex-1 flex-col bg-white">
+                <TurnBanner :tour="store.tour" :partie="partie" />
+
+                <StoryFeed
+                    :messages="store.fil"
+                    :narration-en-cours="store.narrationEnCours"
+                    :mj-ecrit="store.mjEcrit"
+                />
+
+                <TurnComposer :partie="partie" :tour="store.tour" />
+            </main>
+
+            <!-- Panneau latéral : tiroir sur mobile, colonne sur grand écran -->
+            <aside
+                class="fixed inset-y-0 right-0 z-20 w-80 transform overflow-y-auto border-l border-stone-200 bg-stone-50 transition-transform lg:static lg:z-auto lg:translate-x-0"
+                :class="tiroirOuvert ? 'translate-x-0' : 'translate-x-full'"
+            >
+                <div
+                    class="flex items-center gap-1 border-b border-stone-200 bg-white px-2"
+                >
+                    <button
+                        v-for="onglet in ONGLETS"
+                        :key="onglet.cle"
+                        type="button"
+                        class="border-b-2 px-2.5 py-2.5 text-xs transition"
+                        :class="
+                            ongletActif === onglet.cle
+                                ? 'border-amber-600 text-stone-900'
+                                : 'border-transparent text-stone-500 hover:text-stone-800'
+                        "
+                        @click="ongletActif = onglet.cle"
+                    >
+                        {{ onglet.libelle }}
+                    </button>
+
+                    <button
+                        type="button"
+                        class="ml-auto px-2 text-stone-400 lg:hidden"
+                        @click="tiroirOuvert = false"
+                    >
+                        ✕
+                    </button>
+                </div>
+
+                <CharacterSheet v-if="ongletActif === 'fiche'" :fiche="maFiche" />
+
+                <JournalPanel
+                    v-else-if="ongletActif === 'journal'"
+                    :entrees="journal"
+                />
+
+                <!-- Le hors-jeu a son propre fil : il n'est jamais envoyé au MJ
+                     et n'avance pas le temps du jeu. -->
+                <div v-else-if="ongletActif === 'horsjeu'" class="p-4">
+                    <p
+                        v-if="store.horsJeu.length === 0"
+                        class="text-sm text-stone-500"
+                    >
+                        Rien ici. Ce canal reste entre joueurs : le maître du jeu
+                        ne le lit jamais.
+                    </p>
+                    <ul v-else class="space-y-3">
+                        <li v-for="m in store.horsJeu" :key="m.id">
+                            <p class="text-xs font-medium text-stone-700">
+                                {{ m.auteur }}
+                            </p>
+                            <p class="whitespace-pre-wrap text-sm text-stone-600">
+                                {{ m.contenu }}
+                            </p>
+                        </li>
+                    </ul>
+                </div>
+
+                <ul v-else class="space-y-1 p-4">
+                    <li
+                        v-for="joueur in joueurs"
+                        :key="joueur.id"
+                        class="flex items-center gap-2 text-sm"
+                    >
+                        <span
+                            class="h-2 w-2 rounded-full"
+                            :class="
+                                store.estEnLigne(joueur.id)
+                                    ? 'bg-emerald-500'
+                                    : 'bg-stone-300'
+                            "
+                            :title="
+                                store.estEnLigne(joueur.id)
+                                    ? 'En ligne'
+                                    : 'Hors ligne'
+                            "
+                        ></span>
+                        <span class="text-stone-800">{{ joueur.nom }}</span>
+                        <span
+                            v-if="joueur.role === 'hote'"
+                            class="text-xs text-stone-400"
+                        >
+                            hôte
+                        </span>
+                    </li>
+                </ul>
+            </aside>
+        </div>
+    </div>
+</template>

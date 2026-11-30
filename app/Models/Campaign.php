@@ -150,6 +150,12 @@ class Campaign extends Model
         return $this->hasMany(AiCall::class);
     }
 
+    /** @return HasMany<Invitation, $this> */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(Invitation::class);
+    }
+
     public function sceneCourante(): ?Scene
     {
         return $this->scenes()

@@ -1,0 +1,194 @@
+<script setup>
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import InputError from '@/Components/InputError.vue';
+import InputLabel from '@/Components/InputLabel.vue';
+import PrimaryButton from '@/Components/PrimaryButton.vue';
+import TextInput from '@/Components/TextInput.vue';
+import { Head, useForm } from '@inertiajs/vue3';
+
+const props = defineProps({
+    systemes: Array,
+    defauts: Object,
+});
+
+const form = useForm({
+    title: '',
+    ruleset_id: props.systemes[0]?.id ?? null,
+    world_prompt: '',
+    settings: {
+        longueur_narration: props.defauts.longueur_narration,
+        minuteur_secondes: props.defauts.minuteur_secondes,
+        max_tokens: props.defauts.max_tokens,
+        budget_seance_usd: props.defauts.budget_seance_usd,
+    },
+});
+
+const submit = () => form.post(route('parties.store'));
+</script>
+
+<template>
+    <Head title="Créer une partie" />
+
+    <AuthenticatedLayout>
+        <template #header>
+            <h2 class="text-xl font-semibold leading-tight text-gray-800">
+                Créer une partie
+            </h2>
+        </template>
+
+        <div class="py-8">
+            <div class="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+                <form
+                    @submit.prevent="submit"
+                    class="space-y-8 rounded-lg bg-white p-6 shadow-sm sm:p-8"
+                >
+                    <div>
+                        <InputLabel for="title" value="Titre de la partie" />
+                        <TextInput
+                            id="title"
+                            v-model="form.title"
+                            class="mt-1 block w-full"
+                            required
+                            autofocus
+                        />
+                        <InputError class="mt-2" :message="form.errors.title" />
+                    </div>
+
+                    <div>
+                        <InputLabel for="ruleset" value="Système de règles" />
+                        <select
+                            id="ruleset"
+                            v-model="form.ruleset_id"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-amber-500 focus:ring-amber-500"
+                        >
+                            <option
+                                v-for="systeme in systemes"
+                                :key="systeme.id"
+                                :value="systeme.id"
+                            >
+                                {{ systeme.nom }}
+                            </option>
+                        </select>
+                        <p class="mt-1 text-xs text-gray-500">
+                            La partie reste accrochée à cette version. Une
+                            évolution des règles ne la touchera pas : vous
+                            déciderez de monter, entre deux séances.
+                        </p>
+                        <InputError
+                            class="mt-2"
+                            :message="form.errors.ruleset_id"
+                        />
+                    </div>
+
+                    <div>
+                        <InputLabel for="monde" value="Univers et ton" />
+                        <textarea
+                            id="monde"
+                            v-model="form.world_prompt"
+                            rows="4"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-amber-500 focus:ring-amber-500"
+                            placeholder="Troisième Âge, environs de Bree. Ton sombre et réaliste, peu de merveilleux."
+                        ></textarea>
+                        <InputError
+                            class="mt-2"
+                            :message="form.errors.world_prompt"
+                        />
+                    </div>
+
+                    <fieldset class="border-t border-gray-200 pt-6">
+                        <legend class="text-sm font-medium text-gray-900">
+                            Réglages de la table
+                        </legend>
+                        <p class="mt-1 text-xs text-gray-500">
+                            Ces réglages pilotent directement le coût d'un tour.
+                            Ils restent modifiables plus tard.
+                        </p>
+
+                        <div class="mt-4 grid gap-6 sm:grid-cols-2">
+                            <div>
+                                <InputLabel
+                                    for="longueur"
+                                    value="Longueur de la narration"
+                                />
+                                <select
+                                    id="longueur"
+                                    v-model="form.settings.longueur_narration"
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-amber-500 focus:ring-amber-500"
+                                >
+                                    <option value="court">Court</option>
+                                    <option value="moyen">Moyen</option>
+                                    <option value="long">Long</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <InputLabel
+                                    for="minuteur"
+                                    value="Minuteur du tour (secondes)"
+                                />
+                                <TextInput
+                                    id="minuteur"
+                                    type="number"
+                                    min="0"
+                                    max="3600"
+                                    v-model="form.settings.minuteur_secondes"
+                                    class="mt-1 block w-full"
+                                />
+                                <p class="mt-1 text-xs text-gray-500">
+                                    Démarre à la première validation. 0 pour le
+                                    désactiver.
+                                </p>
+                            </div>
+
+                            <div>
+                                <InputLabel
+                                    for="max_tokens"
+                                    value="Longueur maximale de réponse"
+                                />
+                                <TextInput
+                                    id="max_tokens"
+                                    type="number"
+                                    min="200"
+                                    max="4000"
+                                    v-model="form.settings.max_tokens"
+                                    class="mt-1 block w-full"
+                                />
+                                <p class="mt-1 text-xs text-gray-500">
+                                    Les tokens de sortie coûtent environ cinq
+                                    fois ceux d'entrée.
+                                </p>
+                            </div>
+
+                            <div>
+                                <InputLabel
+                                    for="budget"
+                                    value="Budget par séance (USD)"
+                                />
+                                <TextInput
+                                    id="budget"
+                                    type="number"
+                                    step="0.5"
+                                    min="0"
+                                    v-model="form.settings.budget_seance_usd"
+                                    class="mt-1 block w-full"
+                                />
+                                <p class="mt-1 text-xs text-gray-500">
+                                    Au-delà, les appels sont refusés.
+                                </p>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <div class="flex justify-end">
+                        <PrimaryButton
+                            :class="{ 'opacity-25': form.processing }"
+                            :disabled="form.processing"
+                        >
+                            Créer la partie
+                        </PrimaryButton>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </AuthenticatedLayout>
+</template>

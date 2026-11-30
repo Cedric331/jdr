@@ -34,6 +34,13 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            // Messages d'une redirection : confirmation d'action, lien
+            // d'invitation fraichement cree.
+            'flash' => [
+                'succes' => fn () => $request->session()->get('succes'),
+                'erreur' => fn () => $request->session()->get('erreur'),
+                'invitation' => fn () => $request->session()->get('invitation'),
+            ],
         ];
     }
 }

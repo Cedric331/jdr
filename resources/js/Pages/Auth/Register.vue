@@ -6,15 +6,24 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 
+const props = defineProps({
+    token: String,
+    email: String,
+    partie: Object,
+    parrain: String,
+});
+
+// L'inscription est fermée : ce formulaire n'existe qu'au bout d'un lien
+// d'invitation valable, et le jeton reste dans l'URL de soumission.
 const form = useForm({
     name: '',
-    email: '',
+    email: props.email ?? '',
     password: '',
     password_confirmation: '',
 });
 
 const submit = () => {
-    form.post(route('register'), {
+    form.post(route('inscription.store', props.token), {
         onFinish: () => form.reset('password', 'password_confirmation'),
     });
 };
@@ -22,11 +31,26 @@ const submit = () => {
 
 <template>
     <GuestLayout>
-        <Head title="Register" />
+        <Head title="Créer mon compte" />
+
+        <div class="mb-6 rounded-md border border-amber-200 bg-amber-50 p-4">
+            <p class="text-sm text-amber-900">
+                <template v-if="partie">
+                    Vous avez été invité à rejoindre la partie
+                    <strong>{{ partie.title }}</strong>
+                </template>
+                <template v-else> Vous avez été invité à rejoindre la table </template>
+                <template v-if="parrain"> par {{ parrain }}</template
+                >.
+            </p>
+            <p class="mt-1 text-xs text-amber-700">
+                L'inscription se fait uniquement sur invitation.
+            </p>
+        </div>
 
         <form @submit.prevent="submit">
             <div>
-                <InputLabel for="name" value="Name" />
+                <InputLabel for="name" value="Nom" />
 
                 <TextInput
                     id="name"
@@ -42,13 +66,14 @@ const submit = () => {
             </div>
 
             <div class="mt-4">
-                <InputLabel for="email" value="Email" />
+                <InputLabel for="email" value="Adresse e-mail" />
 
                 <TextInput
                     id="email"
                     type="email"
                     class="mt-1 block w-full"
                     v-model="form.email"
+                    :readonly="!!email"
                     required
                     autocomplete="username"
                 />
@@ -57,7 +82,7 @@ const submit = () => {
             </div>
 
             <div class="mt-4">
-                <InputLabel for="password" value="Password" />
+                <InputLabel for="password" value="Mot de passe" />
 
                 <TextInput
                     id="password"
@@ -74,7 +99,7 @@ const submit = () => {
             <div class="mt-4">
                 <InputLabel
                     for="password_confirmation"
-                    value="Confirm Password"
+                    value="Confirmer le mot de passe"
                 />
 
                 <TextInput
@@ -92,12 +117,12 @@ const submit = () => {
                 />
             </div>
 
-            <div class="mt-4 flex items-center justify-end">
+            <div class="mt-6 flex items-center justify-end">
                 <Link
                     :href="route('login')"
-                    class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                    class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
                 >
-                    Already registered?
+                    J'ai déjà un compte
                 </Link>
 
                 <PrimaryButton
@@ -105,7 +130,7 @@ const submit = () => {
                     :class="{ 'opacity-25': form.processing }"
                     :disabled="form.processing"
                 >
-                    Register
+                    Créer mon compte
                 </PrimaryButton>
             </div>
         </form>

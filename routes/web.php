@@ -1,27 +1,70 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Http\Controllers\CampaignController;
+use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\MessageController;
 use App\Http\Controllers\ProfileController;
-use Illuminate\Foundation\Application;
+use App\Http\Controllers\TurnController;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::get('/', function () {
-    return Inertia::render('Welcome', [
-        'canLogin' => Route::has('login'),
-        'canRegister' => Route::has('register'),
-        'laravelVersion' => Application::VERSION,
-        'phpVersion' => PHP_VERSION,
-    ]);
+    // Un joueur connecte n'a rien a faire sur la page d'accueil : ses
+    // parties l'attendent.
+    return Auth::check()
+        ? redirect()->route('parties.index')
+        : Inertia::render('Accueil');
+})->name('accueil');
+
+/*
+|--------------------------------------------------------------------------
+| Invitations
+|--------------------------------------------------------------------------
+|
+| L'inscription est fermee. Le meme lien sert aux deux cas : un invite deja
+| inscrit rejoint la partie, un nouveau passe par le formulaire.
+|
+*/
+Route::get('/rejoindre/{token}', [InvitationController::class, 'rejoindre'])
+    ->name('invitations.rejoindre');
+
+Route::middleware('auth')->group(function (): void {
+    Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profil', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profil', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    Route::get('/parties', [CampaignController::class, 'index'])->name('parties.index');
+    Route::get('/parties/creer', [CampaignController::class, 'create'])->name('parties.create');
+    Route::post('/parties', [CampaignController::class, 'store'])->name('parties.store');
+
+    Route::prefix('/parties/{partie:slug}')->group(function (): void {
+        Route::get('/', [CampaignController::class, 'show'])->name('parties.show');
+
+        Route::post('/invitations', [InvitationController::class, 'store'])
+            ->name('parties.invitations.store');
+        Route::delete('/invitations/{token}', [InvitationController::class, 'destroy'])
+            ->name('parties.invitations.destroy');
+
+        // Limitation de debit : un joueur ne peut pas noyer la table, ni
+        // gonfler le bloc des tours recents du prompt.
+        Route::post('/messages', [MessageController::class, 'store'])
+            ->middleware('throttle:messages')
+            ->name('parties.messages.store');
+        Route::delete('/messages/{message}', [MessageController::class, 'destroy'])
+            ->name('parties.messages.destroy');
+
+        Route::post('/tour/valider', [TurnController::class, 'valider'])->name('parties.tour.valider');
+        Route::post('/tour/passer', [TurnController::class, 'passer'])->name('parties.tour.passer');
+        Route::post('/tour/devalider', [TurnController::class, 'devalider'])->name('parties.tour.devalider');
+        Route::post('/tour/forcer', [TurnController::class, 'forcer'])->name('parties.tour.forcer');
+    });
 });
 
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
-
-Route::middleware('auth')->group(function () {
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-});
+Route::get('/dashboard', fn () => redirect()->route('parties.index'))
+    ->middleware('auth')
+    ->name('dashboard');
 
 require __DIR__.'/auth.php';

@@ -12,10 +12,14 @@ use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
-    Route::get('register', [RegisteredUserController::class, 'create'])
-        ->name('register');
+    // L'inscription est fermee : le formulaire n'existe qu'au bout d'un
+    // jeton d'invitation valable. Il n'y a volontairement aucune route
+    // `register` ouverte.
+    Route::get('inscription/{token}', [RegisteredUserController::class, 'create'])
+        ->name('inscription');
 
-    Route::post('register', [RegisteredUserController::class, 'store']);
+    Route::post('inscription/{token}', [RegisteredUserController::class, 'store'])
+        ->name('inscription.store');
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
