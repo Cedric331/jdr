@@ -190,15 +190,18 @@ const submit = () => form.post(route('parties.store'));
                                     id="max_tokens"
                                     type="number"
                                     min="200"
-                                    max="4000"
+                                    max="16000"
                                     v-model="form.settings.max_tokens"
                                     class="mt-1 block w-full"
                                 />
                                 <p
                                     class="mt-1 text-xs text-stone-500 dark:text-stone-400"
                                 >
-                                    Les tokens de sortie coûtent environ cinq
-                                    fois ceux d'entrée.
+                                    Un plafond, pas un quota : seul ce que le MJ
+                                    écrit vraiment est facturé. Le baisser
+                                    n'économise rien, cela coupe seulement la
+                                    réponse. La longueur du récit se règle
+                                    au-dessus.
                                 </p>
                             </div>
 
