@@ -107,7 +107,7 @@ class CampaignController extends Controller
             'world_prompt' => ['nullable', 'string', 'max:4000'],
             'settings.longueur_narration' => ['nullable', 'in:court,moyen,long'],
             'settings.minuteur_secondes' => ['nullable', 'integer', 'min:0', 'max:3600'],
-            'settings.max_tokens' => ['nullable', 'integer', 'min:200', 'max:4000'],
+            'settings.max_tokens' => ['nullable', 'integer', 'min:200', 'max:16000'],
             'settings.budget_seance_usd' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'settings.modele_narration' => ['nullable', 'string', 'exists:ai_models,model_id'],
         ]);

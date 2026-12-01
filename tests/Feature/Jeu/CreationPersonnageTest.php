@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Services\Ai\Contracts\NarrationProvider;
 use App\Services\Ai\Fake\FakeNarrationProvider;
 use App\Services\Gm\ContextBuilder;
+use App\Services\Gm\SheetPromptBuilder;
 use App\Services\Jeu\CharacterService;
 use App\Services\Jeu\TurnService;
 use Illuminate\Support\Facades\Queue;
@@ -769,7 +770,11 @@ it('distingue une reponse coupee d une fiche manquante', function (): void {
 
     (new CreerFicheJob($personnage->id))->handle(...dependances());
 
+    // Le message doit nommer le plafond de la CREATION, et dire que le
+    // reglage de la partie n'y change rien : il y envoyait le joueur, qui
+    // pouvait le pousser au maximum sans que la fiche passe.
     expect($personnage->fresh()->sheet['erreur_creation'])
         ->toContain('coupee')
-        ->toContain('max_tokens');
+        ->toContain((string) SheetPromptBuilder::MAX_TOKENS)
+        ->toContain('pas dans les reglages');
 });

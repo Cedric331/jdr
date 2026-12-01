@@ -105,7 +105,7 @@ class CampaignForm
                             ->label('Longueur maximale d\'une réponse')
                             ->numeric()
                             ->minValue(200)
-                            ->maxValue(4000)
+                            ->maxValue(16000)
                             ->helperText(
                                 'Une réponse coupée par cette borne n\'applique aucune '
                                 .'clôture : le tour est traité comme incomplet.'

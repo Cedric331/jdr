@@ -31,7 +31,7 @@ class ConclusionPromptBuilder
     public const SORTIE = 'conclure_partie';
 
     /** Un epilogue est plus long qu'un tour, et c'est le dernier. */
-    public const MAX_TOKENS = 2000;
+    public const MAX_TOKENS = 6000;
 
     public function __construct(
         private readonly TokenEstimator $estimateur,

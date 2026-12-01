@@ -45,13 +45,13 @@ it('reconnait l hote d une partie', function (): void {
 it('applique les reglages par defaut d une partie', function (): void {
     $partie = Campaign::factory()->create();
 
-    expect($partie->reglage('max_tokens'))->toBe(3000)
+    expect($partie->reglage('max_tokens'))->toBe(8000)
         ->and($partie->reglage('minuteur_secondes'))->toBe(180)
         // « long » par defaut : c'est le reglage qui decide de ce que le MJ
         // ecrit, donc de l'essentiel du cout, et brider le recit pour
         // quelques dollars par mois n'a pas de sens.
         ->and($partie->reglage('longueur_narration'))->toBe('long')
-        ->and((float) $partie->reglage('budget_seance_usd'))->toBe(4.0);
+        ->and((float) $partie->reglage('budget_seance_usd'))->toBe(5.0);
 });
 
 /**

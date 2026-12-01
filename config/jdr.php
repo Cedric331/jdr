@@ -38,8 +38,8 @@ return [
     |
     */
     'budget' => [
-        'mensuel_usd' => (float) env('AI_BUDGET_MENSUEL_USD', 10),
-        'seance_usd' => (float) env('AI_BUDGET_SEANCE_USD', 2),
+        'mensuel_usd' => (float) env('AI_BUDGET_MENSUEL_USD', 40),
+        'seance_usd' => (float) env('AI_BUDGET_SEANCE_USD', 5),
         'alerte_pourcent' => (int) env('AI_ALERTE_POURCENT', 80),
         // Bascule automatique vers le modele actif le moins cher du
         // registre quand le seuil d'alerte est franchi.
@@ -57,7 +57,7 @@ return [
     |
     */
     'prompt' => [
-        'max_tokens' => (int) env('AI_MAX_TOKENS', 3000),
+        'max_tokens' => (int) env('AI_MAX_TOKENS', 8000),
 
         // La reflexion etendue est desactivee par defaut. Attention : sur
         // Sonnet 5 elle est ACTIVE si le parametre est omis, il faut donc

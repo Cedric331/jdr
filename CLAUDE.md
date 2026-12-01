@@ -374,11 +374,16 @@ pour les images, si un service payant devenait nécessaire.
 - `max_tokens` est un **plafond, pas un quota** : on ne paie que ce que le MJ
   écrit vraiment. Le baisser n'économise rien, cela coupe seulement la
   réponse, et **une réponse coupée n'applique aucune clôture** : le tour est
-  payé pour rien. Défaut **3 000**, assez large pour quatre paragraphes et
-  une clôture fournie. C'est `longueur_narration` qui règle la longueur
-  réelle, et son défaut est **`long`** : la différence avec `court` est
-  d'environ cinq dollars par mois à raison de dix séances, ce qui ne
-  justifie pas de brider le récit.
+  payé pour rien. Défaut **8 000** : le plafond n'est plus un budget, c'est
+  un garde-fou contre l'emballement. Les autres chemins ont le leur, et pour
+  la même raison : scène d'ouverture, fiche et épilogue à **6 000** chacun.
+  Seuls les résumés de `MemoryCompactor` restent serrés (500 et 600), parce
+  qu'eux sont réinjectés **à chaque tour** : là, c'est bien un quota.
+
+  C'est `longueur_narration` qui règle la longueur réelle, et elle
+  **n'impose plus aucun nombre de paragraphes** : elle décrit un registre, et
+  c'est la scène qui décide. Un nombre étirait les moments vides autant qu'il
+  résumait les moments pleins. Son défaut est **`long`**.
 - **Mesuré sur une vraie partie** (15 tours par heure, deux joueurs, un
   paragraphe chacun) : prompt d'entrée 6 500 tokens au début de séance,
   12 000 en fin. La **sortie représente 60 à 80 % du coût d'un tour**, ce qui

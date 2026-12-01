@@ -68,14 +68,14 @@ class Campaign extends Model
         // Le regler bas n'economise rien, cela coupe seulement la reponse,
         // et une reponse coupee n'applique AUCUNE cloture : le tour est
         // paye pour rien. C'est `longueur_narration` qui regle la longueur.
-        'max_tokens' => 3000,
+        'max_tokens' => 8000,
         'minuteur_secondes' => 180,
         // `auto` laisse ContextBuilder decider : cache court quand les
         // tours s'enchainent, long quand les joueurs trainent. Mettre
         // `5m` ou `1h` fige le choix et desactive la bascule.
         'cache_ttl' => 'auto',
         'seuil_compactage_tokens' => 6000,
-        'budget_seance_usd' => 4.0,
+        'budget_seance_usd' => 5.0,
         // Pas de plafond MENSUEL ici : la depense du mois se mesure sur
         // TOUTES les parties confondues. Un plafond par partie compare a une
         // depense globale ne voudrait rien dire, deux parties a 10 $ ne font

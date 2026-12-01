@@ -206,9 +206,15 @@ class CreerFicheJob implements ShouldQueue
                 .'le .env puis lancez `make cle`, et relancez la creation.';
         }
 
+        // Le reglage `max_tokens` de la partie ne s'applique PAS ici : la
+        // creation de fiche a son propre plafond. L'ancien message y envoyait
+        // le joueur, qui pouvait le pousser au maximum sans aucun effet.
         if ($resultat->estTronquee()) {
-            return 'La reponse du MJ a ete coupee avant la fin. Augmentez '
-                .'`max_tokens` dans les reglages de la partie, puis relancez.';
+            return 'La fiche a ete coupee avant la fin : elle depasse le '
+                .'plafond de '.SheetPromptBuilder::MAX_TOKENS.' tokens propre '
+                .'a la creation. Ce plafond est dans le code, pas dans les '
+                .'reglages de la partie. Relancer peut suffire ; si l\'echec '
+                .'se repete, c\'est la constante qu\'il faut relever.';
         }
 
         return 'Le MJ n\'a pas rendu de fiche complete. Vous pouvez relancer.';

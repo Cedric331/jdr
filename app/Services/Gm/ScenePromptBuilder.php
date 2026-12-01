@@ -29,7 +29,14 @@ class ScenePromptBuilder
 {
     public const SORTIE = 'ouvrir_scene';
 
-    public const MAX_TOKENS = 1600;
+    /*
+     * La scene d'ouverture est le PREMIER texte que la table lit, et elle
+     * pose le lieu, les PNJ et l'accroche. 1600 la coupait net. Un plafond
+     * n'est pas un quota : l'elever ne coute rien tant que le MJ ecrit
+     * court, et evite le seul cas vraiment cher, une reponse tronquee qui
+     * n'applique aucune cloture et se paie pour rien.
+     */
+    public const MAX_TOKENS = 6000;
 
     public function __construct(
         private readonly TokenEstimator $estimateur,

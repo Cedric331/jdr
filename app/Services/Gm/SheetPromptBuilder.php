@@ -23,8 +23,18 @@ use RuntimeException;
  */
 class SheetPromptBuilder
 {
-    /** Une fiche complete est plus longue qu'une narration. */
-    public const MAX_TOKENS = 1400;
+    /**
+     * Une fiche complete est plus longue qu'une narration, et le plafond
+     * doit le refleter : 1400 coupait la fiche en plein milieu.
+     *
+     * Opus 5.5 REFUSE qu'on eteigne sa reflexion (`mode_reflexion` vaut
+     * `adaptive` dans le registre). Ses tokens de raisonnement sont decomptes
+     * de ce plafond avant meme que la fiche commence a s'ecrire : le budget
+     * utile est donc toujours inferieur a la valeur posee ici. Et comme un
+     * plafond n'est pas un quota, l'elever ne coute rien tant que le modele
+     * n'ecrit pas plus.
+     */
+    public const MAX_TOKENS = 6000;
 
     public const SORTIE = 'rendre_fiche';
 

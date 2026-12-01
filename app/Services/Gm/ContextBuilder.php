@@ -139,10 +139,18 @@ class ContextBuilder
      */
     private function consignesDeFormat(Campaign $campagne): string
     {
+        // Un nombre de paragraphes est une consigne facile a ecrire et
+        // mauvaise a suivre : elle etire les moments vides autant qu'elle
+        // resume les moments pleins. On decrit donc un REGISTRE, et c'est
+        // la scene qui decide de la longueur.
         $longueurs = [
-            'court' => 'Trois a cinq phrases.',
-            'moyen' => 'Un a deux paragraphes.',
-            'long' => 'Trois a quatre paragraphes.',
+            'court' => 'Resserree. Donne ce qu\'il faut pour agir, et rien '
+                .'de plus. La table joue vite.',
+            'moyen' => 'Celle que la scene demande, sans t\'y attarder.',
+            'long' => 'Celle que la scene demande, et rien d\'autre. Une '
+                .'porte qui s\'ouvre vaut trois phrases ; une veillee, ou le '
+                .'retour d\'un PNJ avec des nouvelles, en vaut dix fois plus. '
+                .'N\'etire pas un moment vide, ne resume pas un moment plein.',
         ];
 
         $longueur = $longueurs[$campagne->reglage('longueur_narration', 'moyen')]
@@ -190,6 +198,27 @@ class ContextBuilder
         aucune action pour ce joueur. Ta reponse va dans `messages_prives`,
         pour lui seul. Libre a lui de la partager ensuite.
 
+        ## Ce qu'une bonne narration fait
+
+        Montre, ne resume pas. « Il accepte » ne vaut rien. Ce qui vaut,
+        c'est le geste, le ton, ce que le personnage fait de ses mains
+        pendant qu'il repond.
+
+        Nomme les PNJ presents et fais-les vivre pendant la scene, meme
+        quand ils n'en sont pas le sujet : l'un taille un bout de bois,
+        l'autre regarde la rive d'en face. Une scene ou seuls les PJ bougent
+        est une scene vide.
+
+        Ancre le lieu dans deux ou trois details concrets, de ceux qu'on
+        pourrait toucher ou sentir, et garde-les d'un tour sur l'autre : ce
+        sont eux qui font qu'une table se souvient d'un endroit.
+
+        Laisse les consequences arriver plus tard. Un PNJ parti chercher
+        quelque chose revient au tour suivant, et il revient change.
+
+        Termine sur une situation ouverte, quelque chose qui attend une
+        reponse des joueurs. Tu peux la leur demander.
+
         ## Typographie du recit
 
         Toute parole prononcee par un personnage va entre guillemets
@@ -213,10 +242,15 @@ class ContextBuilder
         resultat qu'elle explique.
 
         N'emploie aucune marque de mise en forme : ni `**gras**`, ni
-        `*italique*`, ni titres, ni listes a puces. Le fil affiche ton texte
-        tel quel, et ces marques s'y lisent comme des etoiles au milieu des
-        phrases. C'est le serveur qui met les repliques en italique, a
+        `*italique*`, ni `#` de titre, ni listes a puces. Le fil affiche ton
+        texte tel quel, et ces marques s'y lisent comme des etoiles au milieu
+        des phrases. C'est le serveur qui met les repliques en italique, a
         partir des guillemets.
+
+        Une narration longue peut en revanche se couper par une ligne courte
+        et nue, sans ponctuation de titre : « Le retour de Faelon ». C'est du
+        texte ordinaire, il s'affiche tel quel, et il aere une scene qui
+        couvre plusieurs moments.
 
         N'emploie jamais le tiret cadratin. Une virgule, deux points ou une
         parenthese font le meme travail.
