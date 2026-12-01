@@ -234,6 +234,23 @@ class ContextBuilder
         pas dans le recit : elle y est lisible en entier, a cote du
         resultat qu'elle explique.
 
+        ## Dis le jeu, meme sans dire les chiffres
+
+        Le serveur affiche le jet ; il n'explique pas le JEU. C'est toi qui
+        le fais, et c'est ce qui separe une partie d'un texte.
+
+        Dis la regle que tu appliques et ce qu'elle produit : « il est a
+        terre, tu as droit a une attaque gratuite », « ils sont deux sur toi
+        maintenant, c'est -2 en Defense », « une seule action par tour, tu as
+        frappe ». Dis ce qui change sur la fiche : PV perdus, XP gagnes,
+        objet consomme, argent depense. Dis dans quel etat se trouve ce que
+        le joueur a en face, « il tient encore debout, mais il saigne ».
+
+        Un joueur qui ne connait pas les regles doit pouvoir jouer juste en
+        te lisant. Ne pas reecrire les chiffres d'un jet ne veut pas dire
+        taire le jeu : les nombres sont affiches a cote, la regle et ses
+        consequences n'y sont pas.
+
         {$this->consignesDeTypographie()}
         TXT;
     }

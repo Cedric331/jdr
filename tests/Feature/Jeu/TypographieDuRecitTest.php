@@ -164,3 +164,43 @@ it('ne demande pas au MJ d afficher des jets que le serveur affiche deja', funct
         ->not->toContain('affiche les jets')
         ->toContain('ne réécris jamais un jet');
 });
+
+/**
+ * Ne pas réécrire les chiffres d'un jet ne veut pas dire taire le jeu.
+ *
+ * Le serveur affiche le jet, il n'explique pas la règle qui l'a provoqué
+ * ni ce qu'elle produit. Sans cette consigne, le MJ rendait une belle
+ * prose où l'attaque gratuite, le malus d'encerclement et l'XP gagnée
+ * n'apparaissaient nulle part : le joueur lisait une histoire au lieu de
+ * jouer une partie.
+ */
+it('demande au MJ d expliquer la regle qu il applique', function (): void {
+    AiModel::factory()
+        ->pour(AiUsage::Narration)
+        ->defautPour(AiUsage::Narration)
+        ->avecPrix(3, 15)
+        ->create(['model_id' => 'modele-regles', 'min_cacheable_tokens' => 10]);
+
+    $this->partie->update([
+        'ruleset_id' => Ruleset::factory()->create([
+            'core_prompt' => str_repeat('Regle condensee. ', 50),
+        ])->id,
+    ]);
+
+    Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->joueur->id,
+        'name' => 'Elwen',
+    ]);
+
+    $tour = app(TurnService::class)->ouvrir($this->partie->fresh());
+
+    $systeme = collect(app(ContextBuilder::class)->construire($tour)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    expect($systeme->contenu)
+        ->toContain('attaque gratuite')
+        ->toContain('PV perdus, XP gagnes')
+        // Et sans contredire la consigne qui la precede.
+        ->toContain('Ne reecris jamais un jet de des');
+});
