@@ -82,9 +82,19 @@ dig +short jdr.mondomaine.fr
 
 ## 4. Première connexion et durcissement
 
+**Il n'y a pas de mot de passe à inventer ici.** OVH installe la clé publique
+choisie à la commande, et c'est elle qui ouvre la porte. Si rien ne vous a été
+demandé à la commande, le mot de passe de `root` vous a été envoyé par
+courriel ; sinon, réinstallez le VPS depuis l'espace client, le formulaire
+réclame alors une clé.
+
 ```sh
 ssh ubuntu@IP_DU_VPS      # ou root@, selon ce que vous avez choisi à la commande
 ```
+
+Le compte peut arriver avec un mot de passe **expiré** : le système réclame
+alors d'en choisir un nouveau avant d'ouvrir le shell. C'est normal, cela ne
+dit rien d'une erreur de votre part.
 
 Mettez le système à jour, puis créez votre compte si vous êtes arrivé en
 `root` :
@@ -98,13 +108,44 @@ usermod -aG sudo cedric
 rsync --archive --chown=cedric:cedric ~/.ssh /home/cedric
 ```
 
+**Posez votre seconde clé avant de durcir quoi que ce soit.** Celle d'OVH vit
+sur une seule machine ; si vous déployez depuis une autre, par exemple un WSL
+alors que la commande a été passée depuis Git Bash, vous vous retrouveriez
+avec un seul accès au monde.
+
+```sh
+echo 'ssh-ed25519 AAAA... vous@votre-machine' >> ~/.ssh/authorized_keys
+chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys
+```
+
 Coupez l'authentification par mot de passe. **Ne faites cela qu'après avoir
 vérifié, depuis un second terminal, que votre clé fonctionne.** Se tromper
 ici vous enferme dehors, et il faut alors passer par la console KVM d'OVH.
 
+Un piège, et il ne se voit pas : sur les images cloud d'Ubuntu, un fichier de
+`/etc/ssh/sshd_config.d/` **écrase** le fichier principal, et c'est la
+première valeur lue qui gagne. Modifier `/etc/ssh/sshd_config` comme le ferait
+un réflexe ne changerait rien, en vous laissant croire le contraire. Regardez
+d'abord qui parle :
+
 ```sh
-sudo sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+sudo grep -ri '^[[:space:]]*PasswordAuthentication' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/
+```
+
+Corrigez le fichier qui a répondu, pas un autre. Sur une image OVH c'est
+`50-cloud-init.conf` :
+
+```sh
+sudo sed -i 's/^PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config.d/50-cloud-init.conf
 sudo sed -i 's/^#*PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
+```
+
+Contrôlez ce que `sshd` retient **vraiment**, avant de le redémarrer. C'est le
+seul contrôle qui vaille : il lit la configuration assemblée, pas un fichier.
+
+```sh
+sudo sshd -t && sudo sshd -T | grep -iE 'passwordauthentication|permitrootlogin'
+# attendu : permitrootlogin no / passwordauthentication no
 sudo systemctl restart ssh
 ```
 
@@ -180,6 +221,12 @@ openssl rand -hex 24
 ---
 
 ## 7. Premier démarrage
+
+L'image d'OVH n'embarque pas `make`, dont dépend tout ce qui suit :
+
+```sh
+command -v make || sudo apt install -y make
+```
 
 Dans l'ordre. Le certificat vient avant le reste parce que nginx refuse de
 démarrer sans lui.

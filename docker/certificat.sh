@@ -51,15 +51,35 @@ emettre() {
     echo "==> Demarrage du serveur web"
     $COMPOSE up -d web
 
+    # Certbot refuse de reprendre un repertoire live/ qu'il n'a pas cree et
+    # s'arrete sur « live directory exists », en laissant derriere lui un
+    # fichier de renouvellement qui fera suffixer la lignee suivante en
+    # « -0001 ». nginx chercherait alors un chemin qui n'existe pas. On ecarte
+    # donc le jetable : nginx l'a deja charge en memoire et continue de servir
+    # pendant toute l'operation.
+    $COMPOSE run --rm --entrypoint sh certbot -c "
+        rm -rf /etc/letsencrypt/jetable &&
+        mv /etc/letsencrypt/live/$DOMAINE /etc/letsencrypt/jetable"
+
     # Le defi se joue en HTTP sur le port 80 : le domaine doit deja pointer
     # sur cette machine, sinon Let's Encrypt interroge quelqu'un d'autre.
     echo "==> Demande du vrai certificat pour $DOMAINE"
-    $COMPOSE run --rm certbot certonly \
+    if ! $COMPOSE run --rm certbot certonly \
         --webroot -w /var/www/certbot \
         -d "$DOMAINE" \
         --email "$COURRIEL" \
-        --agree-tos --no-eff-email \
-        --force-renewal
+        --agree-tos --no-eff-email
+    then
+        # Sans cette remise en place, nginx tournerait encore mais ne saurait
+        # plus redemarrer : ses fichiers de certificat auraient disparu.
+        echo "==> Echec : remise en place du certificat jetable" >&2
+        $COMPOSE run --rm --entrypoint sh certbot -c "
+            rm -rf /etc/letsencrypt/live/$DOMAINE &&
+            mv /etc/letsencrypt/jetable /etc/letsencrypt/live/$DOMAINE"
+        exit 1
+    fi
+
+    $COMPOSE run --rm --entrypoint sh certbot -c "rm -rf /etc/letsencrypt/jetable"
 
     echo "==> Rechargement de nginx"
     $COMPOSE exec web nginx -s reload
