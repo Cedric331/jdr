@@ -17,14 +17,39 @@ interface SpeechProvider
     public function estActif(): bool;
 
     /**
+     * Qui parle : `piper`, `gemini`, ou rien quand le serveur se tait.
+     *
+     * L'interface doit pouvoir le DIRE au joueur. Une voix locale ne fait
+     * sortir aucun mot du recit de la machine, une voix distante si : le
+     * panneau de reglages ne peut pas promettre la meme chose dans les deux
+     * cas, et c'est a lui de savoir lequel.
+     */
+    public function moteur(): string;
+
+    /**
      * Rend l'audio du texte, ou null si la synthese n'a pas abouti.
      *
      * L'appelant n'a pas a savoir pourquoi : service eteint, injoignable ou
      * texte refuse, la reponse est la meme et le navigateur reprend la main
      * avec sa propre voix.
+     *
+     * `$voix` est un identifiant du catalogue. Inconnu ou absent, c'est la
+     * voix par defaut qui parle : une preference perimee ne doit pas rendre
+     * la table muette.
      */
-    public function synthetiser(string $texte): ?string;
+    public function synthetiser(string $texte, ?string $voix = null): ?string;
 
-    /** Nom de la voix servie, pour l'afficher au joueur. */
+    /** Identifiant de la voix servie par defaut, pour l'afficher au joueur. */
     public function voix(): ?string;
+
+    /**
+     * Le catalogue des voix proposees au joueur.
+     *
+     * Le choix est une PREFERENCE D'ECOUTE, propre a chacun : le texte reste
+     * le meme pour toute la table, seul le timbre change. Une voix de
+     * narration est affaire de gout, et aucune ne convient a tout le monde.
+     *
+     * @return list<array{id: string, libelle: string, genre: string}>
+     */
+    public function voixDisponibles(): array;
 }

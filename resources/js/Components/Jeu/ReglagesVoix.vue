@@ -6,6 +6,15 @@ const voix = inject('voix', null);
 const ouvert = ref(false);
 
 const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
+
+/**
+ * Une voix distante ne peut pas promettre ce qu'une voix locale promet.
+ *
+ * Le texte du récit sort alors de la machine, et chaque timbre écouté est
+ * une synthèse facturée de plus : le panneau le dit, plutôt que de laisser
+ * croire à la gratuité de la voix locale.
+ */
+const distante = computed(() => voix?.moteur.value === 'gemini');
 </script>
 
 <template>
@@ -56,11 +65,21 @@ const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
                 Lecture à voix haute
             </h3>
             <p
-                v-if="voix.serveur.value"
+                v-if="distante"
                 class="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400"
             >
-                Voix synthétisée par le serveur, la même pour tous les joueurs.
-                Gratuite, et aucun texte ne sort de votre machine.
+                Voix synthétisée par le serveur, qui <em>joue</em> le texte au
+                lieu de le lire : le récit et les répliques ne sont pas dits du
+                même ton. La narration part chez le service de synthèse, une
+                seule fois pour toute la table.
+            </p>
+            <p
+                v-else-if="voix.serveur.value"
+                class="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400"
+            >
+                Voix synthétisée par le serveur, gratuitement, et sans qu'un mot
+                du récit quitte votre machine. Le texte reste le même pour toute
+                la table : seul le timbre vous appartient.
             </p>
             <p
                 v-else
@@ -86,10 +105,7 @@ const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
                 </span>
             </label>
 
-            <div
-                v-if="!voix.serveur.value && voix.voix.value.length"
-                class="mt-4"
-            >
+            <div v-if="voix.voix.value.length" class="mt-4">
                 <label
                     for="choix-voix"
                     class="block text-xs font-medium text-stone-700 dark:text-stone-300"
@@ -108,7 +124,7 @@ const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
                         :key="v.name"
                         :value="v.name"
                     >
-                        {{ v.name }}
+                        {{ v.libelle }}
                     </option>
                 </select>
             </div>
@@ -116,6 +132,22 @@ const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
             <p v-else class="mt-4 text-xs text-amber-800 dark:text-amber-300">
                 Aucune voix française installée sur ce système. La lecture
                 utilisera la voix par défaut du navigateur.
+            </p>
+
+            <p
+                v-if="distante"
+                class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+            >
+                Quatre voix seulement, et c'est voulu : chaque timbre écouté est
+                une synthèse de plus à payer pour le même texte.
+            </p>
+            <p
+                v-else-if="voix.serveur.value"
+                class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+            >
+                Le catalogue français de Piper s'arrête à la qualité moyenne :
+                aucune de ces voix n'égale une synthèse payante, elles ne
+                coûtent simplement rien.
             </p>
 
             <div class="mt-4">
@@ -159,7 +191,6 @@ const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
                 class="mt-4 flex items-center gap-2 border-t border-parchemin-200 pt-3 dark:border-encre-700"
             >
                 <button
-                    v-if="!voix.serveur.value"
                     type="button"
                     class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     @click="voix.essayer()"

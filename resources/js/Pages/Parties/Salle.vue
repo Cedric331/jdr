@@ -6,11 +6,20 @@ import CharacterSheet from '@/Components/Jeu/CharacterSheet.vue';
 import PremierePartie from '@/Components/Jeu/PremierePartie.vue';
 import ReglagesVoix from '@/Components/Jeu/ReglagesVoix.vue';
 import JournalPanel from '@/Components/Jeu/JournalPanel.vue';
+import BlocNotes from '@/Components/Jeu/BlocNotes.vue';
+import PoigneeDeColonne from '@/Components/Jeu/PoigneeDeColonne.vue';
+import ReglagesAffichage from '@/Components/Jeu/ReglagesAffichage.vue';
 import StoryFeed from '@/Components/Jeu/StoryFeed.vue';
 import TurnBanner from '@/Components/Jeu/TurnBanner.vue';
 import TurnComposer from '@/Components/Jeu/TurnComposer.vue';
 import { usePartieStore } from '@/Stores/partie';
 import { useLectureVocale } from '@/Composables/useLectureVocale';
+import {
+    PANNEAU_DEFAUT,
+    PANNEAU_MAX,
+    PANNEAU_MIN,
+    useConfortDeLecture,
+} from '@/Composables/useConfortDeLecture';
 
 const props = defineProps({
     partie: Object,
@@ -19,6 +28,9 @@ const props = defineProps({
     messages: Array,
     maFiche: Object,
     journal: { type: Array, default: () => [] },
+    notes: { type: String, default: '' },
+    glossaire: { type: Object, default: () => ({}) },
+    prochainPalierXp: { type: Number, default: null },
     jets: { type: Array, default: () => [] },
     images: { type: Array, default: () => [] },
 });
@@ -91,13 +103,43 @@ const voix = useLectureVocale({
     // visibilite que pour le texte : l'audio d'un message privé n'est pas
     // téléchargeable par les autres.
     audioServeur: props.partie.voixServeur
-        ? (cle) =>
-              typeof cle === 'string' && cle.startsWith('m')
-                  ? route('parties.voix', [props.partie.slug, cle.slice(1)])
-                  : null
+        ? (cle, timbre) => {
+              const commun = {
+                  partie: props.partie.slug,
+                  // Omis plutôt que vide : une préférence absente laisse le
+                  // serveur servir sa voix par défaut.
+                  voix: timbre || undefined,
+              };
+
+              // L'extrait des réglages ne porte sur aucun message : il a sa
+              // propre route, sinon il faudrait qu'une narration existe
+              // déjà pour pouvoir choisir sa voix.
+              if (cle === '__essai__') {
+                  return route('parties.voix.essai', commun);
+              }
+
+              return typeof cle === 'string' && cle.startsWith('m')
+                  ? route('parties.voix', {
+                        ...commun,
+                        message: cle.slice(1),
+                    })
+                  : null;
+          }
         : null,
+    voixServeur: props.partie.voixCatalogue ?? [],
+    moteurServeur: props.partie.voixMoteur ?? '',
 });
 provide('voix', voix);
+
+/**
+ * Le confort de lecture, posé une fois sur la salle.
+ *
+ * Les composants ne savent pas qu'il existe : ils portent des classes qui
+ * lisent les variables CSS. C'est ce qui permet de régler la taille du
+ * texte sans qu'aucun d'eux ait à recevoir le réglage en propriété.
+ */
+const confort = useConfortDeLecture();
+provide('confort', confort);
 
 /**
  * Lancer la partie : un appel, celui de la scène d'ouverture.
@@ -135,8 +177,9 @@ const ongletActif = ref('fiche');
 const tiroirOuvert = ref(false);
 
 const ONGLETS = [
-    { cle: 'fiche', libelle: 'Ma fiche' },
+    { cle: 'fiche', libelle: 'Fiche' },
     { cle: 'journal', libelle: 'Journal' },
+    { cle: 'notes', libelle: 'Notes' },
     { cle: 'horsjeu', libelle: 'Hors-jeu' },
     { cle: 'table', libelle: 'Table' },
 ];
@@ -174,7 +217,10 @@ const copier = async () => {
 <template>
     <Head :title="partie.titre" />
 
-    <div class="flex h-screen flex-col bg-stone-100 dark:bg-encre-700">
+    <div
+        class="flex h-screen flex-col bg-stone-100 dark:bg-encre-700"
+        :style="confort.variables.value"
+    >
         <!-- Bandeau de partie -->
         <header
             class="flex items-center gap-3 border-b border-stone-200 bg-white px-4 py-2.5 dark:border-encre-700 dark:bg-encre-800 sm:px-6"
@@ -201,6 +247,8 @@ const copier = async () => {
 
             <div class="ml-auto flex items-center gap-2">
                 <BasculeTheme compact />
+
+                <ReglagesAffichage />
 
                 <ReglagesVoix />
 
@@ -323,19 +371,32 @@ const copier = async () => {
                 <TurnComposer :partie="partie" :tour="store.tour" />
             </main>
 
-            <!-- Panneau latéral : tiroir sur mobile, colonne sur grand écran -->
+            <!-- La barre qui règle la largeur du panneau. Invisible sur
+                 mobile, où le panneau est un tiroir plein écran. -->
+            <PoigneeDeColonne
+                v-model="confort.largeurPanneau.value"
+                :min="PANNEAU_MIN"
+                :max="PANNEAU_MAX"
+                :defaut="PANNEAU_DEFAUT"
+            />
+
+            <!-- Panneau latéral : tiroir sur mobile, colonne sur grand écran.
+
+                 Colonne en `flex` : la barre d'onglets reste en place et
+                 seul le contenu défile, sinon on perd les onglets dès qu'on
+                 descend dans une fiche un peu fournie. -->
             <aside
-                class="fixed inset-y-0 right-0 z-20 w-80 transform overflow-y-auto border-l border-stone-200 bg-stone-50 transition-transform dark:border-encre-700 dark:bg-encre-800 lg:static lg:z-auto lg:translate-x-0"
+                class="police-panneau fixed inset-y-0 right-0 z-20 flex w-80 transform flex-col border-l border-stone-200 bg-stone-50 transition-transform dark:border-encre-700 dark:bg-encre-800 lg:static lg:z-auto lg:w-[var(--jdr-largeur-panneau)] lg:translate-x-0"
                 :class="tiroirOuvert ? 'translate-x-0' : 'translate-x-full'"
             >
                 <div
-                    class="flex items-center gap-1 border-b border-stone-200 bg-white px-2 dark:border-encre-700 dark:bg-encre-800"
+                    class="defilement-discret flex shrink-0 items-center gap-1 overflow-x-auto border-b border-stone-200 bg-white px-2 dark:border-encre-700 dark:bg-encre-800"
                 >
                     <button
                         v-for="onglet in ONGLETS"
                         :key="onglet.cle"
                         type="button"
-                        class="border-b-2 px-2.5 py-2.5 text-xs transition"
+                        class="shrink-0 border-b-2 px-2.5 py-2.5 text-xs transition"
                         :class="
                             ongletActif === onglet.cle
                                 ? 'border-amber-600 text-stone-900 dark:text-stone-100'
@@ -348,80 +409,92 @@ const copier = async () => {
 
                     <button
                         type="button"
-                        class="ml-auto px-2 text-stone-400 dark:text-stone-500 lg:hidden"
+                        class="sticky right-0 ml-auto bg-white px-2 text-stone-400 dark:bg-encre-800 dark:text-stone-500 lg:hidden"
                         @click="tiroirOuvert = false"
                     >
                         ✕
                     </button>
                 </div>
 
-                <CharacterSheet
-                    v-if="ongletActif === 'fiche'"
-                    :fiche="maFiche"
-                    :lien-creation="partie.lienPersonnage"
-                />
+                <div class="defilement-discret min-h-0 flex-1 overflow-y-auto">
+                    <CharacterSheet
+                        v-if="ongletActif === 'fiche'"
+                        :fiche="maFiche"
+                        :lien-creation="partie.lienPersonnage"
+                        :glossaire="glossaire"
+                        :prochain-palier-xp="prochainPalierXp"
+                    />
 
-                <JournalPanel
-                    v-else-if="ongletActif === 'journal'"
-                    :entrees="journal"
-                />
+                    <JournalPanel
+                        v-else-if="ongletActif === 'journal'"
+                        :entrees="journal"
+                    />
 
-                <!-- Le hors-jeu a son propre fil : il n'est jamais envoyé au MJ
+                    <!-- Le carnet personnel : ni les autres joueurs, ni le MJ,
+                     ni l'IA ne le lisent. -->
+                    <BlocNotes
+                        v-else-if="ongletActif === 'notes'"
+                        :partie="partie.slug"
+                        :contenu="notes"
+                    />
+
+                    <!-- Le hors-jeu a son propre fil : il n'est jamais envoyé au MJ
                      et n'avance pas le temps du jeu. -->
-                <div v-else-if="ongletActif === 'horsjeu'" class="p-4">
-                    <p
-                        v-if="store.horsJeu.length === 0"
-                        class="text-sm text-stone-500 dark:text-stone-400"
-                    >
-                        Rien ici. Ce canal reste entre joueurs : le maître du
-                        jeu ne le lit jamais.
-                    </p>
-                    <ul v-else class="space-y-3">
-                        <li v-for="m in store.horsJeu" :key="m.id">
-                            <p
-                                class="text-xs font-medium text-stone-700 dark:text-stone-300"
+                    <div v-else-if="ongletActif === 'horsjeu'" class="p-4">
+                        <p
+                            v-if="store.horsJeu.length === 0"
+                            class="text-sm text-stone-500 dark:text-stone-400"
+                        >
+                            Rien ici. Ce canal reste entre joueurs : le maître
+                            du jeu ne le lit jamais.
+                        </p>
+                        <ul v-else class="space-y-3">
+                            <li v-for="m in store.horsJeu" :key="m.id">
+                                <p
+                                    class="text-xs font-medium text-stone-700 dark:text-stone-300"
+                                >
+                                    {{ m.auteur }}
+                                </p>
+                                <p
+                                    class="whitespace-pre-wrap text-sm text-stone-600 dark:text-stone-400"
+                                >
+                                    {{ m.contenu }}
+                                </p>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <ul v-else class="space-y-1 p-4">
+                        <li
+                            v-for="joueur in joueurs"
+                            :key="joueur.id"
+                            class="flex items-center gap-2 text-sm"
+                        >
+                            <span
+                                class="h-2 w-2 rounded-full"
+                                :class="
+                                    store.estEnLigne(joueur.id)
+                                        ? 'bg-emerald-500'
+                                        : 'bg-stone-300'
+                                "
+                                :title="
+                                    store.estEnLigne(joueur.id)
+                                        ? 'En ligne'
+                                        : 'Hors ligne'
+                                "
+                            ></span>
+                            <span class="text-stone-800 dark:text-stone-200">{{
+                                joueur.nom
+                            }}</span>
+                            <span
+                                v-if="joueur.role === 'hote'"
+                                class="text-xs text-stone-400 dark:text-stone-500"
                             >
-                                {{ m.auteur }}
-                            </p>
-                            <p
-                                class="whitespace-pre-wrap text-sm text-stone-600 dark:text-stone-400"
-                            >
-                                {{ m.contenu }}
-                            </p>
+                                hôte
+                            </span>
                         </li>
                     </ul>
                 </div>
-
-                <ul v-else class="space-y-1 p-4">
-                    <li
-                        v-for="joueur in joueurs"
-                        :key="joueur.id"
-                        class="flex items-center gap-2 text-sm"
-                    >
-                        <span
-                            class="h-2 w-2 rounded-full"
-                            :class="
-                                store.estEnLigne(joueur.id)
-                                    ? 'bg-emerald-500'
-                                    : 'bg-stone-300'
-                            "
-                            :title="
-                                store.estEnLigne(joueur.id)
-                                    ? 'En ligne'
-                                    : 'Hors ligne'
-                            "
-                        ></span>
-                        <span class="text-stone-800 dark:text-stone-200">{{
-                            joueur.nom
-                        }}</span>
-                        <span
-                            v-if="joueur.role === 'hote'"
-                            class="text-xs text-stone-400 dark:text-stone-500"
-                        >
-                            hôte
-                        </span>
-                    </li>
-                </ul>
             </aside>
         </div>
     </div>

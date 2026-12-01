@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Ai\Contracts\SpeechProvider;
 use App\Services\Ai\Null\NullSpeechProvider;
 use App\Services\Ai\Piper\PiperSpeechProvider;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
@@ -135,7 +136,7 @@ it('garde le son sur disque sous l empreinte du texte', function (): void {
         ->get(route('parties.voix', [$this->partie, $message]))
         ->assertOk();
 
-    Storage::disk('local')->assertExists('voix/'.hash('sha256', 'Un texte precis.').'.wav');
+    Storage::disk('local')->assertExists('voix/defaut/'.hash('sha256', 'Un texte precis.').'.wav');
 });
 
 it('laisse le navigateur garder le son sans limite', function (): void {
@@ -196,14 +197,27 @@ it('se tait sans service configure', function (): void {
 |--------------------------------------------------------------------------
 */
 
-it('annonce a la salle que le serveur sait parler', function (): void {
-    Http::fake(['*/sante' => Http::response(['voix' => 'fr_FR-siwis-medium', 'pret' => true])]);
+it('annonce a la salle que le serveur sait parler, et avec quelles voix', function (): void {
+    Http::fake(['*/sante' => Http::response([
+        'pret' => true,
+        'voix' => 'siwis',
+        'disponibles' => [
+            ['id' => 'siwis', 'genre' => 'f'],
+            ['id' => 'tom', 'genre' => 'm'],
+        ],
+    ])]);
 
     $this->actingAs($this->joueur)
         ->get(route('parties.show', $this->partie))
         ->assertInertia(fn ($page) => $page
             ->where('partie.voixServeur', true)
-            ->where('partie.voixNom', 'fr_FR-siwis-medium'));
+            ->where('partie.voixNom', 'siwis')
+            // Le libelle est construit ici : le service de synthese
+            // s'interdit les accents, l'affichage non.
+            ->where('partie.voixCatalogue', [
+                ['id' => 'siwis', 'libelle' => 'Siwis (voix féminine)', 'genre' => 'f'],
+                ['id' => 'tom', 'libelle' => 'Tom (voix masculine)', 'genre' => 'm'],
+            ]));
 });
 
 it('annonce que le serveur se tait quand le service est eteint', function (): void {
@@ -213,5 +227,115 @@ it('annonce que le serveur se tait quand le service est eteint', function (): vo
         ->get(route('parties.show', $this->partie))
         ->assertInertia(fn ($page) => $page
             ->where('partie.voixServeur', false)
-            ->where('partie.voixNom', null));
+            ->where('partie.voixNom', null)
+            ->where('partie.voixCatalogue', []));
+});
+
+/*
+|--------------------------------------------------------------------------
+| Le choix de la voix
+|--------------------------------------------------------------------------
+|
+| Une voix de narration est affaire de gout, et le catalogue francais de
+| Piper s'arrete a la qualite moyenne : aucune ne convient a tout le monde.
+| Le timbre est donc une preference d'ecoute, propre a chaque joueur, alors
+| que le texte reste celui de toute la table.
+|
+*/
+
+function catalogue(): PromiseInterface
+{
+    return Http::response([
+        'pret' => true,
+        'voix' => 'siwis',
+        'disponibles' => [
+            ['id' => 'siwis', 'genre' => 'f'],
+            ['id' => 'tom', 'genre' => 'm'],
+        ],
+    ]);
+}
+
+it('synthetise avec la voix demandee et la range a part', function (): void {
+    Http::fake([
+        '*/sante' => catalogue(),
+        '*/synthese' => Http::response('RIFF-tom', 200),
+    ]);
+
+    $message = messagePublic($this->partie, 'Un texte precis.');
+
+    $this->actingAs($this->joueur)
+        ->get(route('parties.voix', [$this->partie, $message, 'voix' => 'tom']))
+        ->assertOk();
+
+    Http::assertSent(fn ($requete) => str_ends_with($requete->url(), '/synthese')
+        && $requete['voix'] === 'tom');
+
+    $empreinte = hash('sha256', 'Un texte precis.');
+
+    // Deux timbres du meme texte sont deux fichiers : sans cela, le premier
+    // joueur a ecouter imposerait sa voix a toute la table.
+    Storage::disk('local')->assertExists('voix/tom/'.$empreinte.'.wav');
+    Storage::disk('local')->assertMissing('voix/defaut/'.$empreinte.'.wav');
+});
+
+it('ignore une voix inconnue plutot que d en faire un repertoire', function (): void {
+    Http::fake([
+        '*/sante' => catalogue(),
+        '*/synthese' => Http::response('RIFF', 200),
+    ]);
+
+    $message = messagePublic($this->partie, 'Un texte precis.');
+
+    // Le nom entre dans un chemin de fichier : une valeur libre laisserait
+    // un membre de la table remplir le disque d'un repertoire par caprice.
+    $this->actingAs($this->joueur)
+        ->get(route('parties.voix', [$this->partie, $message, 'voix' => '../../evasion']))
+        ->assertOk();
+
+    expect(Storage::disk('local')->directories('voix'))->toBe(['voix/defaut']);
+});
+
+it('ne demande pas le catalogue quand aucune voix n est choisie', function (): void {
+    Http::fake(['*' => Http::response('RIFF', 200)]);
+
+    $message = messagePublic($this->partie);
+
+    $this->actingAs($this->joueur)
+        ->get(route('parties.voix', [$this->partie, $message]))
+        ->assertOk();
+
+    // Un seul appel, celui de la synthese : le cas courant ne paie pas un
+    // aller-retour de verification.
+    Http::assertSentCount(1);
+});
+
+/*
+|--------------------------------------------------------------------------
+| L'extrait des reglages
+|--------------------------------------------------------------------------
+*/
+
+it('sert un extrait pour entendre une voix avant de la choisir', function (): void {
+    Http::fake([
+        '*/sante' => catalogue(),
+        '*/synthese' => Http::response('RIFF-essai', 200),
+    ]);
+
+    // Sans lui, le joueur devrait attendre la prochaine narration pour
+    // savoir si son choix lui convient, et recommencer a chaque essai.
+    $this->actingAs($this->joueur)
+        ->get(route('parties.voix.essai', [$this->partie, 'voix' => 'tom']))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'audio/wav');
+
+    Http::assertSent(fn ($requete) => str_ends_with($requete->url(), '/synthese')
+        && $requete['voix'] === 'tom');
+});
+
+it('refuse l extrait a qui n est pas de la partie', function (): void {
+    Http::fake(['*' => Http::response('RIFF', 200)]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('parties.voix.essai', $this->partie))
+        ->assertForbidden();
 });

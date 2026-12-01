@@ -15,6 +15,7 @@ use App\Services\Ai\Contracts\SummaryProvider;
 use App\Services\Ai\Contracts\TranscriptionProvider;
 use App\Services\Ai\Fake\FakeNarrationProvider;
 use App\Services\Ai\Fake\FakeSummaryProvider;
+use App\Services\Ai\Gemini\GeminiSpeechProvider;
 use App\Services\Ai\Null\NullImageProvider;
 use App\Services\Ai\Null\NullSpeechProvider;
 use App\Services\Ai\Null\NullTranscriptionProvider;
@@ -51,10 +52,26 @@ class AppServiceProvider extends ServiceProvider
             return new OpenAiImageProvider;
         });
 
-        // La voix du MJ est servie par un conteneur local quand il tourne.
-        // Sans lui, l'implementation inerte prend le relais et le navigateur
-        // lit avec ses propres voix : rien ne casse, la qualite change.
-        $this->app->singleton(SpeechProvider::class, function () {
+        // La voix du MJ, en trois marches, de la meilleure a la derniere.
+        //
+        // Gemini JOUE le texte au lieu de le lire, mais se facture au
+        // caractere : il ne prend la main que si une cle existe. Sans elle,
+        // le conteneur local reste le repli gratuit, et sans lui le
+        // navigateur lit avec ses propres voix. Rien ne casse d'une marche
+        // a l'autre, seule la qualite change.
+        //
+        // En test, jamais Gemini : une cle trainant dans un `.env` de
+        // developpement ne doit pas pouvoir faire payer une suite de tests.
+        $this->app->singleton(SpeechProvider::class, function ($app) {
+            $cle = config('services.gemini.key');
+
+            if (config('jdr.voix.moteur') === 'gemini'
+                && ! $app->environment('testing')
+                && is_string($cle) && $cle !== ''
+            ) {
+                return new GeminiSpeechProvider;
+            }
+
             $url = config('jdr.voix.url');
 
             return is_string($url) && $url !== ''
@@ -126,6 +143,14 @@ class AppServiceProvider extends ServiceProvider
             $parMinute = (int) config('jdr.tour.messages_par_minute', 10);
 
             return Limit::perMinute($parMinute)
+                ->by($request->user()?->id ?: $request->ip());
+        });
+
+        // Le carnet s'enregistre tout seul a chaque pause de frappe : son
+        // rythme normal n'a rien a voir avec celui d'un message, et il ne
+        // coute ni token ni place dans le prompt.
+        RateLimiter::for('notes', function (Request $request): Limit {
+            return Limit::perMinute(60)
                 ->by($request->user()?->id ?: $request->ip());
         });
     }

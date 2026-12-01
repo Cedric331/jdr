@@ -17,6 +17,7 @@ use App\Services\Ai\Contracts\SpeechProvider;
 use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\CharacterService;
 use App\Services\Jeu\TurnService;
+use App\Services\Rules\SheetGlossaire;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -125,6 +126,12 @@ class CampaignController extends Controller
 
         $utilisateur = Auth::user();
         $tour = $partie->tourCourant();
+        $synthese = app(SpeechProvider::class);
+
+        $maFiche = $partie->characters()
+            ->where('user_id', $utilisateur->id)
+            ->where('sheet_status', SheetStatus::Prete)
+            ->first();
 
         return Inertia::render('Parties/Salle', [
             'partie' => [
@@ -145,8 +152,15 @@ class CampaignController extends Controller
                 // Quand le service local tourne, le fil joue son audio
                 // plutot que de confier la lecture au navigateur, dont la
                 // qualite depend du systeme de chaque joueur.
-                'voixServeur' => app(SpeechProvider::class)->estActif(),
-                'voixNom' => app(SpeechProvider::class)->voix(),
+                'voixServeur' => $synthese->estActif(),
+                // Le panneau de reglages ne peut pas promettre la meme chose
+                // d'une voix locale et d'une voix distante : il doit savoir
+                // laquelle parle.
+                'voixMoteur' => $synthese->moteur(),
+                'voixNom' => $synthese->voix(),
+                // Le timbre reste un choix d'ecoute, propre a chaque joueur :
+                // le texte, lui, est le meme pour toute la table.
+                'voixCatalogue' => $synthese->voixDisponibles(),
                 // Mise en place : tant que la partie est en brouillon, la
                 // salle affiche qui manque plutot qu'un fil vide.
                 'enMiseEnPlace' => $partie->status === CampaignStatus::Brouillon,
@@ -191,17 +205,39 @@ class CampaignController extends Controller
                     'auteurType' => $m->author_type->value,
                     'personnage' => $m->character?->name,
                     'contenu' => $m->content,
+                    // Le recit du MJ arrive deja decoupe : l'ecran met les
+                    // repliques en italique sans avoir a decider lui-meme
+                    // ce qui en est une.
+                    'segments' => $m->segments(),
                     'horsFiction' => $m->estHorsFiction(),
-                    'date' => $m->created_at->toIso8601String(),
+                    'date' => $m->created_at->format(DATE_RFC3339_EXTENDED),
                     // Tant qu'on n'a pas valide, on peut se corriger.
                     'modifiable' => $utilisateur->can('update', $m),
                 ]),
             // Une fiche en cours de generation n'a pas de caracteristiques :
             // l'afficher montrerait un personnage vide.
-            'maFiche' => $partie->characters()
+            'maFiche' => $maFiche === null ? null : [
+                'id' => $maFiche->id,
+                'name' => $maFiche->name,
+                'sheet' => $maFiche->ficheAffichee(),
+                'compact_line' => $maFiche->compact_line,
+            ],
+
+            // Ce que chaque ligne de la fiche veut dire, en mots des REGLES.
+            // Statique, donc jamais recalcule, et jamais redige : chaque
+            // phrase est une citation verifiee par un test.
+            'glossaire' => SheetGlossaire::pourLaFiche(),
+            'prochainPalierXp' => $maFiche === null
+                ? null
+                : SheetGlossaire::prochainPalier(
+                    (int) data_get($maFiche->ficheAffichee(), 'niveau', 1),
+                ),
+
+            // Le carnet personnel, charge pour CELUI qui demande. Il n'y a
+            // aucun chemin vers celui d'un autre, et aucun vers le prompt.
+            'notes' => (string) $partie->playerNotes()
                 ->where('user_id', $utilisateur->id)
-                ->where('sheet_status', SheetStatus::Prete)
-                ->first()?->only(['id', 'name', 'sheet', 'compact_line']),
+                ->value('content'),
 
             // Le journal est deja en base : l'afficher ne coute aucun token.
             // C'est l'IA qui le consulte par outil, pas l'inverse.
@@ -232,7 +268,7 @@ class CampaignController extends Controller
                         config('jdr.images.disque', 'public'),
                     )->url($i->path),
                     'prompt' => $i->prompt,
-                    'date' => $i->created_at->toIso8601String(),
+                    'date' => $i->created_at->format(DATE_RFC3339_EXTENDED),
                 ]),
 
             'jets' => $partie->diceRolls()
@@ -257,7 +293,7 @@ class CampaignController extends Controller
                     'echecCritique' => $j->critical_failure,
                     'personnage' => $j->character?->name,
                     'raison' => $j->reason,
-                    'date' => $j->created_at->toIso8601String(),
+                    'date' => $j->created_at->format(DATE_RFC3339_EXTENDED),
                 ]),
         ]);
     }

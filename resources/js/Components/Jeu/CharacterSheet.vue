@@ -1,9 +1,23 @@
 <script setup>
 import { computed } from 'vue';
 
+import Infobulle from '@/Components/Jeu/Infobulle.vue';
+
 const props = defineProps({
     fiche: Object,
     lienCreation: String,
+
+    /**
+     * Ce que chaque ligne veut dire, en mots des RÈGLES.
+     *
+     * Rien n'est rédigé ici : le serveur sert des citations littérales de
+     * `docs/regles.md`, vérifiées par un test. Une glose approximative
+     * serait une réinterprétation des règles qui ne dit pas son nom.
+     */
+    glossaire: { type: Object, default: () => ({}) },
+
+    /** L'XP du niveau suivant, calculée sur la table des règles (§8). */
+    prochainPalierXp: { type: Number, default: null },
 });
 
 const sheet = computed(() => props.fiche?.sheet ?? {});
@@ -23,25 +37,146 @@ const pv = computed(() => sheet.value.pv ?? { actuels: 0, max: 0 });
 const gravementBlesse = computed(
     () => pv.value.max > 0 && pv.value.actuels <= Math.floor(pv.value.max / 4),
 );
+
+const pourcentage = (part, tout) =>
+    tout > 0 ? Math.min(100, Math.round((part / tout) * 100)) : 0;
+
+/**
+ * L'inventaire, rangé comme un sac l'est vraiment.
+ *
+ * Une liste à plat de quinze lignes ne se lit pas en pleine partie : on y
+ * cherche une arme et on relit trois fois une corde. Le regroupement est
+ * celui des règles (section 7), qui comptent justement les armes et les
+ * protections à part des petits objets.
+ *
+ * La fiche accepte aussi des entrées en simple texte : une fiche ancienne
+ * ne doit pas disparaître de l'écran parce qu'elle est moins détaillée.
+ */
+const groupes = computed(() => {
+    const armes = [];
+    const protections = [];
+    const objets = [];
+
+    for (const brut of sheet.value.inventaire ?? []) {
+        const objet = typeof brut === 'string' ? { nom: brut } : (brut ?? {});
+
+        if (objet.degats != null && objet.degats !== '') armes.push(objet);
+        else if (objet.protection != null && objet.protection !== '')
+            protections.push(objet);
+        else objets.push(objet);
+    }
+
+    return [
+        { cle: 'armes', titre: 'Armes', objets: armes },
+        { cle: 'protections', titre: 'Protections', objets: protections },
+        { cle: 'objets', titre: 'Sac', objets: objets },
+    ].filter((groupe) => groupe.objets.length > 0);
+});
+
+const sacVide = computed(() => groupes.value.length === 0);
+
+/** L'entrée du glossaire, ou rien : une fiche doit s'afficher sans lui. */
+const glose = (cle) => props.glossaire?.[cle] ?? null;
+
+/**
+ * Pose un point final s'il en manque un.
+ *
+ * Les citations des règles sont parfois des cellules de tableau, sans
+ * ponctuation. Coller deux phrases sans séparation les rend illisibles, et
+ * retoucher une citation est hors de question.
+ */
+const ponctue = (texte) => (/[.!?…]$/.test(texte.trim()) ? texte : `${texte}.`);
+
+/**
+ * La glose d'une caractéristique : ce à quoi elle sert, puis comment elle
+ * se joue. Les deux citations viennent de sections différentes et ne se
+ * terminent pas forcément par un point : on le pose ici plutôt que de
+ * retoucher une citation.
+ */
+const texteDeCarac = (cle) => {
+    const sert = glose(cle)?.texte ?? '';
+    const jet = glose('jet')?.texte ?? '';
+
+    return `Sert à : ${ponctue(sert)} ${jet}`.trim();
+};
+
+const PROGRESSION = [
+    {
+        cle: 'defense',
+        libelle: 'Défense',
+        valeur: () => sheet.value.defense ?? '—',
+    },
+    { cle: 'niveau', libelle: 'Niveau', valeur: () => sheet.value.niveau ?? 1 },
+    { cle: 'xp', libelle: 'XP', valeur: () => sheet.value.xp ?? 0 },
+    {
+        cle: 'argent',
+        libelle: 'Argent',
+        valeur: () => `${sheet.value.argent_pa ?? 0} pa`,
+    },
+];
+
+/**
+ * Le texte d'une infobulle de progression.
+ *
+ * L'XP y gagne ce qu'une citation ne peut pas dire : le palier du niveau
+ * suivant dépend du niveau, et c'est le serveur qui l'a calculé sur la
+ * table des règles.
+ */
+const texteDe = (cle) => {
+    const base = glose(cle)?.texte ?? '';
+
+    if (cle !== 'xp' || props.prochainPalierXp === null) return base;
+
+    return `${base} Niveau suivant à ${props.prochainPalierXp} XP.`;
+};
+
+/**
+ * Ce qu'une infobulle d'objet a de vrai à dire.
+ *
+ * La `note` vient du MJ, qui décrit l'objet dans la fiche. Le reste cite
+ * les règles. S'il n'y a ni l'une ni l'autre, pas d'infobulle : mieux vaut
+ * rien qu'une phrase inventée.
+ */
+const gloseObjet = (objet) => {
+    const morceaux = [];
+
+    // La note du MJ est une phrase libre : elle ne finit pas toujours par
+    // un point, et le coller nous évite de retoucher ce qu'il a écrit.
+    if (objet.note) morceaux.push(ponctue(objet.note));
+    if (objet.solidite != null) morceaux.push(glose('solidite')?.texte);
+
+    return morceaux.filter(Boolean).join(' ') || null;
+};
 </script>
 
 <template>
-    <div v-if="fiche" class="space-y-5 p-4">
+    <div v-if="fiche" class="texte-fiche space-y-5 p-4">
         <div>
             <h3 class="font-serif text-lg text-stone-900 dark:text-stone-100">
                 {{ fiche.name }}
             </h3>
-            <p class="text-xs text-stone-500 dark:text-stone-400">
+            <p class="text-stone-500 dark:text-stone-400">
                 {{ sheet.peuple }} · {{ sheet.role }}
                 <span v-if="sheet.statut"> · {{ sheet.statut }}</span>
             </p>
         </div>
 
+        <!-- Les deux chiffres qu'on regarde pendant un combat, côte à côte :
+             ce qu'il reste à encaisser, et ce qu'il faut toucher. -->
         <div>
-            <div class="flex items-baseline justify-between text-sm">
-                <span class="text-stone-600 dark:text-stone-400"
-                    >Points de vie</span
+            <div class="flex items-baseline justify-between gap-3">
+                <Infobulle
+                    v-if="glose('pv')"
+                    :titre="glose('pv').titre"
+                    :texte="glose('pv').texte"
+                    :source="glose('pv').section"
+                    class="text-stone-600 dark:text-stone-400"
                 >
+                    Points de vie
+                </Infobulle>
+                <span v-else class="text-stone-600 dark:text-stone-400">
+                    Points de vie
+                </span>
                 <span
                     class="font-mono"
                     :class="
@@ -55,91 +190,264 @@ const gravementBlesse = computed(
             </div>
             <div
                 class="mt-1 h-2 overflow-hidden rounded-full bg-stone-200 dark:bg-encre-700"
+                role="img"
+                :aria-label="`${pv.actuels} points de vie sur ${pv.max}`"
             >
                 <div
                     class="h-full rounded-full transition-all"
                     :class="gravementBlesse ? 'bg-red-600' : 'bg-emerald-600'"
-                    :style="{
-                        width: (pv.max ? (pv.actuels / pv.max) * 100 : 0) + '%',
-                    }"
+                    :style="{ width: pourcentage(pv.actuels, pv.max) + '%' }"
                 ></div>
             </div>
             <p
                 v-if="gravementBlesse"
-                class="mt-1 text-xs text-red-700 dark:text-red-300"
+                class="mt-1 text-red-700 dark:text-red-300"
             >
                 Blessure grave : −3 à tous les jets.
             </p>
         </div>
 
-        <dl class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
-            <template v-for="[cle, libelle] in CARACS" :key="cle">
-                <dt class="text-stone-600 dark:text-stone-400">
-                    {{ libelle }}
-                </dt>
-                <dd
-                    class="text-right font-mono text-stone-800 dark:text-stone-200"
-                >
-                    {{ sheet.caracteristiques?.[cle] ?? ' ' }}
-                </dd>
-            </template>
-        </dl>
+        <!-- L'ÉQUIPEMENT, avant les caractéristiques.
 
-        <dl
-            class="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-stone-200 pt-3 text-sm dark:border-encre-700"
-        >
-            <dt class="text-stone-600 dark:text-stone-400">Défense</dt>
-            <dd class="text-right font-mono">{{ sheet.defense ?? ' ' }}</dd>
-            <dt class="text-stone-600 dark:text-stone-400">Niveau</dt>
-            <dd class="text-right font-mono">{{ sheet.niveau ?? 1 }}</dd>
-            <dt class="text-stone-600 dark:text-stone-400">XP</dt>
-            <dd class="text-right font-mono">{{ sheet.xp ?? 0 }}</dd>
-            <dt class="text-stone-600 dark:text-stone-400">Argent</dt>
-            <dd class="text-right font-mono">{{ sheet.argent_pa ?? 0 }} pa</dd>
-        </dl>
-
-        <div v-if="sheet.inventaire?.length">
+             C'est ce qu'un joueur consulte le plus souvent en jeu : il
+             cherche ce qu'il a sur lui pour décider de son action. Les
+             caractéristiques, elles, ne changent pour ainsi dire jamais. -->
+        <section class="border-t border-stone-200 pt-4 dark:border-encre-700">
             <h4
-                class="mb-1 text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400"
+                class="flex items-baseline justify-between gap-2 text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400"
             >
-                Inventaire
-            </h4>
-            <ul class="space-y-1 text-sm text-stone-700 dark:text-stone-300">
-                <li
-                    v-for="(objet, i) in sheet.inventaire"
-                    :key="i"
-                    class="flex justify-between gap-2"
+                <span>Équipement</span>
+                <Infobulle
+                    v-if="sheet.charge && glose('charge')"
+                    :titre="glose('charge').titre"
+                    :texte="glose('charge').texte"
+                    :source="glose('charge').section"
+                    class="font-mono normal-case tracking-normal"
+                    :class="
+                        sheet.charge.surcharge
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-stone-500 dark:text-stone-400'
+                    "
                 >
-                    <span>{{ objet.nom }}</span>
-                    <span
-                        class="font-mono text-xs text-stone-500 dark:text-stone-400"
-                    >
-                        <template v-if="objet.quantite"
-                            >×{{ objet.quantite }}</template
-                        >
-                        <template v-else-if="objet.degats">{{
-                            objet.degats
-                        }}</template>
-                        <template v-else-if="objet.protection"
-                            >−{{ objet.protection }}</template
-                        >
-                    </span>
-                </li>
-            </ul>
-        </div>
+                    {{ sheet.charge.occupes }}/{{ sheet.charge.max }} empl.
+                </Infobulle>
+            </h4>
 
-        <div v-if="sheet.sequelles?.length">
+            <!-- La charge décide d'un −3 à tous les jets : elle se voit
+                 d'un coup d'œil, comme les points de vie, et pas au prix
+                 d'une soustraction mentale. -->
+            <div
+                v-if="sheet.charge"
+                class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-stone-200 dark:bg-encre-700"
+                role="img"
+                :aria-label="`${sheet.charge.occupes} emplacements occupés sur ${sheet.charge.max}`"
+            >
+                <div
+                    class="h-full rounded-full transition-all"
+                    :class="
+                        sheet.charge.surcharge
+                            ? 'bg-amber-600'
+                            : 'bg-stone-400 dark:bg-stone-500'
+                    "
+                    :style="{
+                        width:
+                            pourcentage(
+                                sheet.charge.occupes,
+                                sheet.charge.max,
+                            ) + '%',
+                    }"
+                ></div>
+            </div>
+
+            <p
+                v-if="sheet.charge?.surcharge"
+                class="mt-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+                Surchargé : −3 à tous les jets tant que le sac n'est pas allégé.
+            </p>
+
+            <p v-if="sacVide" class="mt-2 text-stone-500 dark:text-stone-400">
+                Les mains vides.
+            </p>
+
+            <div v-else class="mt-3 space-y-3">
+                <div v-for="groupe in groupes" :key="groupe.cle">
+                    <h5
+                        class="text-[11px] uppercase tracking-wide text-stone-400 dark:text-stone-500"
+                    >
+                        {{ groupe.titre }}
+                    </h5>
+                    <ul
+                        class="mt-0.5 divide-y divide-stone-200/70 dark:divide-encre-700/70"
+                    >
+                        <li
+                            v-for="(objet, i) in groupe.objets"
+                            :key="i"
+                            class="flex items-baseline justify-between gap-3 py-1"
+                        >
+                            <!-- La note vient du MJ : c'est la seule
+                                 description d'objet que la fiche porte. -->
+                            <Infobulle
+                                v-if="gloseObjet(objet)"
+                                :titre="objet.nom"
+                                :texte="gloseObjet(objet)"
+                                :source="
+                                    objet.solidite != null
+                                        ? glose('solidite')?.section
+                                        : null
+                                "
+                                class="text-stone-700 dark:text-stone-300"
+                            >
+                                {{ objet.nom }}
+                            </Infobulle>
+                            <span
+                                v-else
+                                class="text-stone-700 dark:text-stone-300"
+                            >
+                                {{ objet.nom }}
+                            </span>
+
+                            <!-- Une seule colonne de chiffres, alignée :
+                                 c'est ce qui rend une liste scannable. -->
+                            <span
+                                class="shrink-0 whitespace-nowrap font-mono text-xs text-stone-500 dark:text-stone-400"
+                            >
+                                <template v-if="objet.quantite > 1">
+                                    ×{{ objet.quantite }}
+                                </template>
+
+                                <Infobulle
+                                    v-if="objet.degats && glose('degats')"
+                                    :titre="glose('degats').titre"
+                                    :texte="glose('degats').texte"
+                                    :source="glose('degats').section"
+                                >
+                                    {{ objet.degats }}
+                                </Infobulle>
+                                <Infobulle
+                                    v-else-if="
+                                        objet.protection && glose('protection')
+                                    "
+                                    :titre="glose('protection').titre"
+                                    :texte="glose('protection').texte"
+                                    :source="glose('protection').section"
+                                >
+                                    −{{ objet.protection }}
+                                </Infobulle>
+
+                                <!-- La solidité décide de la casse : à 0
+                                     l'objet est brisé et inutilisable. -->
+                                <Infobulle
+                                    v-if="
+                                        objet.solidite != null &&
+                                        glose('solidite')
+                                    "
+                                    :titre="glose('solidite').titre"
+                                    :texte="glose('solidite').texte"
+                                    :source="glose('solidite').section"
+                                    class="ml-1 opacity-70"
+                                >
+                                    ◈{{ objet.solidite }}
+                                </Infobulle>
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <p
+                v-if="!sacVide"
+                class="mt-2 text-[11px] leading-snug text-stone-400 dark:text-stone-500"
+            >
+                Armes, protections et objets encombrants occupent un emplacement
+                chacun ; les petits objets se rangent par cinq.
+            </p>
+        </section>
+
+        <section class="border-t border-stone-200 pt-4 dark:border-encre-700">
             <h4
-                class="mb-1 text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400"
+                class="text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400"
+            >
+                Caractéristiques
+            </h4>
+
+            <!-- `auto-fit` plutôt qu'un nombre de colonnes figé : le panneau
+                 se redimensionne, la grille doit suivre sans qu'on lui dise
+                 à quelle largeur changer d'avis. -->
+            <dl
+                class="mt-2 grid gap-x-4 gap-y-1"
+                style="
+                    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+                "
+            >
+                <div
+                    v-for="[cle, libelle] in CARACS"
+                    :key="cle"
+                    class="flex items-baseline justify-between gap-2"
+                >
+                    <dt class="text-stone-600 dark:text-stone-400">
+                        <Infobulle
+                            v-if="glose(cle)"
+                            :titre="glose(cle).titre"
+                            :texte="texteDeCarac(cle)"
+                            :source="glose(cle).section"
+                        >
+                            {{ libelle }}
+                        </Infobulle>
+                        <template v-else>{{ libelle }}</template>
+                    </dt>
+                    <dd class="font-mono text-stone-800 dark:text-stone-200">
+                        {{ sheet.caracteristiques?.[cle] ?? '—' }}
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="border-t border-stone-200 pt-4 dark:border-encre-700">
+            <dl
+                class="grid gap-x-4 gap-y-1"
+                style="
+                    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+                "
+            >
+                <div
+                    v-for="ligne in PROGRESSION"
+                    :key="ligne.cle"
+                    class="flex items-baseline justify-between gap-2"
+                >
+                    <dt class="text-stone-600 dark:text-stone-400">
+                        <Infobulle
+                            v-if="glose(ligne.cle)"
+                            :titre="glose(ligne.cle).titre"
+                            :texte="texteDe(ligne.cle)"
+                            :source="glose(ligne.cle).section"
+                        >
+                            {{ ligne.libelle }}
+                        </Infobulle>
+                        <template v-else>{{ ligne.libelle }}</template>
+                    </dt>
+                    <dd class="font-mono text-stone-800 dark:text-stone-200">
+                        {{ ligne.valeur() }}
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <section
+            v-if="sheet.sequelles?.length"
+            class="border-t border-stone-200 pt-4 dark:border-encre-700"
+        >
+            <h4
+                class="text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400"
             >
                 Séquelles
             </h4>
             <ul
-                class="list-inside list-disc text-sm text-stone-700 dark:text-stone-300"
+                class="mt-1 list-inside list-disc text-stone-700 dark:text-stone-300"
             >
                 <li v-for="(s, i) in sheet.sequelles" :key="i">{{ s }}</li>
             </ul>
-        </div>
+        </section>
     </div>
 
     <div

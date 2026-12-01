@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\CharacterKind;
 use App\Enums\CharacterStatus;
 use App\Enums\SheetStatus;
+use App\Services\Rules\SheetSchema;
 use Database\Factories\CharacterFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -144,6 +145,26 @@ class Character extends Model
     public function pvMax(): int
     {
         return (int) data_get($this->sheet, 'pv.max', 0);
+    }
+
+    /**
+     * La fiche telle que le joueur la voit.
+     *
+     * La charge portee y est ajoutee a l'affichage, jamais en base : elle
+     * se deduit de la Force et de l'inventaire, et un compte fige
+     * deviendrait faux au premier objet ramasse.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function ficheAffichee(): ?array
+    {
+        $fiche = (array) $this->sheet;
+
+        if ($fiche === []) {
+            return null;
+        }
+
+        return [...$fiche, 'charge' => SheetSchema::charge($fiche)];
     }
 
     /**

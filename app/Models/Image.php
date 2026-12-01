@@ -41,6 +41,15 @@ class Image extends Model
     /** @use HasFactory<ImageFactory> */
     use HasFactory;
 
+    /**
+     * Les millisecondes comptent : elles rangent le fil.
+     *
+     * Sans elles, Eloquent tronque a la seconde, et un jet de des se
+     * retrouve a egalite avec la narration qui le commente. Voir la
+     * migration `affiner_l_horodatage_du_fil`.
+     */
+    protected $dateFormat = 'Y-m-d H:i:s.v';
+
     protected function casts(): array
     {
         return [

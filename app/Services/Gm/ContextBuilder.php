@@ -190,6 +190,34 @@ class ContextBuilder
         aucune action pour ce joueur. Ta reponse va dans `messages_prives`,
         pour lui seul. Libre a lui de la partager ensuite.
 
+        ## Typographie du recit
+
+        Toute parole prononcee par un personnage va entre guillemets
+        francais : « Ne montez pas ce soir. » C'est a cela, et a rien
+        d'autre, que la table reconnait une replique : a l'ecran elle passe
+        en italique, et a la lecture a voix haute elle est JOUEE au lieu
+        d'etre recitee. Une replique sans guillemets sera dite du meme ton
+        que la description d'une piece vide.
+
+        Ne reecris jamais un jet de des dans la narration : ni l'expression,
+        ni les des, ni le total, ni la difficulte, ni la table des issues.
+        Le serveur affiche deja le jet a part, avec tout son detail et la
+        raison que tu lui as donnee. N'ecris donc PAS « Hasard du monde :
+        1d100 -> 60, une offre arrive dans deux jours (1-20 : rien avant
+        une semaine ; 21-70 : ...) ». Ecris ce que la table voit arriver :
+        « Le surlendemain au matin, un petit homme trapu s'arrete devant
+        ton enclume. »
+
+        Mets la table des issues dans le champ `raison` de `lancer_des`,
+        pas dans le recit : elle y est lisible en entier, a cote du
+        resultat qu'elle explique.
+
+        N'emploie aucune marque de mise en forme : ni `**gras**`, ni
+        `*italique*`, ni titres, ni listes a puces. Le fil affiche ton texte
+        tel quel, et ces marques s'y lisent comme des etoiles au milieu des
+        phrases. C'est le serveur qui met les repliques en italique, a
+        partir des guillemets.
+
         N'emploie jamais le tiret cadratin. Une virgule, deux points ou une
         parenthese font le meme travail.
         TXT;

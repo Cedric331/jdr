@@ -1,5 +1,6 @@
 <script setup>
 import BoutonEcoute from '@/Components/Jeu/BoutonEcoute.vue';
+import RecitDuMj from '@/Components/Jeu/RecitDuMj.vue';
 import DiceRollCard from '@/Components/Jeu/DiceRollCard.vue';
 import SceneImage from '@/Components/Jeu/SceneImage.vue';
 import { router } from '@inertiajs/vue3';
@@ -105,7 +106,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
         role="log"
         aria-live="polite"
     >
-        <div class="mx-auto w-full max-w-lecture space-y-6">
+        <div class="largeur-lecture mx-auto w-full space-y-6">
             <p
                 v-if="entrees.length === 0 && !mjEcrit"
                 class="py-16 text-center text-sm text-stone-500 dark:text-stone-400"
@@ -177,11 +178,10 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                          en serif, et les actions des joueurs, plus compactes,
                          qui s'y intercalent. -->
                     <template v-if="estMj(entree.donnee)">
-                        <p
-                            class="whitespace-pre-wrap font-serif text-[17px] leading-[1.75] text-stone-800 dark:text-stone-200"
-                        >
-                            {{ entree.donnee.contenu }}
-                        </p>
+                        <RecitDuMj
+                            :texte="entree.donnee.contenu"
+                            :segments="entree.donnee.segments"
+                        />
 
                         <!-- Un récit de jeu de rôle, ça se lit longtemps.
                              Pouvoir l'écouter n'est pas un agrément : c'est
@@ -197,7 +197,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                             <textarea
                                 v-model="brouillon"
                                 rows="3"
-                                class="block w-full rounded-md border-stone-300 text-[15px] shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                                class="texte-action block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                                 @keydown.escape="annulerLEdition"
                                 @keydown.enter.exact.prevent="
                                     enregistrer(entree.donnee)
@@ -223,7 +223,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
 
                         <p
                             v-else
-                            class="mt-0.5 whitespace-pre-wrap text-[15px] leading-relaxed text-stone-600 dark:text-stone-400"
+                            class="texte-action mt-0.5 whitespace-pre-wrap text-stone-600 dark:text-stone-400"
                         >
                             {{ entree.donnee.contenu }}
                         </p>
@@ -268,15 +268,12 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                  Seul le curseur clignote : faire pulser le paragraphe entier
                  rendait illisible le texte qu'on est en train de lire. -->
             <article v-if="mjEcrit">
-                <p
-                    class="whitespace-pre-wrap font-serif text-[17px] leading-[1.75] text-stone-800 dark:text-stone-200"
-                >
-                    {{ narrationEnCours
-                    }}<span
+                <RecitDuMj :texte="narrationEnCours">
+                    <span
                         class="ml-0.5 inline-block h-[1.1em] w-[2px] translate-y-[0.15em] animate-pulse-slow bg-amber-700 align-middle"
                         aria-hidden="true"
                     ></span>
-                </p>
+                </RecitDuMj>
                 <p
                     class="mt-2 text-xs italic text-stone-400 dark:text-stone-500"
                 >

@@ -221,3 +221,91 @@ it('ne descend jamais le niveau ni l xp sous leur plancher', function (): void {
     expect($fiche['niveau'])->toBe(1)
         ->and($fiche['xp'])->toBe(0);
 });
+
+/*
+|--------------------------------------------------------------------------
+| Charge portee (regles, section 7)
+|--------------------------------------------------------------------------
+|
+| « Le personnage porte au maximum 5 + Force / 2 emplacements (arrondi a
+| l'inferieur). Une arme, une armure ou un objet encombrant occupe
+| 1 emplacement ; les petits objets se rangent par lots de 5 dans un
+| emplacement. Au-dela : -3 a tous les jets. »
+|
+*/
+
+function ficheAvec(int $force, array $inventaire): array
+{
+    return [
+        'caracteristiques' => ['force' => $force],
+        'inventaire' => $inventaire,
+    ];
+}
+
+it('compte les emplacements portables a partir de la Force', function (int $force, int $attendu): void {
+    expect(SheetSchema::charge(ficheAvec($force, []))['max'])->toBe($attendu);
+})->with([
+    'Force 8' => [8, 9],
+    'Force 11, arrondi a l inferieur' => [11, 10],
+    'Force 17' => [17, 13],
+]);
+
+it('donne un emplacement a chaque arme et chaque armure', function (): void {
+    $charge = SheetSchema::charge(ficheAvec(10, [
+        ['nom' => 'Épée', 'degats' => '1d8'],
+        ['nom' => 'Arc', 'degats' => '1d6'],
+        ['nom' => 'Cotte de mailles', 'protection' => 2],
+    ]));
+
+    expect($charge['occupes'])->toBe(3)
+        ->and($charge['max'])->toBe(10)
+        ->and($charge['surcharge'])->toBeFalse();
+});
+
+it('range les petits objets par lots de cinq', function (): void {
+    // Six petits objets : un lot plein, et un second a peine entame.
+    $charge = SheetSchema::charge(ficheAvec(10, [
+        ['nom' => 'Rations', 'quantite' => 3],
+        ['nom' => 'Corde'],
+        ['nom' => 'Silex'],
+        ['nom' => 'Médaillon'],
+    ]));
+
+    expect($charge['occupes'])->toBe(2);
+});
+
+it('compte les armes identiques une par une, sans les empiler', function (): void {
+    // Cinq epees ne se rangent pas comme cinq cailloux.
+    $charge = SheetSchema::charge(ficheAvec(10, [
+        ['nom' => 'Javelot', 'degats' => '1d6', 'quantite' => 5],
+    ]));
+
+    expect($charge['occupes'])->toBe(5);
+});
+
+it('suit le drapeau encombrant quand le MJ le pose', function (): void {
+    $charge = SheetSchema::charge(ficheAvec(10, [
+        ['nom' => 'Coffre de voyage', 'encombrant' => true],
+        ['nom' => 'Plume'],
+    ]));
+
+    expect($charge['occupes'])->toBe(2);
+});
+
+it('signale la surcharge, qui vaut -3 a tous les jets', function (): void {
+    // Force 8 : neuf emplacements, dix armes portees.
+    $armes = array_fill(0, 10, ['nom' => 'Hache', 'degats' => '1d8']);
+
+    $charge = SheetSchema::charge(ficheAvec(8, $armes));
+
+    expect($charge['occupes'])->toBe(10)
+        ->and($charge['max'])->toBe(9)
+        ->and($charge['surcharge'])->toBeTrue();
+});
+
+it('ne trebuche pas sur un inventaire absent ou mal forme', function (): void {
+    expect(SheetSchema::charge([])['occupes'])->toBe(0)
+        ->and(SheetSchema::charge([])['max'])->toBe(5)
+        // Une entree rendue comme simple chaine reste un objet porte.
+        ->and(SheetSchema::charge(ficheAvec(10, ['Une corde', 'Un silex']))['occupes'])->toBe(1);
+});

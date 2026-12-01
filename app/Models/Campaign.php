@@ -173,6 +173,19 @@ class Campaign extends Model
         return $this->hasMany(JournalEntry::class);
     }
 
+    /**
+     * Les carnets personnels des joueurs.
+     *
+     * Jamais charges pour construire un prompt : chaque joueur ne lit que
+     * le sien, et le MJ n'en lit aucun.
+     *
+     * @return HasMany<PlayerNote, $this>
+     */
+    public function playerNotes(): HasMany
+    {
+        return $this->hasMany(PlayerNote::class);
+    }
+
     /** @return HasMany<MemorySummary, $this> */
     public function memorySummaries(): HasMany
     {

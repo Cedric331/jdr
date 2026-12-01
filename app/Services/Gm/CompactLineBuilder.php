@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Gm;
 
+use App\Services\Rules\SheetSchema;
+
 /**
  * Construit la ligne d'etat d'un personnage.
  *
@@ -47,6 +49,14 @@ class CompactLineBuilder
         // sous les yeux sans avoir a demander la fiche.
         if ($pvMax > 0 && $pvActuels <= (int) floor($pvMax / 4)) {
             $morceaux[] = 'blessé';
+        }
+
+        // La surcharge vaut le meme -3 (section 7). Un mot, et seulement
+        // quand elle survient : afficher « 4/13 emplacements » a chaque tour
+        // couterait pour une information dont le MJ n'a rien a faire tant
+        // que le sac n'est pas plein.
+        if (SheetSchema::charge($fiche)['surcharge']) {
+            $morceaux[] = 'surchargé';
         }
 
         foreach ((array) data_get($fiche, 'etats', []) as $etat) {

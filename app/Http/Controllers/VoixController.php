@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Models\Campaign;
 use App\Models\Message;
 use App\Services\Ai\Contracts\SpeechProvider;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -27,26 +28,51 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class VoixController extends Controller
 {
+    /** De quoi juger une voix : de la narration, pas un « bonjour ». */
+    private const ESSAI = 'La pluie bat les volets de l’auberge. '
+        .'Un homme encapuchonné vous observe depuis le fond de la salle, '
+        .'sans toucher à sa chope.';
+
     public function __construct(
         private readonly SpeechProvider $voix,
     ) {}
 
-    public function __invoke(Campaign $partie, Message $message): Response
+    public function message(Request $requete, Campaign $partie, Message $message): Response
     {
         $this->authorize('view', $message);
 
         abort_unless($message->campaign_id === $partie->id, 404);
+
+        return $this->servir(trim($message->content), $requete);
+    }
+
+    /**
+     * Un extrait pour entendre une voix avant de la choisir.
+     *
+     * Sans lui, le joueur devrait attendre la prochaine narration pour
+     * savoir si son choix lui convient, et recommencer a chaque essai.
+     */
+    public function essai(Request $requete, Campaign $partie): Response
+    {
+        $this->authorize('view', $partie);
+
+        return $this->servir(self::ESSAI, $requete);
+    }
+
+    private function servir(string $texte, Request $requete): Response
+    {
         abort_unless($this->voix->estActif(), 503, 'La voix du serveur est éteinte.');
-
-        $texte = trim($message->content);
-
         abort_if($texte === '', 404);
 
-        $chemin = 'voix/'.hash('sha256', $texte).'.wav';
+        $choisie = $this->voixDemandee($requete);
+
+        // Le chemin porte la voix : deux timbres du meme texte sont deux
+        // fichiers, et une preference perimee ne sert jamais le mauvais son.
+        $chemin = 'voix/'.($choisie ?? 'defaut').'/'.hash('sha256', $texte).'.wav';
         $disque = Storage::disk((string) config('jdr.voix.disque', 'local'));
 
         if (! $disque->exists($chemin)) {
-            $audio = $this->voix->synthetiser($texte);
+            $audio = $this->voix->synthetiser($texte, $choisie);
 
             if ($audio === null) {
                 abort(503, 'La synthèse a échoué.');
@@ -62,5 +88,25 @@ class VoixController extends Controller
             // de retelecharger plusieurs megaoctets a chaque reecoute.
             'Cache-Control' => 'private, max-age=31536000, immutable',
         ]);
+    }
+
+    /**
+     * La voix demandee, si elle existe vraiment.
+     *
+     * La verifier n'est pas du zele : le nom entre dans un chemin de
+     * fichier, et une valeur libre laisserait un membre de la table
+     * remplir le disque d'un repertoire par caprice.
+     */
+    private function voixDemandee(Request $requete): ?string
+    {
+        $demandee = trim((string) $requete->query('voix', ''));
+
+        if ($demandee === '') {
+            return null;
+        }
+
+        $connues = array_column($this->voix->voixDisponibles(), 'id');
+
+        return in_array($demandee, $connues, true) ? $demandee : null;
     }
 }

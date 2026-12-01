@@ -167,7 +167,7 @@ class CharacterController extends Controller
             'nom' => $personnage->name,
             'etat' => $personnage->sheet_status->value,
             'etatLibelle' => $personnage->sheet_status->libelle(),
-            'fiche' => $personnage->estPrete() ? $personnage->sheet : null,
+            'fiche' => $personnage->estPrete() ? $personnage->ficheAffichee() : null,
             'ligne' => $personnage->compact_line,
             'brief' => $personnage->creation_brief,
             // Pour reafficher le formulaire rempli : le joueur ne doit pas

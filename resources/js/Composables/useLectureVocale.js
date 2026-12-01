@@ -3,15 +3,19 @@ import { computed, onUnmounted, readonly, ref, shallowRef } from 'vue';
 /**
  * Lecture à voix haute de la narration.
  *
- * Elle s'appuie sur l'API Web Speech du navigateur : native, gratuite,
- * sans clé, et sans un octet envoyé à un service tiers. C'est ce qui
- * permet d'avoir la voix dans une partie de deux heures sans que cela
- * coûte un centime, une synthèse côté serveur (ElevenLabs, OpenAI,
- * Google) se facture au caractère, et une narration de jeu de rôle en
- * produit beaucoup.
+ * Deux moteurs, dans cet ordre.
  *
- * TROIS PIÈGES de cette API, qui la rendent inutilisable si on l'appelle
- * naïvement, et que ce fichier existe pour contourner :
+ * Le SERVEUR quand il tourne : le conteneur `tts` synthétise localement,
+ * gratuitement, et rend le même son à tous les joueurs. C'est la seule
+ * façon d'avoir une voix qui ne dépende pas de ce que le système de chacun
+ * a installé, les voix françaises de Chrome étant particulièrement datées.
+ *
+ * Le NAVIGATEUR en repli : l'API Web Speech, native, gratuite, sans clé.
+ * Elle reste indispensable, le service de voix vivant sous un profil Docker
+ * à part : sans lui, le joueur entend tout de même le texte.
+ *
+ * TROIS PIÈGES de l'API du navigateur, qui la rendent inutilisable si on
+ * l'appelle naïvement, et que ce fichier existe pour contourner :
  *
  *  1. Chrome COUPE un énoncé au bout d'une quinzaine de secondes. Un
  *     paragraphe de MJ s'arrête donc en plein milieu. On découpe par
@@ -21,14 +25,30 @@ import { computed, onUnmounted, readonly, ref, shallowRef } from 'vue';
  *     voix par défaut du système, souvent anglaise sur un texte français.
  *  3. `cancel()` pendant qu'un énoncé démarre laisse la file dans un état
  *     incohérent. On garde donc notre propre file et notre propre état.
+ *
+ * Et UN PIÈGE du côté serveur, qui donnait exactement la même impression
+ * de panne : un `<audio>` qu'on arrête émet un `error`. Pris pour une
+ * défaillance du service, il faisait basculer la lecture sur la voix du
+ * navigateur, si bien qu'un second clic sur « Écouter » changeait de voix
+ * au lieu de se taire. Voir `congedierLeLecteur`.
  */
 
 /** Au-delà, Chrome risque de couper. On découpe sur la ponctuation. */
 const LONGUEUR_MORCEAU = 180;
 
-const CLE_VOIX = 'jdr.voix.nom';
+/**
+ * Deux moteurs, deux préférences : un nom de voix du navigateur n'a aucun
+ * sens pour le serveur, et l'inverse non plus.
+ */
+const CLE_VOIX_NAVIGATEUR = 'jdr.voix.nom';
+const CLE_VOIX_SERVEUR = 'jdr.voix.serveur';
 const CLE_VITESSE = 'jdr.voix.vitesse';
 const CLE_AUTO = 'jdr.voix.auto';
+
+/** De quoi juger une voix : de la narration, pas un « bonjour ». */
+const TEXTE_ESSAI =
+    'La pluie bat les volets de l’auberge. Un homme encapuchonné vous ' +
+    'observe depuis le fond de la salle, sans toucher à sa chope.';
 
 /**
  * Découpe un texte en morceaux dicibles, sans couper une phrase en deux.
@@ -70,27 +90,32 @@ function decouper(texte) {
 }
 
 export function useLectureVocale(options = {}) {
-    const { langue = 'fr-FR', audioServeur = null } = options;
+    const {
+        langue = 'fr-FR',
+        audioServeur = null,
+        voixServeur = [],
+        moteurServeur = '',
+    } = options;
 
     /**
      * Quand le serveur sait parler, c'est lui qui parle.
      *
-     * La synthese locale donne le MEME son a tous les joueurs, alors que
-     * les voix du navigateur dependent du systeme de chacun : sous Chrome,
-     * ce sont de vieilles voix robotiques. On garde l'API du navigateur en
-     * repli, pour que rien ne casse si le service est eteint.
+     * Le choix du moteur est figé à la création : la salle sait dès son
+     * rendu si le service tourne.
      */
-    const serveur = computed(() => typeof audioServeur === 'function');
+    const serveur = typeof audioServeur === 'function';
 
     let lecteur = null;
 
     const disponible =
         typeof window !== 'undefined' && 'speechSynthesis' in window;
 
-    const supportee = computed(() => serveur.value || disponible);
+    const supportee = computed(() => serveur || disponible);
 
-    const voix = shallowRef([]);
-    const nomVoix = ref(localStorage.getItem(CLE_VOIX) ?? '');
+    const voixNavigateur = shallowRef([]);
+
+    const cleDeLaVoix = serveur ? CLE_VOIX_SERVEUR : CLE_VOIX_NAVIGATEUR;
+    const nomVoix = ref(localStorage.getItem(cleDeLaVoix) ?? '');
     const vitesse = ref(Number(localStorage.getItem(CLE_VITESSE)) || 1);
 
     /** Lire automatiquement chaque nouvelle narration du MJ. */
@@ -106,6 +131,9 @@ export function useLectureVocale(options = {}) {
      * bouton dans le bon état, comme dans l'application de Claude.
      */
     const cleEnCours = ref(null);
+
+    /** Retenu pour pouvoir reprendre le même passage avec une autre voix. */
+    let texteEnCours = null;
 
     let file = [];
     let battement = null;
@@ -138,7 +166,7 @@ export function useLectureVocale(options = {}) {
         // On ne propose que les voix françaises : une voix anglaise sur un
         // texte français est inécoutable, et la liste complète en compte
         // souvent plus de cinquante.
-        voix.value = toutes.filter((v) =>
+        voixNavigateur.value = toutes.filter((v) =>
             v.lang?.toLowerCase().startsWith('fr'),
         );
     };
@@ -157,15 +185,33 @@ export function useLectureVocale(options = {}) {
         window.speechSynthesis.cancel();
     }
 
+    /**
+     * Le catalogue proposé dans les réglages, quel que soit le moteur.
+     *
+     * Les deux listes sont ramenées à la même forme pour que le panneau de
+     * réglages n'ait pas à savoir qui parle.
+     */
+    const voix = computed(() =>
+        serveur
+            ? voixServeur.map((v) => ({
+                  name: v.id,
+                  libelle: v.libelle ?? v.id,
+              }))
+            : voixNavigateur.value.map((v) => ({
+                  name: v.name,
+                  libelle: v.name,
+              })),
+    );
+
     const voixRetenue = () => {
-        if (!voix.value.length) return null;
+        if (!voixNavigateur.value.length) return null;
 
         return (
-            voix.value.find((v) => v.name === nomVoix.value) ??
+            voixNavigateur.value.find((v) => v.name === nomVoix.value) ??
             // À défaut, une voix locale plutôt qu'une voix distante : elle
             // démarre sans latence et fonctionne hors ligne.
-            voix.value.find((v) => v.localService) ??
-            voix.value[0]
+            voixNavigateur.value.find((v) => v.localService) ??
+            voixNavigateur.value[0]
         );
     };
 
@@ -250,8 +296,9 @@ export function useLectureVocale(options = {}) {
         if (!texte?.trim()) return;
 
         erreur.value = null;
+        texteEnCours = texte;
 
-        if (serveur.value) {
+        if (serveur) {
             lireDepuisLeServeur(texte, cle);
 
             return;
@@ -267,6 +314,7 @@ export function useLectureVocale(options = {}) {
 
         taire();
 
+        texteEnCours = texte;
         file = decouper(texte);
 
         if (!file.length) return;
@@ -290,12 +338,6 @@ export function useLectureVocale(options = {}) {
         direLeSuivant();
     };
 
-    /**
-     * Lecture par le serveur : un simple element audio.
-     *
-     * L'URL est stable et le fichier immuable, donc le navigateur le garde
-     * en cache : une narration reecoutee ne retelecharge rien.
-     */
     /** Ce que le navigateur reproche au fichier, en clair. */
     const causeMedia = (element) => {
         switch (element?.error?.code) {
@@ -313,6 +355,30 @@ export function useLectureVocale(options = {}) {
     };
 
     /**
+     * Met fin à la lecture serveur en cours, proprement.
+     *
+     * L'ORDRE COMPTE, et c'est tout l'objet de cette fonction : vider la
+     * source d'un `<audio>` déclenche un événement `error`. Tant que le
+     * gestionnaire était encore attaché, notre propre arrêt se présentait
+     * comme une panne du service, et la lecture repartait aussitôt sur la
+     * voix du navigateur. Les gestionnaires partent donc en premier.
+     */
+    const congedierLeLecteur = () => {
+        if (lecteur === null) return;
+
+        const ancien = lecteur;
+        lecteur = null;
+
+        ancien.onerror = null;
+        ancien.onended = null;
+        ancien.pause();
+        // Couper le téléchargement : une narration pèse plusieurs
+        // mégaoctets, et rien ne sert de la finir si personne n'écoute.
+        ancien.removeAttribute('src');
+        ancien.load();
+    };
+
+    /**
      * Lecture par le serveur : un simple élément audio.
      *
      * L'URL est stable et le fichier immuable, donc le navigateur le garde
@@ -325,7 +391,7 @@ export function useLectureVocale(options = {}) {
     const lireDepuisLeServeur = (texte, cle) => {
         taire();
 
-        const url = audioServeur(cle);
+        const url = audioServeur(cle, nomVoix.value || null);
 
         if (!url) {
             replier(texte, cle);
@@ -333,18 +399,28 @@ export function useLectureVocale(options = {}) {
             return;
         }
 
-        lecteur = new Audio(url);
-        lecteur.playbackRate = vitesse.value;
+        texteEnCours = texte;
 
-        lecteur.onended = () => {
+        const element = new Audio(url);
+        lecteur = element;
+        element.playbackRate = vitesse.value;
+
+        element.onended = () => {
+            if (lecteur !== element) return;
+
+            lecteur = null;
             enLecture.value = false;
             enPause.value = false;
             cleEnCours.value = null;
         };
 
-        lecteur.onerror = () => {
+        element.onerror = () => {
+            // Plus le lecteur courant : c'est nous qui l'avons arrêté, pas
+            // le service qui a failli.
+            if (lecteur !== element) return;
+
             erreur.value =
-                `Voix du serveur indisponible (${causeMedia(lecteur)}), ` +
+                `Voix du serveur indisponible (${causeMedia(element)}), ` +
                 'lecture par le navigateur.';
 
             replier(texte, cle);
@@ -354,13 +430,18 @@ export function useLectureVocale(options = {}) {
         enPause.value = false;
         cleEnCours.value = cle;
 
-        lecteur.play().catch((e) => {
+        element.play().catch((e) => {
+            // Même raison que ci-dessus : un arrêt demandé par le joueur
+            // rejette la promesse, ce n'est pas un incident.
+            if (lecteur !== element || e?.name === 'AbortError') return;
+
             // Un refus de lecture automatique n'est pas une panne : le
             // navigateur attend un geste, et le dire suffit.
             if (e?.name === 'NotAllowedError') {
                 erreur.value =
                     'Le navigateur a bloqué la lecture automatique. Cliquez ' +
                     'sur « Écouter » une première fois.';
+                congedierLeLecteur();
                 enLecture.value = false;
                 cleEnCours.value = null;
 
@@ -382,11 +463,7 @@ export function useLectureVocale(options = {}) {
      * même du son.
      */
     const replier = (texte, cle) => {
-        if (lecteur !== null) {
-            lecteur.onerror = null;
-            lecteur.pause();
-            lecteur = null;
-        }
+        congedierLeLecteur();
 
         if (!disponible || !texte?.trim()) {
             enLecture.value = false;
@@ -412,20 +489,22 @@ export function useLectureVocale(options = {}) {
     const pause = () => {
         if (!enLecture.value) return;
 
-        if (serveur.value) {
-            lecteur?.pause();
+        if (lecteur !== null) {
+            lecteur.pause();
             enPause.value = true;
 
             return;
         }
+
+        if (!disponible) return;
 
         window.speechSynthesis.pause();
         enPause.value = true;
     };
 
     const reprendre = () => {
-        if (serveur.value) {
-            lecteur?.play();
+        if (lecteur !== null) {
+            lecteur.play().catch(() => {});
             enPause.value = false;
 
             return;
@@ -440,11 +519,7 @@ export function useLectureVocale(options = {}) {
     const basculerPause = () => (enPause.value ? reprendre() : pause());
 
     const taire = () => {
-        if (lecteur !== null) {
-            lecteur.pause();
-            lecteur.src = '';
-            lecteur = null;
-        }
+        congedierLeLecteur();
 
         enLecture.value = false;
         enPause.value = false;
@@ -456,10 +531,6 @@ export function useLectureVocale(options = {}) {
         enonceEnCours = null;
         arreterLeBattement();
         window.speechSynthesis.cancel();
-
-        enLecture.value = false;
-        enPause.value = false;
-        cleEnCours.value = null;
     };
 
     /*
@@ -468,14 +539,29 @@ export function useLectureVocale(options = {}) {
     |----------------------------------------------------------------------
     */
 
+    /**
+     * Changer de voix se juge à l'oreille : si quelque chose est en train
+     * d'être lu, on reprend le même passage avec la nouvelle voix plutôt
+     * que de laisser l'ancienne finir sa phrase.
+     */
     const choisirLaVoix = (nom) => {
         nomVoix.value = nom;
-        localStorage.setItem(CLE_VOIX, nom);
+        localStorage.setItem(cleDeLaVoix, nom);
+
+        if (enLecture.value && texteEnCours) {
+            lire(texteEnCours, cleEnCours.value);
+        }
     };
 
     const reglerLaVitesse = (valeur) => {
         vitesse.value = Math.min(2, Math.max(0.5, Number(valeur) || 1));
         localStorage.setItem(CLE_VITESSE, String(vitesse.value));
+
+        // Le serveur a déjà envoyé son fichier : le débit se règle à la
+        // lecture, sans redemander le son.
+        if (lecteur !== null) {
+            lecteur.playbackRate = vitesse.value;
+        }
     };
 
     const basculerAuto = () => {
@@ -487,21 +573,8 @@ export function useLectureVocale(options = {}) {
         }
     };
 
-    /**
-     * Un court extrait pour entendre la voix choisie.
-     *
-     * Sans objet quand le serveur parle : la voix y est fixe, elle ne se
-     * choisit pas, et le joueur l'entendra au premier message.
-     */
-    const essayer = () => {
-        if (serveur.value) return;
-
-        lireAvecLeNavigateur(
-            'La pluie bat les volets de l\u2019auberge. Un homme encapuchonné ' +
-                'vous observe depuis le fond de la salle.',
-            '__essai__',
-        );
-    };
+    /** Un court extrait pour entendre la voix choisie, dans les deux modes. */
+    const essayer = () => lire(TEXTE_ESSAI, '__essai__');
 
     onUnmounted(() => {
         taire();
@@ -516,8 +589,11 @@ export function useLectureVocale(options = {}) {
 
     return {
         supportee,
-        serveur,
-        voix: readonly(voix),
+        serveur: computed(() => serveur),
+        // Le panneau de réglages ne peut pas promettre la même chose d'une
+        // voix locale et d'une voix distante : il doit savoir laquelle parle.
+        moteur: computed(() => (serveur ? moteurServeur : 'navigateur')),
+        voix,
         nomVoix: readonly(nomVoix),
         vitesse: readonly(vitesse),
         auto: readonly(auto),

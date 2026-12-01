@@ -96,6 +96,11 @@ services:
         restart: unless-stopped
         profiles:
             - voix
+        environment:
+            # La voix servie quand le joueur n'en a choisi aucune. Les trois
+            # modeles embarques donnent quatre voix : siwis, jessica, tom,
+            # pierre. Changer celle-ci ne demande pas de reconstruire.
+            VOIX_DEFAUT: ${VOIX_DEFAUT:-siwis}
         healthcheck:
             test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/sante')"]
             interval: 10s

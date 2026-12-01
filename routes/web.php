@@ -7,6 +7,7 @@ use App\Http\Controllers\CharacterController;
 use App\Http\Controllers\ImageController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MessageController;
+use App\Http\Controllers\NoteController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TurnController;
 use App\Http\Controllers\VoixController;
@@ -75,6 +76,13 @@ Route::middleware('auth')->group(function (): void {
         Route::delete('/messages/{message}', [MessageController::class, 'destroy'])
             ->name('parties.messages.destroy');
 
+        // Le carnet personnel. Sauvegarde automatique, donc son propre
+        // quota : celui des messages est calibre sur ce qu'un joueur ECRIT
+        // a la table, pas sur ce qu'il griffonne dans son coin.
+        Route::put('/notes', [NoteController::class, 'update'])
+            ->middleware('throttle:notes')
+            ->name('parties.notes');
+
         Route::post('/tour/valider', [TurnController::class, 'valider'])->name('parties.tour.valider');
         Route::post('/tour/passer', [TurnController::class, 'passer'])->name('parties.tour.passer');
         Route::post('/tour/devalider', [TurnController::class, 'devalider'])->name('parties.tour.devalider');
@@ -88,7 +96,12 @@ Route::middleware('auth')->group(function (): void {
 
         // L'audio d'un message. Meme autorisation que le texte : le son
         // d'un message prive ne doit pas etre telechargeable par les autres.
-        Route::get('/voix/{message}', VoixController::class)->name('parties.voix');
+        Route::get('/voix/{message}', [VoixController::class, 'message'])->name('parties.voix');
+
+        // Un extrait, pour entendre une voix avant de la choisir dans les
+        // reglages. Declaree APRES, le segment etant fixe elle ne peut pas
+        // etre confondue avec un identifiant de message.
+        Route::get('/voix-essai', [VoixController::class, 'essai'])->name('parties.voix.essai');
 
         Route::post('/lancer', [CampaignController::class, 'lancer'])->name('parties.lancer');
         Route::post('/pause', [CampaignController::class, 'pause'])->name('parties.pause');

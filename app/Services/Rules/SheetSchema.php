@@ -23,6 +23,12 @@ class SheetSchema
         'force', 'endurance', 'dexterite', 'intelligence', 'perception', 'charisme',
     ];
 
+    /** Emplacements portes avant tout bonus de Force (regles, section 7). */
+    public const EMPLACEMENTS_DE_BASE = 5;
+
+    /** Les petits objets se rangent par lots (regles, section 7). */
+    public const PETITS_OBJETS_PAR_EMPLACEMENT = 5;
+
     /**
      * Bonus de peuple, appliques APRES la repartition (regles, section 2).
      *
@@ -281,6 +287,73 @@ class SheetSchema
         }
 
         return $corrigee;
+    }
+
+    /**
+     * La charge portee, en emplacements (regles, section 7).
+     *
+     * « Le personnage porte au maximum 5 + Force / 2 emplacements (arrondi
+     * a l'inferieur). Une arme, une armure ou un objet encombrant occupe
+     * 1 emplacement ; les petits objets se rangent par lots de 5 dans un
+     * emplacement. Au-dela : -3 a tous les jets. »
+     *
+     * Elle n'est JAMAIS stockee sur la fiche : elle se deduit de la Force
+     * et de l'inventaire, et un compte fige deviendrait faux au premier
+     * objet ramasse ou perdu.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @return array{occupes: int, max: int, surcharge: bool}
+     */
+    public static function charge(array $fiche): array
+    {
+        $force = max(0, (int) data_get($fiche, 'caracteristiques.force', 0));
+        $max = self::EMPLACEMENTS_DE_BASE + intdiv($force, 2);
+
+        $encombrants = 0;
+        $petits = 0;
+
+        foreach ((array) ($fiche['inventaire'] ?? []) as $objet) {
+            if (! is_array($objet)) {
+                $petits++;
+
+                continue;
+            }
+
+            $quantite = max(1, (int) ($objet['quantite'] ?? 1));
+
+            if (self::estEncombrant($objet)) {
+                $encombrants += $quantite;
+
+                continue;
+            }
+
+            $petits += $quantite;
+        }
+
+        $occupes = $encombrants
+            + (int) ceil($petits / self::PETITS_OBJETS_PAR_EMPLACEMENT);
+
+        return [
+            'occupes' => $occupes,
+            'max' => $max,
+            'surcharge' => $occupes > $max,
+        ];
+    }
+
+    /**
+     * Une arme, une armure, ou ce que le MJ a marque comme encombrant.
+     *
+     * Les degats et la protection suffisent a reconnaitre les deux
+     * premiers : la fiche les porte deja, et exiger un drapeau de plus
+     * rendrait fausses toutes les fiches ecrites jusqu'ici.
+     *
+     * @param  array<string, mixed>  $objet
+     */
+    private static function estEncombrant(array $objet): bool
+    {
+        return ! empty($objet['encombrant'])
+            || isset($objet['degats'])
+            || isset($objet['protection']);
     }
 
     /**

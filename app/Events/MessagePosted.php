@@ -50,8 +50,14 @@ class MessagePosted implements ShouldBroadcast
                 'auteurType' => $this->message->author_type->value,
                 'personnage' => $this->message->character?->name,
                 'contenu' => $this->message->content,
+                // Le recit du MJ arrive deja decoupe : l'ecran met les
+                // repliques en italique sans avoir a decider lui-meme ce
+                // qui en est une.
+                'segments' => $this->message->segments(),
                 'horsFiction' => $this->message->estHorsFiction(),
-                'date' => $this->message->created_at->toIso8601String(),
+                // A la milliseconde : c'est l'horodatage qui recolle les
+                // trois flux du fil en une seule histoire.
+                'date' => $this->message->created_at->format(DATE_RFC3339_EXTENDED),
             ],
         ];
     }

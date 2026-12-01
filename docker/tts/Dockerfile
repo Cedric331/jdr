@@ -12,14 +12,14 @@
 # beaucoup de caracteres, et les services de synthese se facturent au
 # caractere. Ici le cout est nul, le son ne depend pas du navigateur du
 # joueur, et une partie reste jouable hors ligne.
+#
+# Pourquoi PLUSIEURS voix : une voix de narration est une affaire de gout,
+# et aucune n'est bonne pour tout le monde. Les trois modeles embarques
+# donnent quatre voix (upmc en porte deux), ce qui laisse le joueur
+# choisir dans ses reglages. Le catalogue francais de Piper s'arrete a la
+# qualite `medium` : c'est le plafond, pas un reglage.
 ###############################################################################
 FROM python:3.12-slim
-
-# Voix par defaut. Les autres voix francaises de Piper s'installent en
-# changeant ces deux valeurs et en reconstruisant : `tom` (masculine),
-# `upmc`, `gilles`.
-ARG VOIX=fr_FR-siwis-medium
-ARG VOIX_CHEMIN=fr/fr_FR/siwis/medium
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
@@ -27,17 +27,24 @@ RUN apt-get update \
 
 RUN pip install --no-cache-dir piper-tts
 
-# Le modele est embarque dans l'image : au demarrage, le service ne
+# Les modeles sont embarques dans l'image : au demarrage, le service ne
 # telecharge rien et fonctionne sans acces a Internet.
-RUN mkdir -p /voix \
-    && BASE=https://huggingface.co/rhasspy/piper-voices/resolve/main/${VOIX_CHEMIN} \
-    && curl -fsSL -o /voix/modele.onnx      "${BASE}/${VOIX}.onnx" \
-    && curl -fsSL -o /voix/modele.onnx.json "${BASE}/${VOIX}.onnx.json"
+ARG BASE=https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR
+RUN set -eu; \
+    for m in siwis/medium/fr_FR-siwis-medium \
+             tom/medium/fr_FR-tom-medium \
+             upmc/medium/fr_FR-upmc-medium; do \
+        nom="${m##*/}"; \
+        court="$(echo "${nom}" | cut -d- -f2)"; \
+        mkdir -p "/voix/${court}"; \
+        curl -fsSL -o "/voix/${court}/modele.onnx"      "${BASE}/${m}.onnx"; \
+        curl -fsSL -o "/voix/${court}/modele.onnx.json" "${BASE}/${m}.onnx.json"; \
+    done
 
 COPY serveur.py /serveur.py
 
-ENV VOIX_MODELE=/voix/modele.onnx \
-    VOIX_NOM=${VOIX} \
+ENV VOIX_RACINE=/voix \
+    VOIX_DEFAUT=siwis \
     PORT=5000
 
 EXPOSE 5000

@@ -61,4 +61,10 @@ return [
         'key' => env('OPENAI_API_KEY'),
     ],
 
+    // Ne sert qu'a la VOIX du MJ, pas a la narration : c'est Claude qui
+    // arbitre la partie. Vide, la synthese retombe sur le conteneur local.
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+    ],
+
 ];

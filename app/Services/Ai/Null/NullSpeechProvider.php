@@ -20,7 +20,7 @@ class NullSpeechProvider implements SpeechProvider
         return false;
     }
 
-    public function synthetiser(string $texte): ?string
+    public function synthetiser(string $texte, ?string $voix = null): ?string
     {
         return null;
     }
@@ -28,5 +28,15 @@ class NullSpeechProvider implements SpeechProvider
     public function voix(): ?string
     {
         return null;
+    }
+
+    public function voixDisponibles(): array
+    {
+        return [];
+    }
+
+    public function moteur(): string
+    {
+        return '';
     }
 }

@@ -67,9 +67,11 @@ export const usePartieStore = defineStore('partie', {
             return entrees.sort((a, b) => {
                 const ecart = new Date(a.date) - new Date(b.date);
 
-                // À la même seconde, l'ordre d'arrivée fait foi : un jet et
-                // la narration qui le commente portent souvent le même
-                // horodatage.
+                // Les horodatages portent les millisecondes : c'est ce qui
+                // remet un jet de dés APRÈS l'action qui l'a provoqué et
+                // AVANT la narration qui le commente, alors que les trois
+                // tombent dans la même seconde. Le départage par clé n'est
+                // plus qu'un garde-fou de déterminisme.
                 return ecart !== 0 ? ecart : a.cle.localeCompare(b.cle);
             });
         },

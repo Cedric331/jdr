@@ -3,6 +3,29 @@
 @tailwind utilities;
 
 @layer base {
+    /* Le confort de lecture, commande depuis un seul endroit.
+
+       Une partie se lit pendant deux heures, sur des ecrans et des yeux qui
+       n'ont rien de commun. Ces trois variables sont reglees par le joueur
+       et gardees dans son navigateur : sans elles, changer la taille du
+       texte demanderait de toucher chaque composant qui en affiche. */
+    :root {
+        --jdr-taille-recit: 17px;
+        --jdr-largeur-lecture: 68ch;
+        --jdr-largeur-panneau: 20rem;
+
+        /* Deux familles, parce que les deux colonnes ne font pas le meme
+           travail : l'une porte un recit qu'on lit longtemps, l'autre des
+           chiffres et des listes qu'on consulte d'un coup d'oeil. Aucune
+           n'est telechargee : voir `POLICES` dans useConfortDeLecture. */
+        --jdr-police-recit:
+            'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua',
+            Georgia, Cambria, serif;
+        --jdr-police-panneau:
+            ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+            'Helvetica Neue', Arial, sans-serif;
+    }
+
     html {
         /* Le fil de jeu défile beaucoup : un défilement doux évite les
            sauts brusques quand un message arrive. */
@@ -36,6 +59,50 @@
 }
 
 @layer components {
+    /* La narration. Elle porte le réglage de taille : c'est elle qu'on lit
+       longtemps, et c'est pour elle que le réglage existe. */
+    .texte-recit {
+        font-family: var(--jdr-police-recit);
+        font-size: var(--jdr-taille-recit);
+        line-height: 1.75;
+    }
+
+    /* Les actions des joueurs s'intercalent dans le récit. Elles suivent le
+       même réglage, deux points en dessous : les fixer ferait qu'agrandir
+       la narration les rendrait soudain minuscules à côté. */
+    .texte-action {
+        font-family: var(--jdr-police-recit);
+        font-size: calc(var(--jdr-taille-recit) - 2px);
+        line-height: 1.65;
+    }
+
+    /* Le panneau entier : fiche, journal, carnet, hors-jeu, table. La
+       famille est posee sur le conteneur pour que tout en herite, titres
+       et champs de saisie compris, sans avoir a marquer chaque element. */
+    .police-panneau {
+        font-family: var(--jdr-police-panneau);
+    }
+
+    /* Un jet de des garde la police de l'interface, meme quand le recit
+       passe en serif : c'est un tableau de chiffres, pas de la prose. Sa
+       taille, elle, suit le reglage comme le reste. */
+    .texte-jet {
+        font-size: max(13px, calc(var(--jdr-taille-recit) - 3px));
+        line-height: 1.5;
+    }
+
+    /* Le panneau latéral suit le même réglage que le récit, en plus
+       serré : il tient des chiffres et des listes, pas des paragraphes. Le
+       plancher évite qu'un réglage minimal rende la fiche illisible. */
+    .texte-fiche {
+        font-size: max(12px, calc(var(--jdr-taille-recit) - 3px));
+        line-height: 1.5;
+    }
+
+    .largeur-lecture {
+        max-width: var(--jdr-largeur-lecture);
+    }
+
     /* Barres de défilement discrètes dans les panneaux : la barre grise
        épaisse de Windows coupe le fil en deux. */
     .defilement-discret {

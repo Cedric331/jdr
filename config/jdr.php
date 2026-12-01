@@ -144,12 +144,49 @@ return [
     |
     */
     'voix' => [
+        // Qui parle. `gemini` ne prend la main que si sa cle existe :
+        // sinon le conteneur local reste le repli gratuit, et le navigateur
+        // le repli du repli. Aucune de ces marches ne casse l'application.
+        'moteur' => env('VOIX_MOTEUR', 'piper'),
+
         'url' => env('VOIX_URL', ''),
 
         // L'audio est garde sur disque, nomme d'apres l'empreinte du texte :
         // une narration n'est synthetisee qu'une fois, meme si quatre
         // joueurs l'ecoutent.
         'disque' => env('VOIX_DISQUE', 'local'),
+
+        // Plafond MENSUEL de caracteres synthetises, tous joueurs confondus.
+        // La synthese distante se facture au caractere : sans plafond, une
+        // soiree de reecoutes ou une boucle se liraient sur la facture et
+        // nulle part ailleurs. Atteint, le serveur se tait et le navigateur
+        // reprend la main. A zero, aucun plafond.
+        'plafond_caracteres' => (int) env('VOIX_PLAFOND_CARACTERES', 1000000),
+
+        'gemini' => [
+            'modele' => env('VOIX_GEMINI_MODELE', 'gemini-3.8-flash-tts'),
+
+            // La voix servie a qui n'a rien choisi.
+            'defaut' => env('VOIX_GEMINI_DEFAUT', 'conteur'),
+
+            // La direction de jeu. C'est elle, bien plus que le timbre, qui
+            // separe une narration recitee d'une narration jouee : le meme
+            // moteur sans consigne lit la replique d'un garde du ton dont il
+            // decrit une piece vide.
+            'style_recit' => env(
+                'VOIX_STYLE_RECIT',
+                'Conteur de jeu de role autour d\'une table. Voix grave et posee, '
+                .'debit lent, silences marques aux changements de plan. Raconte, '
+                .'ne declame pas.',
+            ),
+
+            'style_dialogue' => env(
+                'VOIX_STYLE_DIALOGUE',
+                'Replique incarnee : change de registre par rapport au recit, '
+                .'joue l\'emotion et l\'intention du personnage qui parle, plus '
+                .'vif et plus proche que la narration.',
+            ),
+        ],
     ],
 
     /*

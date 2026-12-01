@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\AuthorType;
 use App\Enums\MessageChannel;
+use App\Services\Voix\DecoupageNarration;
 use Database\Factories\MessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,6 +41,15 @@ class Message extends Model
     /** @use HasFactory<MessageFactory> */
     use HasFactory;
 
+    /**
+     * Les millisecondes comptent : elles rangent le fil.
+     *
+     * Sans elles, Eloquent tronque a la seconde, et un jet de des se
+     * retrouve a egalite avec la narration qui le commente. Voir la
+     * migration `affiner_l_horodatage_du_fil`.
+     */
+    protected $dateFormat = 'Y-m-d H:i:s.v';
+
     protected function casts(): array
     {
         return [
@@ -49,6 +59,29 @@ class Message extends Model
             'compacted' => 'boolean',
             'hidden_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Le recit du MJ, marque pour l'affichage.
+     *
+     * Le decoupage recit / replique est fait UNE SEULE FOIS, ici, par le
+     * meme service qui dirige la voix. Le refaire dans le navigateur
+     * ouvrirait la porte a ce qu'on entende une replique la ou on n'en voit
+     * pas, et il n'y a pas d'autre moyen de garantir que les deux disent
+     * la meme chose.
+     *
+     * Seul le MJ est concerne : une action de joueur est courte, et rien
+     * n'y tient le role du dialogue.
+     *
+     * @return list<array{texte: string, dialogue: bool}>|null
+     */
+    public function segments(): ?array
+    {
+        if ($this->author_type !== AuthorType::Mj) {
+            return null;
+        }
+
+        return app(DecoupageNarration::class)->marquer($this->content);
     }
 
     /** @return BelongsTo<Campaign, $this> */

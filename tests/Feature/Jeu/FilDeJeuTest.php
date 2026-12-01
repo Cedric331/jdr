@@ -172,3 +172,30 @@ it('ne montre pas une illustration qui n est pas encore generee', function (): v
         ->get(route('parties.show', $this->partie))
         ->assertInertia(fn ($page) => $page->has('images', 0));
 });
+
+/*
+|--------------------------------------------------------------------------
+| La charge portee
+|--------------------------------------------------------------------------
+*/
+
+it('joint a la fiche le compte des emplacements occupes', function (): void {
+    // L'inventaire sans son compte ne dit pas ce qui compte vraiment : la
+    // surcharge vaut -3 a tous les jets (regles, section 7).
+    $this->pj->update(['sheet' => [
+        'caracteristiques' => ['force' => 12],
+        'pv' => ['actuels' => 24, 'max' => 24],
+        'inventaire' => [
+            ['nom' => 'Épée', 'degats' => '1d8'],
+            ['nom' => 'Armure de cuir', 'protection' => 1],
+            ['nom' => 'Rations', 'quantite' => 3],
+        ],
+    ]]);
+
+    $this->actingAs($this->joueur)
+        ->get(route('parties.show', $this->partie))
+        ->assertInertia(fn ($page) => $page
+            ->where('maFiche.sheet.charge.occupes', 3)
+            ->where('maFiche.sheet.charge.max', 11)
+            ->where('maFiche.sheet.charge.surcharge', false));
+});

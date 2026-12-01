@@ -54,7 +54,7 @@ class DiceRolled implements ShouldBroadcast
                 'echecCritique' => $this->jet->critical_failure,
                 'personnage' => $this->jet->character?->name,
                 'raison' => $this->jet->reason,
-                'date' => $this->jet->created_at->toIso8601String(),
+                'date' => $this->jet->created_at->format(DATE_RFC3339_EXTENDED),
             ],
         ];
     }

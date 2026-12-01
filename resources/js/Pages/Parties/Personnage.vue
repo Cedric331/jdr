@@ -687,9 +687,23 @@ onUnmounted(() => clearInterval(minuteur));
 
                         <div v-if="fiche.inventaire?.length" class="mt-6">
                             <h4
-                                class="mb-2 text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400"
+                                class="mb-2 flex items-baseline justify-between gap-2 text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400"
                             >
-                                Équipement
+                                <span>Équipement</span>
+                                <span
+                                    v-if="fiche.charge"
+                                    class="font-mono normal-case tracking-normal"
+                                    :class="
+                                        fiche.charge.surcharge
+                                            ? 'text-amber-700 dark:text-amber-400'
+                                            : ''
+                                    "
+                                >
+                                    {{ fiche.charge.occupes }}/{{
+                                        fiche.charge.max
+                                    }}
+                                    emplacements
+                                </span>
                             </h4>
                             <ul
                                 class="space-y-1 text-sm text-stone-700 dark:text-stone-300"

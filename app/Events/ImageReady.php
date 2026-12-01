@@ -47,7 +47,7 @@ class ImageReady implements ShouldBroadcast
                     ? null
                     : Storage::disk(config('jdr.images.disque', 'public'))->url($this->image->path),
                 'prompt' => $this->image->prompt,
-                'date' => $this->image->created_at->toIso8601String(),
+                'date' => $this->image->created_at->format(DATE_RFC3339_EXTENDED),
             ],
         ];
     }

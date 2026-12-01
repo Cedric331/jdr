@@ -88,6 +88,9 @@ hors-fiction dans le prompt et **n'avance pas le temps de jeu**.
 `hors_jeu` est **filtré dans `ContextBuilder`**, pas seulement « non envoyé » :
 il n'est jamais chargé depuis la base lors de l'assemblage du prompt.
 
+Le **carnet personnel** d'un joueur (`player_notes`) obéit à la même règle,
+et n'est même pas un canal : il n'est chargé nulle part dans `ContextBuilder`.
+
 ### 3. Chronique du monde (§12), table créée, câblée en phase 3
 
 `chronicle_entries` est une histoire partagée **entre parties**. Alimentée à la
@@ -166,6 +169,13 @@ côté serveur, sans coût IA : `consulter_fiche`, `consulter_regle` (FULLTEXT),
 **Les dés sont toujours calculés par le serveur** (`Services/Dice/DiceRoller`),
 jamais inventés par l'IA, exigence de la §1 des règles.
 
+Même principe pour la **charge portée** (§7) : `SheetSchema::charge()` déduit
+les emplacements de la Force et de l'inventaire, et la fiche l'affiche. Elle
+n'est jamais écrite en base, sinon le compte deviendrait faux au premier objet
+ramassé. La ligne d'état ne dit **que** la surcharge, et seulement quand elle
+survient : elle vaut un −3 que le MJ doit appliquer, alors qu'un « 4/13 »
+envoyé à chaque tour serait payé pour rien.
+
 L'**écriture** tient en un seul appel final à `cloturer_tour` :
 `messages_prives`, `modifications_personnages`, `journal`, `fin_de_scene`,
 et `demande_image` **uniquement si le module images est actif**.
@@ -191,41 +201,103 @@ est présent mais **éteint** (nettement plus cher).
 un modèle moins cher quand le budget approche. Option **éteinte par défaut** :
 changer de modèle change aussi le ton du récit.
 
-### La voix du MJ, locale et gratuite
+### La voix du MJ, trois marches
 
-La synthèse tourne dans le conteneur **`tts`** (Piper), sous le profil Docker
-`voix` : `make voix`. Le modèle français est embarqué dans l'image, donc
-aucun téléchargement au démarrage et aucun accès à Internet requis.
+`VOIX_MOTEUR` choisit qui parle. Chaque marche manquante tombe sur la
+suivante, et aucune chute ne casse quoi que ce soit : seule la qualité change.
 
-Pourquoi local plutôt qu'une API : une narration de jeu de rôle produit
-beaucoup de caractères, et c'est exactement ce que les services de synthèse
-facturent. Ici le coût est nul, et surtout **le son ne dépend plus du
-navigateur du joueur** : sous Chrome, les voix françaises du système sont de
-vieilles voix robotiques.
+| Moteur | Coût | Ce qu'il fait du texte |
+|---|---|---|
+| `gemini` | **facturé au caractère** | il le **joue** |
+| `piper` | nul, conteneur local `tts` | il le **lit** |
+| navigateur | nul | il le lit, mal |
 
-Mesuré : plus de **50 fois le temps réel**, modèle chargé une seule fois au
-démarrage. L'audio est gardé sur disque sous l'**empreinte du texte**, pas
-sous l'identifiant du message : une narration écoutée par quatre joueurs
-n'est synthétisée qu'une fois.
+**Pourquoi payer, après l'avoir refusé.** Le catalogue français de Piper
+s'arrête à la qualité `medium` : c'est un plafond du modèle, pas un réglage.
+Mais le vrai manque n'est pas le timbre, c'est qu'un moteur sans direction
+récite la réplique d'un garde du ton dont il décrit une pièce vide. Pour ce
+jeu, la narration lue à voix haute est **primordiale**, pas un confort.
+Mesuré : ~1 640 caractères par narration, ~50 000 par séance, ~500 000 par
+mois à dix séances, soit quelques dollars chez Gemini contre une centaine
+chez les fournisseurs les plus expressifs.
+
+**La direction de jeu est calculée par le serveur.** `DecoupageNarration`
+sépare le récit des répliques sur les guillemets que le MJ écrit déjà, et
+chaque segment part avec son propre `style` dans **un seul appel**. Demander
+au MJ de baliser ses répliques coûterait des tokens de **sortie** à chaque
+tour, et la sortie est déjà 60 à 80 % du coût d'un tour. Les styles sont dans
+la configuration, pas dans le code : le ton juste pour une table ne l'est pas
+pour une autre.
+
+Une guillemet jamais refermée reste du **récit**, et les guillemets droits
+sont bornés à leur ligne : sans cela, un simple accent d'insistance ferait
+parler le conteur comme un personnage pendant deux paragraphes.
+
+Le prompt demande au MJ des guillemets français pour toute parole : c'est
+ce qui rend le découpage fiable, et le **même** découpage sert l'affichage
+du fil (voir « Trois régimes dans un seul fil »).
+
+**Trois garde-fous rendent la facture tenable**, et aucun n'est décoratif.
+L'audio est gardé sur disque sous l'**empreinte du texte**, pas sous
+l'identifiant du message : une narration écoutée par quatre joueurs n'est
+payée qu'une fois. Le catalogue Gemini est **volontairement court** (quatre
+voix sur la trentaine disponible), parce que le chemin du cache porte le
+timbre : quatre joueurs sur quatre voix, c'est quatre fois la facture pour le
+même texte. Enfin `VOIX_PLAFOND_CARACTERES` borne le **mois**, tous joueurs
+confondus ; atteint, le serveur se tait et le navigateur reprend la main. La
+voix est la seule dépense du jeu qui ne passe pas par `CostGuard`.
+
+Les caractères ne sont comptés **qu'après** une synthèse réussie, sinon une
+panne du service finirait par fermer la voix pour tous. Et **jamais de
+Gemini en test** : une clé restée dans un `.env` de développement ne doit pas
+pouvoir faire payer une suite de tests.
+
+**Le navigateur doit savoir qui parle** (`voixMoteur`) : une voix locale ne
+fait sortir aucun mot du récit de la machine, une voix distante si. Le
+panneau de réglages ne peut pas promettre la même chose dans les deux cas.
+
+**Piper reste le repli gratuit.** La synthèse tourne dans le conteneur
+**`tts`**, sous le profil Docker `voix` : `make voix`. Les modèles français
+sont embarqués dans l'image, donc aucun téléchargement au démarrage et aucun
+accès à Internet requis. Mesuré : plus de **50 fois le temps réel**, chaque
+modèle chargé une seule fois, à sa première demande. Trois modèles
+(`siwis`, `tom`, `upmc` qui en porte deux) donnent `siwis` et `jessica`
+féminines, `tom` et `pierre` masculines ; `VOIX_DEFAUT` fixe celle qui parle
+sans préférence, sans reconstruire l'image.
+
+Le timbre est une **préférence d'écoute**, gardée dans le navigateur de
+chacun : le texte, lui, reste celui de toute la table. Le chemin du fichier
+porte la voix (`voix/<timbre>/<empreinte>.wav`), sinon le premier joueur à
+écouter imposerait son timbre à toute la table. **Le nom de la voix est
+validé contre le catalogue** : il entre dans un chemin de fichier, et une
+valeur libre laisserait un membre remplir le disque.
+
+`parties.voix.essai` sert un extrait fixe. Sans lui, choisir sa voix
+demanderait d'attendre la narration suivante, et de recommencer à chaque essai.
 
 **La route qui sert le son applique la même autorisation que le texte.** Sans
 cela, l'audio d'un message privé serait téléchargeable par les autres et
 annulerait ce que la policy protège.
 
 Service éteint, l'application retombe sur la voix du navigateur : rien ne
-casse, la qualité change.
+casse, la qualité change. Mais ce repli est **piégeux** : vider la source d'un
+`<audio>` émet un `error`, et tant que le gestionnaire restait attaché, notre
+propre arrêt passait pour une panne du service. Un second clic sur « Écouter »
+basculait alors sur la voix du navigateur au lieu de se taire. Les
+gestionnaires partent donc **avant** la source (`congedierLeLecteur`), et un
+`error` qui ne concerne plus le lecteur courant est ignoré.
 
 ### Commande vocale, coût zéro
 
-La dictée et la lecture à voix haute utilisent l'**API Web Speech du
-navigateur** : gratuite, sans clé, sans un token ajouté au coût d'un tour. Une
-transcription côté serveur se facturerait à la minute, et une synthèse
-distante (ElevenLabs, OpenAI, Google) au caractère, une narration de jeu de
-rôle en produit beaucoup.
+La dictée utilise l'**API Web Speech du navigateur** : gratuite, sans clé,
+sans un token ajouté au coût d'un tour. Une transcription côté serveur se
+facturerait à la minute, et la dictée n'a rien à y gagner. La lecture à voix
+haute, elle, a fini par justifier une dépense : voir plus haut.
 
-`useLectureVocale` contourne trois pièges de cette API, sans lesquels elle est
-inutilisable sur un vrai texte : Chrome **coupe** un énoncé au bout d'une
-quinzaine de secondes (d'où le découpage par phrases et le battement),
+La lecture à voix haute passe par le navigateur **seulement en repli**, le
+serveur parlant mieux. `useLectureVocale` contourne trois pièges de cette API,
+sans lesquels elle est inutilisable sur un vrai texte : Chrome **coupe** un
+énoncé au bout d'une quinzaine de secondes (découpage par phrases, battement),
 `getVoices()` est **vide** au premier appel, et `cancel()` en plein démarrage
 laisse la file incohérente. Le découpage évite volontairement les lookbehind :
 une expression régulière invalide dans un module casserait toute
@@ -288,6 +360,157 @@ les deux doivent être actifs).
 le champ `demande_image` n'apparaît pas dans le schéma de `cloturer_tour`, et
 la consigne d'illustration de la §10 des règles est **exclue du `core_prompt`**.
 `OpenAiImageProvider` ne s'écrit qu'en phase 4.
+
+## La salle de jeu
+
+Une séance dure deux heures et se lit en continu. Ce qui suit n'est pas du
+confort : c'est ce qui rend une partie tenable jusqu'au bout.
+
+### Trois régimes dans un seul fil
+
+Le MJ décrit, ses personnages parlent, et le serveur lance les dés. Les
+trois arrivaient mélangés : même police, même ton, même bloc.
+
+**Le découpage récit / réplique est fait à UN SEUL endroit**, le serveur,
+par le service qui dirige déjà la voix (`DecoupageNarration`). Il en sert
+deux vues : `decouper()` pour la synthèse, qui retire les guillemets et
+dirige le jeu d'acteur, et `marquer()` pour l'écran, qui ne retire rien.
+Le refaire en JavaScript ouvrirait la porte à ce qu'on **entende** une
+réplique là où on n'en **voit** pas.
+
+`marquer()` tient un invariant, et il est testé : **concaténer les parties
+redonne le texte exact**. On met en italique, on ne réécrit jamais ce que
+le MJ a écrit. Les parties restent **en ligne**, pas en blocs : couper
+après « Bonjour », dit l'aubergiste. laisserait une virgule orpheline en
+tête de ligne, et se lirait plus mal, pas mieux.
+
+Le prompt demande au MJ des **guillemets français** pour toute parole, et
+lui interdit de réécrire le détail d'un jet dans sa narration : la table
+voit déjà le jet, calculé par le serveur. Les deux consignes vivent dans le
+bloc système, donc en cache : elles ne coûtent leur plein tarif qu'une fois.
+
+Un jet de dés n'est pas un message : c'est un fait vérifiable qui tombe
+entre deux répliques. Il est centré, plus étroit que le récit, et **garde
+la police de l'interface même quand le récit passe en serif** : c'est un
+tableau de chiffres, pas de la prose. Sa taille, elle, suit le réglage
+comme le reste.
+
+**Sa raison s'affiche en entier**, à taille de lecture : le MJ y met la
+table des issues (« 1-20 : rien avant une semaine ; 21-70 : une offre dans
+deux jours »), et c'est elle qui donne son sens au résultat. La tronquer ou
+la réduire laisse le joueur devant un nombre muet.
+
+Le prompt interdit aussi au MJ **toute marque de mise en forme**. Le fil
+affiche son texte tel quel : un `**gras**` s'y lit comme deux étoiles au
+milieu d'une phrase.
+
+### Le fil se range à la milliseconde
+
+Un tour se résout en **un seul appel** : le MJ demande un jet, puis écrit
+la narration qui le commente. Les deux tombaient dans la même seconde,
+portaient donc la même heure, et l'ordre se jouait sur un départ d'égalité
+arbitraire : **le jet passait avant l'action qui l'avait provoqué**.
+
+`messages`, `dice_rolls` et `images` sont donc horodatés à la milliseconde,
+les modèles gardent cette précision à l'écriture (`$dateFormat`), et les
+charges du fil la servent (`DATE_RFC3339_EXTENDED`, pas
+`toIso8601String()`, qui tronque). Les trois maillons sont nécessaires :
+il suffit qu'un seul tronque pour que l'ordre redevienne indécidable.
+
+### Les réglages de lecture, gardés dans le navigateur
+
+Taille du texte, largeur du récit, largeur du panneau, et **deux polices**.
+Comme le timbre de la voix, ce sont des **préférences d'affichage** propres
+à chacun : le texte reste celui de toute la table.
+
+Deux familles, parce que les deux colonnes ne font pas le même travail :
+l'une porte un récit qu'on lit pendant deux heures, l'autre des chiffres et
+des listes qu'on consulte d'un coup d'œil. **Aucune police n'est
+téléchargée** : une partie doit pouvoir se jouer sans accès à Internet côté
+navigateur, et une police distante ferait sauter la mise en page le temps
+de son arrivée. Chaque choix est donc une **pile de polices système** : le
+premier nom disponible gagne, et il en reste toujours un.
+
+Tout passe par **cinq variables CSS** posées une seule fois sur la salle
+(`--jdr-taille-recit`, `--jdr-largeur-lecture`, `--jdr-largeur-panneau`,
+`--jdr-police-recit`, `--jdr-police-panneau`), et les composants portent des
+classes qui les lisent (`texte-recit`, `texte-action`, `texte-fiche`,
+`texte-jet`, `largeur-lecture`, `police-panneau`). Aucun composant ne reçoit
+le réglage en propriété : sans cela, changer la taille du texte demanderait
+de toucher chacun d'eux.
+
+La famille du panneau est posée sur le **conteneur**, pas sur chaque
+élément : titres, listes et champs de saisie en héritent sans qu'on ait à
+les marquer un par un.
+
+Les actions des joueurs suivent la narration **à deux points en dessous**,
+par calcul et non par valeur fixe : figées, elles deviendraient minuscules
+dès qu'on agrandit le récit. La fiche a un **plancher** (`max(12px, …)`) :
+un réglage minimal ne doit pas rendre les chiffres illisibles.
+
+La poignée de redimensionnement marche à la souris, au doigt **et au
+clavier** (flèches, `Home` pour revenir à la largeur d'origine). Un réglage
+de confort qui n'existe qu'à la souris exclut exactement les joueurs qui en
+ont le plus besoin.
+
+### L'équipement passe avant les caractéristiques
+
+Dans la fiche, le sac est juste sous les points de vie. C'est ce qu'un
+joueur consulte le plus souvent en jeu, quand les caractéristiques ne
+changent pour ainsi dire jamais. Il est **groupé** comme les règles le
+comptent (§7) : armes, protections, puis petits objets, une seule colonne
+de chiffres alignée à droite. Une liste à plat de quinze lignes ne se lit
+pas en pleine partie.
+
+La charge a sa **barre**, comme les points de vie : elle décide d'un −3 à
+tous les jets, elle doit se voir sans soustraction mentale.
+
+### Les infobulles ne disent que les règles
+
+Survoler une caractéristique, les PV, la Défense, le niveau, l'XP, l'argent,
+la charge ou un objet montre ce que cette ligne veut dire. **Rien n'y est
+rédigé** : `SheetGlossaire` ne porte que des **citations littérales** de
+`docs/regles.md`, chacune avec sa section, et un test lit le document pour
+vérifier chaque fragment. Si quelqu'un réécrit une citation, même pour
+l'améliorer, le test échoue.
+
+C'est la même règle que partout ailleurs sur les règles : elles sont
+établies et ne se réinterprètent pas. Une glose approximative dans une
+infobulle serait une réinterprétation qui ne dit pas son nom, et le joueur
+n'aurait aucun moyen de savoir qu'il lit autre chose que la règle. La
+section est affichée pour qu'il puisse aller relire l'original.
+
+Deux choses échappent à la citation, et c'est assumé : le **palier d'XP
+suivant**, calculé sur la table de la §8 parce qu'il dépend du niveau, et la
+**note d'objet**, écrite par le MJ dans la fiche. Un objet sans note et sans
+solidité n'a pas d'infobulle du tout : mieux vaut rien qu'une phrase
+inventée.
+
+La bulle est **téléportée dans le `body` et positionnée en `fixed`** : le
+panneau défile, donc il rogne, et une bulle simplement `absolute` y serait
+coupée au bord. Elle s'ouvre au survol, au clavier et au doigt.
+
+### Le carnet du joueur
+
+`player_notes`, une ligne par joueur et par partie, réécrite. C'est un
+brouillon, pas un journal : aucun historique.
+
+**C'est la troisième chose à ne jamais entrer dans un prompt**, avec le
+canal hors-jeu et les messages privés des autres. Un joueur doit pouvoir y
+écrire « je crois que le forgeron ment » sans que le MJ l'apprenne, et c'est
+testé sur le prompt assemblé, pas sur l'intention.
+
+Il est **strictement personnel** : la ligne est toujours cherchée sur
+l'identifiant de celui qui demande. Il n'existe aucun chemin vers le carnet
+d'un autre, **pas même pour l'hôte**.
+
+Il s'enregistre seul, à la pause de frappe, et c'est la **seule route du jeu
+qui réponde en JSON**. La rendre par une redirection Inertia referait rendre
+la salle entière à chaque sauvegarde, donc réinitialiserait le fil, au
+risque de couper une narration en cours de diffusion. Un carnet ne doit pas
+pouvoir interrompre la partie. Son quota est séparé de celui des messages,
+qui est calibré sur ce qu'un joueur **écrit à la table**, pas sur ce qu'il
+griffonne dans son coin.
 
 ## Sécurité
 
@@ -354,7 +577,7 @@ Trois principes y tiennent :
 | **4. Images (option)** | `OpenAiImageProvider`, interrupteurs activés, quotas |, |
 
 **État : les quatre phases sont écrites et le parcours de jeu est complet.**
-331 tests, 11 048 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
+425 tests, 11 419 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
 tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 `FakeSummaryProvider` sont liés en test et tant que `ANTHROPIC_API_KEY` est vide.
 

@@ -33,6 +33,19 @@ const verdict = computed(() => {
     return null;
 });
 
+/** Ce qu'un lecteur d'ecran annonce : le jet, pas sa mise en page. */
+const resume = computed(() => {
+    const qui = props.jet.personnage ? `${props.jet.personnage}, ` : '';
+    const contre =
+        props.jet.difficulte !== null && props.jet.difficulte !== undefined
+            ? ` contre ${props.jet.difficulte}`
+            : '';
+
+    return `Jet de dés. ${qui}${props.jet.expression} : ${props.jet.total}${contre}.${
+        verdict.value ? ' ' + verdict.value.texte + '.' : ''
+    }`;
+});
+
 const couleurs = {
     critique:
         'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200',
@@ -45,48 +58,81 @@ const couleurs = {
 </script>
 
 <template>
+    <!-- Un jet n'est pas un message : c'est un fait verifiable, qui tombe
+         entre deux repliques. Il garde la police de l'interface meme quand
+         le recit passe en serif, parce que c'est un tableau de chiffres et
+         non de la prose, et il est plus etroit que le recit pour se
+         reconnaitre sans se lire. -->
     <div
-        class="rounded-md border px-3 py-2 text-sm"
+        class="texte-jet mx-auto max-w-lg rounded-lg border px-4 py-3"
         :class="
             verdict
                 ? couleurs[verdict.ton]
-                : 'border-stone-200 bg-stone-50 text-stone-700 dark:border-encre-700 dark:bg-encre-800 dark:text-stone-300'
+                : 'border-stone-300 bg-stone-50 text-stone-800 dark:border-encre-700 dark:bg-encre-800 dark:text-stone-200'
         "
+        role="status"
+        :aria-label="resume"
     >
-        <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span class="text-base" aria-hidden="true">🎲</span>
+        <div class="flex items-baseline gap-2">
+            <span class="text-base leading-none" aria-hidden="true">🎲</span>
 
-            <span v-if="jet.personnage" class="font-medium">
-                {{ jet.personnage }}
+            <span class="text-[11px] font-semibold uppercase tracking-widest">
+                Jet de dés
             </span>
 
-            <span v-if="jet.raison" class="text-xs opacity-80">
-                {{ jet.raison }}
+            <span v-if="jet.personnage" class="truncate font-medium">
+                · {{ jet.personnage }}
             </span>
 
             <span
                 v-if="verdict"
-                class="ml-auto rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide"
+                class="ml-auto shrink-0 rounded px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide"
                 :class="
                     jet.critique || jet.echecCritique
-                        ? 'bg-white dark:bg-encre-800/70'
-                        : 'bg-white dark:bg-encre-800/50'
+                        ? 'bg-white dark:bg-encre-900'
+                        : 'bg-white/70 dark:bg-encre-900/70'
                 "
             >
                 {{ verdict.texte }}
             </span>
         </div>
 
-        <p class="mt-1 font-mono text-xs">
-            {{ jet.expression }} :
-            <span class="opacity-75">{{ detail }}</span>
-            =
-            <span class="text-sm font-bold">{{ jet.total }}</span>
-            <template
-                v-if="jet.difficulte !== null && jet.difficulte !== undefined"
-            >
-                <span class="opacity-75"> contre {{ jet.difficulte }}</span>
-            </template>
+        <!-- La raison, ENTIERE et a taille de lecture.
+
+             Le MJ y met souvent la table des issues (« 1-20 : rien avant
+             une semaine ; 21-70 : une offre dans deux jours »). C'est elle
+             qui donne son sens au resultat : la tronquer ou la reduire
+             laisse le joueur devant un nombre muet. -->
+        <p v-if="jet.raison" class="mt-2">
+            {{ jet.raison }}
         </p>
+
+        <!-- Le detail entier, comme les regles l'exigent (section 1) : un
+             jet dont on ne verrait que le resultat ne serait pas
+             verifiable. -->
+        <div
+            class="mt-2 flex items-center justify-between gap-3 border-t pt-2"
+            :class="
+                verdict
+                    ? 'border-current/20'
+                    : 'border-stone-200 dark:border-encre-700'
+            "
+        >
+            <span class="font-mono text-xs opacity-80">
+                {{ jet.expression }} = {{ detail }}
+                <template
+                    v-if="
+                        jet.difficulte !== null && jet.difficulte !== undefined
+                    "
+                >
+                    · seuil {{ jet.difficulte }}
+                </template>
+            </span>
+
+            <!-- Le chiffre qu'on cherche des yeux. -->
+            <span class="font-mono text-3xl font-bold leading-none">
+                {{ jet.total }}
+            </span>
+        </div>
     </div>
 </template>
