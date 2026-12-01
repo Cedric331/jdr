@@ -6,7 +6,6 @@ namespace App\Services\Gm;
 
 use App\Enums\AiPurpose;
 use App\Enums\MemoryLevel;
-use App\Enums\TurnStatus;
 use App\Models\Campaign;
 use App\Models\MemorySummary;
 use App\Models\Message;
@@ -201,8 +200,12 @@ class MemoryCompactor
     */
 
     /**
-     * Messages candidats : visibles de l'IA, pas encore absorbes, et issus
-     * de tours DEJA RESOLUS. Un tour en cours ne se compacte pas.
+     * Messages candidats : visibles de l'IA, pas encore absorbes, et deja
+     * joues. Un tour en cours ne se compacte pas.
+     *
+     * La scene d'ouverture en fait partie bien qu'elle n'ait aucun tour :
+     * elle est ce qui a ouvert l'histoire, et l'exclure la laissait grossir
+     * le prefixe pour toujours sans jamais entrer dans un resume.
      *
      * @return \Illuminate\Database\Eloquent\Collection<int, Message>
      */
@@ -211,7 +214,7 @@ class MemoryCompactor
         return $campagne->messages()
             ->envoyableAIa()
             ->nonCompacte()
-            ->whereHas('turn', fn ($q) => $q->where('status', TurnStatus::Resolu))
+            ->dejaJoue()
             ->with(['user:id,name', 'character:id,name'])
             ->orderBy('id')
             ->get();

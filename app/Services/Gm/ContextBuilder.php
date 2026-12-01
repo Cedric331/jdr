@@ -219,14 +219,7 @@ class ContextBuilder
         Termine sur une situation ouverte, quelque chose qui attend une
         reponse des joueurs. Tu peux la leur demander.
 
-        ## Typographie du recit
-
-        Toute parole prononcee par un personnage va entre guillemets
-        francais : « Ne montez pas ce soir. » C'est a cela, et a rien
-        d'autre, que la table reconnait une replique : a l'ecran elle passe
-        en italique, et a la lecture a voix haute elle est JOUEE au lieu
-        d'etre recitee. Une replique sans guillemets sera dite du meme ton
-        que la description d'une piece vide.
+        ## Les des, que le serveur affiche deja
 
         Ne reecris jamais un jet de des dans la narration : ni l'expression,
         ni les des, ni le total, ni la difficulte, ni la table des issues.
@@ -240,6 +233,31 @@ class ContextBuilder
         Mets la table des issues dans le champ `raison` de `lancer_des`,
         pas dans le recit : elle y est lisible en entier, a cote du
         resultat qu'elle explique.
+
+        {$this->consignesDeTypographie()}
+        TXT;
+    }
+
+    /**
+     * Comment le MJ ecrit, ou qu'il ecrive.
+     *
+     * Ces consignes valent pour TOUT texte que la table va lire : un tour,
+     * mais aussi la scene d'ouverture et l'epilogue. L'ouverture ne les
+     * recevait pas, et elle arrivait donc avec des titres `#` et du
+     * `**gras**` que le fil affiche tels quels, au milieu des phrases. Le
+     * premier texte de la partie etait le seul a etre mal mis en page.
+     */
+    public function consignesDeTypographie(): string
+    {
+        return <<<'TXT'
+        ## Typographie du recit
+
+        Toute parole prononcee par un personnage va entre guillemets
+        francais : « Ne montez pas ce soir. » C'est a cela, et a rien
+        d'autre, que la table reconnait une replique : a l'ecran elle passe
+        en italique, et a la lecture a voix haute elle est JOUEE au lieu
+        d'etre recitee. Une replique sans guillemets sera dite du meme ton
+        que la description d'une piece vide.
 
         N'emploie aucune marque de mise en forme : ni `**gras**`, ni
         `*italique*`, ni `#` de titre, ni listes a puces. Le fil affiche ton
@@ -319,8 +337,15 @@ class ContextBuilder
         $messages = $campagne->messages()
             ->envoyableAIa()
             ->nonCompacte()
-            ->where('turn_id', '!=', $tourCourant->id)
-            ->whereHas('turn', fn ($q) => $q->where('status', TurnStatus::Resolu))
+            // Tout ce qui a deja ete joue, scene d'ouverture comprise : elle
+            // n'appartient a aucun tour, et elle etait donc absente de tous
+            // les prompts, pour toujours.
+            ->dejaJoue()
+            // Garde-fou : le tour en cours n'est jamais resolu au moment ou
+            // l'on construit son prompt, mais on ne depend pas de cela.
+            ->where(fn ($q) => $q
+                ->whereNull('turn_id')
+                ->orWhere('turn_id', '!=', $tourCourant->id))
             ->with(['user:id,name', 'character:id,name', 'turn:id,number'])
             ->orderBy('id')
             ->get()
@@ -329,7 +354,11 @@ class ContextBuilder
         $blocs = [];
 
         foreach ($messages as $turnId => $duTour) {
-            $numero = $duTour->first()->turn->number;
+            // Les messages sans tour sont ceux du MJ hors tour de table :
+            // l'ouverture, et l'epilogue. Ils gardent un nom stable, donc
+            // un prefixe stable, donc leur place dans le cache.
+            $numero = $duTour->first()->turn?->number;
+            $etiquette = $numero === null ? 'ouverture' : "tour_{$numero}";
 
             $actions = $duTour->filter(
                 fn (Message $m) => $m->author_type !== AuthorType::Mj,
@@ -340,14 +369,17 @@ class ContextBuilder
 
             if ($actions->isNotEmpty()) {
                 $blocs[] = PromptBlock::utilisateur(
-                    "tour_{$numero}_actions",
+                    "{$etiquette}_actions",
                     $this->formaterActions($actions),
                 );
             }
 
             if ($narration->isNotEmpty()) {
+                // Role `assistant` : c'est le MJ qui l'a ecrite. La lui
+                // rendre dans une balise `action` lui ferait croire qu'un
+                // joueur la lui a dictee.
                 $blocs[] = PromptBlock::assistant(
-                    "tour_{$numero}_narration",
+                    "{$etiquette}_narration",
                     $narration->pluck('content')->implode("\n\n"),
                 );
             }

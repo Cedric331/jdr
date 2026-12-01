@@ -110,7 +110,7 @@ class RecapSeanceJob implements ShouldQueue
     {
         $messages = $campagne->messages()
             ->envoyableAIa()
-            ->whereHas('turn', fn ($q) => $q->where('status', TurnStatus::Resolu))
+            ->dejaJoue()
             ->when(
                 $this->derniersTours !== null,
                 fn ($q) => $q->whereIn('turn_id', $this->derniersToursResolus($campagne)),

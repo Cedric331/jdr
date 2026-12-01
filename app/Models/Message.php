@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\AuthorType;
 use App\Enums\MessageChannel;
+use App\Enums\TurnStatus;
 use App\Services\Voix\DecoupageNarration;
 use Database\Factories\MessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -136,6 +137,27 @@ class Message extends Model
     public function scopeNonCompacte(Builder $query): void
     {
         $query->where('compacted', false);
+    }
+
+    /**
+     * Ce qui a DEJA ete joue, et fait donc partie de l'histoire.
+     *
+     * Un tour resolu, ou aucun tour du tout. Les deux textes qui encadrent
+     * une partie, la scene d'ouverture et l'epilogue, n'appartiennent a
+     * aucun tour de table : ils precedent le premier et suivent le dernier.
+     *
+     * Les filtrer sur l'existence d'un tour les faisait disparaitre partout,
+     * et le MJ ne recevait au premier tour que l'action du joueur : ni le
+     * lieu, ni le PNJ a qui il parlait. Il inventait donc une autre scene,
+     * ailleurs, et la partie repartait de zero au deuxieme message.
+     *
+     * @param  Builder<Message>  $query
+     */
+    public function scopeDejaJoue(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q
+            ->whereNull('turn_id')
+            ->orWhereHas('turn', fn ($q) => $q->where('status', TurnStatus::Resolu)));
     }
 
     /**

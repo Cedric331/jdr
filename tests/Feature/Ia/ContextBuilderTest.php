@@ -396,3 +396,82 @@ it('n ajoute pas demande_image tant que le module images est eteint', function (
 
     expect($cloture['input_schema']['properties'])->not->toHaveKey('demande_image');
 });
+
+/*
+|--------------------------------------------------------------------------
+| La scene d'ouverture appartient a l'histoire
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * La scene d'ouverture n'est attachee a AUCUN tour : elle precede le
+ * premier. Elle etait donc absente de tous les prompts, pour toujours.
+ *
+ * Au premier tour, le MJ ne recevait rien d'autre que l'action du joueur :
+ * ni le lieu, ni le PNJ a qui il parlait, ni l'accroche. Il inventait donc
+ * une autre scene, ailleurs, et la partie repartait de zero au deuxieme
+ * message. C'est le defaut le plus grave qu'une partie puisse avoir : la
+ * table paie un MJ qui ne se souvient pas de sa propre ouverture.
+ */
+it('garde la scene d ouverture dans le prompt du premier tour', function (): void {
+    Message::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'turn_id' => null,
+        'user_id' => null,
+        'author_type' => AuthorType::Mj,
+        'channel' => MessageChannel::Public,
+        'content' => 'Ceolric retourne un lievre sur une broche devant son abri.',
+    ]);
+
+    $courant = tourAvec([['texte' => 'Je m assieds au feu et je le salue.']]);
+
+    $prompt = collect($this->builder->construire($courant)->blocs)
+        ->pluck('contenu')
+        ->implode("\n");
+
+    expect($prompt)->toContain('Ceolric');
+});
+
+it('la rend comme une narration du MJ, pas comme une action de joueur', function (): void {
+    Message::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'turn_id' => null,
+        'user_id' => null,
+        'author_type' => AuthorType::Mj,
+        'channel' => MessageChannel::Public,
+        'content' => 'Le vent descend des cols en sifflant.',
+    ]);
+
+    $courant = tourAvec([['texte' => 'J avance.']]);
+
+    $ouverture = collect($this->builder->construire($courant)->blocs)
+        ->first(fn ($bloc) => str_contains($bloc->contenu, 'Le vent descend'));
+
+    // C'est le MJ qui l'a ecrite : la lui rendre dans une balise `action`
+    // lui ferait croire qu'un joueur la lui a dictee.
+    expect($ouverture->role)->toBe('assistant')
+        ->and($ouverture->contenu)->not->toContain('<action');
+});
+
+/**
+ * Elle precede le premier tour, donc elle precede tout le reste : la
+ * remettre apres ferait lire au MJ une histoire dans le desordre.
+ */
+it('place l ouverture avant les tours qui ont suivi', function (): void {
+    Message::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'turn_id' => null,
+        'user_id' => null,
+        'author_type' => AuthorType::Mj,
+        'channel' => MessageChannel::Public,
+        'content' => 'Le vent descend des cols.',
+    ]);
+
+    tourAvec([['texte' => 'Je salue le chasseur.']], TurnStatus::Resolu->value);
+    $courant = tourAvec([['texte' => 'Je marchande.']]);
+
+    $noms = collect($this->builder->construire($courant)->blocs)->pluck('nom');
+
+    expect($noms->search(fn ($nom) => str_contains($nom, 'ouverture')))
+        ->toBeLessThan($noms->search(fn ($nom) => str_contains($nom, 'tour_1')));
+});

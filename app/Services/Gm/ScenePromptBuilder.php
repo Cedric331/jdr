@@ -53,8 +53,13 @@ class ScenePromptBuilder
             );
         }
 
+        // La typographie est la MEME partout : l'ouverture arrivait sans
+        // elle, donc avec des titres `#` et du `**gras**` que le fil affiche
+        // tels quels. Le premier texte de la partie etait le seul mal mis
+        // en page.
         $systeme = $this->contextes->blocSystemePublic($campagne)
-            ."\n\n".$this->consignesDOuverture();
+            ."\n\n".$this->consignesDOuverture()
+            ."\n\n".$this->contextes->consignesDeTypographie();
 
         $demande = $this->blocDemande($campagne);
 
@@ -152,9 +157,6 @@ class ScenePromptBuilder
         quelqu'un qu'il est vu.
 
         Ne lance aucun de. Rien ne se joue encore.
-
-        N'emploie jamais le tiret cadratin. Une virgule, deux points ou une
-        parenthese font le meme travail.
 
         Termine par l'outil `ouvrir_scene`, qui enregistre le titre de la
         scene et ce qu'elle installe. Mets au journal le lieu, les PNJ et

@@ -17,6 +17,7 @@ use App\Models\Ruleset;
 use App\Models\User;
 use App\Services\Ai\Contracts\NarrationProvider;
 use App\Services\Ai\Fake\FakeNarrationProvider;
+use App\Services\Gm\ScenePromptBuilder;
 
 /**
  * L'ouverture d'une partie : un appel, et seulement si elle est prete.
@@ -190,4 +191,23 @@ it('rejette une entree de journal sans type valide sans perdre les autres', func
 
     expect($this->partie->journalEntries()->count())->toBe(1)
         ->and($this->partie->journalEntries()->first()->key)->toBe('barliman');
+});
+
+/**
+ * Le premier texte de la partie etait le seul a etre mal mis en page.
+ *
+ * Les consignes de typographie vivaient dans le prompt des TOURS, pas dans
+ * celui de l'ouverture : la scene d'ouverture arrivait donc avec des titres
+ * `#` et du `**gras**`, que le fil affiche tels quels, au milieu des
+ * phrases. Elles sont desormais ecrites a un seul endroit, et les deux
+ * prompts la lisent.
+ */
+it('demande a l ouverture la meme typographie qu aux tours', function (): void {
+    $systeme = collect(app(ScenePromptBuilder::class)->construire($this->partie)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    expect($systeme->contenu)
+        ->toContain('N\'emploie aucune marque de mise en forme')
+        ->toContain('guillemets')
+        ->toContain('tiret cadratin');
 });
