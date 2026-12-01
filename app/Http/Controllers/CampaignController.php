@@ -173,6 +173,13 @@ class CampaignController extends Controller
                     && $partie->status === CampaignStatus::Brouillon
                     && $this->personnages->toutesPretes($partie),
                 'sansFiche' => $this->personnages->enAttenteDeFiche($partie),
+                // Une fiche en cours de fabrication n'est pas une fiche
+                // absente : l'ecran de mise en place doit montrer que le MJ
+                // travaille, pas reproposer de la creer.
+                'ficheEnAttente' => $partie->characters()
+                    ->where('user_id', $utilisateur->id)
+                    ->where('sheet_status', SheetStatus::EnAttente)
+                    ->exists(),
                 // L'histoire est finie : plus de composeur, plus de tour, et
                 // chacun se voit proposer son entree de Chronique.
                 'terminee' => $partie->status === CampaignStatus::Terminee,

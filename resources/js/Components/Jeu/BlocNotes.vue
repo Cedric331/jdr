@@ -107,7 +107,7 @@ const heure = (iso) =>
         <textarea
             v-model="texte"
             :maxlength="MAX"
-            class="texte-action defilement-discret mt-3 min-h-[14rem] flex-1 resize-none rounded-md border-stone-300 bg-white leading-relaxed text-stone-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+            class="texte-action defilement-discret mt-3 min-h-[14rem] flex-1 resize-none rounded-md border-parchemin-200 bg-parchemin-50 leading-relaxed text-stone-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
             placeholder="Le forgeron a détourné le regard quand on a parlé du puits…"
             aria-label="Mes notes de partie"
             @blur="enregistrer"

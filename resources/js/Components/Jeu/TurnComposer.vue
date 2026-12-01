@@ -6,25 +6,65 @@ import { useDictee } from '@/Composables/useDictee';
 const props = defineProps({
     partie: Object,
     tour: Object,
+
+    /**
+     * Sans personnage, on ne peut rien faire dans la fiction.
+     *
+     * « Envoyer » et « Valider mon tour » s'affichaient dès l'entrée dans
+     * la salle, avant même la création du personnage : des gestes sans
+     * effet, que le serveur refusait de toute façon.
+     */
+    aUneFiche: { type: Boolean, default: false },
+
+    /** La table, pour savoir s'il y a quelqu'un à qui écrire. */
+    joueurs: { type: Array, default: () => [] },
 });
 
-const CANAUX = [
-    {
-        valeur: 'public',
-        libelle: 'Public',
-        aide: 'Vu de toute la table.',
-    },
-    {
-        valeur: 'prive_mj',
-        libelle: 'Privé au MJ',
-        aide: 'Seul le MJ le lit. Pour une action discrète ou une question de règle.',
-    },
-    {
-        valeur: 'hors_jeu',
-        libelle: 'Hors-jeu',
-        aide: "Entre joueurs. N'est jamais envoyé au MJ, et le temps du jeu ne bouge pas.",
-    },
-];
+/**
+ * Les canaux disponibles, qui dépendent du moment et de la table.
+ *
+ * Pendant la mise en place, le MJ n'écoute pas encore : seule la messagerie
+ * a un sens, et le serveur refuse déjà le reste. Sans personnage, la
+ * fiction est fermée mais la messagerie reste ouverte : on peut avoir
+ * quelque chose à dire aux autres avant d'avoir une fiche.
+ *
+ * Et seul, il n'y a personne à qui écrire : le canal disparaît plutôt que
+ * de proposer un monologue.
+ */
+const canaux = computed(() => {
+    const disponibles = [];
+
+    if (!props.partie.enMiseEnPlace && props.aUneFiche) {
+        disponibles.push(
+            {
+                valeur: 'public',
+                libelle: 'Public',
+                aide: 'Vu de toute la table.',
+                invite: 'Que fais-tu ?',
+            },
+            {
+                valeur: 'prive_mj',
+                libelle: 'Privé au MJ',
+                aide: 'Seul le MJ le lit. Pour une action discrète ou une question de règle.',
+                invite: 'Ce que vous faites sans que les autres le voient, ou une question de règle.',
+            },
+        );
+    }
+
+    if (props.joueurs.length > 1) {
+        disponibles.push({
+            valeur: 'hors_jeu',
+            libelle: 'Messagerie',
+            aide: "Entre joueurs, hors-jeu. N'est jamais envoyé au MJ, et le temps du jeu ne bouge pas.",
+            invite:
+                props.joueurs.length === 2
+                    ? "Votre message à l'autre joueur."
+                    : 'Votre message aux autres joueurs.',
+        });
+    }
+
+    return disponibles;
+});
 
 const form = useForm({
     contenu: '',
@@ -32,10 +72,47 @@ const form = useForm({
     hors_fiction: false,
 });
 
-const canalActif = computed(() => CANAUX.find((c) => c.valeur === form.canal));
+const canalActif = computed(
+    () => canaux.value.find((c) => c.valeur === form.canal) ?? canaux.value[0],
+);
+
+/**
+ * Le canal choisi peut disparaître sous les pieds du joueur : la partie se
+ * lance, son personnage arrive, le dernier voisin s'en va. On retombe alors
+ * sur le premier canal encore ouvert, plutôt que sur un formulaire qui
+ * posterait dans le vide.
+ */
+watch(
+    canaux,
+    (liste) => {
+        if (liste.length === 0) return;
+
+        if (!liste.some((c) => c.valeur === form.canal)) {
+            form.canal = liste[0].valeur;
+        }
+    },
+    { immediate: true },
+);
 
 const peutEcrire = computed(
     () => props.tour?.statut === 'ouvert' || form.canal === 'hors_jeu',
+);
+
+/** Une validation n'a de sens que dans la fiction, et sur un tour ouvert. */
+const peutValider = computed(
+    () => !props.partie.enMiseEnPlace && props.aUneFiche,
+);
+
+/**
+ * La partie tourne, mais ce joueur n'a pas de personnage.
+ *
+ * Ce n'est pas censé arriver, les invitations se ferment au lancement.
+ * Mais une génération de fiche qui échoue laisse exactement cet état, et
+ * sans un mot le joueur se retrouve devant un fil qu'il peut lire et
+ * aucune façon d'y entrer.
+ */
+const besoinDeFiche = computed(
+    () => !props.aUneFiche && !props.partie.enMiseEnPlace,
 );
 
 // Dictée : le texte reconnu s'ajoute à la saisie, mais n'est JAMAIS
@@ -127,19 +204,45 @@ const jAiJoue = computed(
 </script>
 
 <template>
+    <!-- Aucun canal ouvert et rien a dire : seul, avant d'avoir une fiche,
+         il n'y a personne a qui ecrire et rien a jouer. Mieux vaut pas de
+         composeur qu'un composeur inerte. -->
     <div
-        class="border-t border-stone-200 bg-white px-4 py-3 dark:border-encre-700 dark:bg-encre-800 sm:px-6"
+        v-if="canaux.length || besoinDeFiche"
+        class="relative border-t border-parchemin-200 bg-parchemin-100/70 px-4 py-3 dark:border-encre-700 dark:bg-encre-900/60 sm:px-6"
     >
-        <div class="mb-2 flex flex-wrap items-center gap-2">
+        <span
+            class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-laiton-400/50 to-transparent dark:via-laiton-600/50"
+            aria-hidden="true"
+        ></span>
+
+        <p
+            v-if="besoinDeFiche"
+            class="mb-2 text-xs text-stone-600 dark:text-stone-400"
+        >
+            Vous n'avez pas encore de personnage : vous pouvez lire la partie,
+            pas y agir.
+            <a
+                :href="partie.lienPersonnage"
+                class="font-medium text-amber-800 underline underline-offset-2 dark:text-amber-300"
+            >
+                Créer mon personnage
+            </a>
+        </p>
+
+        <div
+            v-if="canaux.length > 1"
+            class="mb-2 flex flex-wrap items-center gap-2"
+        >
             <button
-                v-for="canal in CANAUX"
+                v-for="canal in canaux"
                 :key="canal.valeur"
                 type="button"
-                class="rounded-full px-3 py-1 text-xs transition"
+                class="mention rounded border px-2.5 py-1 transition"
                 :class="
                     form.canal === canal.valeur
-                        ? 'bg-stone-800 text-white dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200 dark:bg-encre-700 dark:text-stone-300 dark:hover:bg-encre-800'
+                        ? 'border-laiton-400 bg-parchemin-50 text-stone-900 dark:border-laiton-600 dark:bg-encre-800 dark:text-stone-100'
+                        : 'border-transparent text-stone-400 hover:text-stone-700 dark:text-stone-600 dark:hover:text-stone-300'
                 "
                 @click="form.canal = canal.valeur"
             >
@@ -153,149 +256,142 @@ const jAiJoue = computed(
                 <input
                     v-model="form.hors_fiction"
                     type="checkbox"
-                    class="rounded border-stone-300 text-amber-600 focus:ring-amber-500 dark:border-encre-700"
+                    class="rounded border-parchemin-200 text-amber-600 focus:ring-amber-500 dark:border-encre-700"
                 />
                 Question de règle (hors-fiction)
             </label>
         </div>
 
-        <p class="mb-2 text-xs text-stone-500 dark:text-stone-400">
-            {{ canalActif.aide }}
-        </p>
+        <template v-if="canaux.length">
+            <p class="mb-2 text-xs text-stone-500 dark:text-stone-400">
+                {{ canalActif.aide }}
+            </p>
 
-        <form @submit.prevent="envoyer">
-            <div class="relative">
-                <textarea
-                    v-model="form.contenu"
-                    rows="4"
-                    :disabled="!peutEcrire"
-                    class="block max-h-80 min-h-[5.5rem] w-full resize-y rounded-md border-stone-300 text-[15px] shadow-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-stone-50 disabled:text-stone-400 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200 dark:placeholder:text-stone-500"
-                    :placeholder="
-                        peutEcrire
-                            ? 'Que fais-tu ?'
-                            : 'Le tour est en cours de résolution.'
-                    "
-                    @keydown.enter.exact.prevent="envoyer"
-                ></textarea>
+            <form @submit.prevent="envoyer">
+                <div class="relative">
+                    <textarea
+                        v-model="form.contenu"
+                        rows="4"
+                        :disabled="!peutEcrire"
+                        class="block max-h-80 min-h-[5.5rem] w-full resize-y rounded-md border-parchemin-200 text-[15px] shadow-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-parchemin-100 disabled:text-stone-400 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200 dark:placeholder:text-stone-500"
+                        :placeholder="
+                            peutEcrire
+                                ? canalActif.invite
+                                : 'Le tour est en cours de résolution.'
+                        "
+                        @keydown.enter.exact.prevent="envoyer"
+                    ></textarea>
 
-                <button
-                    v-if="supportee"
-                    type="button"
-                    :disabled="!peutEcrire"
-                    class="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full border transition disabled:opacity-30"
-                    :class="
-                        enEcoute
-                            ? 'animate-pulse border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300'
-                            : 'border-stone-300 bg-white text-stone-500 hover:bg-stone-50 dark:border-encre-700 dark:bg-encre-800 dark:text-stone-400 dark:hover:bg-encre-700'
-                    "
-                    :title="
-                        enEcoute
-                            ? 'Terminer la dictée'
-                            : 'Dicter mon action, le micro restera ouvert jusqu\'à ce que vous le refermiez'
-                    "
-                    :aria-pressed="enEcoute"
-                    @click="basculer"
-                >
-                    <svg
-                        class="h-4 w-4"
-                        viewBox="0 0 20 20"
-                        fill="currentColor"
-                        aria-hidden="true"
+                    <button
+                        v-if="supportee"
+                        type="button"
+                        :disabled="!peutEcrire"
+                        class="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full border transition disabled:opacity-30"
+                        :class="
+                            enEcoute
+                                ? 'animate-pulse border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300'
+                                : 'border-parchemin-200 bg-parchemin-50 text-stone-500 hover:bg-parchemin-100 dark:border-encre-700 dark:bg-encre-800 dark:text-stone-400 dark:hover:bg-encre-700'
+                        "
+                        :title="
+                            enEcoute
+                                ? 'Terminer la dictée'
+                                : 'Dicter mon action, le micro restera ouvert jusqu\'à ce que vous le refermiez'
+                        "
+                        :aria-pressed="enEcoute"
+                        @click="basculer"
                     >
-                        <path
-                            d="M10 2a2.5 2.5 0 0 0-2.5 2.5v5a2.5 2.5 0 0 0 5 0v-5A2.5 2.5 0 0 0 10 2Z"
-                        />
-                        <path
-                            d="M5 9a.75.75 0 0 1 1.5 0 3.5 3.5 0 1 0 7 0 .75.75 0 0 1 1.5 0 5 5 0 0 1-4.25 4.95V16h2a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5h2v-2.05A5 5 0 0 1 5 9Z"
-                        />
-                    </svg>
-                    <span class="sr-only">Dicter mon action</span>
-                </button>
-            </div>
+                        <svg
+                            class="h-4 w-4"
+                            viewBox="0 0 20 20"
+                            fill="currentColor"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M10 2a2.5 2.5 0 0 0-2.5 2.5v5a2.5 2.5 0 0 0 5 0v-5A2.5 2.5 0 0 0 10 2Z"
+                            />
+                            <path
+                                d="M5 9a.75.75 0 0 1 1.5 0 3.5 3.5 0 1 0 7 0 .75.75 0 0 1 1.5 0 5 5 0 0 1-4.25 4.95V16h2a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5h2v-2.05A5 5 0 0 1 5 9Z"
+                            />
+                        </svg>
+                        <span class="sr-only">Dicter mon action</span>
+                    </button>
+                </div>
 
-            <!-- Le micro ne se referme que sur un second clic : on le dit,
+                <!-- Le micro ne se referme que sur un second clic : on le dit,
                  sinon un silence pour réfléchir donne l'impression d'un
                  plantage. -->
-            <p
-                v-if="enEcoute"
-                class="mt-1 flex flex-wrap items-center gap-x-2 text-xs italic text-stone-500 dark:text-stone-400"
-                aria-live="polite"
-            >
-                <!-- Le texte reconnu s'écrit dans le champ, pas ici : on
+                <p
+                    v-if="enEcoute"
+                    class="mt-1 flex flex-wrap items-center gap-x-2 text-xs italic text-stone-500 dark:text-stone-400"
+                    aria-live="polite"
+                >
+                    <!-- Le texte reconnu s'écrit dans le champ, pas ici : on
                      voit sa phrase se former là où on la corrigera. -->
-                <span>
-                    Je vous écoute. Prenez le temps de réfléchir, le micro reste
-                    ouvert.
-                </span>
-                <button
-                    type="button"
-                    class="rounded border border-stone-300 px-2 py-0.5 text-xs not-italic text-stone-600 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-400 dark:hover:bg-encre-700"
-                    @click="arreter"
+                    <span>
+                        Je vous écoute. Prenez le temps de réfléchir, le micro
+                        reste ouvert.
+                    </span>
+                    <button
+                        type="button"
+                        class="rounded border border-parchemin-200 px-2 py-0.5 text-xs not-italic text-stone-600 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-400 dark:hover:bg-encre-700"
+                        @click="arreter"
+                    >
+                        Terminer
+                    </button>
+                </p>
+
+                <p
+                    v-if="erreur"
+                    class="mt-1 text-xs text-amber-700 dark:text-amber-300"
                 >
-                    Terminer
-                </button>
-            </p>
+                    {{ erreur }}
+                </p>
 
-            <p
-                v-if="erreur"
-                class="mt-1 text-xs text-amber-700 dark:text-amber-300"
-            >
-                {{ erreur }}
-            </p>
-
-            <p
-                v-if="form.errors.contenu"
-                class="mt-1 text-xs text-red-600 dark:text-red-400"
-            >
-                {{ form.errors.contenu }}
-            </p>
-
-            <!-- Le rappel qui manquait : écrire ne suffit pas, il faut
-                 dire qu'on a fini. -->
-            <p
-                v-if="jAiEcritCeTour && !jAiJoue && peutEcrire"
-                class="mt-2 animate-apparait rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
-            >
-                Votre action est postée. Vous pouvez en écrire d'autres, puis
-                <strong>valider votre tour</strong> : le MJ attend que tout le
-                monde ait fini avant de résoudre.
-            </p>
-
-            <div class="mt-2 flex flex-wrap items-center gap-2">
-                <button
-                    type="submit"
-                    :disabled="form.processing || !peutEcrire"
-                    class="rounded-md bg-stone-800 px-4 py-2 text-sm text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
+                <p
+                    v-if="form.errors.contenu"
+                    class="mt-1 text-xs text-red-600 dark:text-red-400"
                 >
-                    Envoyer
-                </button>
+                    {{ form.errors.contenu }}
+                </p>
 
-                <!-- Valider n'a de sens qu'après avoir parlé : le bouton
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                    <button
+                        type="submit"
+                        :disabled="form.processing || !peutEcrire"
+                        class="rounded-md bg-stone-800 px-4 py-2 text-sm text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-parchemin-100 dark:text-encre-900 dark:hover:bg-parchemin-50"
+                    >
+                        Envoyer
+                    </button>
+
+                    <!-- Valider n'a de sens qu'après avoir parlé : le bouton
                      reste inerte tant que rien n'a été écrit ce tour-ci. -->
-                <button
-                    v-if="!jAiJoue"
-                    type="button"
-                    :disabled="!jAiParle || !peutEcrire"
-                    class="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-amber-700 dark:hover:bg-amber-600"
-                    :title="
-                        jAiParle
-                            ? 'Le MJ résoudra le tour quand tout le monde aura validé'
-                            : 'Écrivez d\'abord ce que fait votre personnage'
-                    "
-                    @click="action('valider')"
-                >
-                    Valider mon tour
-                </button>
+                    <button
+                        v-if="peutValider && !jAiJoue"
+                        type="button"
+                        :disabled="!jAiParle || !peutEcrire"
+                        class="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-amber-700 dark:hover:bg-amber-600"
+                        :title="
+                            jAiParle
+                                ? 'Le MJ résoudra le tour quand tout le monde aura validé'
+                                : 'Écrivez d\'abord ce que fait votre personnage'
+                        "
+                        @click="action('valider')"
+                    >
+                        Valider mon tour
+                    </button>
 
-                <button
-                    v-else
-                    type="button"
-                    class="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
-                    @click="action('devalider')"
-                >
-                    Validé, revenir en arrière
-                </button>
-            </div>
-        </form>
+                    <!-- Valider est DÉFINITIF : le MJ peut déjà être en train de
+                     résoudre, et reprendre sa parole après coup reviendrait à
+                     retirer une action qu'il a lue. -->
+                    <p
+                        v-else-if="peutValider"
+                        class="texte-fiche text-emerald-700 dark:text-emerald-400"
+                    >
+                        Tour validé. Le maître du jeu répondra quand tout le
+                        monde aura fini.
+                    </p>
+                </div>
+            </form>
+        </template>
     </div>
 </template>

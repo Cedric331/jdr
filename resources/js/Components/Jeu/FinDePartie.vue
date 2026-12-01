@@ -34,13 +34,9 @@ const repondre = (confirme) =>
 
 <template>
     <div
-        class="border-t border-stone-200 bg-stone-50 px-4 py-4 dark:border-encre-700 dark:bg-encre-800 sm:px-6"
+        class="border-t border-parchemin-200 bg-parchemin-100 px-4 py-4 dark:border-encre-700 dark:bg-encre-800 sm:px-6"
     >
-        <p
-            class="police-panneau text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400"
-        >
-            L'histoire est finie
-        </p>
+        <p class="mention police-panneau">L'histoire est finie</p>
 
         <!-- Rien à confirmer : soit le personnage n'a pas d'entrée, soit
              elle est déjà tranchée. On ne redemande pas. -->
@@ -75,7 +71,7 @@ const repondre = (confirme) =>
             </p>
 
             <blockquote
-                class="texte-fiche mt-2 border-l-2 border-stone-300 pl-3 italic text-stone-700 dark:border-encre-700 dark:text-stone-300"
+                class="texte-fiche mt-2 border-l-2 border-parchemin-200 pl-3 italic text-stone-700 dark:border-encre-700 dark:text-stone-300"
             >
                 {{ chronique.faits }}
                 <span v-if="chronique.changements">
@@ -89,7 +85,7 @@ const repondre = (confirme) =>
             <div class="mt-3 flex flex-wrap gap-2">
                 <button
                     type="button"
-                    class="rounded-md bg-stone-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-stone-700 disabled:opacity-50 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
+                    class="rounded-md bg-stone-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-stone-700 disabled:opacity-50 dark:bg-parchemin-100 dark:text-encre-900 dark:hover:bg-parchemin-50"
                     :disabled="enCours"
                     @click="repondre(true)"
                 >
@@ -97,7 +93,7 @@ const repondre = (confirme) =>
                 </button>
                 <button
                     type="button"
-                    class="rounded-md border border-stone-300 px-3 py-1.5 text-xs text-stone-700 transition hover:bg-stone-100 disabled:opacity-50 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                    class="rounded-md border border-parchemin-200 px-3 py-1.5 text-xs text-stone-700 transition hover:bg-parchemin-100 disabled:opacity-50 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     :disabled="enCours"
                     @click="repondre(false)"
                 >

@@ -25,7 +25,7 @@ const distante = computed(() => voix?.moteur.value === 'gemini');
             :class="
                 voix.auto.value || voix.enLecture.value
                     ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
-                    : 'border-stone-300 text-stone-700 hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700'
+                    : 'border-parchemin-200 text-stone-700 hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700'
             "
             :aria-expanded="ouvert"
             title="Réglages de la voix"
@@ -93,7 +93,7 @@ const distante = computed(() => voix?.moteur.value === 'gemini');
             <label class="mt-4 flex items-start gap-2">
                 <input
                     type="checkbox"
-                    class="mt-0.5 rounded border-stone-300 text-stone-800 focus:ring-amber-500 dark:border-encre-700 dark:text-stone-200"
+                    class="mt-0.5 rounded border-parchemin-200 text-stone-800 focus:ring-amber-500 dark:border-encre-700 dark:text-stone-200"
                     :checked="voix.auto.value"
                     @change="voix.basculerAuto()"
                 />
@@ -114,7 +114,7 @@ const distante = computed(() => voix?.moteur.value === 'gemini');
                 </label>
                 <select
                     id="choix-voix"
-                    class="mt-1 block w-full rounded-md border-stone-300 text-xs focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                    class="mt-1 block w-full rounded-md border-parchemin-200 text-xs focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                     :value="voix.nomVoix.value"
                     @change="voix.choisirLaVoix($event.target.value)"
                 >
@@ -192,7 +192,7 @@ const distante = computed(() => voix?.moteur.value === 'gemini');
             >
                 <button
                     type="button"
-                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                    class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     @click="voix.essayer()"
                 >
                     Essayer
@@ -200,7 +200,7 @@ const distante = computed(() => voix?.moteur.value === 'gemini');
                 <button
                     v-if="voix.enLecture.value"
                     type="button"
-                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                    class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     @click="voix.taire()"
                 >
                     Arrêter

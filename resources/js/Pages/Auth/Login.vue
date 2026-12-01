@@ -33,9 +33,7 @@ const submit = () => {
     <GuestLayout>
         <Head title="Connexion" />
 
-        <h1 class="font-serif text-xl text-stone-900 dark:text-stone-100">
-            Content de vous revoir
-        </h1>
+        <h1 class="titre-ouvrage text-xl">Content de vous revoir</h1>
         <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">
             Vos parties vous attendent.
         </p>

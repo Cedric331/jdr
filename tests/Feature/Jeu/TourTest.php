@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\CampaignRole;
 use App\Enums\MessageChannel;
+use App\Enums\TurnParticipationStatus;
 use App\Jobs\ResoudreTourJob;
 use App\Models\Campaign;
 use App\Models\Message;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\TurnService;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Route;
 
 beforeEach(function (): void {
     // Ces tests verifient la DECISION de resoudre, pas la resolution
@@ -54,11 +56,20 @@ it('compte un joueur qui passe comme ayant joue', function (): void {
         ->not->toContain($this->joueur->id);
 });
 
-it('laisse un joueur revenir sur sa validation tant que le tour est ouvert', function (): void {
+/**
+ * Une validation est DEFINITIVE.
+ *
+ * Le bouton « revenir en arriere » existait, et il n'aurait pas du : des
+ * que le dernier joueur valide, le tour part en resolution. Reprendre sa
+ * parole apres coup revenait a retirer une action que le MJ pouvait deja
+ * avoir lue, et la course entre les deux ne se voyait nulle part.
+ */
+it('ne laisse aucun chemin pour revenir sur une validation', function (): void {
     $this->actingAs($this->joueur)->post(route('parties.tour.valider', $this->partie));
-    $this->actingAs($this->joueur)->post(route('parties.tour.devalider', $this->partie));
 
-    expect($this->tour->fresh()->tousOntRepondu())->toBeFalse();
+    expect($this->tour->fresh()->participants()->whereKey($this->joueur->id)
+        ->first()->pivot->status)->toBe(TurnParticipationStatus::Valide->value)
+        ->and(Route::has('parties.tour.devalider'))->toBeFalse();
 });
 
 /**

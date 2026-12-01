@@ -64,6 +64,38 @@ export default {
                     900: '#171412',
                     950: '#100e0d',
                 },
+
+                // Le laiton des filets et des ornements. Il ne sert JAMAIS a
+                // un texte courant : c'est la ligne tiree a la regle sur une
+                // feuille de personnage, pas une couleur de lecture. L'ambre
+                // reste la seule couleur d'accent, celle qui dit « ici ».
+                laiton: {
+                    300: '#d8c7a4',
+                    400: '#bda270',
+                    500: '#9c8350',
+                    600: '#7a653c',
+                    700: '#584829',
+                },
+
+                // La cire a cacheter. Reservee a ce qui ne se defait pas :
+                // supprimer une partie, clore une histoire. Une couleur qui
+                // ne sert qu'a cela garde son pouvoir d'arret.
+                cire: {
+                    400: '#b4493f',
+                    500: '#9a3a31',
+                    600: '#7e2d26',
+                    700: '#5f211c',
+                },
+            },
+
+            boxShadow: {
+                // Un filet interieur d'un pixel, double du bord : c'est le
+                // trait a l'encre d'une feuille imprimee, et c'est ce qui
+                // distingue une carte dessinee d'un rectangle gris.
+                feuille:
+                    'inset 0 0 0 1px rgba(255,255,255,0.55), 0 1px 2px rgba(60,46,28,0.06), 0 8px 24px -12px rgba(60,46,28,0.18)',
+                'feuille-sombre':
+                    'inset 0 0 0 1px rgba(255,255,255,0.035), 0 1px 2px rgba(0,0,0,0.3), 0 10px 30px -14px rgba(0,0,0,0.6)',
             },
 
             maxWidth: {

@@ -22,8 +22,12 @@ const TAILLE_MIN = 14;
 const TAILLE_MAX = 26;
 const PAS = 1;
 
-export const PANNEAU_DEFAUT = 320;
-export const PANNEAU_MIN = 260;
+// Assez large pour que la barre d'onglets tienne sans defiler, « Messagerie »
+// comprise, et pour qu'un inventaire groupe se lise sans se replier. En
+// dessous du minimum, les onglets disparaissent derriere un defilement
+// horizontal que personne ne pense a utiliser.
+export const PANNEAU_DEFAUT = 380;
+export const PANNEAU_MIN = 320;
 export const PANNEAU_MAX = 680;
 
 /**

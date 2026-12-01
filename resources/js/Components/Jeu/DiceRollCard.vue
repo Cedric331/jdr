@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import De from '@/Components/Jeu/De.vue';
 
 const props = defineProps({
     jet: { type: Object, required: true },
@@ -51,7 +52,7 @@ const couleurs = {
         'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200',
     reussite:
         'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40/60 text-emerald-900 dark:text-emerald-200',
-    echec: 'border-stone-300 dark:border-encre-700 bg-stone-50 dark:bg-encre-800 text-stone-700 dark:text-stone-300',
+    echec: 'border-parchemin-200 dark:border-encre-700 bg-parchemin-100 dark:bg-encre-800 text-stone-700 dark:text-stone-300',
     'echec-critique':
         'border-red-400 bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-200',
 };
@@ -68,15 +69,15 @@ const couleurs = {
         :class="
             verdict
                 ? couleurs[verdict.ton]
-                : 'border-stone-300 bg-stone-50 text-stone-800 dark:border-encre-700 dark:bg-encre-800 dark:text-stone-200'
+                : 'border-parchemin-200 bg-parchemin-100 text-stone-800 dark:border-encre-700 dark:bg-encre-800 dark:text-stone-200'
         "
         role="status"
         :aria-label="resume"
     >
         <div class="flex items-baseline gap-2">
-            <span class="text-base leading-none" aria-hidden="true">🎲</span>
+            <De class="h-4 w-4 shrink-0 self-center opacity-70" />
 
-            <span class="text-[11px] font-semibold uppercase tracking-widest">
+            <span class="text-[11px] font-semibold uppercase tracking-[0.14em]">
                 Jet de dés
             </span>
 
@@ -89,8 +90,8 @@ const couleurs = {
                 class="ml-auto shrink-0 rounded px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide"
                 :class="
                     jet.critique || jet.echecCritique
-                        ? 'bg-white dark:bg-encre-900'
-                        : 'bg-white/70 dark:bg-encre-900/70'
+                        ? 'bg-parchemin-50 dark:bg-encre-900'
+                        : 'bg-parchemin-50/70 dark:bg-encre-900/70'
                 "
             >
                 {{ verdict.texte }}
@@ -115,7 +116,7 @@ const couleurs = {
             :class="
                 verdict
                     ? 'border-current/20'
-                    : 'border-stone-200 dark:border-encre-700'
+                    : 'border-parchemin-200 dark:border-encre-700'
             "
         >
             <span class="font-mono text-xs opacity-80">

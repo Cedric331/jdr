@@ -17,26 +17,43 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
 </script>
 
 <template>
-    <div class="min-h-screen bg-parchemin-100 dark:bg-encre-900">
+    <div class="grain-papier min-h-screen bg-parchemin-100 dark:bg-encre-950">
         <nav
-            class="border-b border-parchemin-200 bg-parchemin-50 dark:border-encre-700 dark:bg-encre-800"
+            class="relative border-b border-parchemin-200 bg-parchemin-50/90 backdrop-blur dark:border-encre-700 dark:bg-encre-900/90"
         >
+            <!-- Le filet de laiton sous la barre : un trait tire a la regle,
+                 qui dit « document » la ou une simple bordure dit « bloc ». -->
+            <span
+                class="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-laiton-400/60 to-transparent dark:via-laiton-600/60"
+                aria-hidden="true"
+            ></span>
             <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                 <div class="flex h-16 justify-between">
                     <div class="flex">
-                        <!-- Le nom tient lieu de logo : une table de jeu de
-                             rôle n'a pas besoin d'une marque. -->
+                        <!-- La meme marque qu'a l'entree du site : un de,
+                             et le nom. Une table de jeu de role n'a pas
+                             besoin d'autre chose, mais elle a besoin que ce
+                             soit le meme partout. -->
                         <Link
                             :href="route('parties.index')"
-                            class="flex shrink-0 items-center gap-2"
+                            class="group flex shrink-0 items-center gap-2.5"
                         >
-                            <span
-                                class="inline-block h-2 w-2 rounded-full bg-amber-600"
+                            <svg
+                                class="h-6 w-6 text-laiton-500 transition group-hover:text-laiton-400 dark:text-laiton-400"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.2"
+                                stroke-linejoin="round"
                                 aria-hidden="true"
-                            ></span>
-                            <span
-                                class="font-serif text-lg tracking-tight text-stone-900 dark:text-stone-100"
                             >
+                                <path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" />
+                                <path d="M12 6.4l5.6 9.2H6.4z" />
+                                <path
+                                    d="M12 6.4V1.8M17.6 15.6 21 17M6.4 15.6 3 17"
+                                />
+                            </svg>
+                            <span class="titre-ouvrage text-lg">
                                 La table
                             </span>
                         </Link>
@@ -60,7 +77,7 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
                             <template #trigger>
                                 <button
                                     type="button"
-                                    class="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus:outline-none dark:text-stone-400 dark:hover:bg-encre-700 dark:hover:text-stone-100"
+                                    class="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-stone-600 transition hover:bg-parchemin-100 hover:text-stone-900 focus:outline-none dark:text-stone-400 dark:hover:bg-encre-700 dark:hover:text-stone-100"
                                 >
                                     {{ $page.props.auth.user.name }}
                                     <svg
@@ -105,7 +122,7 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
 
                         <button
                             type="button"
-                            class="inline-flex items-center justify-center rounded-md p-2 text-stone-500 transition hover:bg-stone-100 hover:text-stone-800 focus:outline-none dark:text-stone-400 dark:hover:bg-encre-700 dark:hover:text-stone-200"
+                            class="inline-flex items-center justify-center rounded-md p-2 text-stone-500 transition hover:bg-parchemin-100 hover:text-stone-800 focus:outline-none dark:text-stone-400 dark:hover:bg-encre-700 dark:hover:text-stone-200"
                             :aria-expanded="menuOuvert"
                             aria-label="Menu"
                             @click="menuOuvert = !menuOuvert"
@@ -200,11 +217,11 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
             class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8"
         >
             <p
-                class="animate-apparait rounded-md border px-4 py-3 text-sm"
+                class="feuille animate-apparait border-l-[3px] px-4 py-3 text-sm"
                 :class="
                     succes
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200'
-                        : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+                        ? 'border-l-emerald-600 text-emerald-900 dark:text-emerald-200'
+                        : 'border-l-cire-500 text-cire-700 dark:text-cire-400'
                 "
                 role="status"
             >

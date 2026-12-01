@@ -33,11 +33,6 @@ class TurnController extends Controller
         return $this->marquer($partie, TurnParticipationStatus::Passe);
     }
 
-    public function devalider(Campaign $partie): RedirectResponse
-    {
-        return $this->marquer($partie, TurnParticipationStatus::EnAttente);
-    }
-
     /**
      * L'hote resout sans attendre les retardataires.
      *

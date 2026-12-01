@@ -1,6 +1,11 @@
 <script setup>
 import { inject, ref } from 'vue';
-import { LARGEURS_FIL, POLICES } from '@/Composables/useConfortDeLecture';
+import {
+    LARGEURS_FIL,
+    PANNEAU_MAX,
+    PANNEAU_MIN,
+    POLICES,
+} from '@/Composables/useConfortDeLecture';
 
 /**
  * Les réglages de lecture.
@@ -24,7 +29,7 @@ const ouvert = ref(false);
     <div v-if="confort" class="relative">
         <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+            class="inline-flex items-center gap-1.5 rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
             :aria-expanded="ouvert"
             title="Taille du texte et largeur des colonnes"
             @click="ouvert = !ouvert"
@@ -76,7 +81,7 @@ const ouvert = ref(false);
                 <div class="mt-1.5 flex items-center gap-2">
                     <button
                         type="button"
-                        class="h-7 w-7 rounded border border-stone-300 text-sm text-stone-700 transition hover:bg-stone-100 disabled:opacity-40 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                        class="h-7 w-7 rounded border border-parchemin-200 text-sm text-stone-700 transition hover:bg-parchemin-100 disabled:opacity-40 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                         :disabled="confort.taille.value <= confort.tailleMin"
                         aria-label="Réduire le texte"
                         @click="confort.reduire()"
@@ -97,7 +102,7 @@ const ouvert = ref(false);
                     />
                     <button
                         type="button"
-                        class="h-7 w-7 rounded border border-stone-300 text-base text-stone-700 transition hover:bg-stone-100 disabled:opacity-40 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                        class="h-7 w-7 rounded border border-parchemin-200 text-base text-stone-700 transition hover:bg-parchemin-100 disabled:opacity-40 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                         :disabled="confort.taille.value >= confort.tailleMax"
                         aria-label="Agrandir le texte"
                         @click="confort.agrandir()"
@@ -124,7 +129,7 @@ const ouvert = ref(false);
                 </label>
                 <select
                     id="police-recit"
-                    class="mt-1 block w-full rounded-md border-stone-300 text-xs focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                    class="mt-1 block w-full rounded-md border-parchemin-200 text-xs focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                     :value="confort.policeRecit.value"
                     @change="confort.policeRecit.value = $event.target.value"
                 >
@@ -146,7 +151,7 @@ const ouvert = ref(false);
                 </label>
                 <select
                     id="police-panneau"
-                    class="mt-1 block w-full rounded-md border-stone-300 text-xs focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                    class="mt-1 block w-full rounded-md border-parchemin-200 text-xs focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                     :value="confort.policePanneau.value"
                     @change="confort.policePanneau.value = $event.target.value"
                 >
@@ -176,7 +181,7 @@ const ouvert = ref(false);
                         :class="
                             confort.largeurFil.value === largeur.valeur
                                 ? 'border-amber-500 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200'
-                                : 'border-stone-300 text-stone-600 hover:bg-stone-100 dark:border-encre-700 dark:text-stone-400 dark:hover:bg-encre-700'
+                                : 'border-parchemin-200 text-stone-600 hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-400 dark:hover:bg-encre-700'
                         "
                         @click="confort.largeurFil.value = largeur.valeur"
                     >
@@ -204,8 +209,8 @@ const ouvert = ref(false);
                 <input
                     type="range"
                     class="mt-1.5 w-full accent-amber-600"
-                    min="260"
-                    max="680"
+                    :min="PANNEAU_MIN"
+                    :max="PANNEAU_MAX"
                     step="8"
                     :value="confort.largeurPanneau.value"
                     aria-label="Largeur du panneau latéral en pixels"
@@ -241,7 +246,7 @@ const ouvert = ref(false);
                 >
                     <input
                         type="checkbox"
-                        class="rounded border-stone-300 text-amber-600 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900"
+                        class="rounded border-parchemin-200 text-amber-600 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900"
                         :checked="alertes.son.value"
                         @change="alertes.son.value = $event.target.checked"
                     />
@@ -254,7 +259,7 @@ const ouvert = ref(false);
                 >
                     <input
                         type="checkbox"
-                        class="rounded border-stone-300 text-amber-600 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900"
+                        class="rounded border-parchemin-200 text-amber-600 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900"
                         :checked="alertes.notification.value"
                         @change="alertes.basculerNotification()"
                     />
@@ -267,7 +272,7 @@ const ouvert = ref(false);
             >
                 <button
                     type="button"
-                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 disabled:opacity-40 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                    class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 disabled:opacity-40 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     :disabled="confort.auxValeursParDefaut.value"
                     @click="confort.toutReinitialiser()"
                 >

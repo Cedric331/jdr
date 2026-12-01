@@ -46,7 +46,7 @@ const submit = () => form.post(route('parties.store'));
             <div class="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
                 <form
                     @submit.prevent="submit"
-                    class="space-y-8 rounded-lg bg-white p-6 shadow-sm dark:bg-encre-800 sm:p-8"
+                    class="feuille grain-papier space-y-8 p-6 sm:p-8"
                 >
                     <div>
                         <InputLabel for="title" value="Titre de la partie" />
@@ -65,7 +65,7 @@ const submit = () => form.post(route('parties.store'));
                         <select
                             id="ruleset"
                             v-model="form.ruleset_id"
-                            class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                            class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                         >
                             <option
                                 v-for="systeme in systemes"
@@ -94,7 +94,7 @@ const submit = () => form.post(route('parties.store'));
                             id="monde"
                             v-model="form.world_prompt"
                             rows="4"
-                            class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200 dark:placeholder:text-stone-500"
+                            class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200 dark:placeholder:text-stone-500"
                             placeholder="Troisième Âge, environs de Bree. Ton sombre et réaliste, peu de merveilleux."
                         ></textarea>
                         <InputError
@@ -106,11 +106,7 @@ const submit = () => form.post(route('parties.store'));
                     <fieldset
                         class="border-t border-parchemin-200 pt-6 dark:border-encre-700"
                     >
-                        <legend
-                            class="text-sm font-medium text-stone-900 dark:text-stone-100"
-                        >
-                            Réglages de la table
-                        </legend>
+                        <legend class="mention">Réglages de la table</legend>
                         <p
                             class="mt-1 text-xs text-stone-500 dark:text-stone-400"
                         >
@@ -127,7 +123,7 @@ const submit = () => form.post(route('parties.store'));
                                 <select
                                     id="longueur"
                                     v-model="form.settings.longueur_narration"
-                                    class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                                    class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                                 >
                                     <option value="court">Court</option>
                                     <option value="moyen">Moyen</option>
@@ -163,7 +159,7 @@ const submit = () => form.post(route('parties.store'));
                                 <select
                                     id="modele"
                                     v-model="form.settings.modele_narration"
-                                    class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                                    class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                                 >
                                     <option
                                         v-for="modele in modeles"

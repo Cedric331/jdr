@@ -3,6 +3,8 @@ import BoutonEcoute from '@/Components/Jeu/BoutonEcoute.vue';
 import RecitDuMj from '@/Components/Jeu/RecitDuMj.vue';
 import DiceRollCard from '@/Components/Jeu/DiceRollCard.vue';
 import SceneImage from '@/Components/Jeu/SceneImage.vue';
+import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
+import { useConfirmation } from '@/Composables/useConfirmation';
 import { router } from '@inertiajs/vue3';
 import { nextTick, ref, watch } from 'vue';
 
@@ -54,8 +56,19 @@ const enregistrer = (message) => {
     );
 };
 
-const retirer = (message) => {
-    if (!confirm('Retirer ce message ?')) return;
+const confirmation = useConfirmation();
+
+const retirer = async (message) => {
+    const accorde = await confirmation.demander({
+        titre: 'Retirer ce message du fil ?',
+        texte:
+            'Il disparaîtra pour toute la table. Ce que le maître du jeu en ' +
+            'a déjà fait, lui, reste écrit.',
+        action: 'Retirer',
+        danger: true,
+    });
+
+    if (!accorde) return;
 
     router.delete(
         route('parties.messages.destroy', [props.partie, message.id]),
@@ -197,7 +210,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                             <textarea
                                 v-model="brouillon"
                                 rows="3"
-                                class="texte-action block w-full rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                                class="texte-action block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                                 @keydown.escape="annulerLEdition"
                                 @keydown.enter.exact.prevent="
                                     enregistrer(entree.donnee)
@@ -206,14 +219,14 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                             <div class="mt-1 flex gap-2">
                                 <button
                                     type="button"
-                                    class="rounded bg-stone-800 px-2 py-1 text-xs text-white transition hover:bg-stone-700 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
+                                    class="rounded bg-stone-800 px-2 py-1 text-xs text-white transition hover:bg-stone-700 dark:bg-parchemin-100 dark:text-encre-900 dark:hover:bg-parchemin-50"
                                     @click="enregistrer(entree.donnee)"
                                 >
                                     Enregistrer
                                 </button>
                                 <button
                                     type="button"
-                                    class="rounded px-2 py-1 text-xs text-stone-500 transition hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-encre-700"
+                                    class="rounded px-2 py-1 text-xs text-stone-500 transition hover:bg-parchemin-100 dark:text-stone-400 dark:hover:bg-encre-700"
                                     @click="annulerLEdition"
                                 >
                                     Annuler
@@ -246,7 +259,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                         >
                             <button
                                 type="button"
-                                class="rounded px-1.5 py-0.5 text-xs text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-300"
+                                class="rounded px-1.5 py-0.5 text-xs text-stone-400 transition hover:bg-parchemin-100 hover:text-stone-700 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-300"
                                 @click="commencerLEdition(entree.donnee)"
                             >
                                 Corriger
@@ -281,5 +294,11 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                 </p>
             </article>
         </div>
+
+        <ModaleDeConfirmation
+            :ouverte="confirmation.ouverte.value"
+            v-bind="confirmation.options.value"
+            @repondre="confirmation.repondre"
+        />
     </div>
 </template>

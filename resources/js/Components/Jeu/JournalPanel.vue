@@ -31,9 +31,7 @@ const LIBELLES = {
                 }, {})"
                 :key="type"
             >
-                <h4
-                    class="mb-1 text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400"
-                >
+                <h4 class="mention mb-1">
                     {{ LIBELLES[type] ?? type }}
                 </h4>
                 <ul class="space-y-2">

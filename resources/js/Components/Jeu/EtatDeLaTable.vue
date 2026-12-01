@@ -63,7 +63,7 @@ const rien = computed(() => !dateLisible.value && !props.combat);
 <template>
     <div
         v-if="!rien"
-        class="police-panneau border-b border-stone-200 bg-stone-50 px-4 py-2 dark:border-encre-700 dark:bg-encre-800 sm:px-6"
+        class="police-panneau border-b border-parchemin-200 bg-parchemin-100 px-4 py-2 dark:border-encre-700 dark:bg-encre-800 sm:px-6"
     >
         <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <p

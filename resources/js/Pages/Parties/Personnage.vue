@@ -198,12 +198,10 @@ onUnmounted(() => clearInterval(minuteur));
                 <form
                     v-if="etat === null || etat === 'echec'"
                     @submit.prevent="soumettre"
-                    class="space-y-6 rounded-lg bg-white p-6 shadow-sm dark:bg-encre-800 sm:p-8"
+                    class="feuille grain-papier space-y-6 p-6 sm:p-8"
                 >
                     <div>
-                        <h3
-                            class="font-serif text-lg text-stone-900 dark:text-stone-100"
-                        >
+                        <h3 class="titre-ouvrage text-lg">
                             Qui voulez-vous incarner ?
                         </h3>
                         <p
@@ -424,7 +422,7 @@ onUnmounted(() => clearInterval(minuteur));
                                 :class="
                                     dictee.enEcoute.value
                                         ? 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300'
-                                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200 dark:bg-encre-700 dark:text-stone-300 dark:hover:bg-encre-800'
+                                        : 'bg-parchemin-100 text-stone-600 hover:bg-stone-200 dark:bg-encre-700 dark:text-stone-300 dark:hover:bg-encre-800'
                                 "
                                 :title="
                                     dictee.enEcoute.value
@@ -451,7 +449,7 @@ onUnmounted(() => clearInterval(minuteur));
                             rows="5"
                             maxlength="1500"
                             :disabled="etat === 'en_attente'"
-                            class="mt-1 block max-h-96 min-h-[7rem] w-full resize-y rounded-md border-stone-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-stone-50 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200 dark:placeholder:text-stone-500"
+                            class="mt-1 block max-h-96 min-h-[7rem] w-full resize-y rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-parchemin-100 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200 dark:placeholder:text-stone-500"
                             placeholder="Son caractère, son passé, une cicatrice, une haine tenace… Tout ce qui ne rentrait pas dans les cases."
                         ></textarea>
                         <p
@@ -489,7 +487,7 @@ onUnmounted(() => clearInterval(minuteur));
                         etat !== 'echec' &&
                         personnage?.tirage?.valeurs?.length
                     "
-                    class="rounded-lg border border-stone-200 bg-stone-50 p-5 dark:border-encre-700 dark:bg-encre-800"
+                    class="rounded-lg border border-parchemin-200 bg-parchemin-100 p-5 dark:border-encre-700 dark:bg-encre-800"
                 >
                     <h3
                         class="text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400"
@@ -500,7 +498,7 @@ onUnmounted(() => clearInterval(minuteur));
                         <span
                             v-for="(v, i) in personnage.tirage.valeurs"
                             :key="i"
-                            class="inline-flex h-9 w-9 items-center justify-center rounded border border-stone-300 bg-white font-mono text-sm text-stone-800 dark:border-encre-700 dark:bg-encre-800 dark:text-stone-200"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded border border-parchemin-200 bg-parchemin-50 font-mono text-sm text-stone-800 dark:border-encre-700 dark:bg-encre-800 dark:text-stone-200"
                         >
                             {{ v }}
                         </span>
@@ -563,7 +561,7 @@ onUnmounted(() => clearInterval(minuteur));
                      demande en retour. -->
                 <div
                     v-if="echanges.length"
-                    class="space-y-3 rounded-lg border border-parchemin-200 bg-white p-5 dark:border-encre-700 dark:bg-encre-800 sm:p-6"
+                    class="space-y-3 rounded-lg border border-parchemin-200 bg-parchemin-50 p-5 dark:border-encre-700 dark:bg-encre-800 sm:p-6"
                 >
                     <h3
                         class="text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400"
@@ -577,7 +575,7 @@ onUnmounted(() => clearInterval(minuteur));
                         :class="
                             echange.de === 'mj'
                                 ? ''
-                                : 'rounded-md bg-stone-50 px-3 py-2 dark:bg-encre-800'
+                                : 'rounded-md bg-parchemin-100 px-3 py-2 dark:bg-encre-800'
                         "
                     >
                         <p
@@ -601,7 +599,7 @@ onUnmounted(() => clearInterval(minuteur));
                 <!-- La fiche, une fois prête. -->
                 <div v-if="etat === 'prete' && fiche" class="space-y-6">
                     <div
-                        class="rounded-lg bg-white p-6 shadow-sm dark:bg-encre-800 sm:p-8"
+                        class="rounded-lg bg-parchemin-50 p-6 shadow-sm dark:bg-encre-800 sm:p-8"
                     >
                         <h3
                             class="font-serif text-2xl text-stone-900 dark:text-stone-100"
@@ -728,7 +726,7 @@ onUnmounted(() => clearInterval(minuteur));
                     <!-- Corriger : on reparle au MJ, sur les mêmes dés. -->
                     <form
                         v-if="retouchesRestantes > 0"
-                        class="rounded-lg border border-parchemin-200 bg-white p-5 dark:border-encre-700 dark:bg-encre-800"
+                        class="rounded-lg border border-parchemin-200 bg-parchemin-50 p-5 dark:border-encre-700 dark:bg-encre-800"
                         @submit.prevent="demanderAutreVersion"
                     >
                         <h4

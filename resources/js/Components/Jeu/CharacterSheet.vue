@@ -152,7 +152,7 @@ const gloseObjet = (objet) => {
 <template>
     <div v-if="fiche" class="texte-fiche space-y-5 p-4">
         <div>
-            <h3 class="font-serif text-lg text-stone-900 dark:text-stone-100">
+            <h3 class="titre-ouvrage text-lg">
                 {{ fiche.name }}
             </h3>
             <p class="text-stone-500 dark:text-stone-400">
@@ -212,10 +212,10 @@ const gloseObjet = (objet) => {
              C'est ce qu'un joueur consulte le plus souvent en jeu : il
              cherche ce qu'il a sur lui pour décider de son action. Les
              caractéristiques, elles, ne changent pour ainsi dire jamais. -->
-        <section class="border-t border-stone-200 pt-4 dark:border-encre-700">
-            <h4
-                class="flex items-baseline justify-between gap-2 text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400"
-            >
+        <section
+            class="border-t border-parchemin-200 pt-4 dark:border-encre-700"
+        >
+            <h4 class="mention flex items-baseline justify-between gap-2">
                 <span>Équipement</span>
                 <Infobulle
                     v-if="sheet.charge && glose('charge')"
@@ -364,12 +364,10 @@ const gloseObjet = (objet) => {
             </p>
         </section>
 
-        <section class="border-t border-stone-200 pt-4 dark:border-encre-700">
-            <h4
-                class="text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400"
-            >
-                Caractéristiques
-            </h4>
+        <section
+            class="border-t border-parchemin-200 pt-4 dark:border-encre-700"
+        >
+            <h4 class="mention">Caractéristiques</h4>
 
             <!-- `auto-fit` plutôt qu'un nombre de colonnes figé : le panneau
                  se redimensionne, la grille doit suivre sans qu'on lui dise
@@ -403,7 +401,9 @@ const gloseObjet = (objet) => {
             </dl>
         </section>
 
-        <section class="border-t border-stone-200 pt-4 dark:border-encre-700">
+        <section
+            class="border-t border-parchemin-200 pt-4 dark:border-encre-700"
+        >
             <dl
                 class="grid gap-x-4 gap-y-1"
                 style="
@@ -435,13 +435,9 @@ const gloseObjet = (objet) => {
 
         <section
             v-if="sheet.sequelles?.length"
-            class="border-t border-stone-200 pt-4 dark:border-encre-700"
+            class="border-t border-parchemin-200 pt-4 dark:border-encre-700"
         >
-            <h4
-                class="text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400"
-            >
-                Séquelles
-            </h4>
+            <h4 class="mention">Séquelles</h4>
             <ul
                 class="mt-1 list-inside list-disc text-stone-700 dark:text-stone-300"
             >
@@ -458,7 +454,7 @@ const gloseObjet = (objet) => {
         <a
             v-if="lienCreation"
             :href="lienCreation"
-            class="inline-block rounded-md bg-stone-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
+            class="inline-block rounded-md bg-stone-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-stone-700 dark:bg-parchemin-100 dark:text-encre-900 dark:hover:bg-parchemin-50"
         >
             Créer mon personnage
         </a>

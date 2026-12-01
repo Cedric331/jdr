@@ -10,7 +10,9 @@ import BlocNotes from '@/Components/Jeu/BlocNotes.vue';
 import BandeauRecap from '@/Components/Jeu/BandeauRecap.vue';
 import EtatDeLaTable from '@/Components/Jeu/EtatDeLaTable.vue';
 import FinDePartie from '@/Components/Jeu/FinDePartie.vue';
-import IndicateurAttente from '@/Components/Jeu/IndicateurAttente.vue';
+import MiseEnPlace from '@/Components/Jeu/MiseEnPlace.vue';
+import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
+import { useConfirmation } from '@/Composables/useConfirmation';
 import PoigneeDeColonne from '@/Components/Jeu/PoigneeDeColonne.vue';
 import ReglagesAffichage from '@/Components/Jeu/ReglagesAffichage.vue';
 import StoryFeed from '@/Components/Jeu/StoryFeed.vue';
@@ -192,25 +194,6 @@ watch(
 );
 
 /**
- * Lancer la partie : un appel, celui de la scène d'ouverture.
- *
- * Le bouton se verrouille le temps que le MJ écrive, un double clic
- * paierait deux ouvertures.
- */
-const lancementEnCours = ref(false);
-
-const lancer = () =>
-    router.post(
-        route('parties.lancer', props.partie.slug),
-        {},
-        {
-            preserveScroll: true,
-            onStart: () => (lancementEnCours.value = true),
-            onFinish: () => (lancementEnCours.value = false),
-        },
-    );
-
-/**
  * L'ouverture se joue dans un job, pas dans la requête.
  *
  * Le bouton redevenait disponible dès que le POST rendait la main, c'est à
@@ -253,13 +236,42 @@ watch(
 const ongletActif = ref('fiche');
 const tiroirOuvert = ref(false);
 
-const ONGLETS = [
-    { cle: 'fiche', libelle: 'Fiche' },
-    { cle: 'journal', libelle: 'Journal' },
-    { cle: 'notes', libelle: 'Notes' },
-    { cle: 'horsjeu', libelle: 'Hors-jeu' },
-    { cle: 'table', libelle: 'Table' },
-];
+/**
+ * Les onglets du panneau, qui dépendent du moment et de la table.
+ *
+ * Le journal est vide tant que la scène d'ouverture ne l'a pas rempli, et
+ * la messagerie n'a personne à qui parler quand on joue seul. Un onglet
+ * qu'on ouvre pour n'y rien trouver use la confiance plus vite qu'un
+ * onglet absent.
+ */
+const ONGLETS = computed(() =>
+    [
+        { cle: 'fiche', libelle: 'Fiche', visible: true },
+        {
+            cle: 'journal',
+            libelle: 'Journal',
+            visible: !props.partie.enMiseEnPlace,
+        },
+        { cle: 'notes', libelle: 'Notes', visible: true },
+        // « Hors-jeu » décrivait la règle, pas l'usage : ce canal sert à
+        // écrire aux autres joueurs. Le nom le dit maintenant, et le
+        // panneau rappelle la règle en dessous.
+        {
+            cle: 'horsjeu',
+            libelle: 'Messagerie',
+            visible: props.joueurs.length > 1,
+        },
+        { cle: 'table', libelle: 'Table', visible: true },
+    ].filter((onglet) => onglet.visible),
+);
+
+// Un onglet peut disparaître sous les pieds : on retombe sur la fiche
+// plutôt que sur un panneau vide.
+watch(ONGLETS, (liste) => {
+    if (!liste.some((onglet) => onglet.cle === ongletActif.value)) {
+        ongletActif.value = 'fiche';
+    }
+});
 
 const lienInvitation = ref(null);
 const copie = ref(false);
@@ -281,16 +293,22 @@ const inviter = () =>
  * Les deux actions qui DÉPENSENT. Elles annoncent ce qu'elles vont faire :
  * chacune déclenche un appel facturé.
  */
-const terminer = () => {
-    if (
-        !window.confirm(
-            'Mettre un terme à la partie ?\n\n' +
-                'Le maître du jeu écrira un épilogue, ce qui coûte un appel. ' +
-                'Ensuite, plus aucun tour ne pourra être joué.',
-        )
-    ) {
-        return;
-    }
+const confirmation = useConfirmation();
+
+const terminer = async () => {
+    const accorde = await confirmation.demander({
+        titre: 'Mettre un terme à la partie ?',
+        texte:
+            'Le maître du jeu écrira un épilogue, puis plus aucun tour ne ' +
+            'pourra être joué.',
+        detail:
+            'L’épilogue coûte un appel. Chaque joueur se verra ensuite ' +
+            'proposer ce que son personnage laisse au monde.',
+        action: 'Écrire l’épilogue',
+        danger: true,
+    });
+
+    if (!accorde) return;
 
     router.post(
         route('parties.terminer', props.partie.slug),
@@ -299,16 +317,19 @@ const terminer = () => {
     );
 };
 
-const demanderRecap = () => {
-    if (
-        !window.confirm(
-            'Demander un rappel de ce qui vient de se passer ?\n\n' +
-                'Cela coûte un appel, bon marché : seuls les derniers tours ' +
-                'sont envoyés, pas toute la partie.',
-        )
-    ) {
-        return;
-    }
+const demanderRecap = async () => {
+    const accorde = await confirmation.demander({
+        titre: 'Demander un rappel ?',
+        texte:
+            'Le maître du jeu résumera ce qui vient de se passer, en tête ' +
+            'du fil.',
+        detail:
+            'Cela coûte un appel, bon marché : seuls les derniers tours ' +
+            'sont envoyés, pas toute la partie.',
+        action: 'Demander',
+    });
+
+    if (!accorde) return;
 
     router.post(
         route('parties.recap', props.partie.slug),
@@ -335,30 +356,44 @@ const copier = async () => {
     <Head :title="partie.titre" />
 
     <div
-        class="flex h-screen flex-col bg-stone-100 dark:bg-encre-700"
+        class="grain-papier flex h-screen flex-col bg-parchemin-100 dark:bg-encre-950"
         :style="confort.variables.value"
     >
-        <!-- Bandeau de partie -->
+        <!-- Bandeau de partie : l'en-tete du document, pas une barre
+             d'outils. Le titre y est le nom de l'histoire en cours. -->
         <header
-            class="flex items-center gap-3 border-b border-stone-200 bg-white px-4 py-2.5 dark:border-encre-700 dark:bg-encre-800 sm:px-6"
+            class="relative flex items-center gap-3 border-b border-parchemin-200 bg-parchemin-50 px-4 py-2.5 dark:border-encre-700 dark:bg-encre-900 sm:px-6"
         >
+            <span
+                class="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-laiton-400/60 to-transparent dark:via-laiton-600/60"
+                aria-hidden="true"
+            ></span>
+
             <Link
                 :href="route('parties.index')"
-                class="text-stone-400 transition hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-300"
+                class="rounded text-laiton-500 transition hover:text-laiton-400 dark:text-laiton-600 dark:hover:text-laiton-400"
                 title="Mes parties"
+                aria-label="Revenir à mes parties"
             >
-                ←
+                <svg
+                    class="h-5 w-5"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M12 4 6 10l6 6" />
+                </svg>
             </Link>
 
-            <h1
-                class="truncate font-serif text-base text-stone-900 dark:text-stone-100"
-            >
+            <h1 class="titre-ouvrage truncate text-base">
                 {{ partie.titre }}
             </h1>
 
-            <span
-                class="hidden text-xs text-stone-500 dark:text-stone-400 sm:inline"
-            >
+            <span class="mention hidden sm:inline">
                 {{ partie.regles }}
             </span>
 
@@ -372,7 +407,7 @@ const copier = async () => {
                 <button
                     v-if="partie.imagesActivees"
                     type="button"
-                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                    class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     title="Demander une illustration de la scène"
                     @click="illustrer"
                 >
@@ -382,7 +417,7 @@ const copier = async () => {
                 <button
                     v-if="partie.peutDemanderRecap"
                     type="button"
-                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                    class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     title="Un rappel de ce qui vient de se passer. Coûte un appel."
                     @click="demanderRecap"
                 >
@@ -394,7 +429,7 @@ const copier = async () => {
                 <button
                     v-if="partie.peutInviter"
                     type="button"
-                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                    class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     title="Possible tant que la partie n'est pas lancée."
                     @click="inviter"
                 >
@@ -404,7 +439,7 @@ const copier = async () => {
                 <button
                     v-if="partie.peutTerminer && !partie.enMiseEnPlace"
                     type="button"
-                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                    class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     title="Le MJ écrira un épilogue. Coûte un appel."
                     @click="terminer"
                 >
@@ -413,7 +448,7 @@ const copier = async () => {
 
                 <button
                     type="button"
-                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700 lg:hidden"
+                    class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700 lg:hidden"
                     @click="tiroirOuvert = !tiroirOuvert"
                 >
                     Panneau
@@ -429,7 +464,7 @@ const copier = async () => {
                 >Lien d'invitation :</span
             >
             <code
-                class="flex-1 truncate rounded bg-white px-2 py-1 text-xs text-stone-700 dark:bg-encre-800 dark:text-stone-300"
+                class="flex-1 truncate rounded bg-parchemin-50 px-2 py-1 text-xs text-stone-700 dark:bg-encre-800 dark:text-stone-300"
             >
                 {{ lienInvitation }}
             </code>
@@ -442,84 +477,11 @@ const copier = async () => {
             </button>
         </div>
 
-        <!-- Mise en place : la partie n'est pas encore ouverte. -->
-        <div
-            v-if="partie.enMiseEnPlace"
-            class="border-b border-stone-200 bg-stone-50 px-4 py-3 dark:border-encre-700 dark:bg-encre-800 sm:px-6"
-        >
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <p
-                        class="text-sm font-medium text-stone-800 dark:text-stone-200"
-                    >
-                        La partie n'a pas encore commencé.
-                    </p>
-                    <p
-                        class="mt-0.5 text-xs text-stone-600 dark:text-stone-400"
-                    >
-                        <template v-if="partie.sansFiche.length">
-                            En attente d'un personnage :
-                            {{ partie.sansFiche.join(', ') }}.
-                        </template>
-                        <template v-else>
-                            Tout le monde a son personnage. L'hôte peut ouvrir
-                            la scène.
-                        </template>
-                        Seul le canal hors-jeu est ouvert pour l'instant.
-                        <span class="block">
-                            Lancer la partie écrit la scène d'ouverture et
-                            <strong class="font-medium">ferme la table</strong>
-                            : plus aucune invitation ensuite.
-                        </span>
-                    </p>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <a
-                        v-if="!maFiche && !partie.ouvertureEnCours"
-                        :href="partie.lienPersonnage"
-                        class="rounded-md bg-stone-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
-                    >
-                        Créer mon personnage
-                    </a>
-                    <button
-                        v-if="partie.peutLancer && !partie.ouvertureEnCours"
-                        type="button"
-                        class="rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-600 disabled:opacity-50"
-                        :disabled="lancementEnCours"
-                        @click="lancer"
-                    >
-                        {{ lancementEnCours ? 'Envoi…' : 'Lancer la partie' }}
-                    </button>
-                </div>
-            </div>
-
-            <!-- Ce que le MJ est en train de faire, ou ce qui l'en a
-                 empêché. Posé sous le bouton : c'est là que l'hôte
-                 regarde après avoir cliqué. -->
-            <IndicateurAttente
-                v-if="partie.ouvertureEnCours || partie.ouvertureErreur"
-                class="mt-3"
-                titre="Le maître du jeu prépare la scène d'ouverture"
-                detail="Il pose le lieu, les personnages présents et l'accroche, puis ouvre le premier tour. Comptez une poignée de secondes."
-                :erreur="partie.ouvertureErreur"
-            >
-                <template #actions>
-                    <button
-                        v-if="partie.peutLancer"
-                        type="button"
-                        class="rounded border border-rose-300 px-2.5 py-1 text-xs font-medium text-rose-900 transition hover:bg-rose-100 dark:border-rose-800 dark:text-rose-200 dark:hover:bg-rose-900/40"
-                        @click="lancer"
-                    >
-                        Relancer l'ouverture
-                    </button>
-                </template>
-            </IndicateurAttente>
-        </div>
-
         <div class="flex flex-1 overflow-hidden">
             <!-- Fil de l'aventure -->
-            <main class="flex flex-1 flex-col bg-white dark:bg-encre-800">
+            <main
+                class="grain-papier flex flex-1 flex-col bg-parchemin-50 dark:bg-encre-800"
+            >
                 <PremierePartie />
 
                 <!-- Le « précédemment... », payé une fois et relu autant
@@ -527,21 +489,38 @@ const copier = async () => {
                 <BandeauRecap v-if="recap" :recap="recap" />
 
                 <TurnBanner
-                    v-if="!partie.terminee"
+                    v-if="!partie.terminee && !partie.enMiseEnPlace"
                     :tour="store.tour"
                     :partie="partie"
                 />
 
-                <!-- Le combat et la date, tenus par le serveur. Le bandeau
-                     disparaît entièrement quand il n'y a rien à dire. -->
-                <EtatDeLaTable :combat="store.combat" :temps="store.temps" />
-
-                <StoryFeed
-                    :partie="partie.slug"
-                    :entrees="store.fil"
-                    :narration-en-cours="store.narrationEnCours"
-                    :mj-ecrit="store.mjEcrit"
+                <!-- Avant le lancement, il n'y a pas d'histoire à lire ni
+                     de tour à jouer : la salle montre où en est la table
+                     plutôt qu'un fil vide. -->
+                <MiseEnPlace
+                    v-if="partie.enMiseEnPlace"
+                    :partie="partie"
+                    :joueurs="joueurs"
+                    :ma-fiche="maFiche"
+                    :en-ligne="store.enLigne"
                 />
+
+                <template v-else>
+                    <!-- Le combat et la date, tenus par le serveur. Le
+                         bandeau disparaît entièrement quand il n'y a rien
+                         à dire. -->
+                    <EtatDeLaTable
+                        :combat="store.combat"
+                        :temps="store.temps"
+                    />
+
+                    <StoryFeed
+                        :partie="partie.slug"
+                        :entrees="store.fil"
+                        :narration-en-cours="store.narrationEnCours"
+                        :mj-ecrit="store.mjEcrit"
+                    />
+                </template>
 
                 <!-- L'histoire est finie : plus de composeur, et chacun
                      décide de ce que son personnage laisse au monde. -->
@@ -550,7 +529,13 @@ const copier = async () => {
                     :partie="partie"
                     :chronique="chronique"
                 />
-                <TurnComposer v-else :partie="partie" :tour="store.tour" />
+                <TurnComposer
+                    v-else
+                    :partie="partie"
+                    :tour="store.tour"
+                    :a-une-fiche="!!maFiche"
+                    :joueurs="joueurs"
+                />
             </main>
 
             <!-- La barre qui règle la largeur du panneau. Invisible sur
@@ -568,21 +553,21 @@ const copier = async () => {
                  seul le contenu défile, sinon on perd les onglets dès qu'on
                  descend dans une fiche un peu fournie. -->
             <aside
-                class="police-panneau fixed inset-y-0 right-0 z-20 flex w-80 transform flex-col border-l border-stone-200 bg-stone-50 transition-transform dark:border-encre-700 dark:bg-encre-800 lg:static lg:z-auto lg:w-[var(--jdr-largeur-panneau)] lg:translate-x-0"
+                class="police-panneau grain-papier fixed inset-y-0 right-0 z-20 flex w-80 transform flex-col border-l border-parchemin-200 bg-parchemin-50 transition-transform dark:border-encre-700 dark:bg-encre-900 lg:static lg:z-auto lg:w-[var(--jdr-largeur-panneau)] lg:translate-x-0"
                 :class="tiroirOuvert ? 'translate-x-0' : 'translate-x-full'"
             >
                 <div
-                    class="defilement-discret flex shrink-0 items-center gap-1 overflow-x-auto border-b border-stone-200 bg-white px-2 dark:border-encre-700 dark:bg-encre-800"
+                    class="defilement-discret flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-parchemin-200 bg-parchemin-100/70 px-2 dark:border-encre-700 dark:bg-encre-950/50"
                 >
                     <button
                         v-for="onglet in ONGLETS"
                         :key="onglet.cle"
                         type="button"
-                        class="shrink-0 border-b-2 px-2.5 py-2.5 text-xs transition"
+                        class="mention shrink-0 border-b-2 px-2.5 py-2.5 transition"
                         :class="
                             ongletActif === onglet.cle
-                                ? 'border-amber-600 text-stone-900 dark:text-stone-100'
-                                : 'border-transparent text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200'
+                                ? 'border-laiton-500 text-stone-900 dark:border-laiton-400 dark:text-stone-100'
+                                : 'border-transparent text-stone-400 hover:text-stone-700 dark:text-stone-600 dark:hover:text-stone-300'
                         "
                         @click="ongletActif = onglet.cle"
                     >
@@ -591,10 +576,21 @@ const copier = async () => {
 
                     <button
                         type="button"
-                        class="sticky right-0 ml-auto bg-white px-2 text-stone-400 dark:bg-encre-800 dark:text-stone-500 lg:hidden"
+                        class="sticky right-0 ml-auto rounded px-2 py-1 text-stone-400 transition hover:text-stone-700 dark:text-stone-600 dark:hover:text-stone-300 lg:hidden"
+                        aria-label="Fermer le panneau"
                         @click="tiroirOuvert = false"
                     >
-                        ✕
+                        <svg
+                            class="h-4 w-4"
+                            viewBox="0 0 20 20"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.5"
+                            stroke-linecap="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M5 5l10 10M15 5L5 15" />
+                        </svg>
                     </button>
                 </div>
 
@@ -627,7 +623,7 @@ const copier = async () => {
                              cher : c'est ici que tombent les avertissements
                              du serveur quand quelque chose échoue. -->
                         <p
-                            class="mb-4 rounded border border-stone-200 bg-white p-3 text-xs leading-relaxed text-stone-600 dark:border-encre-700 dark:bg-encre-900/40 dark:text-stone-400"
+                            class="mb-4 rounded border border-parchemin-200 bg-parchemin-50 p-3 text-xs leading-relaxed text-stone-600 dark:border-encre-700 dark:bg-encre-900/40 dark:text-stone-400"
                         >
                             La discussion entre joueurs, à côté de la fiction :
                             s'organiser, commenter, poser une question à la
@@ -697,5 +693,11 @@ const copier = async () => {
                 </div>
             </aside>
         </div>
+
+        <ModaleDeConfirmation
+            :ouverte="confirmation.ouverte.value"
+            v-bind="confirmation.options.value"
+            @repondre="confirmation.repondre"
+        />
     </div>
 </template>

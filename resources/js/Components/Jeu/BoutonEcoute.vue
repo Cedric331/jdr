@@ -31,7 +31,7 @@ const libelle = computed(() => {
             :class="
                 actif
                     ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200'
-                    : 'text-stone-400 hover:bg-stone-100 hover:text-stone-700 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-300'
+                    : 'text-stone-400 hover:bg-parchemin-100 hover:text-stone-700 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-300'
             "
             :aria-label="libelle"
             :title="libelle"

@@ -59,6 +59,46 @@
 }
 
 @layer components {
+    /* Le grain du papier.
+
+       Une page de jeu de role n'est pas un aplat : elle a une matiere, et
+       c'est elle qui separe un ecran d'un document. Le bruit est genere en
+       SVG dans l'URL elle-meme, donc rien a telecharger et rien a attendre,
+       conformement a la regle du projet sur les ressources distantes.
+
+       Tres faible exprès : on doit le sentir sans le voir. Monte plus haut,
+       il salit le texte au lieu de le poser. */
+    .grain-papier {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)' opacity='0.04'/%3E%3C/svg%3E");
+    }
+
+    .dark .grain-papier {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)' opacity='0.05'/%3E%3C/svg%3E");
+    }
+
+    /* La feuille : le conteneur de base de toute l'application.
+
+       Un bord, puis un filet interieur d'un pixel. Ce doublement est tout
+       l'ecart entre une carte dessinee et un rectangle gris : c'est le trait
+       a l'encre qu'on tire au bord d'une feuille de personnage. */
+    .feuille {
+        @apply rounded-lg border border-parchemin-200 bg-parchemin-50 shadow-feuille;
+        @apply dark:border-encre-700 dark:bg-encre-800 dark:shadow-feuille-sombre;
+    }
+
+    /* Le titre d'un document, pas d'une interface. Serif, legerement
+       espace : on lit « chapitre », pas « section de formulaire ». */
+    .titre-ouvrage {
+        @apply font-serif tracking-wide text-stone-900 dark:text-stone-100;
+    }
+
+    /* L'etiquette en petites capitales d'une fiche imprimee. Elle nomme un
+       champ sans jamais lui voler l'attention. */
+    .mention {
+        @apply text-[0.68rem] font-medium uppercase tracking-[0.14em] text-laiton-600;
+        @apply dark:text-laiton-400;
+    }
+
     /* La narration. Elle porte le réglage de taille : c'est elle qu'on lit
        longtemps, et c'est pour elle que le réglage existe. */
     .texte-recit {

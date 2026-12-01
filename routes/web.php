@@ -87,7 +87,6 @@ Route::middleware('auth')->group(function (): void {
 
         Route::post('/tour/valider', [TurnController::class, 'valider'])->name('parties.tour.valider');
         Route::post('/tour/passer', [TurnController::class, 'passer'])->name('parties.tour.passer');
-        Route::post('/tour/devalider', [TurnController::class, 'devalider'])->name('parties.tour.devalider');
         Route::post('/tour/forcer', [TurnController::class, 'forcer'])->name('parties.tour.forcer');
         Route::post('/tour/relancer', [TurnController::class, 'relancer'])->name('parties.tour.relancer');
 

@@ -2,6 +2,8 @@
 import { computed, onUnmounted, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import DeQuiRoule from '@/Components/Jeu/DeQuiRoule.vue';
+import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
+import { useConfirmation } from '@/Composables/useConfirmation';
 
 const props = defineProps({
     tour: Object,
@@ -48,23 +50,32 @@ const relancer = () =>
         { preserveScroll: true },
     );
 
-const forcer = () => {
-    if (confirm('Résoudre le tour sans attendre les joueurs manquants ?')) {
-        router.post(
-            route('parties.tour.forcer', props.partie.slug),
-            {},
-            {
-                preserveScroll: true,
-            },
-        );
-    }
+const confirmation = useConfirmation();
+
+const forcer = async () => {
+    const accorde = await confirmation.demander({
+        titre: 'Résoudre sans attendre ?',
+        texte:
+            'Le maître du jeu répondra avec les actions déjà écrites. Ceux ' +
+            'qui n’ont pas joué passeront leur tour.',
+        detail: 'Cela déclenche un appel facturé, comme tout tour résolu.',
+        action: 'Résoudre',
+    });
+
+    if (!accorde) return;
+
+    router.post(
+        route('parties.tour.forcer', props.partie.slug),
+        {},
+        { preserveScroll: true },
+    );
 };
 </script>
 
 <template>
     <div
         v-if="tour"
-        class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-stone-200 bg-stone-50 px-4 py-3 dark:border-encre-700 dark:bg-encre-800 sm:px-6"
+        class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-parchemin-200 bg-parchemin-100 px-4 py-3 dark:border-encre-700 dark:bg-encre-800 sm:px-6"
     >
         <span class="font-serif text-sm text-stone-900 dark:text-stone-100">
             Tour {{ tour.numero }}
@@ -133,10 +144,16 @@ const forcer = () => {
                 tour.attendus.length > 0
             "
             type="button"
-            class="ml-auto rounded border border-stone-300 px-3 py-1 text-xs text-stone-700 transition hover:bg-stone-200 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+            class="ml-auto rounded border border-parchemin-200 px-3 py-1 text-xs text-stone-700 transition hover:bg-stone-200 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
             @click="forcer"
         >
             Forcer la résolution
         </button>
+
+        <ModaleDeConfirmation
+            :ouverte="confirmation.ouverte.value"
+            v-bind="confirmation.options.value"
+            @repondre="confirmation.repondre"
+        />
     </div>
 </template>

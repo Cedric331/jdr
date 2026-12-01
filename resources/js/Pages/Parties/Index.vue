@@ -1,6 +1,8 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
+import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
+import { useConfirmation } from '@/Composables/useConfirmation';
 
 defineProps({
     parties: Array,
@@ -15,33 +17,49 @@ defineProps({
  * restent, pour qu'une facture puisse encore se vérifier, et la Chronique
  * aussi, parce qu'elle appartient aux parties suivantes.
  */
-const supprimer = (partie) => {
-    if (
-        !window.confirm(
-            `Supprimer « ${partie.titre} » ?\n\n` +
-                'Le fil, les personnages, le journal et les résumés seront ' +
-                "effacés, pour tous les joueurs. L'historique des coûts et " +
-                'les entrées de Chronique déjà publiées sont conservés.\n\n' +
-                'Cela ne se défait pas.',
-        )
-    ) {
-        return;
-    }
+const confirmation = useConfirmation();
+
+const supprimer = async (partie) => {
+    const accorde = await confirmation.demander({
+        titre: `Supprimer « ${partie.titre} » ?`,
+        texte:
+            'Le fil, les personnages, le journal et les résumés seront ' +
+            'effacés, pour tous les joueurs. Cela ne se défait pas.',
+        detail:
+            'L’historique des coûts et les entrées de Chronique déjà ' +
+            'publiées sont conservés : une facture doit rester vérifiable, ' +
+            'et ce que le monde a retenu appartient aux parties suivantes.',
+        action: 'Supprimer',
+        danger: true,
+    });
+
+    if (!accorde) return;
 
     router.delete(route('parties.destroy', partie.slug), {
         preserveScroll: true,
     });
 };
 
+/**
+ * Le statut, en petites capitales plutôt qu'en pastille colorée.
+ *
+ * Une pastille est le vocabulaire d'un tableau de bord. Ici l'état d'une
+ * partie se lit comme la mention portée en tête d'un dossier : discrète,
+ * mais présente sur chaque feuille.
+ */
 const TONS = {
-    brouillon:
-        'bg-stone-100 dark:bg-encre-700 text-stone-600 dark:text-stone-400 ring-stone-200',
-    en_cours:
-        'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 ring-emerald-200',
-    en_pause:
-        'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 ring-amber-200',
-    terminee:
-        'bg-stone-100 dark:bg-encre-700 text-stone-500 dark:text-stone-400 ring-stone-200',
+    brouillon: 'text-stone-500 dark:text-stone-500',
+    en_cours: 'text-emerald-700 dark:text-emerald-400',
+    en_pause: 'text-amber-700 dark:text-amber-500',
+    terminee: 'text-stone-400 dark:text-stone-600',
+};
+
+/** Le filet de tranche, à gauche de la carte : la couleur de l'état. */
+const TRANCHES = {
+    brouillon: 'bg-laiton-300 dark:bg-laiton-700',
+    en_cours: 'bg-emerald-600',
+    en_pause: 'bg-amber-600',
+    terminee: 'bg-stone-300 dark:bg-stone-700',
 };
 </script>
 
@@ -51,14 +69,10 @@ const TONS = {
     <AuthenticatedLayout>
         <template #header>
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <h1
-                    class="font-serif text-2xl tracking-tight text-stone-900 dark:text-stone-100"
-                >
-                    Mes parties
-                </h1>
+                <h1 class="titre-ouvrage text-2xl">Mes parties</h1>
                 <Link
                     :href="route('parties.create')"
-                    class="rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 shadow-sm transition hover:bg-stone-700 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
+                    class="rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 shadow-sm transition hover:bg-stone-700 dark:bg-parchemin-100 dark:text-encre-900 dark:hover:bg-parchemin-50"
                 >
                     Créer une partie
                 </Link>
@@ -71,11 +85,9 @@ const TONS = {
                      dire ce qu'il faut faire. -->
                 <div
                     v-if="parties.length === 0"
-                    class="rounded-lg border border-dashed border-parchemin-200 bg-parchemin-50 px-6 py-16 text-center dark:border-encre-700 dark:bg-encre-800"
+                    class="feuille grain-papier px-6 py-16 text-center"
                 >
-                    <h2
-                        class="font-serif text-xl text-stone-800 dark:text-stone-200"
-                    >
+                    <h2 class="titre-ouvrage text-xl">
                         La table est encore vide
                     </h2>
                     <p
@@ -87,7 +99,7 @@ const TONS = {
                     </p>
                     <Link
                         :href="route('parties.create')"
-                        class="mt-6 inline-flex rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 transition hover:bg-stone-700 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
+                        class="mt-6 inline-flex rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 transition hover:bg-stone-700 dark:bg-parchemin-100 dark:text-encre-900 dark:hover:bg-parchemin-50"
                     >
                         Créer ma première partie
                     </Link>
@@ -97,22 +109,34 @@ const TONS = {
                     <li
                         v-for="partie in parties"
                         :key="partie.id"
-                        class="relative"
+                        class="group/carte relative"
                     >
                         <Link
                             :href="route('parties.show', partie.slug)"
-                            class="group block rounded-lg border border-parchemin-200 bg-parchemin-50 p-5 transition hover:border-stone-300 hover:bg-white dark:border-encre-700 dark:bg-encre-800 dark:hover:bg-encre-700"
+                            class="feuille grain-papier group relative block overflow-hidden p-5 pl-6 transition hover:-translate-y-px hover:border-laiton-300 dark:hover:border-laiton-700"
                         >
+                            <!-- La tranche du dossier : on reconnaît l'état
+                                 d'une partie du coin de l'œil, avant d'avoir
+                                 lu son nom. -->
+                            <span
+                                class="absolute inset-y-0 left-0 w-1 opacity-70 transition group-hover:opacity-100"
+                                :class="
+                                    TRANCHES[partie.statutCle] ??
+                                    TRANCHES.brouillon
+                                "
+                                aria-hidden="true"
+                            ></span>
+
                             <div
-                                class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2"
+                                class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
                             >
                                 <h2
-                                    class="font-serif text-lg text-stone-900 transition group-hover:text-stone-700 dark:text-stone-100"
+                                    class="titre-ouvrage text-lg transition group-hover:text-stone-700 dark:group-hover:text-white"
                                 >
                                     {{ partie.titre }}
                                 </h2>
                                 <span
-                                    class="rounded-full px-2.5 py-0.5 text-xs ring-1 ring-inset"
+                                    class="mention"
                                     :class="
                                         TONS[partie.statutCle] ?? TONS.brouillon
                                     "
@@ -122,34 +146,33 @@ const TONS = {
                             </div>
 
                             <p
-                                class="mt-1.5 text-sm text-stone-500 dark:text-stone-400"
+                                class="mt-2 text-sm text-stone-600 dark:text-stone-400"
                             >
-                                {{ partie.regles }} ·
+                                {{ partie.regles }}
+                                <span class="text-laiton-400">·</span>
                                 {{ partie.joueurs }}
                                 {{ partie.joueurs > 1 ? 'joueurs' : 'joueur' }}
-                                <span v-if="partie.role === 'hote'">
-                                    · vous êtes l'hôte</span
-                                >
+                                <template v-if="partie.role === 'hote'">
+                                    <span class="text-laiton-400">·</span>
+                                    vous êtes l'hôte
+                                </template>
                             </p>
 
                             <p
-                                v-if="partie.derniereSeance"
-                                class="mt-1 text-xs text-stone-400 dark:text-stone-500"
+                                class="mt-1 text-xs italic text-stone-400 dark:text-stone-600"
                             >
-                                Dernière séance {{ partie.derniereSeance }}
-                            </p>
-                            <p
-                                v-else
-                                class="mt-1 text-xs text-stone-400 dark:text-stone-500"
-                            >
-                                Jamais jouée
+                                {{
+                                    partie.derniereSeance
+                                        ? `Dernière séance ${partie.derniereSeance}`
+                                        : 'Jamais jouée'
+                                }}
                             </p>
                         </Link>
 
                         <button
                             v-if="partie.peutSupprimer"
                             type="button"
-                            class="dark:border-encre-600 absolute bottom-4 right-4 rounded border border-stone-300 bg-white/80 px-2.5 py-1 text-xs text-stone-500 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:bg-encre-900/60 dark:text-stone-400 dark:hover:border-rose-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
+                            class="absolute bottom-4 right-4 rounded border border-parchemin-200 bg-parchemin-50/80 px-2.5 py-1 text-xs text-stone-500 opacity-0 transition hover:border-cire-400 hover:text-cire-600 focus-visible:opacity-100 group-hover/carte:opacity-100 dark:border-encre-700 dark:bg-encre-900/70 dark:text-stone-500 dark:hover:border-cire-500 dark:hover:text-cire-400 max-sm:opacity-100"
                             @click="supprimer(partie)"
                         >
                             Supprimer
@@ -158,5 +181,11 @@ const TONS = {
                 </ul>
             </div>
         </div>
+
+        <ModaleDeConfirmation
+            :ouverte="confirmation.ouverte.value"
+            v-bind="confirmation.options.value"
+            @repondre="confirmation.repondre"
+        />
     </AuthenticatedLayout>
 </template>

@@ -167,11 +167,6 @@ class TurnService
     /**
      * Le joueur revient sur sa validation tant que le tour est ouvert.
      */
-    public function devalider(Turn $tour, User $joueur): void
-    {
-        $this->marquer($tour, $joueur, TurnParticipationStatus::EnAttente);
-    }
-
     /**
      * Qui est encore attendu, pour l'affichage du bandeau de tour.
      *

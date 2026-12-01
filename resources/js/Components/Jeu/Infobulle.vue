@@ -96,7 +96,7 @@ const fermer = () => {
             :id="id"
             ref="bulle"
             role="tooltip"
-            class="pointer-events-none fixed z-50 block rounded-md border border-stone-300 bg-white px-3 py-2 text-xs leading-snug text-stone-700 shadow-lg dark:border-encre-700 dark:bg-encre-900 dark:text-stone-300"
+            class="pointer-events-none fixed z-50 block rounded-md border border-parchemin-200 bg-parchemin-50 px-3 py-2 text-xs leading-snug text-stone-700 shadow-lg dark:border-encre-700 dark:bg-encre-900 dark:text-stone-300"
             :style="style"
         >
             <span
