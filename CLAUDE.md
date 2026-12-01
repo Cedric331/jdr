@@ -593,6 +593,16 @@ Un volume nommé monté sur un répertoire déjà peuplé n'est initialisé qu'�
 création : après une reconstruction, il servirait en silence les assets de la
 version précédente.
 
+**Une installation neuve n'a aucune porte d'entrée.** L'inscription est
+fermée, on n'entre que par un lien d'invitation, et une invitation se
+fabrique depuis un compte. En production le seeder ne crée aucun compte
+d'amorçage, à juste titre : un identifiant par défaut sur une machine
+joignable depuis Internet est une porte ouverte. D'où `jdr:creer-admin`, qui
+**force** `is_admin` et `email_verified_at` : ces deux champs ne sont pas
+remplissables, et c'est voulu, aucun formulaire ne doit pouvoir se donner
+les droits. Un `create()` les laisserait tomber en silence et le compte
+naîtrait sans pouvoir ouvrir l'administration.
+
 Côté exploitation, **le `scheduler` remplace le cron**. Deux tâches seulement
 vivent dans le cron de la machine, parce qu'elles pilotent Docker lui-même :
 le renouvellement du certificat (`docker/certificat.sh`) et la sauvegarde de
@@ -623,7 +633,7 @@ l'identique.
 | **4. Images (option)** | `OpenAiImageProvider`, interrupteurs activés, quotas |, |
 
 **État : les quatre phases sont écrites et le parcours de jeu est complet.**
-516 tests, 11 651 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
+522 tests, 11 668 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
 tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 `FakeSummaryProvider` sont liés en test et tant que `ANTHROPIC_API_KEY` est vide.
 

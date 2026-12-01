@@ -9,7 +9,7 @@ RUN     := $(COMPOSE) run --rm --no-deps app
 .PHONY: help install up down restart logs shell mysql redis pma fresh seed \
         regles test lint stan check build assets clear cle voix voix-stop \
         prod-build prod-up prod-down prod-logs prod-shell prod-migrate \
-        prod-cache prod-cert prod-sauvegarde prod-deploy
+        prod-cache prod-cert prod-sauvegarde prod-deploy prod-seed prod-admin
 
 help: ## Affiche cette aide
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -121,6 +121,12 @@ prod-shell: ## Shell dans le conteneur applicatif de production
 
 prod-migrate: ## Applique les migrations en production
 	$(PROD) exec app php artisan migrate --force
+
+prod-seed: ## Charge modeles, tarifs et regles (indispensable a la premiere installation)
+	$(PROD) exec app php artisan db:seed --force
+
+prod-admin: ## Cree le premier compte administrateur
+	$(PROD) exec app php artisan jdr:creer-admin
 
 prod-cache: ## Met en cache configuration, routes et vues
 	$(PROD) exec app php artisan config:cache

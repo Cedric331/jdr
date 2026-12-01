@@ -188,20 +188,27 @@ démarrer sans lui.
 make prod-build          # compte 5 a 10 minutes la premiere fois
 make prod-cert           # certificat TLS, une seule fois
 make prod-up
-make prod-migrate
+make prod-migrate        # structure de la base
+make prod-seed           # modeles d'IA, tarifs, regles du jeu
+make prod-admin          # votre compte, il n'en existe aucun
 make prod-cache
 ```
+
+`make prod-seed` n'est pas facultatif : sans lui, la table `ai_models` est
+vide, aucune règle n'est chargée, et la première partie échoue au premier
+appel.
+
+`make prod-admin` non plus. **L'inscription est fermée**, on n'entre que par
+un lien d'invitation, et une invitation se fabrique depuis un compte. En
+production le seeder ne crée aucun compte d'amorçage, à juste titre : un
+identifiant par défaut sur une machine joignable depuis Internet est une
+porte ouverte. La commande demande nom, adresse et mot de passe, sans rien
+afficher à la frappe.
 
 `make prod-cert` pose un certificat auto-signé jetable, démarre nginx,
 obtient le vrai certificat auprès de Let's Encrypt, puis recharge. Si cette
 étape échoue, c'est presque toujours que le DNS ne pointe pas encore sur la
 machine : vérifiez la section 3 et recommencez.
-
-Créez votre compte administrateur :
-
-```sh
-docker compose -f compose.prod.yaml exec app php artisan tinker
-```
 
 Le site répond sur `https://jdr.mondomaine.fr`, l'administration sur
 `/admin`.
