@@ -567,6 +567,52 @@ Trois principes y tiennent :
   compactage et demander un récapitulatif déclenchent un appel facturé :
   chacune demande confirmation et annonce ce qu'elle va faire.
 
+## Déploiement
+
+Cible : un **VPS**, pas un hébergement mutualisé. Trois besoins l'excluent, et
+aucun ne se contourne : `queue:work` est un processus long (sans lui, **aucun
+tour ne se résout**, puisque tous les appels à l'API partent d'un job), Reverb
+est un serveur WebSocket sur un port dédié, et Redis n'existe pas là-bas.
+
+Le pas-à-pas complet est dans `docs/deploiement.md`. Ce qui compte ici, ce
+sont les trois pièges qui ne se voient pas :
+
+**Les variables `VITE_` sont figées dans le bundle à la construction**, pas
+lues au démarrage, et `.dockerignore` exclut `.env` à juste titre. Sans les
+arguments de build, `VITE_REVERB_APP_KEY` vaut `undefined`, `window.Echo`
+n'est jamais créé, et le jeu tourne **sans temps réel** : pas de narration en
+direct, pas de dés, pas de statut de tour. Rien n'échoue, rien n'apparaît en
+console. Changer de domaine ou de clé impose donc de **reconstruire**.
+
+**`public/hot` n'entre jamais dans une image.** Ce marqueur du serveur Vite
+fait fabriquer à Laravel des balises d'assets vers `localhost:5275` : le site
+se charge sans une ligne de style, et seulement en production.
+
+**Les assets sont cuits dans l'image de nginx**, pas partagés par un volume.
+Un volume nommé monté sur un répertoire déjà peuplé n'est initialisé qu'à sa
+création : après une reconstruction, il servirait en silence les assets de la
+version précédente.
+
+Côté exploitation, **le `scheduler` remplace le cron**. Deux tâches seulement
+vivent dans le cron de la machine, parce qu'elles pilotent Docker lui-même :
+le renouvellement du certificat (`docker/certificat.sh`) et la sauvegarde de
+la base (`docker/sauvegarder.sh`).
+
+La sauvegarde part du conteneur **mysql** et non du conteneur applicatif :
+l'image Alpine porte le client de MariaDB, qui ne sait pas s'authentifier
+auprès de MySQL 8. Et elle emploie `pipefail`, sans quoi le code de sortie
+d'un `mysqldump | gzip` serait celui de gzip, qui réussit toujours : **une
+sauvegarde vide s'annoncerait comme un succès**. Un fichier tronqué est pire
+que pas de fichier, il inspire confiance et ne restaure rien. Un plancher de
+taille rejette en plus tout dump anormalement petit.
+
+L'audio du MJ est purgé par `jdr:purger-voix`, planifié chaque nuit. Le WAV
+n'est pas compressé : environ 4 Mo par narration, une trentaine par séance,
+et **une copie par timbre écouté**, puisque le chemin porte la voix. Sans
+purge, 40 Go se remplissent en un an, en silence. Effacer ne perd rien : le
+fichier est nommé d'après l'empreinte du texte et se resynthétise à
+l'identique.
+
 ## Feuille de route
 
 | Phase | Contenu | Critère de passage |
@@ -577,7 +623,7 @@ Trois principes y tiennent :
 | **4. Images (option)** | `OpenAiImageProvider`, interrupteurs activés, quotas |, |
 
 **État : les quatre phases sont écrites et le parcours de jeu est complet.**
-425 tests, 11 419 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
+516 tests, 11 651 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
 tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 `FakeSummaryProvider` sont liés en test et tant que `ANTHROPIC_API_KEY` est vide.
 

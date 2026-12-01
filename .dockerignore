@@ -10,6 +10,17 @@ storage/framework/sessions/*
 storage/framework/views/*
 public/build
 public/storage
+
+# Le marqueur du serveur Vite. Present dans l'image, Laravel fabrique les
+# balises d'assets vers http://localhost:5275 au lieu du manifeste compile :
+# le site se charge sans une ligne de style ni de JavaScript, et seulement
+# en production, la ou personne ne regarde la console.
+public/hot
+
+# Donnees ecrites en jeu : l'audio du MJ et les dumps. Elles vivent dans un
+# volume, elles n'ont rien a faire dans une image.
+storage/app/private
+sauvegardes
 .env
 .env.*
 !.env.example

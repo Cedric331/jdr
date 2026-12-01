@@ -156,6 +156,14 @@ return [
         // joueurs l'ecoutent.
         'disque' => env('VOIX_DISQUE', 'local'),
 
+        // Age au-dela duquel un fichier audio est efface, en jours. Le WAV
+        // n'est pas compresse : environ 4 Mo par narration, une trentaine
+        // par seance, et le chemin porte le timbre, donc autant de copies
+        // que de voix ecoutees. Effacer ne perd rien, le fichier est nomme
+        // d'apres l'empreinte du texte et se resynthetise a l'identique.
+        // A zero, aucune purge.
+        'retention_jours' => (int) env('VOIX_RETENTION_JOURS', 30),
+
         // Plafond MENSUEL de caracteres synthetises, tous joueurs confondus.
         // La synthese distante se facture au caractere : sans plafond, une
         // soiree de reecoutes ou une boucle se liraient sur la facture et

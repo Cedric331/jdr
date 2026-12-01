@@ -1,0 +1,61 @@
+# Verifications a chaque poussee. Aucun appel a la vraie API : les
+# fournisseurs factices sont lies tant que ANTHROPIC_API_KEY est vide, et
+# aucune cle n'est declaree ici.
+#
+# La CI passe par la MEME stack Docker que le developpement, et non par une
+# installation de PHP propre au runner. Une CI qui s'installe autrement finit
+# par verifier autre chose que ce qu'on execute.
+
+name: Verifications
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    verifier:
+        name: Pint, PHPStan, Prettier, Pest
+        runs-on: ubuntu-latest
+        timeout-minutes: 25
+
+        steps:
+            - uses: actions/checkout@v5
+
+            - name: Fichier d'environnement
+              run: cp .env.example .env
+
+            - name: Construction de l'image applicative
+              run: docker compose build app
+
+            - name: Base de donnees et cache
+              run: docker compose up -d --wait mysql redis
+
+            - name: Dependances PHP
+              run: docker compose run --rm --no-deps app composer install --no-interaction --prefer-dist
+
+            - name: Dependances front
+              run: docker compose run --rm --no-deps app npm ci
+
+            - name: Cle applicative
+              run: docker compose run --rm --no-deps app php artisan key:generate
+
+            - name: Formatage PHP
+              run: docker compose run --rm --no-deps app ./vendor/bin/pint --test
+
+            - name: Formatage front
+              run: docker compose run --rm --no-deps app npm run format:check
+
+            - name: Analyse statique
+              run: docker compose run --rm --no-deps app ./vendor/bin/phpstan analyse --no-progress
+
+            - name: Tests
+              run: docker compose run --rm --no-deps app php artisan test
+
+            - name: Journaux en cas d'echec
+              if: failure()
+              run: docker compose logs --tail=80

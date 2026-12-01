@@ -20,7 +20,14 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
-        //
+        // Derriere nginx, toutes les requetes semblent venir du conteneur du
+        // serveur web. Sans cette confiance, les limitations par adresse IP
+        // rangent toute la table dans le meme seau : un joueur qui se trompe
+        // trois fois de mot de passe bloque les autres. Vide en
+        // developpement, ou il n'y a pas de proxy a croire.
+        if ($proxies = env('TRUSTED_PROXIES')) {
+            $middleware->trustProxies(at: $proxies === '*' ? '*' : explode(',', $proxies));
+        }
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

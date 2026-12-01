@@ -60,6 +60,26 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
+
+# Les variables VITE_ sont FIGEES dans le bundle au moment du build : Vite les
+# remplace par leur valeur litterale, elles ne sont pas lues a l'execution.
+# Et `.dockerignore` exclut `.env`, a juste titre. Sans ces arguments, la cle
+# de Reverb vaut `undefined` dans le JavaScript, `window.Echo` n'est jamais
+# cree, et le jeu tourne SANS temps reel : pas de narration en direct, pas de
+# des, pas de statut de tour. Rien n'echoue, rien ne s'affiche en console.
+# C'est la panne la plus couteuse a diagnostiquer de tout le deploiement.
+ARG VITE_APP_NAME="JDR"
+ARG VITE_REVERB_APP_KEY
+ARG VITE_REVERB_HOST
+ARG VITE_REVERB_PORT=443
+ARG VITE_REVERB_SCHEME=https
+
+ENV VITE_APP_NAME=${VITE_APP_NAME} \
+    VITE_REVERB_APP_KEY=${VITE_REVERB_APP_KEY} \
+    VITE_REVERB_HOST=${VITE_REVERB_HOST} \
+    VITE_REVERB_PORT=${VITE_REVERB_PORT} \
+    VITE_REVERB_SCHEME=${VITE_REVERB_SCHEME}
+
 RUN composer dump-autoload --optimize --classmap-authoritative --no-dev \
     && npm run build \
     && rm -rf node_modules
@@ -83,3 +103,25 @@ USER www-data
 
 EXPOSE 9000
 CMD ["php-fpm"]
+
+###############################################################################
+# Web : nginx qui porte les assets compiles
+#
+# Les fichiers statiques sont CUITS dans l'image du serveur web plutot que
+# partages par un volume. Un volume nomme monte sur un repertoire deja peuple
+# n'est initialise qu'a sa creation : apres une reconstruction, il servirait
+# en silence les assets de la version precedente, et le navigateur melangerait
+# deux versions du meme site. Ici, reconstruire l'image reconstruit les assets.
+#
+# nginx a besoin de `public/index.php` en local pour resoudre `$realpath_root` ;
+# c'est php-fpm, dans l'autre conteneur, qui l'execute.
+###############################################################################
+FROM nginx:1.29-alpine AS web
+
+# En TEMPLATE et non en conf.d : l'entree de l'image nginx y remplace les
+# variables d'environnement au demarrage, ce qui permet de changer de nom de
+# domaine sans reconstruire. Le filtre JDR_ evite qu'envsubst ne devore les
+# variables de nginx lui-meme ($host, $uri).
+COPY docker/nginx/prod.conf /etc/nginx/templates/default.conf.template
+ENV NGINX_ENVSUBST_FILTER=JDR_
+COPY --from=build /var/www/html/public /var/www/html/public

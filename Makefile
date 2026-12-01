@@ -7,7 +7,9 @@ RUN     := $(COMPOSE) run --rm --no-deps app
 
 .DEFAULT_GOAL := help
 .PHONY: help install up down restart logs shell mysql redis pma fresh seed \
-        regles test lint stan check build assets clear cle voix voix-stop
+        regles test lint stan check build assets clear cle voix voix-stop \
+        prod-build prod-up prod-down prod-logs prod-shell prod-migrate \
+        prod-cache prod-cert prod-sauvegarde prod-deploy
 
 help: ## Affiche cette aide
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -97,3 +99,47 @@ assets: ## Compile les assets front pour la production
 
 clear: ## Vide les caches Laravel
 	$(APP) php artisan optimize:clear
+
+##@ Production
+
+PROD := docker compose -f compose.prod.yaml
+
+prod-build: ## Construit les images de production (a refaire a chaque changement de domaine)
+	$(PROD) build
+
+prod-up: ## Demarre la stack de production
+	$(PROD) up -d
+
+prod-down: ## Arrete la stack de production
+	$(PROD) down
+
+prod-logs: ## Suit les journaux de production
+	$(PROD) logs -f app web queue reverb scheduler
+
+prod-shell: ## Shell dans le conteneur applicatif de production
+	$(PROD) exec app sh
+
+prod-migrate: ## Applique les migrations en production
+	$(PROD) exec app php artisan migrate --force
+
+prod-cache: ## Met en cache configuration, routes et vues
+	$(PROD) exec app php artisan config:cache
+	$(PROD) exec app php artisan route:cache
+	$(PROD) exec app php artisan view:cache
+
+prod-cert: ## Emet le certificat TLS (une seule fois, a l'installation)
+	./docker/certificat.sh emettre
+
+prod-sauvegarde: ## Sauvegarde la base maintenant
+	./docker/sauvegarder.sh
+
+prod-deploy: ## Met a jour : recupere, reconstruit, migre, recache
+	git pull
+	$(PROD) build
+	$(PROD) up -d
+	$(PROD) exec app php artisan migrate --force
+	$(PROD) exec app php artisan config:cache
+	$(PROD) exec app php artisan route:cache
+	$(PROD) exec app php artisan view:cache
+	$(PROD) restart queue scheduler reverb
+	@echo "Deploiement termine."

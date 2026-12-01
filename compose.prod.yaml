@@ -1,0 +1,173 @@
+# Production. Rien a voir avec compose.yaml, qui reste le fichier de
+# developpement : ici pas de vite, pas de mailpit, pas de phpmyadmin, aucun
+# port de base de donnees ouvert sur l'exterieur.
+#
+#   docker compose -f compose.prod.yaml up -d
+#
+# Les quatre services qui font tourner le jeu sans personne derriere le
+# clavier sont app, queue, scheduler et reverb. Ils portent tous
+# `restart: unless-stopped` : c'est ce qui remplace un superviseur, et ce qui
+# les remonte apres un redemarrage de la machine.
+
+name: jdr
+
+x-php: &php
+    build:
+        context: .
+        dockerfile: docker/php/Dockerfile
+        target: prod
+        args: &assets
+            # Figees dans le bundle a la construction : changer de domaine
+            # impose de reconstruire, pas seulement de redemarrer.
+            VITE_APP_NAME: ${APP_NAME:-JDR}
+            VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:?renseignez REVERB_APP_KEY dans .env}
+            VITE_REVERB_HOST: ${JDR_DOMAINE:?renseignez JDR_DOMAINE dans .env}
+            VITE_REVERB_PORT: '443'
+            VITE_REVERB_SCHEME: https
+    image: jdr-php:8.4-prod
+    restart: unless-stopped
+    working_dir: /var/www/html
+    env_file: [.env]
+    volumes:
+        # Le code est CUIT dans l'image. Seuls le fichier d'environnement et
+        # les donnees ecrites en jeu viennent de l'exterieur.
+        - ./.env:/var/www/html/.env:ro
+        - storage-data:/var/www/html/storage
+    networks: [jdr]
+
+services:
+    # php-fpm. Ne publie aucun port : seul nginx lui parle, par le reseau
+    # interne.
+    app:
+        <<: *php
+        depends_on:
+            mysql: { condition: service_healthy }
+            redis: { condition: service_healthy }
+
+    web:
+        build:
+            context: .
+            dockerfile: docker/php/Dockerfile
+            target: web
+            args: *assets
+        image: jdr-web:1-prod
+        restart: unless-stopped
+        ports:
+            - '80:80'
+            - '443:443'
+        environment:
+            # Le nom de domaine, injecte dans la configuration au demarrage.
+            JDR_DOMAINE: ${JDR_DOMAINE:?renseignez JDR_DOMAINE dans .env}
+        volumes:
+            - certbot-conf:/etc/letsencrypt:ro
+            - certbot-www:/var/www/certbot
+            # En lecture seule, pour que le lien public/storage resolve quand
+            # le module images est allume.
+            - storage-data:/var/www/html/storage:ro
+        depends_on: [app, reverb]
+        networks: [jdr]
+
+    # TOUS les appels a l'API partent d'ici, jamais d'une requete HTTP.
+    # Sans ce conteneur, un tour ne se resout pas : il reste en attente.
+    queue:
+        <<: *php
+        command: php artisan queue:work --tries=3 --max-time=3600
+        depends_on:
+            app: { condition: service_started }
+            mysql: { condition: service_healthy }
+            redis: { condition: service_healthy }
+
+    # Le planificateur de Laravel, en processus continu. Il n'y a RIEN a
+    # declarer dans le cron de la machine pour lui : il se reveille tout seul
+    # chaque minute et declenche ce que decrit routes/console.php (tours
+    # expires, purge de l'audio).
+    scheduler:
+        <<: *php
+        command: php artisan schedule:work
+        depends_on:
+            app: { condition: service_started }
+            mysql: { condition: service_healthy }
+
+    # WebSockets. Aucun port publie : le navigateur l'atteint en wss par
+    # nginx, sur 443, parce qu'une page en https ne peut pas ouvrir une
+    # socket en clair.
+    reverb:
+        <<: *php
+        command: php artisan reverb:start --host=0.0.0.0 --port=8080
+        depends_on:
+            app: { condition: service_started }
+            redis: { condition: service_healthy }
+
+    # Voix locale du MJ. Gratuite et sans appel sortant. L'eteindre ne casse
+    # rien : l'application retombe sur la voix du navigateur.
+    tts:
+        build:
+            context: ./docker/tts
+        image: jdr-tts:1
+        restart: unless-stopped
+        environment:
+            VOIX_DEFAUT: ${VOIX_DEFAUT:-siwis}
+        healthcheck:
+            test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/sante')"]
+            interval: 30s
+            timeout: 5s
+            retries: 5
+            start_period: 30s
+        networks: [jdr]
+
+    mysql:
+        image: mysql:8.0
+        restart: unless-stopped
+        # Aucun port publie : la base n'est joignable que depuis le reseau
+        # interne. L'ouvrir sur une IP publique serait le scan de la semaine.
+        environment:
+            MYSQL_DATABASE: ${DB_DATABASE:-jdr}
+            MYSQL_USER: ${DB_USERNAME:-jdr}
+            MYSQL_PASSWORD: ${DB_PASSWORD:?renseignez DB_PASSWORD dans .env}
+            MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?renseignez DB_ROOT_PASSWORD dans .env}
+        volumes:
+            - mysql-data:/var/lib/mysql
+        healthcheck:
+            test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-u', '${DB_USERNAME:-jdr}', '-p${DB_PASSWORD}']
+            interval: 10s
+            timeout: 5s
+            retries: 20
+        networks: [jdr]
+
+    redis:
+        image: redis:8-alpine
+        restart: unless-stopped
+        command: redis-server --appendonly yes
+        volumes:
+            - redis-data:/data
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 10s
+            timeout: 3s
+            retries: 10
+        networks: [jdr]
+
+    # Certificats. Service a la demande (profil `certs`), pas un service qui
+    # tourne : il s'appelle pour emettre, puis pour renouveler.
+    #
+    #   Emission  : docker compose -f compose.prod.yaml run --rm certbot certonly \
+    #                 --webroot -w /var/www/certbot -d jdr.mondomaine.fr
+    #   Renouvel. : docker compose -f compose.prod.yaml run --rm certbot renew
+    certbot:
+        image: certbot/certbot:latest
+        profiles: [certs]
+        volumes:
+            - certbot-conf:/etc/letsencrypt
+            - certbot-www:/var/www/certbot
+        networks: [jdr]
+
+networks:
+    jdr:
+        driver: bridge
+
+volumes:
+    mysql-data:
+    redis-data:
+    storage-data:
+    certbot-conf:
+    certbot-www:

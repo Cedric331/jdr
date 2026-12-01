@@ -1,0 +1,294 @@
+# Déploiement sur un VPS
+
+Ce document suppose un VPS Ubuntu neuf, un nom de domaine déjà possédé, et
+aucune expérience préalable de l'administration d'un serveur.
+
+---
+
+## 1. Ce qui tourne, et pourquoi le cron système est presque vide
+
+C'est le point qui déroute en venant d'un hébergement mutualisé. Là-bas, tout
+se déclare dans un panneau. Ici, **huit conteneurs tournent en permanence** et
+se relancent seuls.
+
+| Conteneur | Ce qu'il fait | Sans lui |
+|---|---|---|
+| `app` | PHP, répond aux pages | Rien ne s'affiche |
+| `web` | nginx, TLS, et le proxy des WebSockets | Rien ne s'affiche |
+| `queue` | **Tous les appels à l'API partent d'ici** | Les tours ne se résolvent jamais |
+| `scheduler` | Le planificateur de Laravel | Les tours expirés restent bloqués, l'audio s'accumule |
+| `reverb` | WebSockets | Pas de narration en direct, ni dés, ni statut |
+| `mysql` | La base | Rien ne fonctionne |
+| `redis` | Files, cache, sessions | Rien ne fonctionne |
+| `tts` | La voix du MJ | Le navigateur lit à sa place |
+
+Trois conséquences qui répondent aux questions qu'on se pose en arrivant :
+
+**Les jobs.** Il n'y a rien à installer, ni superviseur, ni service systemd.
+Le conteneur `queue` exécute `queue:work` en continu, et `restart:
+unless-stopped` le remonte s'il meurt ou si la machine redémarre.
+
+**Les crons.** Le conteneur `scheduler` exécute `schedule:work`, qui se
+réveille tout seul chaque minute et déclenche ce que décrit
+`routes/console.php`. **Vous n'avez rien à déclarer dans le cron de la
+machine pour le jeu lui-même.** Deux tâches d'administration y vont quand
+même, et seulement deux : le certificat et la sauvegarde (section 8).
+
+**Reverb.** Le navigateur ne s'y connecte plus directement comme en
+développement. Une page servie en `https` ne peut pas ouvrir une socket en
+clair, le navigateur refuse le contenu mixte. nginx relaie donc `/app` vers
+Reverb sur le port 443, en `wss`. Un seul nom de domaine, un seul port
+ouvert, un seul certificat.
+
+---
+
+## 2. Avant de commencer
+
+Il vous faut l'adresse IPv4 du VPS, lisible dans l'espace client OVH, et un
+domaine dont vous gérez la zone DNS.
+
+Vous n'avez **pas** besoin d'acheter un domaine pour le VPS : un sous-domaine
+d'un domaine existant convient, ne coûte rien, et n'affecte pas le site qui
+tourne déjà sur votre hébergement mutualisé.
+
+---
+
+## 3. Le DNS, à faire en premier
+
+La propagation prend du temps, et le certificat en dépend. Autant lancer
+cette étape avant tout le reste.
+
+Dans l'espace client OVH : **Web Cloud → Noms de domaine → votre domaine →
+Zone DNS → Ajouter une entrée**.
+
+| Champ | Valeur |
+|---|---|
+| Type | `A` |
+| Sous-domaine | `jdr` |
+| Cible | l'IPv4 du VPS |
+
+Ajoutez une entrée `AAAA` vers l'IPv6 si vous voulez faire les choses
+proprement. Ne touchez ni à `@` ni à `www` : votre site actuel continue de
+fonctionner.
+
+Vérifiez depuis votre machine, et attendez que ça réponde avant de demander
+un certificat :
+
+```sh
+dig +short jdr.mondomaine.fr
+```
+
+---
+
+## 4. Première connexion et durcissement
+
+```sh
+ssh ubuntu@IP_DU_VPS      # ou root@, selon ce que vous avez choisi à la commande
+```
+
+Mettez le système à jour, puis créez votre compte si vous êtes arrivé en
+`root` :
+
+```sh
+sudo apt update && sudo apt upgrade -y
+
+# Seulement si vous etes connecte en root :
+adduser cedric
+usermod -aG sudo cedric
+rsync --archive --chown=cedric:cedric ~/.ssh /home/cedric
+```
+
+Coupez l'authentification par mot de passe. **Ne faites cela qu'après avoir
+vérifié, depuis un second terminal, que votre clé fonctionne.** Se tromper
+ici vous enferme dehors, et il faut alors passer par la console KVM d'OVH.
+
+```sh
+sudo sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+sudo sed -i 's/^#*PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
+sudo systemctl restart ssh
+```
+
+Le pare-feu. Ouvrez SSH **avant** d'activer, sinon la connexion tombe :
+
+```sh
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw enable
+```
+
+Ne touchez pas au pare-feu réseau d'OVH dans un premier temps : il agit
+*avant* la machine, et une règle maladroite se corrige uniquement depuis la
+console KVM.
+
+---
+
+## 5. Docker
+
+```sh
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER
+```
+
+Déconnectez-vous et reconnectez-vous pour que l'appartenance au groupe
+prenne effet, puis vérifiez :
+
+```sh
+docker compose version
+```
+
+---
+
+## 6. Le projet
+
+```sh
+sudo mkdir -p /srv && sudo chown $USER:$USER /srv
+git clone https://github.com/Cedric331/jdr.git /srv/jdr
+cd /srv/jdr
+cp .env.prod.example .env
+```
+
+Fabriquez les trois secrets. Ne les inventez pas à la main :
+
+```sh
+# Clé applicative
+docker run --rm jdr-php:8.4-prod php -r "echo 'base64:'.base64_encode(random_bytes(32)).PHP_EOL;" 2>/dev/null \
+  || openssl rand -base64 32 | sed 's/^/base64:/'
+
+# Mots de passe et secrets, un par appel
+openssl rand -hex 24
+```
+
+Éditez `.env` et renseignez au minimum :
+
+| Variable | Remarque |
+|---|---|
+| `APP_KEY` | la valeur `base64:...` ci-dessus |
+| `APP_URL` | `https://jdr.mondomaine.fr` |
+| `JDR_DOMAINE` | `jdr.mondomaine.fr`, sans `https://` |
+| `CERTBOT_EMAIL` | Let's Encrypt y prévient si un renouvellement échoue |
+| `DB_PASSWORD`, `DB_ROOT_PASSWORD` | deux valeurs distinctes |
+| `REVERB_APP_KEY`, `REVERB_APP_SECRET` | deux valeurs distinctes |
+| `ANTHROPIC_API_KEY` | votre clé de jeu |
+
+> **`REVERB_APP_KEY` et `JDR_DOMAINE` sont figés dans le JavaScript à la
+> construction**, pas lus au démarrage. Les changer impose un
+> `make prod-build`, pas seulement un redémarrage. C'est la panne la plus
+> pénible du lot : tout s'affiche, mais plus rien n'arrive en direct, et
+> aucune erreur n'apparaît.
+
+---
+
+## 7. Premier démarrage
+
+Dans l'ordre. Le certificat vient avant le reste parce que nginx refuse de
+démarrer sans lui.
+
+```sh
+make prod-build          # compte 5 a 10 minutes la premiere fois
+make prod-cert           # certificat TLS, une seule fois
+make prod-up
+make prod-migrate
+make prod-cache
+```
+
+`make prod-cert` pose un certificat auto-signé jetable, démarre nginx,
+obtient le vrai certificat auprès de Let's Encrypt, puis recharge. Si cette
+étape échoue, c'est presque toujours que le DNS ne pointe pas encore sur la
+machine : vérifiez la section 3 et recommencez.
+
+Créez votre compte administrateur :
+
+```sh
+docker compose -f compose.prod.yaml exec app php artisan tinker
+```
+
+Le site répond sur `https://jdr.mondomaine.fr`, l'administration sur
+`/admin`.
+
+---
+
+## 8. Les deux seules tâches du cron système
+
+Tout le reste est dans le `scheduler`. Ces deux-là ont besoin de Docker
+lui-même, donc elles vivent en dehors.
+
+```sh
+crontab -e
+```
+
+```cron
+# Renouvellement du certificat. Certbot ne fait rien tant que l'echeance est
+# loin : l'appeler tous les jours ne coute rien.
+15 3 * * * cd /srv/jdr && ./docker/certificat.sh renouveler >> /var/log/jdr-cert.log 2>&1
+
+# Sauvegarde de la base, EN PLUS de l'instantane OVH, jamais a sa place.
+30 4 * * * cd /srv/jdr && ./docker/sauvegarder.sh >> /var/log/jdr-sauvegarde.log 2>&1
+```
+
+Rendez les journaux inscriptibles une fois pour toutes :
+
+```sh
+sudo touch /var/log/jdr-cert.log /var/log/jdr-sauvegarde.log
+sudo chown $USER /var/log/jdr-cert.log /var/log/jdr-sauvegarde.log
+```
+
+**Vérifiez la première sauvegarde à la main**, le jour même. Une sauvegarde
+qu'on n'a jamais vue réussir n'est pas une sauvegarde :
+
+```sh
+make prod-sauvegarde
+ls -lh sauvegardes/
+```
+
+---
+
+## 9. Au quotidien
+
+```sh
+make prod-deploy      # recupere, reconstruit, migre, recache, redemarre
+make prod-logs        # suit les journaux
+make prod-shell       # shell dans le conteneur applicatif
+make prod-sauvegarde  # sauvegarde immediate
+```
+
+Restaurer une sauvegarde, en sachant que **cela écrase la base en place** :
+
+```sh
+gunzip -c sauvegardes/jdr-2026-12-01-0430.sql.gz \
+  | docker compose -f compose.prod.yaml exec -T -e MYSQL_PWD="$DB_PASSWORD" mysql \
+      mysql -ujdr jdr
+```
+
+Copiez les sauvegardes **hors de la machine** de temps en temps. Une
+sauvegarde qui vit sur le disque qu'elle protège ne protège de rien :
+
+```sh
+# Depuis votre poste
+rsync -av cedric@IP_DU_VPS:/srv/jdr/sauvegardes/ ~/sauvegardes-jdr/
+```
+
+---
+
+## 10. Ce qui peut mal tourner
+
+**Le site s'affiche mais rien n'arrive en direct.** Reverb. Soit le conteneur
+est tombé (`docker compose -f compose.prod.yaml ps`), soit le bundle a été
+construit sans `REVERB_APP_KEY`. Dans la console du navigateur, une absence
+totale de tentative de connexion WebSocket pointe vers le second cas :
+`make prod-build` puis `make prod-up`.
+
+**Un tour reste « en cours de résolution » indéfiniment.** Le conteneur
+`queue`. `make prod-logs` montrera l'erreur. Une clé API absente ou un budget
+atteint produisent le même symptôme côté joueur.
+
+**Le site n'a plus de style.** Les assets ne sont pas servis. Presque toujours
+un `make prod-build` oublié après une modification du front.
+
+**Le certificat a expiré.** Le cron de la section 8 n'est pas en place, ou
+échoue en silence. `cat /var/log/jdr-cert.log`.
+
+**Le disque se remplit.** `df -h`, puis `du -sh /srv/jdr/sauvegardes
+/var/lib/docker`. L'audio du MJ est purgé automatiquement au-delà de
+`VOIX_RETENTION_JOURS`. `docker system prune -a` récupère les images mortes
+après plusieurs déploiements.
