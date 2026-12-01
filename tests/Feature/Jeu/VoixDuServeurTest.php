@@ -56,7 +56,16 @@ function messagePublic(Campaign $partie, string $contenu = 'La pluie bat les vol
 |--------------------------------------------------------------------------
 */
 
-it('refuse l audio d un message prive a un autre joueur', function (): void {
+/**
+ * Une reponse privee se lit, elle ne s'ecoute pas.
+ *
+ * La policy protege deja l'audio des AUTRES joueurs. Ce refus-ci vise le
+ * destinataire lui-meme, et pour une raison que le texte n'a pas : une voix
+ * de synthese PARLE, et elle ne choisit pas qui l'entend. Deux joueurs dans
+ * la meme piece, ou un salon vocal avec l'audio partage, et le secret que la
+ * base, le canal Reverb et le prompt protegent se perd par le haut-parleur.
+ */
+it('ne synthetise aucun message prive, pas meme pour son destinataire', function (): void {
     Http::fake(['*' => Http::response('RIFF-faux-wav', 200)]);
 
     $prive = Message::factory()->create([
@@ -67,17 +76,17 @@ it('refuse l audio d un message prive a un autre joueur', function (): void {
         'content' => 'Personne ne t a vue prendre la bourse.',
     ]);
 
-    // Le destinataire l'obtient.
     $this->actingAs($this->joueur)
         ->get(route('parties.voix', [$this->partie, $prive]))
-        ->assertOk()
-        ->assertHeader('Content-Type', 'audio/wav');
+        ->assertNotFound();
 
-    // Un autre joueur, non. Sans cette verification, le son contournerait
-    // ce que la policy protege du cote du texte.
+    // Un autre joueur est arrete plus tot encore, par la policy.
     $this->actingAs($this->tiers)
         ->get(route('parties.voix', [$this->partie, $prive]))
         ->assertForbidden();
+
+    // Et rien n'a ete demande au service de synthese.
+    Http::assertNothingSent();
 });
 
 it('refuse l audio a qui n est pas de la partie', function (): void {

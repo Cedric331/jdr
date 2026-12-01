@@ -220,8 +220,17 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                         <!-- Un récit de jeu de rôle, ça se lit longtemps.
                              Pouvoir l'écouter n'est pas un agrément : c'est
                              ce qui permet de suivre une partie en gardant
-                             les yeux ailleurs. -->
+                             les yeux ailleurs.
+
+                             Mais JAMAIS sur une réponse privée, et c'est le
+                             fond du sujet : une voix de synthèse PARLE. Deux
+                             joueurs dans la même pièce, ou un salon vocal
+                             avec l'audio partagé, et le secret que la base,
+                             le canal Reverb et le prompt protègent se perd
+                             par le haut-parleur. Une réponse privée se lit,
+                             elle ne s'écoute pas. -->
                         <BoutonEcoute
+                            v-if="entree.donnee.canal !== 'prive_mj'"
                             :texte="entree.donnee.contenu"
                             :cle="entree.cle"
                         />
@@ -261,17 +270,6 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                         >
                             {{ entree.donnee.contenu }}
                         </p>
-
-                        <!-- Une réponse privée du MJ est du récit elle
-                             aussi : elle mérite le même bouton. -->
-                        <BoutonEcoute
-                            v-if="
-                                entree.donnee.canal === 'prive_mj' &&
-                                entree.donnee.auteurType === 'mj'
-                            "
-                            :texte="entree.donnee.contenu"
-                            :cle="entree.cle"
-                        />
 
                         <!-- Se corriger, tant que le tour n'est pas validé. -->
                         <div

@@ -227,6 +227,13 @@ watch(
 
         if (dernier?.auteurType !== 'mj') return;
 
+        // Une réponse privée ne se dit JAMAIS à voix haute. La lecture
+        // automatique l'aurait annoncée toute seule, et une voix de synthèse
+        // ne choisit pas qui l'entend : deux joueurs dans la même pièce, et
+        // le secret que la base, le canal Reverb et le prompt protègent se
+        // perd par le haut-parleur.
+        if (dernier.canal === 'prive_mj') return;
+
         if (voix.auto.value) {
             voix.lire(dernier.contenu, `m${dernier.id}`);
 

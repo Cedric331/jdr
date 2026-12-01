@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Enums\MessageChannel;
 use App\Models\Campaign;
 use App\Models\Message;
 use App\Services\Ai\Contracts\SpeechProvider;
@@ -42,6 +43,18 @@ class VoixController extends Controller
         $this->authorize('view', $message);
 
         abort_unless($message->campaign_id === $partie->id, 404);
+
+        // Une reponse privee se lit, elle ne s'ecoute pas.
+        //
+        // La policy ci-dessus protege deja l'audio des AUTRES joueurs. Ce
+        // refus-ci vise le destinataire lui-meme : une voix de synthese
+        // PARLE, et elle ne choisit pas qui l'entend. Deux joueurs dans la
+        // meme piece, ou un salon vocal avec l'audio partage, et le secret
+        // que la base, le canal Reverb et le prompt protegent se perd par le
+        // haut-parleur. Le fil n'offre plus le bouton ; on le refuse aussi
+        // ici, parce que le secret est une regle du serveur et pas une
+        // absence de bouton.
+        abort_if($message->channel === MessageChannel::PriveMj, 404);
 
         return $this->servir(trim($message->content), $requete);
     }
