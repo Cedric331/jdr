@@ -128,6 +128,16 @@ class ResoudreTourJob implements ShouldQueue
 
             TurnStatusChanged::dispatch($tour);
 
+            // L'histoire peut s'etre arretee d'elle-meme, par exemple a la
+            // mort d'un personnage dans une partie a deux. Ouvrir le tour
+            // suivant laisserait la table devant un composeur sur une
+            // histoire finie.
+            if (filled($rapport['conclusion'] ?? null)) {
+                ConclurePartieJob::dispatch($campagne->id, (string) $rapport['conclusion']);
+
+                return;
+            }
+
             // Le tour suivant s'ouvre aussitot : les joueurs enchainent.
             $tours->ouvrir($campagne->fresh());
 
@@ -142,7 +152,7 @@ class ResoudreTourJob implements ShouldQueue
     }
 
     /**
-     * @param  array{scene_terminee: int|null}|null  $rapport
+     * @param  array{scene_terminee: int|null, conclusion: string|null}|null  $rapport
      */
     private function compacterSiNecessaire(
         Campaign $campagne,

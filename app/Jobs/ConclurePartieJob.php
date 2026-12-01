@@ -1,0 +1,282 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Jobs;
+
+use App\Enums\AiPurpose;
+use App\Enums\AuthorType;
+use App\Enums\CampaignStatus;
+use App\Enums\CharacterKind;
+use App\Enums\CharacterStatus;
+use App\Enums\ChronicleFate;
+use App\Enums\MessageChannel;
+use App\Enums\SceneStatus;
+use App\Enums\SheetStatus;
+use App\Enums\TurnStatus;
+use App\Events\MessagePosted;
+use App\Events\PartieTerminee;
+use App\Models\Campaign;
+use App\Models\Character;
+use App\Models\ChronicleEntry;
+use App\Models\Message;
+use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Ai\Fake\FakeNarrationProvider;
+use App\Services\Ai\NarrationResult;
+use App\Services\Gm\ConclusionPromptBuilder;
+use App\Services\Gm\CostGuard;
+use App\Services\Gm\TamponDeNarration;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Le dernier appel d'une partie : l'epilogue.
+ *
+ * Il est declenche de deux facons, et c'est le meme chemin : l'hote clot la
+ * partie, ou le dernier evenement de jeu l'a close tout seul, par exemple la
+ * mort d'un personnage dans une partie a deux.
+ *
+ * Il ecrit aussi les entrees de Chronique, en BROUILLON : ce qu'un
+ * personnage laisse au monde n'y entre qu'avec l'accord de son joueur
+ * (regles, section 12).
+ */
+class ConclurePartieJob implements ShouldQueue
+{
+    use Queueable;
+
+    /**
+     * Pas de seconde tentative : une conclusion a moitie appliquee laisserait
+     * une partie close sans epilogue, et un appel paye pour rien.
+     */
+    public int $tries = 1;
+
+    public int $timeout = 300;
+
+    public function __construct(
+        public int $campaignId,
+        public string $motif,
+    ) {}
+
+    public function handle(
+        ConclusionPromptBuilder $prompts,
+        CostGuard $garde,
+        NarrationProvider $narrateur,
+    ): void {
+        $campagne = Campaign::with('ruleset')->find($this->campaignId);
+
+        if ($campagne === null || $campagne->status === CampaignStatus::Terminee) {
+            // Deja conclue : un second epilogue serait un second appel pour
+            // une fin qui existe.
+            return;
+        }
+
+        $decision = null;
+
+        try {
+            $contexte = $prompts->construire($campagne, $this->motif);
+            $decision = $garde->verifier($campagne, $contexte, AiPurpose::Conclusion);
+
+            if (! $decision->autorise) {
+                // Le budget refuse l'epilogue. La partie se clot quand meme :
+                // l'hote a demande qu'elle s'arrete, et la laisser ouverte
+                // sur un tour que personne ne jouera serait pire qu'une fin
+                // sans texte.
+                $this->clore($campagne, null, (string) $decision->raison);
+
+                return;
+            }
+
+            $tampon = new TamponDeNarration($campagne->id, 0);
+
+            $resultat = $narrateur->narrer(
+                contexte: $contexte,
+                surMorceau: fn (string $morceau) => $tampon->ajouter($morceau),
+            );
+
+            $tampon->terminer();
+
+            $garde->enregistrer($decision->trace, $resultat);
+
+            $this->clore($campagne, $resultat, $this->avertissementSiMuet($resultat));
+        } catch (Throwable $e) {
+            if ($decision !== null) {
+                $garde->enregistrerErreur($decision->trace, $e->getMessage());
+            }
+
+            $this->clore($campagne, null, 'L\'epilogue n\'a pas pu etre ecrit.');
+
+            Log::error('Conclusion de partie en echec', [
+                'partie' => $campagne->id,
+                'erreur' => $e->getMessage(),
+            ]);
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Pourquoi la partie se ferme sans un mot, quand c'est le cas.
+     *
+     * Le meme piege que pour l'ouverture de scene et la creation de fiche :
+     * une cle presente dans le `.env` mais un worker demarre avant, et c'est
+     * le faux fournisseur qui repond. Sans ce message, la partie se
+     * terminerait en silence et personne ne saurait pourquoi.
+     */
+    private function avertissementSiMuet(NarrationResult $resultat): ?string
+    {
+        $epilogue = trim((string) ($resultat->cloture['narration'] ?? $resultat->narration));
+
+        if ($epilogue !== '') {
+            return null;
+        }
+
+        return $resultat->modele === FakeNarrationProvider::NOM
+            ? 'Aucune cle d\'API active dans le worker : c\'est le faux '
+                .'fournisseur qui a repondu, et il n\'ecrit pas d\'epilogue. '
+                .'Lancez `make cle`.'
+            : 'Le MJ n\'a pas ecrit d\'epilogue.';
+    }
+
+    /**
+     * Ferme la partie, avec ou sans epilogue.
+     *
+     * Le statut `terminee` est pose dans tous les cas : c'est lui qui coupe
+     * le composeur et empeche l'ouverture d'un tour de plus.
+     */
+    private function clore(Campaign $campagne, ?NarrationResult $resultat, ?string $avertissement = null): void
+    {
+        $epilogue = trim((string) (
+            $resultat?->cloture['narration'] ?? $resultat?->narration ?? ''
+        ));
+
+        DB::transaction(function () use ($campagne, $resultat, $epilogue): void {
+            // Un tour encore ouvert n'attend plus personne.
+            $campagne->turns()
+                ->whereIn('status', [TurnStatus::Ouvert, TurnStatus::Echoue])
+                ->update(['status' => TurnStatus::Resolu, 'resolved_at' => now()]);
+
+            $campagne->scenes()
+                ->where('status', SceneStatus::EnCours)
+                ->update(['status' => SceneStatus::Terminee]);
+
+            $campagne->forceFill([
+                'status' => CampaignStatus::Terminee,
+                'last_played_at' => now(),
+            ])->save();
+
+            if ($epilogue !== '') {
+                MessagePosted::dispatch(Message::create([
+                    'campaign_id' => $campagne->id,
+                    'turn_id' => null,
+                    'author_type' => AuthorType::Mj,
+                    'channel' => MessageChannel::Public,
+                    'content' => $epilogue,
+                ]));
+            }
+
+            $this->inscrireALaChronique($campagne, $resultat?->cloture['chronique'] ?? []);
+        });
+
+        if ($avertissement !== null) {
+            MessagePosted::dispatch(Message::create([
+                'campaign_id' => $campagne->id,
+                'turn_id' => null,
+                'author_type' => AuthorType::Systeme,
+                'channel' => MessageChannel::HorsJeu,
+                'content' => "La partie est close. {$avertissement}",
+            ]));
+        }
+
+        PartieTerminee::dispatch($campagne->fresh());
+    }
+
+    /**
+     * Prepare une entree par personnage joueur, en BROUILLON.
+     *
+     * Rien n'entre dans la Chronique sans l'accord du joueur : c'est son
+     * personnage, et ce qui s'y inscrit sera relu par des tables qu'il ne
+     * connait pas. Un brouillon non confirme reste invisible pour tout le
+     * monde.
+     *
+     * @param  mixed  $entrees  Ce que le MJ a rendu dans `chronique`
+     */
+    private function inscrireALaChronique(Campaign $campagne, mixed $entrees): void
+    {
+        $parNom = [];
+
+        foreach (is_array($entrees) ? $entrees : [] as $entree) {
+            if (! is_array($entree)) {
+                continue;
+            }
+
+            $nom = mb_strtolower(trim((string) ($entree['personnage'] ?? '')));
+
+            if ($nom !== '') {
+                $parNom[$nom] = $entree;
+            }
+        }
+
+        $personnages = $campagne->characters()
+            ->where('kind', CharacterKind::Pj)
+            ->where('sheet_status', SheetStatus::Prete)
+            ->get();
+
+        foreach ($personnages as $pj) {
+            $ecrit = $parNom[mb_strtolower($pj->name)] ?? null;
+
+            ChronicleEntry::updateOrCreate(
+                ['character_id' => $pj->id],
+                [
+                    'campaign_id' => $campagne->id,
+                    'name' => $pj->name,
+                    'people' => data_get($pj->sheet, 'peuple'),
+                    'era' => data_get($pj->sheet, 'epoque'),
+                    'rank' => data_get($pj->sheet, 'statut'),
+                    'acts' => trim((string) ($ecrit['faits'] ?? '')) ?: $this->faitsParDefaut($pj, $campagne),
+                    'world_changes' => trim((string) ($ecrit['changements_du_monde'] ?? '')) ?: null,
+                    'fate' => $this->sort($pj, $ecrit),
+                    // Brouillon tant que le joueur n'a rien confirme.
+                    'published' => false,
+                ],
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $ecrit
+     */
+    private function sort(Character $pj, ?array $ecrit): ChronicleFate
+    {
+        // Le statut de la fiche l'emporte sur ce que le MJ a ecrit : un
+        // personnage mort ne revient pas parce que l'epilogue l'a oublie.
+        // Les deux vocabulaires ne se recouvrent pas tout a fait, d'ou la
+        // traduction plutot qu'un `tryFrom` qui rendrait null sur l'exil.
+        $surLaFiche = match ($pj->status) {
+            CharacterStatus::Mort => ChronicleFate::Mort,
+            CharacterStatus::Disparu => ChronicleFate::Disparu,
+            CharacterStatus::Exile => ChronicleFate::Exil,
+            CharacterStatus::Vivant => ChronicleFate::Vivant,
+        };
+
+        if ($surLaFiche === ChronicleFate::Mort) {
+            return $surLaFiche;
+        }
+
+        return ChronicleFate::tryFrom((string) ($ecrit['sort'] ?? '')) ?? $surLaFiche;
+    }
+
+    private function faitsParDefaut(Character $pj, Campaign $campagne): string
+    {
+        return sprintf(
+            '%s, %s. Niveau %d, %d XP. Parcours acheve dans « %s ».',
+            $pj->name,
+            (string) data_get($pj->sheet, 'role', 'aventurier'),
+            (int) data_get($pj->sheet, 'niveau', 1),
+            (int) data_get($pj->sheet, 'xp', 0),
+            $campagne->title,
+        );
+    }
+}

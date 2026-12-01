@@ -16,9 +16,14 @@ use Illuminate\Foundation\Queue\Queueable;
 /**
  * Le « precedemment... » affiche a la reprise.
  *
- * Rien ne presse : la seance est terminee et personne n'attend. L'appel
- * part donc en LOT, ce qui le fait payer moitie prix. C'est exactement le
- * cas d'usage de l'API Batch.
+ * Rien ne presse : la seance est terminee et personne n'attend. L'appel est
+ * donc DEMANDE en lot, ce qui le ferait payer moitie prix. La remise, elle,
+ * se constate : tant qu'aucun fournisseur ne sait deposer un lot, l'appel
+ * part en synchrone et est compte plein tarif.
+ *
+ * Le meme job sert deux usages, et c'est voulu : la fin de seance, et le
+ * rappel demande en pleine partie par l'hote, quand la table a perdu le fil.
+ * Seule la matiere change, et avec elle le ton du texte rendu.
  */
 class RecapSeanceJob implements ShouldQueue
 {
@@ -28,9 +33,17 @@ class RecapSeanceJob implements ShouldQueue
 
     private const MAX_TOKENS = 400;
 
+    /**
+     * @param  int|null  $derniersTours  Nombre de tours a resumer. Vide, c'est
+     *                                   toute la seance qui s'acheve.
+     */
     public function __construct(
         public int $campaignId,
+        public ?int $derniersTours = null,
     ) {}
+
+    /** Un rappel en cours de partie ne remonte pas plus loin que cela. */
+    public const TOURS_PAR_DEFAUT = 6;
 
     public function handle(
         SummaryProvider $resumeur,
@@ -77,21 +90,36 @@ class RecapSeanceJob implements ShouldQueue
                 ...$campagne->settings,
                 'recap_seance' => trim($resultat->narration),
                 'recap_seance_le' => now()->toIso8601String(),
+                // Le titre affiche change avec l'usage : « Precedemment »
+                // n'a aucun sens quand la partie est en cours.
+                'recap_seance_titre' => $this->derniersTours === null
+                    ? 'Précédemment'
+                    : 'Où en êtes-vous',
             ],
         ])->save();
     }
 
     /**
-     * La matiere, c'est la seance qui vient de s'achever.
+     * La matiere : toute la seance, ou seulement les derniers tours.
+     *
+     * Un rappel demande en pleine partie ne renvoie pas l'histoire entiere a
+     * l'API. Ce serait payer une seconde fois ce que la memoire condensee
+     * porte deja, et pour un texte que la table va lire en dix secondes.
      */
     private function matiere(Campaign $campagne): string
     {
-        $depuis = $campagne->session_started_at ?? $campagne->created_at;
-
         $messages = $campagne->messages()
             ->envoyableAIa()
-            ->where('created_at', '>=', $depuis)
             ->whereHas('turn', fn ($q) => $q->where('status', TurnStatus::Resolu))
+            ->when(
+                $this->derniersTours !== null,
+                fn ($q) => $q->whereIn('turn_id', $this->derniersToursResolus($campagne)),
+                fn ($q) => $q->where(
+                    'created_at',
+                    '>=',
+                    $campagne->session_started_at ?? $campagne->created_at,
+                ),
+            )
             ->with(['user:id,name', 'character:id,name'])
             ->orderBy('id')
             ->get();
@@ -105,8 +133,39 @@ class RecapSeanceJob implements ShouldQueue
             ->implode("\n");
     }
 
+    /**
+     * Les derniers tours resolus de la partie.
+     *
+     * @return array<int, int>
+     */
+    private function derniersToursResolus(Campaign $campagne): array
+    {
+        return $campagne->turns()
+            ->where('status', TurnStatus::Resolu)
+            ->latest('number')
+            ->limit(max(1, (int) $this->derniersTours))
+            ->pluck('id')
+            ->all();
+    }
+
     private function consigne(): string
     {
+        if ($this->derniersTours !== null) {
+            return <<<'TXT'
+            Tu rappelles a une table de jeu de role ou elle en est, en pleine
+            partie, parce que quelqu'un a perdu le fil.
+
+            Quatre a six lignes, en francais, au present. Dis ou sont les
+            personnages, ce qu'ils viennent de faire, qui est devant eux, et
+            ce qui est en jeu maintenant.
+
+            Ne raconte pas l'histoire depuis le debut : seulement de quoi
+            reprendre la main tout de suite.
+
+            Rends le texte seul, sans titre ni commentaire.
+            TXT;
+        }
+
         return <<<'TXT'
         Tu rediges le « precedemment... » d'une partie de jeu de role, celui
         qu'on lit a voix haute au debut de la seance suivante.

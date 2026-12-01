@@ -7,12 +7,16 @@ import PremierePartie from '@/Components/Jeu/PremierePartie.vue';
 import ReglagesVoix from '@/Components/Jeu/ReglagesVoix.vue';
 import JournalPanel from '@/Components/Jeu/JournalPanel.vue';
 import BlocNotes from '@/Components/Jeu/BlocNotes.vue';
+import BandeauRecap from '@/Components/Jeu/BandeauRecap.vue';
+import EtatDeLaTable from '@/Components/Jeu/EtatDeLaTable.vue';
+import FinDePartie from '@/Components/Jeu/FinDePartie.vue';
 import PoigneeDeColonne from '@/Components/Jeu/PoigneeDeColonne.vue';
 import ReglagesAffichage from '@/Components/Jeu/ReglagesAffichage.vue';
 import StoryFeed from '@/Components/Jeu/StoryFeed.vue';
 import TurnBanner from '@/Components/Jeu/TurnBanner.vue';
 import TurnComposer from '@/Components/Jeu/TurnComposer.vue';
 import { usePartieStore } from '@/Stores/partie';
+import { useAlertesDeTour } from '@/Composables/useAlertesDeTour';
 import { useLectureVocale } from '@/Composables/useLectureVocale';
 import {
     PANNEAU_DEFAUT,
@@ -33,33 +37,41 @@ const props = defineProps({
     prochainPalierXp: { type: Number, default: null },
     jets: { type: Array, default: () => [] },
     images: { type: Array, default: () => [] },
+
+    // Le « précédemment... », payé une fois et relu autant qu'on veut.
+    recap: { type: Object, default: null },
+
+    // Ce que le serveur tient à la place du MJ. `combat` est nul la
+    // plupart du temps : on ne se bat que quelques tours par séance.
+    combat: { type: Object, default: null },
+    temps: { type: Object, default: null },
+
+    // Ce que SON personnage laisserait au monde, à confirmer.
+    chronique: { type: Object, default: null },
 });
 
 const page = usePage();
 const store = usePartieStore();
 
-store.initialiser({
+const etatInitial = () => ({
     partieId: props.partie.id,
     messages: props.messages,
     tour: props.tour,
     joueurs: props.joueurs,
     jets: props.jets,
     images: props.images,
+    combat: props.combat,
+    temps: props.temps,
+    terminee: props.partie.terminee,
 });
+
+store.initialiser(etatInitial());
 
 // Inertia remplace les props à chaque navigation : le store doit suivre,
 // sinon l'écran affiche l'état du tour précédent.
 watch(
     () => props.messages,
-    (messages) =>
-        store.initialiser({
-            partieId: props.partie.id,
-            messages,
-            tour: props.tour,
-            joueurs: props.joueurs,
-            jets: props.jets,
-            images: props.images,
-        }),
+    () => store.initialiser(etatInitial()),
 );
 watch(
     () => props.tour,
@@ -142,6 +154,43 @@ const confort = useConfortDeLecture();
 provide('confort', confort);
 
 /**
+ * Prévenir quand la table attend.
+ *
+ * Une séance de deux heures, chacun chez soi, se passe à moitié dans un
+ * autre onglet. Rien ne sort du navigateur, et rien ne se déclenche quand
+ * l'onglet est sous les yeux du joueur.
+ */
+const alertes = useAlertesDeTour({
+    titre: props.partie.titre,
+    estMonTour: computed(
+        () =>
+            store.tour?.statut === 'ouvert' &&
+            store.tour?.monStatut === 'en_attente' &&
+            !store.terminee,
+    ),
+    mjAEcrit: computed(() => {
+        const dernier = store.messagesDuFil[store.messagesDuFil.length - 1];
+
+        return dernier?.auteurType === 'mj' ? dernier.id : null;
+    }),
+});
+provide('alertes', alertes);
+
+/**
+ * L'épilogue vient d'être écrit : la salle redemande la page.
+ *
+ * Tout ce qui change est décidé par le serveur, le composeur coupé, la
+ * Chronique à confirmer, le bandeau de fin. Le deviner côté navigateur
+ * reviendrait à écrire deux fois la même règle.
+ */
+watch(
+    () => store.terminee,
+    (finie) => {
+        if (finie && !props.partie.terminee) router.reload();
+    },
+);
+
+/**
  * Lancer la partie : un appel, celui de la scène d'ouverture.
  *
  * Le bouton se verrouille le temps que le MJ écrive, un double clic
@@ -199,6 +248,46 @@ const inviter = () =>
             },
         },
     );
+
+/**
+ * Les deux actions qui DÉPENSENT. Elles annoncent ce qu'elles vont faire :
+ * chacune déclenche un appel facturé.
+ */
+const terminer = () => {
+    if (
+        !window.confirm(
+            'Mettre un terme à la partie ?\n\n' +
+                'Le maître du jeu écrira un épilogue, ce qui coûte un appel. ' +
+                'Ensuite, plus aucun tour ne pourra être joué.',
+        )
+    ) {
+        return;
+    }
+
+    router.post(
+        route('parties.terminer', props.partie.slug),
+        {},
+        { preserveScroll: true },
+    );
+};
+
+const demanderRecap = () => {
+    if (
+        !window.confirm(
+            'Demander un rappel de ce qui vient de se passer ?\n\n' +
+                'Cela coûte un appel, bon marché : seuls les derniers tours ' +
+                'sont envoyés, pas toute la partie.',
+        )
+    ) {
+        return;
+    }
+
+    router.post(
+        route('parties.recap', props.partie.slug),
+        {},
+        { preserveScroll: true },
+    );
+};
 
 const illustrer = () =>
     router.post(
@@ -263,12 +352,32 @@ const copier = async () => {
                 </button>
 
                 <button
+                    v-if="partie.peutDemanderRecap"
+                    type="button"
+                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                    title="Un rappel de ce qui vient de se passer. Coûte un appel."
+                    @click="demanderRecap"
+                >
+                    Rappel
+                </button>
+
+                <button
                     v-if="partie.estHote"
                     type="button"
                     class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     @click="inviter"
                 >
                     Inviter
+                </button>
+
+                <button
+                    v-if="partie.peutTerminer && !partie.enMiseEnPlace"
+                    type="button"
+                    class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                    title="Le MJ écrira un épilogue. Coûte un appel."
+                    @click="terminer"
+                >
+                    Terminer
                 </button>
 
                 <button
@@ -359,7 +468,19 @@ const copier = async () => {
             <main class="flex flex-1 flex-col bg-white dark:bg-encre-800">
                 <PremierePartie />
 
-                <TurnBanner :tour="store.tour" :partie="partie" />
+                <!-- Le « précédemment... », payé une fois et relu autant
+                     qu'on veut. Replié d'un clic. -->
+                <BandeauRecap v-if="recap" :recap="recap" />
+
+                <TurnBanner
+                    v-if="!partie.terminee"
+                    :tour="store.tour"
+                    :partie="partie"
+                />
+
+                <!-- Le combat et la date, tenus par le serveur. Le bandeau
+                     disparaît entièrement quand il n'y a rien à dire. -->
+                <EtatDeLaTable :combat="store.combat" :temps="store.temps" />
 
                 <StoryFeed
                     :partie="partie.slug"
@@ -368,7 +489,14 @@ const copier = async () => {
                     :mj-ecrit="store.mjEcrit"
                 />
 
-                <TurnComposer :partie="partie" :tour="store.tour" />
+                <!-- L'histoire est finie : plus de composeur, et chacun
+                     décide de ce que son personnage laisse au monde. -->
+                <FinDePartie
+                    v-if="partie.terminee"
+                    :partie="partie"
+                    :chronique="chronique"
+                />
+                <TurnComposer v-else :partie="partie" :tour="store.tour" />
             </main>
 
             <!-- La barre qui règle la largeur du panneau. Invisible sur

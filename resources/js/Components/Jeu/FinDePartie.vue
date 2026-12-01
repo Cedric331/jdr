@@ -1,0 +1,109 @@
+<script setup>
+import { router } from '@inertiajs/vue3';
+import { ref } from 'vue';
+
+/**
+ * La partie est close, et chacun décide de ce qu'il en laisse au monde.
+ *
+ * Les règles (section 12) demandent l'accord du joueur avant d'inscrire
+ * quoi que ce soit à la Chronique : c'est son personnage, et ce qui s'y
+ * inscrit sera relu par des tables qu'il ne connaît pas, dans des parties
+ * auxquelles il ne jouera peut-être pas.
+ *
+ * L'entrée est toujours la SIENNE : le serveur la cherche sur l'identifiant
+ * de celui qui demande, il n'existe aucun chemin vers celle d'un autre.
+ */
+const props = defineProps({
+    partie: { type: Object, required: true },
+    chronique: { type: Object, default: null },
+});
+
+const enCours = ref(false);
+
+const repondre = (confirme) =>
+    router.post(
+        route('parties.chronique', props.partie.slug),
+        { confirme },
+        {
+            preserveScroll: true,
+            onStart: () => (enCours.value = true),
+            onFinish: () => (enCours.value = false),
+        },
+    );
+</script>
+
+<template>
+    <div
+        class="border-t border-stone-200 bg-stone-50 px-4 py-4 dark:border-encre-700 dark:bg-encre-800 sm:px-6"
+    >
+        <p
+            class="police-panneau text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400"
+        >
+            L'histoire est finie
+        </p>
+
+        <!-- Rien à confirmer : soit le personnage n'a pas d'entrée, soit
+             elle est déjà tranchée. On ne redemande pas. -->
+        <p
+            v-if="!chronique"
+            class="texte-fiche mt-1 text-stone-600 dark:text-stone-400"
+        >
+            Cette partie est close. Son fil reste lisible, et rien ne s'y
+            ajoutera.
+        </p>
+
+        <template v-else-if="chronique.confirmee">
+            <p class="texte-fiche mt-1 text-stone-600 dark:text-stone-400">
+                {{ chronique.nom }} est entré dans la Chronique du monde. Les
+                prochaines parties s'en souviendront.
+            </p>
+            <blockquote
+                class="texte-fiche mt-2 border-l-2 border-amber-600 pl-3 italic text-stone-700 dark:text-stone-300"
+            >
+                {{ chronique.faits }}
+                <span v-if="chronique.changements">
+                    {{ chronique.changements }}
+                </span>
+            </blockquote>
+        </template>
+
+        <template v-else>
+            <p class="texte-fiche mt-1 text-stone-600 dark:text-stone-400">
+                Voici ce que le monde garderait de {{ chronique.nom }}. Rien n'y
+                entrera sans votre accord, et ce qui y entre devient vrai pour
+                les parties suivantes, même avec d'autres joueurs.
+            </p>
+
+            <blockquote
+                class="texte-fiche mt-2 border-l-2 border-stone-300 pl-3 italic text-stone-700 dark:border-encre-700 dark:text-stone-300"
+            >
+                {{ chronique.faits }}
+                <span v-if="chronique.changements">
+                    {{ chronique.changements }}
+                </span>
+                <span class="not-italic text-stone-400 dark:text-stone-500">
+                    ({{ chronique.sort }})
+                </span>
+            </blockquote>
+
+            <div class="mt-3 flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    class="rounded-md bg-stone-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-stone-700 disabled:opacity-50 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
+                    :disabled="enCours"
+                    @click="repondre(true)"
+                >
+                    Inscrire à la Chronique
+                </button>
+                <button
+                    type="button"
+                    class="rounded-md border border-stone-300 px-3 py-1.5 text-xs text-stone-700 transition hover:bg-stone-100 disabled:opacity-50 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                    :disabled="enCours"
+                    @click="repondre(false)"
+                >
+                    Garder son histoire à cette table
+                </button>
+            </div>
+        </template>
+    </div>
+</template>

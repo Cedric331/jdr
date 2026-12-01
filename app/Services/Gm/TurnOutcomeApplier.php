@@ -10,7 +10,9 @@ use App\Enums\ChronicleFate;
 use App\Enums\JournalType;
 use App\Enums\MessageChannel;
 use App\Enums\SceneStatus;
+use App\Enums\SheetStatus;
 use App\Events\CharacterUpdated;
+use App\Events\EtatDeJeuMisAJour;
 use App\Events\PrivateMessage;
 use App\Models\Campaign;
 use App\Models\Character;
@@ -35,6 +37,16 @@ use Illuminate\Support\Facades\Log;
  */
 class TurnOutcomeApplier
 {
+    /**
+     * Personnages joueurs morts pendant CE tour.
+     *
+     * Releves pendant la transaction, lus apres : la fin d'une partie se
+     * decide sur l'etat de la table une fois tout applique, pas au milieu.
+     *
+     * @var array<int, string>
+     */
+    private array $mortsDuTour = [];
+
     public function __construct(
         private readonly CompactLineBuilder $lignesCompactes,
         private readonly ImageService $images,
@@ -42,20 +54,22 @@ class TurnOutcomeApplier
 
     /**
      * @param  array<string, mixed>  $cloture
-     * @return array{applique: array<string, int>, rejete: array<int, string>, scene_terminee: int|null}
+     * @return array{applique: array<string, int>, rejete: array<int, string>, scene_terminee: int|null, conclusion: string|null}
      */
     public function appliquer(Turn $tour, array $cloture): array
     {
         $campagne = $tour->campaign;
         $rejets = [];
         $sceneTerminee = null;
+        $etatChange = false;
+        $this->mortsDuTour = [];
         $compteurs = [
             'messages_prives' => 0,
             'personnages' => 0,
             'journal' => 0,
         ];
 
-        DB::transaction(function () use ($tour, $campagne, $cloture, &$rejets, &$compteurs, &$sceneTerminee): void {
+        DB::transaction(function () use ($tour, $campagne, $cloture, &$rejets, &$compteurs, &$sceneTerminee, &$etatChange): void {
             $compteurs['messages_prives'] = $this->messagesPrives(
                 $tour, $campagne, $cloture['messages_prives'] ?? [], $rejets,
             );
@@ -72,6 +86,8 @@ class TurnOutcomeApplier
                 $sceneTerminee = $this->terminerLaScene($tour);
             }
 
+            $etatChange = $this->etatDeJeu($campagne, $cloture, $sceneTerminee !== null);
+
             // Le champ n'existe dans le schema que si le module est allume :
             // s'il arrive quand meme, le service le refusera.
             if (filled($cloture['demande_image'] ?? null)) {
@@ -82,6 +98,12 @@ class TurnOutcomeApplier
                 );
             }
         });
+
+        if ($etatChange) {
+            // Le combat et la date ne sont pas des messages : ils remplacent
+            // ce qui etait affiche au lieu de s'empiler dans le fil.
+            EtatDeJeuMisAJour::dispatch($campagne->fresh());
+        }
 
         if ($rejets !== []) {
             // Un rejet n'arrete pas le tour, mais il doit se voir : c'est le
@@ -97,7 +119,168 @@ class TurnOutcomeApplier
             'applique' => $compteurs,
             'rejete' => $rejets,
             'scene_terminee' => $sceneTerminee,
+            'conclusion' => $this->motifDeFinDePartie($campagne),
         ];
+    }
+
+    /**
+     * Le combat et la date, tenus par le SERVEUR.
+     *
+     * Le MJ les reecrivait a chaque tour, parfois differemment, et la table
+     * n'avait aucun moyen de trancher. Ici ils sont verifies, conserves, et
+     * rendus au MJ au tour suivant : il n'a plus a s'en souvenir.
+     *
+     * Les deux sont effaces quand ils cessent d'avoir un sens, le combat
+     * quand il se termine ou que la scene change, et c'est ce qui garantit
+     * qu'ils ne coutent rien le reste du temps : un champ vide n'est jamais
+     * injecte dans le prompt.
+     *
+     * @param  array<string, mixed>  $cloture
+     * @return bool Vrai si quelque chose a change, donc s'il faut prevenir la table
+     */
+    private function etatDeJeu(Campaign $campagne, array $cloture, bool $sceneFinie): bool
+    {
+        $change = false;
+
+        $combat = $cloture['combat'] ?? null;
+
+        // Une scene qui s'acheve emporte le combat avec elle : on ne se bat
+        // pas d'une scene a l'autre, et laisser l'encart allume ferait croire
+        // a un ennemi encore debout.
+        if ($sceneFinie && $campagne->combatEnCours() !== null) {
+            $campagne->forceFill(['combat' => null])->save();
+            $change = true;
+        }
+
+        if (is_array($combat)) {
+            $fini = ($combat['termine'] ?? false) === true;
+
+            $campagne->forceFill([
+                'combat' => $fini ? null : $this->combatValide($combat),
+            ])->save();
+
+            $change = true;
+        }
+
+        $temps = $cloture['temps'] ?? null;
+
+        if (is_array($temps) && $temps !== []) {
+            $campagne->forceFill([
+                // Fusionne : le MJ n'envoie que ce qui change, souvent le
+                // seul moment de la journee. Remplacer effacerait la date.
+                'temps' => [...($campagne->tempsDeJeu() ?? []), ...$this->tempsValide($temps)],
+            ])->save();
+
+            $change = true;
+        }
+
+        return $change;
+    }
+
+    /**
+     * Ce qui vient du MJ est verifie avant d'etre affiche.
+     *
+     * Les PV d'un adversaire finissent sur l'ecran des joueurs : une valeur
+     * absurde s'y verrait, et une valeur negative donnerait une barre a
+     * l'envers.
+     *
+     * @param  array<string, mixed>  $combat
+     * @return array<string, mixed>
+     */
+    private function combatValide(array $combat): array
+    {
+        $adversaires = [];
+
+        foreach ((array) ($combat['adversaires'] ?? []) as $brut) {
+            if (! is_array($brut) || trim((string) ($brut['nom'] ?? '')) === '') {
+                continue;
+            }
+
+            $pvMax = isset($brut['pv_max']) ? max(0, (int) $brut['pv_max']) : null;
+            $pv = isset($brut['pv']) ? max(0, (int) $brut['pv']) : null;
+
+            $adversaires[] = array_filter([
+                'nom' => trim((string) $brut['nom']),
+                'pv' => $pvMax !== null && $pv !== null ? min($pv, $pvMax) : $pv,
+                'pv_max' => $pvMax,
+                'etat' => trim((string) ($brut['etat'] ?? '')) ?: null,
+                'au_contact_de' => trim((string) ($brut['au_contact_de'] ?? '')) ?: null,
+            ], fn ($valeur) => $valeur !== null);
+        }
+
+        $ordre = array_values(array_filter(
+            array_map(
+                fn ($nom) => is_string($nom) ? trim($nom) : '',
+                (array) ($combat['ordre'] ?? []),
+            ),
+            fn (string $nom) => $nom !== '',
+        ));
+
+        if ($ordre === [] && $adversaires === []) {
+            // Un encart vide vaut pas d'encart : mieux vaut rien afficher
+            // qu'un cadre qui ne dit rien.
+            return [];
+        }
+
+        return ['ordre' => $ordre, 'adversaires' => $adversaires];
+    }
+
+    /**
+     * @param  array<string, mixed>  $temps
+     * @return array<string, mixed>
+     */
+    private function tempsValide(array $temps): array
+    {
+        $propre = [];
+
+        foreach (['date', 'moment', 'meteo'] as $champ) {
+            $valeur = trim((string) ($temps[$champ] ?? ''));
+
+            if ($valeur !== '') {
+                // Borne de surete : ces lignes vont dans le prompt de CHAQUE
+                // tour, donc payees a chaque tour.
+                $propre[$champ] = mb_substr($valeur, 0, 80);
+            }
+        }
+
+        if (isset($temps['jours_ecoules'])) {
+            $propre['jours_ecoules'] = max(0, (int) $temps['jours_ecoules']);
+        }
+
+        return $propre;
+    }
+
+    /**
+     * La table peut-elle encore jouer ?
+     *
+     * A DEUX personnages, la mort de l'un met fin a l'histoire : il ne reste
+     * qu'un survivant, et une partie a un seul joueur n'est plus la partie
+     * qui avait commence. Le MJ ecrit alors sa conclusion tout de suite,
+     * plutot que d'ouvrir un tour que la table n'a aucune raison de jouer.
+     *
+     * Au-dela de deux, rien ne s'arrete : les autres continuent, et c'est a
+     * l'hote de decider quand clore.
+     */
+    private function motifDeFinDePartie(Campaign $campagne): ?string
+    {
+        if ($this->mortsDuTour === []) {
+            return null;
+        }
+
+        $total = $campagne->playerCharacters()
+            ->where('sheet_status', SheetStatus::Prete)
+            ->count();
+
+        if ($total !== 2) {
+            return null;
+        }
+
+        return sprintf(
+            '%s vient de mourir. La table ne comptait que deux personnages : '
+            .'l\'histoire s\'arrete ici. Conclus-la maintenant, en tenant '
+            .'compte de cette mort et de ce qu\'elle laisse au survivant.',
+            implode(' et ', $this->mortsDuTour),
+        );
     }
 
     /*
@@ -343,6 +526,10 @@ class TurnOutcomeApplier
 
         if ($devientMort) {
             $this->inscrireALaChronique($personnage);
+
+            if ($personnage->estPj()) {
+                $this->mortsDuTour[] = $personnage->name;
+            }
         }
 
         CharacterUpdated::dispatch($personnage);

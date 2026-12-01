@@ -12,10 +12,12 @@ use App\Jobs\RecapSeanceJob;
 use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Ruleset;
+use App\Models\User;
 use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Ai\Contracts\SpeechProvider;
 use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\CharacterService;
+use App\Services\Jeu\ChroniqueService;
 use App\Services\Jeu\TurnService;
 use App\Services\Rules\SheetGlossaire;
 use Illuminate\Http\RedirectResponse;
@@ -168,7 +170,35 @@ class CampaignController extends Controller
                     && $partie->status === CampaignStatus::Brouillon
                     && $this->personnages->toutesPretes($partie),
                 'sansFiche' => $this->personnages->enAttenteDeFiche($partie),
+                // L'histoire est finie : plus de composeur, plus de tour, et
+                // chacun se voit proposer son entree de Chronique.
+                'terminee' => $partie->status === CampaignStatus::Terminee,
+                // Les deux actions qui DEPENSENT. Elles n'apparaissent qu'a
+                // qui peut les declencher, et elles annoncent la depense.
+                'peutTerminer' => $utilisateur->can('terminer', $partie),
+                'peutDemanderRecap' => $utilisateur->can('demanderRecap', $partie),
             ],
+
+            // Le « precedemment... », paye une fois et relu autant qu'on
+            // veut. Il etait ecrit en base et affiche nulle part.
+            'recap' => filled($partie->reglage('recap_seance'))
+                ? [
+                    'titre' => (string) $partie->reglage('recap_seance_titre', 'Précédemment'),
+                    'texte' => (string) $partie->reglage('recap_seance'),
+                    'date' => $partie->reglage('recap_seance_le'),
+                ]
+                : null,
+
+            // Ce que SON personnage laisserait au monde. Toujours cherche
+            // sur l'identifiant de celui qui demande : il n'existe aucun
+            // chemin vers l'entree d'un autre, pas meme pour l'hote.
+            'chronique' => $this->entreeDeChronique($partie, $utilisateur),
+
+            // Ce que le serveur tient a la place du MJ : l'ordre
+            // d'initiative, les PV connus des ennemis, la date du jour.
+            // Vide hors combat, et c'est le cas le plus frequent.
+            'combat' => $partie->combatEnCours(),
+            'temps' => $partie->tempsDeJeu(),
             'tour' => $tour === null ? null : [
                 'id' => $tour->id,
                 'numero' => $tour->number,
@@ -332,6 +362,79 @@ class CampaignController extends Controller
         RecapSeanceJob::dispatch($partie->id);
 
         return back()->with('succes', 'Partie mise en pause. Le récapitulatif sera prêt à la reprise.');
+    }
+
+    /**
+     * L'entree de Chronique qu'un joueur doit confirmer, s'il en a une.
+     *
+     * Rien n'entre dans la Chronique sans son accord : c'est son personnage,
+     * et ce qui s'y inscrit sera relu par des tables qu'il ne connait pas.
+     * Une entree deja publiee est rendue aussi, pour qu'il voie ce qui a ete
+     * retenu.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function entreeDeChronique(Campaign $partie, User $utilisateur): ?array
+    {
+        $entree = app(ChroniqueService::class)->entreeDe($partie, $utilisateur);
+
+        if ($entree === null) {
+            return null;
+        }
+
+        return [
+            'nom' => $entree->name,
+            'faits' => $entree->acts,
+            'changements' => $entree->world_changes,
+            'sort' => $entree->fate->libelle(),
+            'confirmee' => $entree->published,
+        ];
+    }
+
+    /**
+     * Un rappel de ce qui vient de se passer, en pleine partie.
+     *
+     * Ne renvoie pas l'histoire entiere a l'API : seulement les derniers
+     * tours. Le reste est deja dans la memoire condensee, et le repayer pour
+     * un texte lu en dix secondes serait une depense pure.
+     */
+    public function recap(Campaign $partie): RedirectResponse
+    {
+        $this->authorize('demanderRecap', $partie);
+
+        RecapSeanceJob::dispatch($partie->id, RecapSeanceJob::TOURS_PAR_DEFAUT);
+
+        return back()->with('succes', 'Le MJ prépare un rappel. Il apparaîtra en haut du fil.');
+    }
+
+    /**
+     * Mettre un terme a la partie.
+     *
+     * Reserve a l'hote : clore la table met fin a l'histoire de tout le
+     * monde, et l'epilogue coute un appel.
+     */
+    public function terminer(Request $request, Campaign $partie): RedirectResponse
+    {
+        $this->authorize('terminer', $partie);
+
+        $donnees = $request->validate([
+            'motif' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $motif = trim((string) ($donnees['motif'] ?? ''));
+
+        try {
+            $this->parties->terminer(
+                $partie,
+                $motif !== ''
+                    ? "L'hote met un terme a la partie : {$motif}"
+                    : 'L\'hote met un terme a la partie.',
+            );
+        } catch (RuntimeException $e) {
+            return back()->with('erreur', $e->getMessage());
+        }
+
+        return back()->with('succes', 'Le MJ écrit l\'épilogue.');
     }
 
     /**

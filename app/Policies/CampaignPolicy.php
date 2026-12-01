@@ -86,6 +86,33 @@ class CampaignPolicy
         return $user->estHoteDe($campaign);
     }
 
+    /**
+     * Demander un rappel de ce qui vient de se passer.
+     *
+     * Reserve a l'hote : c'est un appel facture, meme s'il est bon marche.
+     * Le projet tient le meme principe partout, et une table de quatre
+     * joueurs qui cliquent chacun leur tour paierait quatre fois le meme
+     * texte.
+     */
+    public function demanderRecap(User $user, Campaign $campaign): bool
+    {
+        return $user->estHoteDe($campaign)
+            && $campaign->status === CampaignStatus::EnCours;
+    }
+
+    /**
+     * Mettre un terme a la partie.
+     *
+     * L'hote, et personne d'autre : un joueur qui pourrait clore la table
+     * mettrait fin a l'histoire de tous les autres. L'action declenche en
+     * plus un appel facture, l'epilogue.
+     */
+    public function terminer(User $user, Campaign $campaign): bool
+    {
+        return $user->estHoteDe($campaign)
+            && $campaign->status !== CampaignStatus::Terminee;
+    }
+
     /** Accepter une montee de version des regles. */
     public function changerVersionRegles(User $user, Campaign $campaign): bool
     {

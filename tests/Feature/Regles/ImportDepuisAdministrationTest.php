@@ -227,3 +227,28 @@ it('ouvre la liste des versions a un administrateur', function (): void {
         ->get(RulesetResource::getUrl('index'))
         ->assertOk();
 });
+
+/**
+ * Une version se relit, elle ne se reecrit pas.
+ *
+ * Tout le projet repose la-dessus : un import cree une version et n'en
+ * modifie jamais une. L'administration etait pourtant restee sur
+ * l'echafaudage par defaut, qui laissait reecrire le prompt condense d'une
+ * version deja jouee. Les parties qui y sont epinglees auraient change de
+ * regles en silence, et leur prefixe cache aurait saute au tour suivant.
+ */
+it('n offre aucun moyen de reecrire une version', function (): void {
+    $ruleset = Ruleset::factory()->create();
+
+    expect(RulesetResource::canCreate())->toBeFalse()
+        ->and(RulesetResource::canEdit($ruleset))->toBeFalse()
+        ->and(array_keys(RulesetResource::getPages()))->toBe(['index', 'view']);
+});
+
+it('laisse relire une version sans la modifier', function (): void {
+    $ruleset = Ruleset::factory()->create();
+
+    $this->actingAs($this->admin)
+        ->get(RulesetResource::getUrl('view', ['record' => $ruleset]))
+        ->assertOk();
+});

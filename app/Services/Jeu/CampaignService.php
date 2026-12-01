@@ -6,6 +6,7 @@ namespace App\Services\Jeu;
 
 use App\Enums\CampaignRole;
 use App\Enums\CampaignStatus;
+use App\Jobs\ConclurePartieJob;
 use App\Jobs\OuvrirSceneJob;
 use App\Models\Campaign;
 use App\Models\Ruleset;
@@ -19,6 +20,7 @@ class CampaignService
     public function __construct(
         private readonly TurnService $tours,
         private readonly CharacterService $personnages,
+        private readonly ChroniqueService $chronique,
     ) {}
 
     /**
@@ -53,7 +55,7 @@ class CampaignService
                 'ruleset_id' => $ruleset->id,
                 'owner_id' => $hote->id,
                 'status' => CampaignStatus::Brouillon,
-                'world_prompt' => $donnees['world_prompt'] ?? null,
+                'world_prompt' => $this->univers($donnees['world_prompt'] ?? null),
                 'settings' => $this->reglages($donnees),
             ]);
 
@@ -91,6 +93,32 @@ class CampaignService
     }
 
     /**
+     * Met un terme a la partie : le MJ ecrit l'epilogue, puis tout se ferme.
+     *
+     * L'appel part en file d'attente, comme tous les autres. Le statut ne
+     * passe a « terminee » qu'au bout, dans le job : poser la fin ici
+     * laisserait une partie close et muette si l'epilogue echouait.
+     *
+     * @param  string  $motif  Ce qu'on dit au MJ pour qu'il sache quoi clore
+     */
+    public function terminer(Campaign $campagne, string $motif): void
+    {
+        if ($campagne->status === CampaignStatus::Terminee) {
+            throw new RuntimeException('Cette partie est deja terminee.');
+        }
+
+        if ($campagne->status === CampaignStatus::Brouillon) {
+            // Rien ne s'est passe : il n'y a pas d'histoire a conclure, et
+            // payer un epilogue sur une table vide n'aurait aucun sens.
+            $campagne->forceFill(['status' => CampaignStatus::Terminee])->save();
+
+            return;
+        }
+
+        ConclurePartieJob::dispatch($campagne->id, $motif);
+    }
+
+    /**
      * Rattache un joueur a une partie et, si un tour est deja ouvert, le
      * place parmi les joueurs attendus.
      */
@@ -110,6 +138,30 @@ class CampaignService
                 $this->tours->synchroniserParticipants($tour);
             }
         });
+    }
+
+    /**
+     * L'univers de la partie, avec ce que le monde garde des parties passees.
+     *
+     * La Chronique est recopiee ICI, a la creation, et nulle part ailleurs.
+     * Elle rejoint ainsi le bloc systeme, donc le prefixe mis en cache :
+     * payee une fois a l'ecriture du cache, zero token par tour. L'injecter
+     * a chaque tour en ferait un poste de cout qui grossirait a chaque
+     * partie terminee.
+     *
+     * Elle est ecrite en base plutot que calculee a chaque prompt pour la
+     * meme raison qui fait epingler une version de regles : une partie
+     * commencee ne doit pas voir son passe changer parce qu'une autre table
+     * a fini la sienne entre deux seances.
+     */
+    private function univers(?string $voulu): ?string
+    {
+        $morceaux = array_filter([
+            trim((string) $voulu),
+            $this->chronique->extraitPourNouvellePartie(),
+        ]);
+
+        return $morceaux === [] ? null : implode("\n\n", $morceaux);
     }
 
     /**

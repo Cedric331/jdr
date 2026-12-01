@@ -78,7 +78,12 @@ class CostGuard
             tokensCachables: $this->tokensCachables($contexte),
             maxTokensSortie: $contexte->maxTokens,
             cacheTtl: $contexte->cacheTtl,
-            batch: $objet->passeParLot(),
+            allersRetours: $this->allersRetoursAttendus($contexte),
+            // Aucune remise supposee : le garde-fou estime au tarif plein et
+            // constate la remise apres coup, si l'appel est vraiment parti
+            // en lot. Escompter une remise avant de savoir, c'est laisser
+            // passer un appel qu'on aurait refuse.
+            batch: false,
         );
 
         return $this->trancher(
@@ -96,6 +101,29 @@ class CostGuard
             promptVersion: $contexte->promptVersion,
             cacheTtl: $contexte->cacheTtl,
         );
+    }
+
+    /**
+     * Combien d'appels a l'API ce prompt va-t-il reellement declencher ?
+     *
+     * Un tour n'en vaut pas un seul : le MJ consulte une fiche, lance deux
+     * des, relit une regle, et chacun de ces allers-retours fait RELIRE tout
+     * le prefixe mis en cache. L'estimation n'en tenait aucun compte et
+     * sous-evaluait donc tous les tours ou le MJ se sert de ses outils,
+     * mesure a 15 % sur un tour reel. Un garde-fou qui sous-evalue laisse
+     * passer l'appel qu'il etait charge de refuser.
+     *
+     * Un prompt sans outil de LECTURE, creation de fiche ou ouverture de
+     * scene, ne fait qu'un aller : son unique outil est la sortie, et une
+     * sortie termine l'echange.
+     */
+    private function allersRetoursAttendus(PromptContext $contexte): int
+    {
+        if (count($contexte->outils) <= 1) {
+            return 1;
+        }
+
+        return max(1, (int) config('jdr.prompt.allers_retours_estimes', 4));
     }
 
     /**
@@ -125,7 +153,7 @@ class CostGuard
             tokensEntree: $tokensEntree,
             tokensCachables: 0,
             maxTokensSortie: $maxTokensSortie,
-            batch: $objet->passeParLot(),
+            batch: false,
         );
 
         return $this->trancher(
@@ -172,7 +200,9 @@ class CostGuard
             'prompt_version' => $promptVersion,
             'estimated_cost_usd' => $estimation,
             'cache_ttl' => $cacheTtl,
-            'batched' => $objet->passeParLot(),
+            // Rien n'est encore parti : le chemin reellement emprunte sera
+            // inscrit par `enregistrer()`.
+            'batched' => false,
             'status' => $refus === null ? AiCallStatus::Estime : AiCallStatus::Refuse,
             'error_payload' => $refus === null ? null : ['motif' => $refus],
         ]);
@@ -204,6 +234,12 @@ class CostGuard
         // rien ne le dit.
         $faux = $resultat->modele === FakeNarrationProvider::NOM;
 
+        // La remise de lot se CONSTATE, elle ne se suppose pas. C'est le
+        // fournisseur qui dit par quel chemin l'appel est reellement parti :
+        // demander un lot a un fournisseur qui ne sait pas le faire
+        // enregistrait la moitie d'une facture entiere.
+        $enLot = $resultat->enLot;
+
         // On facture d'apres le modele DEMANDE, pas celui qui a repondu :
         // l'API sert parfois un identifiant date (`...-20260101`) qui n'a
         // pas de ligne dans `ai_prices`, ce qui donnerait un cout nul.
@@ -215,7 +251,7 @@ class CostGuard
             cacheReadTokens: $resultat->cacheReadTokens,
             outputTokens: $resultat->outputTokens,
             cacheTtl: $trace->cache_ttl ?? '5m',
-            batch: $trace->batched,
+            batch: $enLot,
             date: $trace->created_at,
         );
 
@@ -226,6 +262,7 @@ class CostGuard
             'output_tokens' => $resultat->outputTokens,
             'cost_usd' => $cout,
             'latency_ms' => $resultat->latenceMs,
+            'batched' => $enLot,
             'status' => AiCallStatus::Ok,
             // Le modele qui a REELLEMENT repondu, quand il differe de celui
             // qu'on a demande.

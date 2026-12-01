@@ -1,0 +1,220 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\AiUsage;
+use App\Enums\CampaignRole;
+use App\Enums\SceneStatus;
+use App\Models\AiModel;
+use App\Models\Campaign;
+use App\Models\Character;
+use App\Models\Ruleset;
+use App\Models\Scene;
+use App\Models\Turn;
+use App\Models\User;
+use App\Services\Gm\ContextBuilder;
+use App\Services\Gm\ToolRegistry;
+use App\Services\Gm\TurnOutcomeApplier;
+
+/**
+ * Ce que le SERVEUR tient a la place du MJ.
+ *
+ * L'etat d'un combat et la date du jour se perdaient dans la prose : le MJ
+ * les reecrivait a chaque tour, parfois differemment, et la table n'avait
+ * aucun moyen de trancher. Ici ils sont verifies, conserves, affiches, et
+ * rendus au MJ au tour suivant.
+ *
+ * La discipline de cout tient en une phrase : ils ne coutent RIEN tant
+ * qu'ils n'existent pas, et quand ils existent ils vivent dans le bloc du
+ * tour courant, jamais dans le prefixe mis en cache.
+ */
+beforeEach(function (): void {
+    AiModel::factory()
+        ->pour(AiUsage::Narration)
+        ->defautPour(AiUsage::Narration)
+        ->avecPrix(3, 15)
+        ->create(['model_id' => 'modele-test', 'min_cacheable_tokens' => 10]);
+
+    $this->joueur = User::factory()->create(['name' => 'Elwen']);
+
+    $this->partie = Campaign::factory()->create([
+        'ruleset_id' => Ruleset::factory()->create([
+            'core_prompt' => str_repeat('Regle condensee. ', 50),
+        ])->id,
+    ]);
+    $this->partie->members()->attach($this->joueur->id, ['role' => CampaignRole::Joueur->value]);
+
+    $this->scene = Scene::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'status' => SceneStatus::EnCours,
+    ]);
+
+    $this->tour = Turn::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'scene_id' => $this->scene->id,
+    ]);
+
+    Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->joueur->id,
+        'name' => 'Elwen',
+    ]);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Le combat
+|--------------------------------------------------------------------------
+*/
+
+it('garde l etat du combat pose par le MJ', function (): void {
+    app(TurnOutcomeApplier::class)->appliquer($this->tour, [
+        'combat' => [
+            'ordre' => ['Elwen', 'Orque éclaireur'],
+            'adversaires' => [
+                ['nom' => 'Orque éclaireur', 'pv' => 6, 'pv_max' => 12, 'au_contact_de' => 'Elwen'],
+            ],
+        ],
+    ]);
+
+    $combat = $this->partie->fresh()->combatEnCours();
+
+    expect($combat['ordre'])->toBe(['Elwen', 'Orque éclaireur'])
+        ->and($combat['adversaires'][0]['pv'])->toBe(6);
+});
+
+/**
+ * Ces valeurs finissent sur l'ecran des joueurs : une valeur negative
+ * donnerait une barre a l'envers, et des PV au-dessus du maximum une barre
+ * qui deborde.
+ */
+it('borne ce que le MJ renvoie avant de l afficher', function (): void {
+    app(TurnOutcomeApplier::class)->appliquer($this->tour, [
+        'combat' => [
+            'ordre' => ['Elwen', '  '],
+            'adversaires' => [
+                ['nom' => 'Troll', 'pv' => 40, 'pv_max' => 20],
+                ['nom' => 'Ombre', 'pv' => -5, 'pv_max' => 10],
+                ['nom' => '   '],
+            ],
+        ],
+    ]);
+
+    $combat = $this->partie->fresh()->combatEnCours();
+
+    expect($combat['ordre'])->toBe(['Elwen'])
+        ->and($combat['adversaires'])->toHaveCount(2)
+        ->and($combat['adversaires'][0]['pv'])->toBe(20)
+        ->and($combat['adversaires'][1]['pv'])->toBe(0);
+});
+
+it('efface l encart quand le combat se termine', function (): void {
+    $this->partie->forceFill(['combat' => ['ordre' => ['Elwen']]])->save();
+
+    app(TurnOutcomeApplier::class)->appliquer($this->tour, [
+        'combat' => ['termine' => true],
+    ]);
+
+    expect($this->partie->fresh()->combatEnCours())->toBeNull();
+});
+
+/**
+ * On ne se bat pas d'une scene a l'autre : laisser l'encart allume ferait
+ * croire a un ennemi encore debout.
+ */
+it('efface le combat quand la scene s acheve', function (): void {
+    $this->partie->forceFill(['combat' => ['ordre' => ['Elwen']]])->save();
+
+    app(TurnOutcomeApplier::class)->appliquer($this->tour, [
+        'fin_de_scene' => true,
+    ]);
+
+    expect($this->partie->fresh()->combatEnCours())->toBeNull();
+});
+
+/*
+|--------------------------------------------------------------------------
+| La date
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Le MJ n'envoie que ce qui change, souvent le seul moment de la journee.
+ * Remplacer effacerait la date.
+ */
+it('complete la date au lieu de la remplacer', function (): void {
+    $applier = app(TurnOutcomeApplier::class);
+
+    $applier->appliquer($this->tour, [
+        'temps' => ['date' => '14e jour depuis Bree', 'moment' => 'matin', 'jours_ecoules' => 14],
+    ]);
+
+    $applier->appliquer($this->tour, ['temps' => ['moment' => 'nuit']]);
+
+    $temps = $this->partie->fresh()->tempsDeJeu();
+
+    expect($temps['date'])->toBe('14e jour depuis Bree')
+        ->and($temps['moment'])->toBe('nuit')
+        ->and($temps['jours_ecoules'])->toBe(14);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Ce que ca coute au prompt
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Hors combat et sans date posee, pas une ligne n'est ajoutee. C'est le cas
+ * le plus frequent : la table se bat quelques tours par seance.
+ */
+it('n ajoute rien au prompt quand il n y a ni combat ni date', function (): void {
+    $blocs = app(ContextBuilder::class)->construire($this->tour)->blocs;
+
+    $tourCourant = collect($blocs)->firstWhere('nom', 'tour_courant');
+
+    expect($tourCourant->contenu)->not->toContain('Ce que le serveur tient');
+});
+
+/**
+ * Quand il existe, l'etat est rendu au MJ : c'est la contrepartie de le lui
+ * avoir pris, il ne le retient plus.
+ */
+it('rend l etat au MJ dans le bloc du tour courant', function (): void {
+    $this->partie->forceFill([
+        'combat' => [
+            'ordre' => ['Elwen', 'Troll'],
+            'adversaires' => [['nom' => 'Troll', 'pv' => 8, 'pv_max' => 20, 'au_contact_de' => 'Elwen']],
+        ],
+        'temps' => ['date' => '14e jour depuis Bree', 'moment' => 'nuit'],
+    ])->save();
+
+    $blocs = app(ContextBuilder::class)->construire($this->tour->fresh())->blocs;
+
+    $tourCourant = collect($blocs)->firstWhere('nom', 'tour_courant');
+    $systeme = collect($blocs)->firstWhere('nom', 'systeme');
+
+    expect($tourCourant->contenu)
+        ->toContain('Initiative : Elwen > Troll')
+        ->toContain('PV 8/20')
+        ->toContain('14e jour depuis Bree')
+        // Jamais dans le prefixe : un etat qui change a chaque tour ferait
+        // sauter le cache de tout ce qui le suit.
+        ->and($systeme->contenu)->not->toContain('Initiative')
+        ->and($tourCourant->cachable)->toBeFalse();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Le schema
+|--------------------------------------------------------------------------
+*/
+
+it('propose le combat et la date dans la sortie du MJ', function (): void {
+    $schema = app(ToolRegistry::class)
+        ->definitionCloture($this->partie)['input_schema']['properties'];
+
+    expect($schema)->toHaveKey('combat')
+        ->and($schema)->toHaveKey('temps')
+        ->and($schema['combat']['properties'])->toHaveKeys(['termine', 'ordre', 'adversaires']);
+});

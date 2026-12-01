@@ -72,6 +72,17 @@ class CostCalculator
      * pire, c'est-a-dire que tout le prefixe cachable sera a REECRIRE. Un
      * plafond ne doit jamais etre franchi parce qu'on avait vu trop
      * optimiste.
+     *
+     * `allersRetours` compte les appels a l'API, pas les tours de table. Un
+     * tour ou le MJ consulte une fiche puis lance deux des en vaut quatre,
+     * et chacun RELIT tout le prefixe mis en cache. Ne compter que le
+     * premier revenait a ignorer la plus grosse part de l'entree d'un tour
+     * ordinaire.
+     *
+     * La sortie, elle, n'est comptee qu'une fois : les allers intermediaires
+     * ne portent que des appels d'outils, quelques dizaines de tokens, et
+     * multiplier `max_tokens` par quatre ferait refuser des tours
+     * parfaitement normaux.
      */
     public function estimer(
         string $provider,
@@ -81,16 +92,18 @@ class CostCalculator
         int $maxTokensSortie,
         string $cacheTtl = '5m',
         bool $batch = false,
+        int $allersRetours = 1,
         ?Carbon $date = null,
     ): float {
         $nonCachables = max(0, $tokensEntree - $tokensCachables);
+        $allers = max(1, $allersRetours);
 
         return $this->cout(
             provider: $provider,
             modele: $modele,
-            inputTokens: $nonCachables,
+            inputTokens: $nonCachables * $allers,
             cacheWriteTokens: $tokensCachables,
-            cacheReadTokens: 0,
+            cacheReadTokens: $tokensCachables * ($allers - 1),
             outputTokens: $maxTokensSortie,
             cacheTtl: $cacheTtl,
             batch: $batch,

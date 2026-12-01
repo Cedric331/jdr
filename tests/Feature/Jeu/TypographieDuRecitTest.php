@@ -142,3 +142,25 @@ it('demande les guillemets et interdit de rejouer les des, dans le bloc en cache
         // coute son plein tarif qu'une fois, pas a chaque tour.
         ->and($systeme->cachable)->toBeTrue();
 });
+
+/**
+ * Les deux moities du bloc systeme doivent dire la meme chose.
+ *
+ * Le prompt condense et les consignes de format arrivent collees, dans le
+ * meme bloc. Le condense demandait d'afficher les jets avec leur detail,
+ * heritage d'une partie jouee dans une conversation ou le MJ tenait
+ * lui-meme la feuille ; le format lui interdit de les reecrire, puisque le
+ * serveur les affiche deja. Le MJ recevait les deux.
+ *
+ * Les regles, elles, ne bougent pas : c'est le RESUME qu'on redige, et
+ * c'est lui qui devait s'aligner sur la plateforme.
+ */
+it('ne demande pas au MJ d afficher des jets que le serveur affiche deja', function (): void {
+    $condense = (string) file_get_contents(
+        base_path('database/data/core-prompt-terre-du-milieu.md'),
+    );
+
+    expect($condense)
+        ->not->toContain('affiche les jets')
+        ->toContain('ne réécris jamais un jet');
+});

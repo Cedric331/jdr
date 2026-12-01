@@ -7,7 +7,7 @@ namespace App\Filament\Resources\Rulesets\Tables;
 use App\Models\Ruleset;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -76,7 +76,10 @@ class RulesetsTable
                     ),
             ])
             ->recordActions([
-                EditAction::make(),
+                // Lecture seule : une version se relit, elle ne se reecrit
+                // pas. Pour faire evoluer les regles, il y a l'import, qui
+                // cree la version suivante.
+                ViewAction::make(),
                 Action::make('publier')
                     ->label(fn (Ruleset $record) => $record->published_at === null
                         ? 'Publier'

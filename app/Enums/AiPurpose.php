@@ -14,6 +14,10 @@ enum AiPurpose: string
     case Narration = 'narration';
     case CreationFiche = 'creation_fiche';
     case OuvertureScene = 'ouverture_scene';
+
+    /** L'epilogue, ecrit une seule fois, quand la partie s'acheve. */
+    case Conclusion = 'conclusion';
+
     case Compactage = 'compactage';
     case ResumeScene = 'resume_scene';
     case RecapSeance = 'recap_seance';
@@ -31,6 +35,7 @@ enum AiPurpose: string
             self::Narration => 'Narration du MJ',
             self::CreationFiche => 'Création de fiche',
             self::OuvertureScene => 'Ouverture de scène',
+            self::Conclusion => 'Conclusion de la partie',
             self::Compactage => 'Compactage de mémoire',
             self::ResumeScene => 'Résumé de scène',
             self::RecapSeance => 'Récapitulatif de séance',

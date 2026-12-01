@@ -229,6 +229,17 @@ class ContextBuilder
     |---------------------------------------------------------------------
     */
 
+    /**
+     * La memoire de la partie, reutilisable hors d'un tour.
+     *
+     * La conclusion s'en sert : l'epilogue doit parler de ce qui s'est
+     * vraiment passe, et c'est ici que l'histoire est condensee.
+     */
+    public function blocMemoirePublic(Campaign $campagne): string
+    {
+        return $this->blocMemoire($campagne);
+    }
+
     private function blocMemoire(Campaign $campagne): string
     {
         $resumes = $campagne->memorySummaries()
@@ -348,6 +359,15 @@ class ContextBuilder
             $morceaux[] = "## Etat des personnages\n\n{$fiches}";
         }
 
+        // Ce que le serveur tient a la place du MJ. Absent la plupart du
+        // temps, donc gratuit la plupart du temps : hors combat et sans date
+        // posee, pas une ligne n'est ajoutee.
+        $tenuParLeServeur = $this->etatTenuParLeServeur($campagne);
+
+        if ($tenuParLeServeur !== '') {
+            $morceaux[] = $tenuParLeServeur;
+        }
+
         $morceaux[] = "## Tour {$tour->number}\n\n".(
             $actions->isEmpty()
                 ? '<aucune_action>Personne n\'a agi. Ouvre la scene et demande aux joueurs ce qu\'ils font.</aucune_action>'
@@ -355,6 +375,59 @@ class ContextBuilder
         );
 
         return implode("\n\n", $morceaux);
+    }
+
+    /**
+     * La date et le combat, rendus au MJ tels que le serveur les tient.
+     *
+     * C'est la contrepartie de les lui avoir pris : il ne les retient plus,
+     * donc il faut les lui redonner. Quelques dizaines de tokens par tour
+     * pendant un combat, zero le reste du temps, pour une table d'initiative
+     * qui ne se contredit plus d'un tour sur l'autre.
+     */
+    private function etatTenuParLeServeur(Campaign $campagne): string
+    {
+        $lignes = [];
+
+        $temps = $campagne->tempsDeJeu();
+
+        if ($temps !== null) {
+            $lignes[] = 'Date : '.implode(', ', array_filter([
+                $temps['date'] ?? null,
+                $temps['moment'] ?? null,
+                $temps['meteo'] ?? null,
+                isset($temps['jours_ecoules'])
+                    ? "jour {$temps['jours_ecoules']} de l'aventure"
+                    : null,
+            ]));
+        }
+
+        $combat = $campagne->combatEnCours();
+
+        if ($combat !== null) {
+            $ordre = implode(' > ', (array) ($combat['ordre'] ?? []));
+
+            if ($ordre !== '') {
+                $lignes[] = "Initiative : {$ordre}";
+            }
+
+            foreach ((array) ($combat['adversaires'] ?? []) as $adversaire) {
+                $lignes[] = '- '.implode(', ', array_filter([
+                    $adversaire['nom'] ?? '',
+                    isset($adversaire['pv'])
+                        ? 'PV '.$adversaire['pv'].(isset($adversaire['pv_max']) ? '/'.$adversaire['pv_max'] : '')
+                        : null,
+                    $adversaire['etat'] ?? null,
+                    isset($adversaire['au_contact_de'])
+                        ? 'au contact de '.$adversaire['au_contact_de']
+                        : null,
+                ]));
+            }
+        }
+
+        return $lignes === []
+            ? ''
+            : "## Ce que le serveur tient pour toi\n\n".implode("\n", $lignes);
     }
 
     /**

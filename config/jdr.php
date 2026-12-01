@@ -78,6 +78,13 @@ return [
         // Au-dela, un job de compactage resume le bloc des tours recents.
         'seuil_compactage' => 6000,
 
+        // Nombre d'appels a l'API qu'un tour declenche en moyenne. Un tour
+        // ou le MJ consulte une fiche puis lance deux des en vaut quatre, et
+        // chacun relit tout le prefixe cache. Mesure sur une vraie partie :
+        // 7 353 tokens ecrits, 22 059 relus, soit exactement trois
+        // relectures. CostGuard s'en sert pour ne pas sous-evaluer.
+        'allers_retours_estimes' => (int) env('AI_ALLERS_RETOURS', 4),
+
         // Le cache d'une heure coute deux fois l'ecriture mais survit aux
         // pauses : il est active quand les joueurs mettent plus de 5 minutes
         // entre deux tours.

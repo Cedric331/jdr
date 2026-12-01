@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\CampaignController;
 use App\Http\Controllers\CharacterController;
+use App\Http\Controllers\ChroniqueController;
 use App\Http\Controllers\ImageController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MessageController;
@@ -105,7 +106,22 @@ Route::middleware('auth')->group(function (): void {
 
         Route::post('/lancer', [CampaignController::class, 'lancer'])->name('parties.lancer');
         Route::post('/pause', [CampaignController::class, 'pause'])->name('parties.pause');
+        // Reserve a l'hote : clore la table met fin a l'histoire de tous,
+        // et l'epilogue coute un appel.
+        Route::post('/terminer', [CampaignController::class, 'terminer'])->name('parties.terminer');
+
+        // Ce qu'un personnage laisse au monde. Toujours cherche sur
+        // l'identifiant de celui qui demande : il n'existe aucun chemin vers
+        // l'entree d'un autre, pas meme pour l'hote.
+        Route::post('/chronique', [ChroniqueController::class, 'update'])
+            ->name('parties.chronique');
         Route::post('/reprendre', [CampaignController::class, 'reprendre'])->name('parties.reprendre');
+
+        // Un rappel demande en pleine partie. Facture, donc reserve a
+        // l'hote, et limite aux derniers tours.
+        Route::post('/recap', [CampaignController::class, 'recap'])
+            ->middleware('throttle:messages')
+            ->name('parties.recap');
     });
 });
 

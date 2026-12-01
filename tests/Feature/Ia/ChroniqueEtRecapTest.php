@@ -133,10 +133,16 @@ it('lance le recapitulatif quand l hote met la partie en pause', function (): vo
 });
 
 /**
- * Rien ne presse : la seance est finie et personne n'attend. L'appel part
- * en LOT, ce qui le fait payer moitie prix.
+ * Rien ne presse : la seance est finie et personne n'attend, donc le recap
+ * est DEMANDE en lot, ce qui le ferait payer moitie prix.
+ *
+ * Mais la remise se constate, elle ne se suppose pas : tant qu'aucun
+ * fournisseur ne sait reellement deposer un lot, l'appel part en synchrone
+ * et doit etre compte plein tarif. Enregistrer la remise sur une facture
+ * entiere ferait mentir les comptes du projet, ce qui est precisement ce
+ * que `ai_calls` existe pour empecher.
  */
-it('fait partir le recapitulatif en lot', function (): void {
+it('demande le recapitulatif en lot sans escompter la remise', function (): void {
     Message::factory()->count(3)->create([
         'campaign_id' => $this->partie->id,
         'turn_id' => Turn::factory()->resolu()->create([
@@ -157,8 +163,8 @@ it('fait partir le recapitulatif en lot', function (): void {
 
     $appel = AiCall::where('purpose', 'recap_seance')->first();
 
-    expect($appel->batched)->toBeTrue()
-        ->and(end($this->resumeur->appels)['lot'])->toBeTrue()
+    expect(end($this->resumeur->appels)['lot'])->toBeTrue()
+        ->and($appel->batched)->toBeFalse()
         ->and($this->partie->fresh()->reglage('recap_seance'))
         ->toContain('Precedemment');
 });
@@ -183,4 +189,135 @@ it('reserve la pause a l hote', function (): void {
     $this->actingAs($joueur)
         ->post(route('parties.pause', $this->partie))
         ->assertForbidden();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Le rappel demande en pleine partie
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Le recap etait paye a chaque fin de seance et affiche nulle part. Il est
+ * desormais lu, et on peut en redemander un quand la table a perdu le fil.
+ *
+ * Reserve a l'hote : c'est un appel facture, et quatre joueurs qui cliquent
+ * chacun leur tour paieraient quatre fois le meme texte.
+ */
+it('laisse l hote demander un rappel en cours de partie', function (): void {
+    Bus::fake([RecapSeanceJob::class]);
+
+    $this->partie->update(['status' => CampaignStatus::EnCours]);
+
+    $this->actingAs($this->hote)
+        ->post(route('parties.recap', $this->partie))
+        ->assertRedirect();
+
+    Bus::assertDispatched(
+        RecapSeanceJob::class,
+        fn (RecapSeanceJob $job) => $job->derniersTours === RecapSeanceJob::TOURS_PAR_DEFAUT,
+    );
+});
+
+it('refuse le rappel a un joueur', function (): void {
+    Bus::fake([RecapSeanceJob::class]);
+
+    $joueur = User::factory()->create();
+    $this->partie->members()->attach($joueur->id, ['role' => CampaignRole::Joueur->value]);
+    $this->partie->update(['status' => CampaignStatus::EnCours]);
+
+    $this->actingAs($joueur)
+        ->post(route('parties.recap', $this->partie))
+        ->assertForbidden();
+
+    Bus::assertNotDispatched(RecapSeanceJob::class);
+});
+
+/**
+ * Un rappel ne renvoie pas l'histoire entiere a l'API : ce serait repayer
+ * ce que la memoire condensee porte deja, pour un texte lu en dix secondes.
+ */
+it('ne resume que les derniers tours quand on demande un rappel', function (): void {
+    $vieux = Turn::factory()->resolu()->create([
+        'campaign_id' => $this->partie->id,
+        'scene_id' => $this->scene->id,
+        'number' => 2,
+    ]);
+
+    $recent = Turn::factory()->resolu()->create([
+        'campaign_id' => $this->partie->id,
+        'scene_id' => $this->scene->id,
+        'number' => 3,
+    ]);
+
+    Message::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'turn_id' => $vieux->id,
+        'user_id' => $this->hote->id,
+        'content' => 'Une vieille histoire',
+    ]);
+
+    Message::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'turn_id' => $recent->id,
+        'user_id' => $this->hote->id,
+        'content' => 'Le pont de Tharbad',
+    ]);
+
+    (new RecapSeanceJob($this->partie->id, derniersTours: 1))->handle(
+        $this->resumeur,
+        app(TokenEstimator::class),
+        app(CostGuard::class),
+    );
+
+    $matiere = end($this->resumeur->appels)['matiere'];
+
+    expect($matiere)->toContain('Le pont de Tharbad')
+        ->not->toContain('Une vieille histoire');
+});
+
+/**
+ * Le titre change avec l'usage : « Precedemment » n'a aucun sens quand la
+ * partie est en cours.
+ */
+it('nomme le rappel autrement que le precedemment', function (): void {
+    Message::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'turn_id' => Turn::factory()->resolu()->create([
+            'campaign_id' => $this->partie->id,
+            'scene_id' => $this->scene->id,
+            'number' => 4,
+        ])->id,
+        'user_id' => $this->hote->id,
+    ]);
+
+    (new RecapSeanceJob($this->partie->id, derniersTours: 3))->handle(
+        $this->resumeur,
+        app(TokenEstimator::class),
+        app(CostGuard::class),
+    );
+
+    expect($this->partie->fresh()->reglage('recap_seance_titre'))
+        ->toBe('Où en êtes-vous');
+});
+
+/**
+ * Paye une fois, relu autant qu'on veut. Il etait ecrit en base et affiche
+ * nulle part.
+ */
+it('sert le recapitulatif a la salle', function (): void {
+    $this->partie->forceFill([
+        'status' => CampaignStatus::EnCours,
+        'settings' => [
+            ...$this->partie->settings,
+            'recap_seance' => 'Précédemment : la compagnie atteignait le gué.',
+            'recap_seance_titre' => 'Précédemment',
+        ],
+    ])->save();
+
+    $this->actingAs($this->hote)
+        ->get(route('parties.show', $this->partie))
+        ->assertInertia(fn ($page) => $page
+            ->where('recap.titre', 'Précédemment')
+            ->where('recap.texte', 'Précédemment : la compagnie atteignait le gué.'));
 });

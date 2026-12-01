@@ -36,14 +36,25 @@ beforeEach(function (): void {
 });
 
 /** Contexte minimal : 10 000 tokens d'entree dont 8 000 cachables. */
-function contexteDe(AiModel $modele, int $entree = 10_000, int $cachable = 8_000, int $sortie = 1_000): PromptContext
-{
+function contexteDe(
+    AiModel $modele,
+    int $entree = 10_000,
+    int $cachable = 8_000,
+    int $sortie = 1_000,
+    bool $avecOutilsDeLecture = false,
+): PromptContext {
+    // Deux outils ou plus veut dire qu'il y en a d'autres que la sortie,
+    // donc que le MJ peut consulter, donc des allers-retours a payer.
+    $outils = $avecOutilsDeLecture
+        ? [['name' => 'lancer_des'], ['name' => 'cloturer_tour']]
+        : [];
+
     return new PromptContext(
         blocs: [
             new PromptBlock('systeme', 'systeme', 'system', true),
             new PromptBlock('tour_courant', 'actions', 'user'),
         ],
-        outils: [],
+        outils: $outils,
         modele: $modele,
         maxTokens: $sortie,
         cacheTtl: '5m',
@@ -394,4 +405,146 @@ it('facture d apres le modele demande, pas l identifiant date renvoye', function
 
     expect((float) $trace->cost_usd)->toBeGreaterThan(0)
         ->and($trace->served_model)->toBe('modele-test-20260101');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Ce qu'un tour coute VRAIMENT
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Un tour n'est pas un appel.
+ *
+ * Le MJ consulte une fiche, lance deux des, relit une regle : chacun de ces
+ * allers-retours RELIT tout le prefixe mis en cache. L'estimation n'en
+ * tenait aucun compte et sous-evaluait donc tous les tours ou le MJ se sert
+ * de ses outils, mesure a 15 % sur un tour reel. Un garde-fou qui
+ * sous-evalue laisse passer l'appel qu'il etait charge de refuser.
+ */
+it('compte les allers-retours d outils dans son estimation', function (): void {
+    config()->set('jdr.prompt.allers_retours_estimes', 4);
+
+    $sansOutils = $this->guard->verifier(
+        campagne: $this->partie,
+        contexte: contexteDe($this->modele),
+        objet: AiPurpose::Narration,
+    );
+
+    $avecOutils = $this->guard->verifier(
+        campagne: $this->partie,
+        contexte: contexteDe($this->modele, avecOutilsDeLecture: true),
+        objet: AiPurpose::Narration,
+    );
+
+    // Quatre allers : le prefixe est ecrit une fois puis relu trois fois,
+    // et la part non cachable repart a chaque tour. La sortie, elle, ne se
+    // compte qu'une fois : les allers intermediaires ne portent que des
+    // appels d'outils.
+    $attendu = $this->calculateur->cout(
+        provider: 'anthropic',
+        modele: 'modele-cher',
+        inputTokens: 2_000 * 4,
+        cacheWriteTokens: 8_000,
+        cacheReadTokens: 8_000 * 3,
+        outputTokens: 1_000,
+    );
+
+    expect($avecOutils->coutEstime)->toBe($attendu)
+        ->and($avecOutils->coutEstime)->toBeGreaterThan($sansOutils->coutEstime);
+});
+
+/**
+ * Un prompt dont le seul outil est la sortie ne fait qu'un aller : une
+ * cloture termine l'echange. Creation de fiche et ouverture de scene ne
+ * doivent donc pas etre surestimees.
+ */
+it('n invente pas d allers-retours quand il n y a rien a consulter', function (): void {
+    config()->set('jdr.prompt.allers_retours_estimes', 4);
+
+    $decision = $this->guard->verifier(
+        campagne: $this->partie,
+        contexte: contexteDe($this->modele),
+        objet: AiPurpose::CreationFiche,
+    );
+
+    expect($decision->coutEstime)->toBe($this->calculateur->cout(
+        provider: 'anthropic',
+        modele: 'modele-cher',
+        inputTokens: 2_000,
+        cacheWriteTokens: 8_000,
+        outputTokens: 1_000,
+    ));
+});
+
+/**
+ * La remise de lot se CONSTATE, elle ne se suppose pas.
+ *
+ * Demander un lot a un fournisseur qui ne sait pas le deposer faisait
+ * enregistrer la moitie d'une facture entiere : nos comptes disaient autre
+ * chose que ceux d'Anthropic, ce que `ai_calls` existe justement pour
+ * empecher.
+ */
+it('n applique la remise de lot que si l appel est vraiment parti en lot', function (): void {
+    $plein = $this->guard->enregistrer(
+        $this->guard->verifierSimple(
+            campagne: $this->partie,
+            modele: $this->modele,
+            tokensEntree: 5_000,
+            maxTokensSortie: 400,
+            objet: AiPurpose::RecapSeance,
+        )->trace,
+        new NarrationResult(
+            narration: 'Précédemment...',
+            inputTokens: 5_000,
+            outputTokens: 400,
+            modele: 'modele-cher',
+            enLot: false,
+        ),
+    );
+
+    $enLot = $this->guard->enregistrer(
+        $this->guard->verifierSimple(
+            campagne: $this->partie,
+            modele: $this->modele,
+            tokensEntree: 5_000,
+            maxTokensSortie: 400,
+            objet: AiPurpose::RecapSeance,
+        )->trace,
+        new NarrationResult(
+            narration: 'Précédemment...',
+            inputTokens: 5_000,
+            outputTokens: 400,
+            modele: 'modele-cher',
+            enLot: true,
+        ),
+    );
+
+    expect($plein->batched)->toBeFalse()
+        ->and($enLot->batched)->toBeTrue()
+        ->and((float) $enLot->cost_usd)->toBe(round((float) $plein->cost_usd * 0.5, 6));
+});
+
+/**
+ * Et l'estimation ne l'escompte jamais : refuser un appel trop tard parce
+ * qu'on avait compte sur une remise revient a ne pas avoir de plafond.
+ */
+it('estime au tarif plein meme pour un objet qui part en lot', function (): void {
+    $recap = $this->guard->verifierSimple(
+        campagne: $this->partie,
+        modele: $this->modele,
+        tokensEntree: 5_000,
+        maxTokensSortie: 400,
+        objet: AiPurpose::RecapSeance,
+    );
+
+    $narration = $this->guard->verifierSimple(
+        campagne: $this->partie,
+        modele: $this->modele,
+        tokensEntree: 5_000,
+        maxTokensSortie: 400,
+        objet: AiPurpose::Narration,
+    );
+
+    expect($recap->coutEstime)->toBe($narration->coutEstime);
 });

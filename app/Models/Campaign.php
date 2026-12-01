@@ -28,6 +28,8 @@ use Illuminate\Support\Carbon;
  * @property CampaignStatus $status
  * @property ?string $world_prompt
  * @property array<array-key, mixed> $settings
+ * @property ?array<array-key, mixed> $combat
+ * @property ?array<array-key, mixed> $temps
  * @property ?Carbon $last_played_at
  * @property ?Carbon $created_at
  * @property ?Carbon $updated_at
@@ -35,7 +37,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'title', 'slug', 'ruleset_id', 'owner_id', 'status', 'world_prompt',
-    'settings', 'last_played_at', 'session_started_at',
+    'settings', 'last_played_at', 'session_started_at', 'combat', 'temps',
 ])]
 class Campaign extends Model
 {
@@ -92,6 +94,8 @@ class Campaign extends Model
         return [
             'status' => CampaignStatus::class,
             'settings' => 'array',
+            'combat' => 'array',
+            'temps' => 'array',
             'last_played_at' => 'datetime',
             'session_started_at' => 'datetime',
         ];
@@ -288,6 +292,34 @@ class Campaign extends Model
     public function modeleResume(): ?AiModel
     {
         return $this->modelePour(AiUsage::Resume);
+    }
+
+    /**
+     * Le combat en cours, s'il y en a un.
+     *
+     * Hors combat, la colonne est vide et RIEN n'est injecte dans le
+     * prompt : la table se bat quelques tours par seance, elle ne doit pas
+     * payer un ordre d'initiative pendant les trois heures de voyage.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function combatEnCours(): ?array
+    {
+        $combat = $this->combat;
+
+        return is_array($combat) && $combat !== [] ? $combat : null;
+    }
+
+    /**
+     * La date de jeu, telle que le serveur la tient.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function tempsDeJeu(): ?array
+    {
+        $temps = $this->temps;
+
+        return is_array($temps) && $temps !== [] ? $temps : null;
     }
 
     /**

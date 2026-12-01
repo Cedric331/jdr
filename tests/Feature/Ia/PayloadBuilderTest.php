@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use Anthropic\Client;
 use App\Enums\AiUsage;
 use App\Models\AiModel;
+use App\Services\Ai\Anthropic\AnthropicSummaryProvider;
 use App\Services\Ai\Anthropic\PayloadBuilder;
 use App\Services\Ai\PromptBlock;
 use App\Services\Ai\PromptContext;
@@ -228,4 +230,61 @@ it('se prononce toujours sur la reflexion, jamais par omission', function (): vo
     expect($corps)->toHaveKey('thinking')
         // En mode adaptatif, c'est `effort` qui borne la reflexion.
         ->and($corps['outputConfig']['effort'])->toBe(config('jdr.prompt.effort'));
+});
+
+/*
+|--------------------------------------------------------------------------
+| Les resumes tombent dans le meme piege
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Le mot pour eteindre la reflexion depend de la generation du modele.
+ *
+ * Les modeles recents refusent `disabled` par une 400 : il leur faut
+ * `adaptive`, et c'est `output_config.effort` qui regle alors le volume.
+ * C'est le registre qui porte ce mot, et le fournisseur de resumes
+ * l'ecrivait en dur. Tant que les resumes tournaient sur Haiku, rien ne
+ * cassait ; le jour ou un modele recent est choisi dans l'administration,
+ * geste presente comme sans risque, tous les compactages tombaient.
+ */
+it('eteint la reflexion des resumes avec le mot que le modele accepte', function (string $mode): void {
+    $modele = AiModel::factory()->pour(AiUsage::Resume)->create([
+        'reflexion_active_par_defaut' => true,
+        'mode_reflexion' => $mode,
+    ]);
+
+    $resumeur = new AnthropicSummaryProvider(new Client(apiKey: 'test'));
+
+    expect($resumeur->corps('Resume.', 'La matiere.', $modele)['thinking'])
+        ->toBe(['type' => $mode]);
+})->with(['disabled', 'adaptive']);
+
+it('ne parle pas de reflexion a un modele qui n en a pas', function (): void {
+    $modele = AiModel::factory()->pour(AiUsage::Resume)->create([
+        'reflexion_active_par_defaut' => false,
+        'supporte_reflexion' => false,
+    ]);
+
+    $resumeur = new AnthropicSummaryProvider(new Client(apiKey: 'test'));
+
+    expect($resumeur->corps('Resume.', 'La matiere.', $modele))
+        ->not->toHaveKey('thinking');
+});
+
+/**
+ * Un resume n'a ni outils ni point de cache : la matiere change a chaque
+ * fois, et le minimum cacheable de Haiku est de toute facon hors
+ * d'atteinte. Payer une ecriture de cache jamais relue serait une depense
+ * pure.
+ */
+it('n accroche ni outil ni cache a un resume', function (): void {
+    $modele = AiModel::factory()->pour(AiUsage::Resume)->create();
+
+    $corps = (new AnthropicSummaryProvider(new Client(apiKey: 'test')))
+        ->corps('Resume.', 'La matiere.', $modele, 400);
+
+    expect($corps)->not->toHaveKey('tools')
+        ->and($corps['maxTokens'])->toBe(400)
+        ->and(json_encode($corps))->not->toContain('cacheControl');
 });

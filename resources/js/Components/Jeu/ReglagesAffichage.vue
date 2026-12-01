@@ -10,6 +10,13 @@ import { LARGEURS_FIL, POLICES } from '@/Composables/useConfortDeLecture';
  */
 const confort = inject('confort', null);
 
+/**
+ * Les rappels de tour vivent ici aussi : comme la taille du texte, ce sont
+ * des préférences propres à chaque joueur, gardées dans son navigateur.
+ * Elles ne changent rien pour les autres.
+ */
+const alertes = inject('alertes', null);
+
 const ouvert = ref(false);
 </script>
 
@@ -208,6 +215,51 @@ const ouvert = ref(false);
                         )
                     "
                 />
+            </div>
+
+            <!-- Les rappels quand la table vous attend. Rien ne sort du
+                 navigateur, et rien ne se déclenche quand l'onglet est
+                 sous vos yeux : prévenir quelqu'un qui regarde l'écran est
+                 du bruit, et le bruit finit par être coupé. -->
+            <div
+                v-if="alertes"
+                class="mt-4 border-t border-parchemin-200 pt-3 dark:border-encre-700"
+            >
+                <span
+                    class="block text-xs font-medium text-stone-700 dark:text-stone-300"
+                >
+                    Quand c'est à vous
+                </span>
+                <p
+                    class="mt-1 text-[11px] leading-relaxed text-stone-400 dark:text-stone-500"
+                >
+                    L'onglet clignote toujours. Le reste se règle ici.
+                </p>
+
+                <label
+                    class="mt-2 flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300"
+                >
+                    <input
+                        type="checkbox"
+                        class="rounded border-stone-300 text-amber-600 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900"
+                        :checked="alertes.son.value"
+                        @change="alertes.son.value = $event.target.checked"
+                    />
+                    Un son bref
+                </label>
+
+                <label
+                    v-if="alertes.notificationsPossibles"
+                    class="mt-1.5 flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300"
+                >
+                    <input
+                        type="checkbox"
+                        class="rounded border-stone-300 text-amber-600 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900"
+                        :checked="alertes.notification.value"
+                        @change="alertes.basculerNotification()"
+                    />
+                    Une notification du système
+                </label>
             </div>
 
             <div

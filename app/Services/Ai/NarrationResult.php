@@ -17,6 +17,7 @@ final readonly class NarrationResult
     /**
      * @param  array<string, mixed>  $cloture  Contenu de `cloturer_tour`
      * @param  array<int, array<string, mixed>>  $appelsOutils  Outils de lecture utilises
+     * @param  bool  $enLot  L'appel est-il REELLEMENT parti par l'API Batch
      */
     public function __construct(
         public string $narration,
@@ -29,6 +30,7 @@ final readonly class NarrationResult
         public int $latenceMs = 0,
         public ?string $modele = null,
         public ?string $stopReason = null,
+        public bool $enLot = false,
     ) {}
 
     public function tokensEntree(): int

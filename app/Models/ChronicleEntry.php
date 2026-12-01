@@ -85,6 +85,9 @@ class ChronicleEntry extends Model
             $this->rank,
             $this->fate->libelle(),
             $this->acts,
+            // Ce que le monde garde, et non ce que le personnage a vecu :
+            // c'est la seule part qui compte vraiment pour une autre table.
+            $this->world_changes,
         ]);
 
         return implode(', ', $parties);

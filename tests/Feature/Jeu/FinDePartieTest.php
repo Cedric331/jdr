@@ -1,0 +1,420 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\AiUsage;
+use App\Enums\CampaignRole;
+use App\Enums\CampaignStatus;
+use App\Enums\CharacterStatus;
+use App\Enums\ChronicleFate;
+use App\Enums\SceneStatus;
+use App\Enums\TurnStatus;
+use App\Jobs\ConclurePartieJob;
+use App\Models\AiCall;
+use App\Models\AiModel;
+use App\Models\Campaign;
+use App\Models\Character;
+use App\Models\ChronicleEntry;
+use App\Models\Message;
+use App\Models\Ruleset;
+use App\Models\Scene;
+use App\Models\Turn;
+use App\Models\User;
+use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Ai\Fake\FakeNarrationProvider;
+use App\Services\Gm\ConclusionPromptBuilder;
+use App\Services\Gm\ContextBuilder;
+use App\Services\Gm\CostGuard;
+use App\Services\Gm\TurnOutcomeApplier;
+use App\Services\Jeu\CampaignService;
+use Illuminate\Support\Facades\Bus;
+
+/**
+ * Une partie a une fin, et cette fin s'ecrit.
+ *
+ * Le statut `terminee` existait depuis le debut et n'etait jamais pose par
+ * personne : une partie n'avait aucun moyen de s'achever, donc la Chronique
+ * n'avait aucun moment pour se remplir.
+ *
+ * Deux chemins mènent ici, et c'est le meme job : l'hote clot la table, ou
+ * la table se clot d'elle-meme, quand un personnage meurt dans une partie a
+ * deux et qu'il ne reste plus d'histoire a jouer.
+ */
+beforeEach(function (): void {
+    $this->mj = new FakeNarrationProvider;
+    app()->instance(NarrationProvider::class, $this->mj);
+
+    AiModel::factory()
+        ->pour(AiUsage::Narration)
+        ->defautPour(AiUsage::Narration)
+        ->avecPrix(3, 15)
+        ->create(['model_id' => 'modele-test', 'min_cacheable_tokens' => 10]);
+
+    $this->hote = User::factory()->create(['name' => 'Cedric']);
+    $this->joueur = User::factory()->create(['name' => 'Elwen']);
+
+    $this->partie = Campaign::factory()->create([
+        'ruleset_id' => Ruleset::factory()->create([
+            'core_prompt' => str_repeat('Regle condensee. ', 50),
+        ])->id,
+        'owner_id' => $this->hote->id,
+        'status' => CampaignStatus::EnCours,
+        'session_started_at' => now(),
+    ]);
+    $this->partie->members()->attach($this->hote->id, ['role' => CampaignRole::Hote->value]);
+    $this->partie->members()->attach($this->joueur->id, ['role' => CampaignRole::Joueur->value]);
+
+    $this->scene = Scene::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'status' => SceneStatus::EnCours,
+    ]);
+
+    $this->tour = Turn::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'scene_id' => $this->scene->id,
+        'status' => TurnStatus::Ouvert,
+    ]);
+
+    $this->pjHote = Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->hote->id,
+        'name' => 'Baldor',
+    ]);
+
+    $this->pjJoueur = Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->joueur->id,
+        'name' => 'Elwen',
+    ]);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Qui peut clore
+|--------------------------------------------------------------------------
+*/
+
+it('laisse l hote mettre un terme a la partie', function (): void {
+    Bus::fake([ConclurePartieJob::class]);
+
+    $this->actingAs($this->hote)
+        ->post(route('parties.terminer', $this->partie), ['motif' => 'La campagne est finie.'])
+        ->assertRedirect();
+
+    Bus::assertDispatched(
+        ConclurePartieJob::class,
+        fn (ConclurePartieJob $job) => str_contains($job->motif, 'La campagne est finie.'),
+    );
+});
+
+/**
+ * Clore la table met fin a l'histoire de TOUT LE MONDE, et declenche un
+ * appel facture. Ce n'est pas une decision de joueur.
+ */
+it('refuse a un joueur de mettre un terme a la partie', function (): void {
+    Bus::fake([ConclurePartieJob::class]);
+
+    $this->actingAs($this->joueur)
+        ->post(route('parties.terminer', $this->partie))
+        ->assertForbidden();
+
+    Bus::assertNotDispatched(ConclurePartieJob::class);
+});
+
+/**
+ * Rien ne s'est passe : il n'y a pas d'histoire a conclure, et payer un
+ * epilogue sur une table vide n'aurait aucun sens.
+ */
+it('clot une partie en brouillon sans payer d epilogue', function (): void {
+    Bus::fake([ConclurePartieJob::class]);
+
+    $this->partie->update(['status' => CampaignStatus::Brouillon]);
+
+    app(CampaignService::class)->terminer($this->partie, 'Abandon.');
+
+    expect($this->partie->fresh()->status)->toBe(CampaignStatus::Terminee);
+
+    Bus::assertNotDispatched(ConclurePartieJob::class);
+});
+
+/*
+|--------------------------------------------------------------------------
+| L'epilogue
+|--------------------------------------------------------------------------
+*/
+
+it('ecrit l epilogue, ferme le tour, la scene et la partie', function (): void {
+    $this->mj->repondra(
+        narration: '',
+        cloture: [
+            'narration' => 'La neige recouvrit le col, et nul ne reparla jamais de la compagnie.',
+            'chronique' => [
+                [
+                    'personnage' => 'Elwen',
+                    'faits' => 'Elle a brule le pont de Tharbad pour couvrir la retraite.',
+                    'changements_du_monde' => 'Le pont de Tharbad n\'existe plus.',
+                    'sort' => 'mort',
+                ],
+            ],
+        ],
+    );
+
+    (new ConclurePartieJob($this->partie->id, 'L\'hote met un terme a la partie.'))
+        ->handle(
+            app(ConclusionPromptBuilder::class),
+            app(CostGuard::class),
+            $this->mj,
+        );
+
+    $this->partie->refresh();
+
+    expect($this->partie->status)->toBe(CampaignStatus::Terminee)
+        ->and($this->tour->fresh()->status)->toBe(TurnStatus::Resolu)
+        ->and($this->scene->fresh()->status)->toBe(SceneStatus::Terminee)
+        ->and(Message::where('campaign_id', $this->partie->id)->latest('id')->value('content'))
+        ->toContain('La neige recouvrit le col');
+});
+
+it('mesure l epilogue comme n importe quel autre appel', function (): void {
+    $this->mj->repondra(cloture: ['narration' => 'Fin.', 'chronique' => []]);
+
+    (new ConclurePartieJob($this->partie->id, 'Fin.'))->handle(
+        app(ConclusionPromptBuilder::class),
+        app(CostGuard::class),
+        $this->mj,
+    );
+
+    expect(AiCall::where('purpose', 'conclusion')->count())->toBe(1);
+});
+
+/**
+ * Un second epilogue serait un second appel pour une fin qui existe deja.
+ */
+it('ne conclut jamais deux fois la meme partie', function (): void {
+    $this->mj->repondra(cloture: ['narration' => 'Fin.', 'chronique' => []]);
+
+    $conclure = fn () => (new ConclurePartieJob($this->partie->id, 'Fin.'))->handle(
+        app(ConclusionPromptBuilder::class),
+        app(CostGuard::class),
+        $this->mj,
+    );
+
+    $conclure();
+    $conclure();
+
+    expect(AiCall::where('purpose', 'conclusion')->count())->toBe(1);
+});
+
+/*
+|--------------------------------------------------------------------------
+| La mort a deux
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * A deux personnages, la mort de l'un met fin a l'histoire : il ne reste
+ * qu'un survivant, et ce n'est plus la partie qui avait commence. Le MJ
+ * conclut tout de suite, plutot que d'ouvrir un tour que la table n'a
+ * aucune raison de jouer.
+ */
+it('acheve la partie quand un personnage meurt a deux', function (): void {
+    $rapport = app(TurnOutcomeApplier::class)->appliquer($this->tour, [
+        'modifications_personnages' => [
+            ['personnage' => 'Elwen', 'pv' => 0, 'raison' => 'Une fleche.'],
+        ],
+    ]);
+
+    expect($rapport['conclusion'])->toContain('Elwen')
+        ->and($this->pjJoueur->fresh()->status)->toBe(CharacterStatus::Mort);
+});
+
+it('ne met fin a rien quand la table compte trois personnages', function (): void {
+    Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => User::factory()->create()->id,
+        'name' => 'Thorne',
+    ]);
+
+    $rapport = app(TurnOutcomeApplier::class)->appliquer($this->tour, [
+        'modifications_personnages' => [
+            ['personnage' => 'Elwen', 'pv' => 0],
+        ],
+    ]);
+
+    expect($rapport['conclusion'])->toBeNull();
+});
+
+it('ne met fin a rien quand personne ne meurt', function (): void {
+    $rapport = app(TurnOutcomeApplier::class)->appliquer($this->tour, [
+        'modifications_personnages' => [
+            ['personnage' => 'Elwen', 'pv' => 3],
+        ],
+    ]);
+
+    expect($rapport['conclusion'])->toBeNull();
+});
+
+/*
+|--------------------------------------------------------------------------
+| La Chronique
+|--------------------------------------------------------------------------
+*/
+
+it('prepare une entree de Chronique par personnage, en brouillon', function (): void {
+    $this->mj->repondra(cloture: [
+        'narration' => 'Fin.',
+        'chronique' => [[
+            'personnage' => 'Elwen',
+            'faits' => 'Elle a brule le pont de Tharbad.',
+            'changements_du_monde' => 'Le pont de Tharbad n\'existe plus.',
+            'sort' => 'mort',
+        ]],
+    ]);
+
+    (new ConclurePartieJob($this->partie->id, 'Fin.'))->handle(
+        app(ConclusionPromptBuilder::class),
+        app(CostGuard::class),
+        $this->mj,
+    );
+
+    $elwen = ChronicleEntry::where('character_id', $this->pjJoueur->id)->first();
+
+    expect(ChronicleEntry::count())->toBe(2)
+        ->and($elwen->acts)->toContain('pont de Tharbad')
+        ->and($elwen->world_changes)->toContain('n\'existe plus')
+        ->and($elwen->fate)->toBe(ChronicleFate::Mort)
+        // Rien n'entre dans la Chronique sans l'accord du joueur.
+        ->and($elwen->published)->toBeFalse();
+});
+
+/**
+ * Le statut de la fiche l'emporte sur ce que le MJ a ecrit : un personnage
+ * mort ne revient pas parce que l'epilogue l'a oublie.
+ */
+it('ne ressuscite personne dans la Chronique', function (): void {
+    $this->pjJoueur->update(['status' => CharacterStatus::Mort]);
+
+    $this->mj->repondra(cloture: [
+        'narration' => 'Fin.',
+        'chronique' => [[
+            'personnage' => 'Elwen',
+            'faits' => 'Elle rentra chez elle.',
+            'sort' => 'vivant',
+        ]],
+    ]);
+
+    (new ConclurePartieJob($this->partie->id, 'Fin.'))->handle(
+        app(ConclusionPromptBuilder::class),
+        app(CostGuard::class),
+        $this->mj,
+    );
+
+    expect(ChronicleEntry::where('character_id', $this->pjJoueur->id)->value('fate'))
+        ->toBe(ChronicleFate::Mort);
+});
+
+it('laisse le joueur confirmer son entree', function (): void {
+    ChronicleEntry::factory()->create([
+        'character_id' => $this->pjJoueur->id,
+        'campaign_id' => $this->partie->id,
+        'name' => 'Elwen',
+        'published' => false,
+    ]);
+
+    $this->actingAs($this->joueur)
+        ->post(route('parties.chronique', $this->partie), ['confirme' => true])
+        ->assertRedirect();
+
+    expect(ChronicleEntry::where('character_id', $this->pjJoueur->id)->value('published'))
+        ->toBeTrue();
+});
+
+/**
+ * La reponse du joueur etait non : laisser le texte en base ferait peser la
+ * decision sur le prochain qui ouvrirait l'administration.
+ */
+it('efface l entree qu un joueur refuse', function (): void {
+    ChronicleEntry::factory()->create([
+        'character_id' => $this->pjJoueur->id,
+        'campaign_id' => $this->partie->id,
+        'published' => false,
+    ]);
+
+    $this->actingAs($this->joueur)
+        ->post(route('parties.chronique', $this->partie), ['confirme' => false])
+        ->assertRedirect();
+
+    expect(ChronicleEntry::count())->toBe(0);
+});
+
+/**
+ * Il n'existe aucun chemin vers l'entree d'un autre, pas meme pour l'hote.
+ */
+it('ne laisse personne confirmer l entree d un autre', function (): void {
+    ChronicleEntry::factory()->create([
+        'character_id' => $this->pjJoueur->id,
+        'campaign_id' => $this->partie->id,
+        'published' => false,
+    ]);
+
+    $this->actingAs($this->hote)
+        ->post(route('parties.chronique', $this->partie), ['confirme' => true]);
+
+    expect(ChronicleEntry::where('character_id', $this->pjJoueur->id)->value('published'))
+        ->toBeFalse();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Ce que la partie suivante en garde
+|--------------------------------------------------------------------------
+*/
+
+it('recopie la Chronique publiee dans l univers d une nouvelle partie', function (): void {
+    ChronicleEntry::factory()->create([
+        'name' => 'Elwen',
+        'acts' => 'Elle a brule le pont de Tharbad.',
+        'world_changes' => 'Le pont de Tharbad n\'existe plus.',
+        'published' => true,
+    ]);
+
+    ChronicleEntry::factory()->create([
+        'name' => 'Baldor',
+        'acts' => 'Il a trahi le roi.',
+        'published' => false,
+    ]);
+
+    $nouvelle = app(CampaignService::class)->creer($this->hote, [
+        'title' => 'Une autre histoire',
+        'world_prompt' => 'Ton sombre.',
+    ]);
+
+    expect($nouvelle->world_prompt)
+        ->toContain('Ton sombre.')
+        ->toContain('pont de Tharbad')
+        // Un brouillon n'a pas ete confirme : il n'existe pour personne.
+        ->not->toContain('trahi le roi');
+});
+
+/**
+ * La Chronique vit dans le `world_prompt`, donc dans le bloc systeme, donc
+ * dans le prefixe mis en cache : payee une fois a l'ecriture du cache, et
+ * zero token par tour. C'est toute la raison de la recopier a la creation
+ * plutot que de l'assembler a chaque tour.
+ */
+it('place la Chronique dans le bloc mis en cache, pas dans le tour', function (): void {
+    ChronicleEntry::factory()->create([
+        'name' => 'Elwen',
+        'acts' => 'Elle a brule le pont de Tharbad.',
+        'published' => true,
+    ]);
+
+    $nouvelle = app(CampaignService::class)->creer($this->hote, [
+        'title' => 'Une autre histoire',
+    ]);
+
+    $systeme = app(ContextBuilder::class)
+        ->blocSystemePublic($nouvelle);
+
+    expect($systeme)->toContain('pont de Tharbad');
+});

@@ -24,6 +24,14 @@ export const usePartieStore = defineStore('partie', {
         jets: [],
         images: [],
         fiches: {},
+
+        // Ce que le serveur tient à la place du MJ. `combat` est nul la
+        // plupart du temps : on ne se bat que quelques tours par séance.
+        combat: null,
+        temps: null,
+
+        // La partie est close : plus de composeur, plus de tour.
+        terminee: false,
     }),
 
     getters: {
@@ -91,13 +99,35 @@ export const usePartieStore = defineStore('partie', {
     },
 
     actions: {
-        initialiser({ partieId, messages, tour, joueurs, jets, images }) {
+        initialiser({
+            partieId,
+            messages,
+            tour,
+            joueurs,
+            jets,
+            images,
+            combat,
+            temps,
+            terminee,
+        }) {
             this.partieId = partieId;
             this.messages = messages ?? [];
             this.tour = tour ?? null;
             this.joueurs = joueurs ?? [];
             this.jets = jets ?? [];
             this.images = images ?? [];
+            this.combat = combat ?? null;
+            this.temps = temps ?? null;
+            this.terminee = terminee ?? false;
+        },
+
+        /**
+         * Le combat et la date ne sont pas des messages : ils REMPLACENT ce
+         * qui était affiché au lieu de s'empiler dans le fil.
+         */
+        majEtatDeJeu({ combat, temps }) {
+            this.combat = combat ?? null;
+            this.temps = temps ?? null;
         },
 
         ajouterMessage(message) {
@@ -218,7 +248,14 @@ export const usePartieStore = defineStore('partie', {
                 .listen('.narration.morceau', (e) => this.ajouterMorceau(e))
                 .listen('.des.lances', (e) => this.ajouterJet(e.jet))
                 .listen('.image.prete', (e) => this.ajouterImage(e.image))
-                .listen('.fiche.modifiee', (e) => this.majFiche(e.personnage));
+                .listen('.fiche.modifiee', (e) => this.majFiche(e.personnage))
+                .listen('.etat.jeu', (e) => this.majEtatDeJeu(e))
+                // L'épilogue est écrit. La salle surveille ce drapeau et
+                // redemande la page : c'est le serveur qui décide du reste,
+                // composeur coupé, Chronique à confirmer, bandeau de fin.
+                .listen('.partie.terminee', () => {
+                    this.terminee = true;
+                });
 
             window.Echo.private(`${this.canalEcoute}.user.${userId}`).listen(
                 '.message.prive',

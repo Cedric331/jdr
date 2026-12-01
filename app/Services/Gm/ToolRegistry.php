@@ -186,6 +186,80 @@ class ToolRegistry
                 'description' => 'Vrai si la scene s\'acheve. Declenche la '
                     .'reconsolidation des resumes.',
             ],
+
+            // Ce que le serveur tient a ta place. Tu le poses, il te le
+            // rend au tour suivant : tu n'as plus a t'en souvenir, et la
+            // table le voit sans que tu aies a le reecrire.
+            'combat' => [
+                'type' => 'object',
+                'description' => 'Etat du combat, UNIQUEMENT pendant un combat et '
+                    .'seulement quand il change. Hors combat, n\'envoie pas ce '
+                    .'champ du tout. Le serveur l\'affiche a la table : ne le '
+                    .'reecris pas dans ta narration.',
+                'properties' => [
+                    'termine' => [
+                        'type' => 'boolean',
+                        'description' => 'Vrai quand le combat s\'acheve. Le serveur '
+                            .'efface alors l\'encart.',
+                    ],
+                    'ordre' => [
+                        'type' => 'array',
+                        'description' => 'Noms dans l\'ordre d\'initiative, allies et '
+                            .'ennemis meles.',
+                        'items' => ['type' => 'string'],
+                    ],
+                    'adversaires' => [
+                        'type' => 'array',
+                        'description' => 'Ce que les personnages peuvent VOIR : un '
+                            .'ennemi dont ils ignorent la vigueur n\'a pas de PV '
+                            .'affiches.',
+                        'items' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'nom' => ['type' => 'string'],
+                                'pv' => ['type' => 'integer'],
+                                'pv_max' => ['type' => 'integer'],
+                                'etat' => [
+                                    'type' => 'string',
+                                    'description' => 'Blesse, a terre, en fuite, '
+                                        .'inconscient.',
+                                ],
+                                'au_contact_de' => [
+                                    'type' => 'string',
+                                    'description' => 'Le personnage qu\'il engage. '
+                                        .'Chaque assaillant supplementaire vaut -2 en '
+                                        .'Defense a sa cible.',
+                                ],
+                            ],
+                            'required' => ['nom'],
+                        ],
+                    ],
+                ],
+            ],
+
+            'temps' => [
+                'type' => 'object',
+                'description' => 'La date de jeu, a n\'envoyer QUE lorsqu\'elle '
+                    .'change : un repas, une nuit, un trajet. Le serveur te la '
+                    .'rend au tour suivant, tu n\'as pas a la retenir.',
+                'properties' => [
+                    'date' => [
+                        'type' => 'string',
+                        'description' => 'Telle que tu la tiens, par exemple '
+                            .'« 14e jour depuis Bree » ou une date du calendrier.',
+                    ],
+                    'moment' => [
+                        'type' => 'string',
+                        'description' => 'Aube, matin, midi, apres-midi, soir, nuit.',
+                    ],
+                    'jours_ecoules' => [
+                        'type' => 'integer',
+                        'description' => 'Depuis le debut de la partie. Sert a '
+                            .'decompter les rations (section 15).',
+                    ],
+                    'meteo' => ['type' => 'string'],
+                ],
+            ],
         ];
 
         // Le module images ne doit rien ajouter au prompt tant qu'il est

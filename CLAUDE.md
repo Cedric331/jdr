@@ -91,12 +91,26 @@ il n'est jamais chargé depuis la base lors de l'assemblage du prompt.
 Le **carnet personnel** d'un joueur (`player_notes`) obéit à la même règle,
 et n'est même pas un canal : il n'est chargé nulle part dans `ContextBuilder`.
 
-### 3. Chronique du monde (§12), table créée, câblée en phase 3
+### 3. Chronique du monde (§12), bouclée de bout en bout
 
 `chronicle_entries` est une histoire partagée **entre parties**. Alimentée à la
 mort d'un PJ ou en fin de partie, sur confirmation du joueur. Injectée très
 condensée (~200 tokens max) dans le `world_prompt` **à la création d'une partie
 seulement** : zéro token par tour.
+
+La boucle tient en quatre temps, et chacun avait une raison d'exister :
+l'épilogue écrit les entrées **en brouillon**, le joueur confirme la sienne
+depuis la salle, `ChroniqueService` recopie les entrées publiées dans le
+`world_prompt` de la partie suivante, et c'est tout.
+
+**Refuser EFFACE l'entrée**, et ne la laisse pas dépubliée : la réponse du
+joueur était non, laisser le texte en base ferait peser la décision sur le
+prochain qui ouvrirait l'administration.
+
+Elle est **recopiée en base**, pas assemblée à chaque prompt, pour la même
+raison qui fait épingler une version de règles : une partie commencée ne doit
+pas voir son passé changer parce qu'une autre table a fini la sienne entre
+deux séances.
 
 ### 4. Les règles évoluent, versions épinglées, montée manuelle
 
@@ -178,7 +192,17 @@ envoyé à chaque tour serait payé pour rien.
 
 L'**écriture** tient en un seul appel final à `cloturer_tour` :
 `messages_prives`, `modifications_personnages`, `journal`, `fin_de_scene`,
-et `demande_image` **uniquement si le module images est actif**.
+`combat`, `temps`, et `demande_image` **uniquement si le module images est
+actif**.
+
+`combat` et `temps` sont ce que le **serveur tient à la place du MJ** : l'ordre
+d'initiative, les PV connus des ennemis, la date du jour. Le MJ les posait dans
+sa prose, parfois différemment d'un tour à l'autre, et la table n'avait aucun
+moyen de trancher. Ils sont validés comme le reste, affichés au-dessus du fil,
+et **rendus au MJ au tour suivant** dans le bloc du tour courant, jamais dans
+le préfixe mis en cache. Vides, ils ne coûtent pas un token, et c'est le cas le
+plus fréquent : on se bat quelques tours par séance. Le combat s'efface quand
+il se termine, et quand la scène change.
 
 ### Modèles, registre en base, pas dans le code
 
@@ -191,11 +215,25 @@ des gestes d'administration, **pas des déploiements**.
 | Narration du MJ | **Opus 5.5** (`claude-opus-5-5`) |
 | Création des fiches (une fois) | Opus 5.5 |
 | Résumés, compactage | Haiku (`claude-haiku-4-5`) |
-| Récapitulatif de fin de séance | Haiku via l'**API Batch** (−50 %) |
+| Récapitulatif de fin de séance | Haiku, **demandé** en lot (voir ci-dessous) |
+
+**La remise de lot se CONSTATE, elle ne se suppose pas.** Le récap est demandé
+en lot, mais aucun fournisseur ne sait encore déposer un lot : l'appel part en
+synchrone, et c'est le résultat qui le dit (`NarrationResult::$enLot`).
+`CostGuard` n'inscrit `batched` qu'au vu de ce drapeau, et n'escompte jamais la
+remise dans son estimation. Enregistrer −50 % sur une facture entière ferait
+mentir `ai_calls`, qui existe précisément pour empêcher cela. Le point de
+bascule est documenté dans `AnthropicSummaryProvider`.
 
 Le registre porte aussi les caractéristiques techniques qui évitent les erreurs
 coûteuses : minimum cacheable, et surtout `reflexion_active_par_defaut`. Opus 5
 est présent mais **éteint** (nettement plus cher).
+
+Le **mot** pour éteindre la réflexion vit lui aussi dans le registre
+(`mode_reflexion`) : les modèles récents refusent `disabled` par une 400 et
+veulent `adaptive`. L'écrire en dur a déjà coûté un appel perdu, et les deux
+chemins qui parlent à l'API, `PayloadBuilder` et `AnthropicSummaryProvider`,
+lisent donc le registre.
 
 `AiModel::moinsCherPour()` permet à `CostGuard` de basculer automatiquement vers
 un modèle moins cher quand le budget approche. Option **éteinte par défaut** :
@@ -316,6 +354,13 @@ pour les images, si un service payant devenait nécessaire.
 - `CostGuard` s'exécute **avant** l'appel : il estime le coût à partir du
   prompt assemblé et de `max_tokens`, le compare aux plafonds (mois, séance)
   et refuse au-delà. Après l'appel, il écrit le coût réel.
+- **Un tour n'est pas UN appel.** Le MJ consulte une fiche, lance deux dés,
+  relit une règle, et chacun de ces allers-retours RELIT tout le préfixe mis
+  en cache. L'estimation n'en tenait aucun compte et sous-évaluait de 15 % sur
+  un tour réel mesuré. `jdr.prompt.allers_retours_estimes` (4 par défaut, et
+  c'est la valeur observée) corrige cela ; un prompt sans outil de lecture,
+  fiche ou ouverture de scène, reste à un seul aller. Un garde-fou qui
+  sous-évalue laisse passer l'appel qu'il était chargé de refuser.
 - **La dépense RÉELLE se vérifie.** `AnthropicCostReport` interroge
   `/v1/organizations/analytics/cost` et confronte le chiffre d'Anthropic à
   notre estimation. Sans ce garde-fou, un tarif mal recopié dans `ai_prices`
@@ -490,6 +535,40 @@ La bulle est **téléportée dans le `body` et positionnée en `fixed`** : le
 panneau défile, donc il rogne, et une bulle simplement `absolute` y serait
 coupée au bord. Elle s'ouvre au survol, au clavier et au doigt.
 
+### Ce que le serveur tient, et la table lit
+
+Trois bandeaux au-dessus du fil, et aucun n'est décoratif.
+
+Le **récapitulatif** était payé à chaque fin de séance et affiché nulle part :
+il est maintenant en tête du fil, replié d'un clic. L'hôte peut en **demander
+un** en pleine partie, quand la table a perdu le fil ; il ne porte alors que
+les derniers tours, pas toute l'histoire, et son titre change, parce que
+« Précédemment » n'a aucun sens quand la partie est en cours. C'est une action
+qui dépense, donc elle annonce ce qu'elle va faire.
+
+L'**encart de combat** montre l'initiative, les PV connus des ennemis et qui
+est au contact de qui. Il calcule aussi ce que la §4 impose et qu'on oublie :
+chaque assaillant supplémentaire sur une même cible vaut −2 en Défense. Les PV
+affichés sont ceux que les personnages peuvent **voir** : un ennemi dont ils
+ignorent la vigueur n'a pas de barre.
+
+La **date de jeu** se tient à côté. La §15 fait décompter les jours et les
+rations ; sans pendule, c'était au MJ de s'en souvenir d'un tour sur l'autre.
+
+### Prévenir sans déranger
+
+Une séance de deux heures, chacun chez soi, se passe à moitié dans un autre
+onglet. Trois rappels, du moins intrusif au plus : le titre de l'onglet qui
+clignote, un son bref fabriqué à la volée (aucun fichier à télécharger, une
+partie doit pouvoir se jouer sans Internet côté navigateur), et une
+notification du système.
+
+Aucun ne se déclenche quand l'onglet est **sous les yeux** du joueur :
+prévenir quelqu'un qui regarde l'écran est du bruit, et le bruit finit par
+être coupé. La permission de notifier se demande sur un **geste**, jamais au
+chargement : une page qui la réclame d'entrée se la fait refuser une fois pour
+toutes, et le refus est définitif.
+
 ### Le carnet du joueur
 
 `player_notes`, une ligne par joueur et par partie, réécrite. C'est un
@@ -559,6 +638,13 @@ Trois principes y tiennent :
 - **Un message se lit et se masque, il ne se réécrit pas.** Le réécrire
   changerait ce que les joueurs ont dit, et ce que le MJ a déjà lu, il a pu
   bâtir un tour dessus.
+- **Une version de règles se lit, elle ne se réécrit pas.** Pas de page de
+  création, pas de page d'édition, pas de formulaire modifiable : une version
+  naît d'un import. Réécrire le `core_prompt` d'une version déjà jouée
+  changerait les règles des parties qui y sont épinglées, en silence, et
+  ferait sauter leur préfixe en cache au tour suivant. Publier et dépublier
+  restent possibles : une version dépubliée n'est proposée à aucune nouvelle
+  partie et ne touche pas celles qui l'utilisent.
 - **Toute correction de fiche est tracée.** `character_revisions` garde le
   `diff` et l'état `before`. C'est ce qui rend le retour en arrière possible,
   et l'annulation est elle-même tracée : on n'efface rien. La mort ne se défait
@@ -632,8 +718,9 @@ l'identique.
 | **3. Mémoire et confort** | Compactage, résumés de scène et de campagne, journal consultable, messages privés, récap de séance (Batch), mobile, tableau de bord des coûts, chronique | Cache > 60 % de l'entrée, campagne cohérente sur plusieurs séances |
 | **4. Images (option)** | `OpenAiImageProvider`, interrupteurs activés, quotas |, |
 
-**État : les quatre phases sont écrites et le parcours de jeu est complet.**
-522 tests, 11 668 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
+**État : les quatre phases sont écrites et le parcours de jeu est complet,
+de la création d'une partie à son épilogue.**
+562 tests, 11 759 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
 tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 `FakeSummaryProvider` sont liés en test et tant que `ANTHROPIC_API_KEY` est vide.
 
@@ -661,6 +748,22 @@ tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
    lieu, les PNJ et l'accroche au journal, puis ouvrir le premier tour. Si
    l'appel échoue ou est refusé, la partie reste en brouillon.
 4. Les tours s'enchaînent : un appel par tour de table, jamais par message.
+5. La partie se **termine**, et cette fin s'écrit. `ConclurePartieJob` dépense
+   un dernier appel : le MJ rend l'épilogue que la table lit, et les entrées
+   de Chronique de chaque PJ, en brouillon. Puis le statut passe à `terminee`,
+   le tour et la scène se ferment, le composeur disparaît.
+
+   Deux chemins y mènent, et c'est le même job. L'**hôte** clôt la table, et
+   personne d'autre : clore met fin à l'histoire de tout le monde et déclenche
+   un appel facturé. Ou la table se clôt d'elle-même, quand un PJ meurt dans
+   une partie à **deux** : il ne reste qu'un survivant, ce n'est plus la partie
+   qui avait commencé, et ouvrir un tour de plus n'aurait aucun sens. À trois
+   ou plus, rien ne s'arrête.
+
+   Le statut est posé **dans tous les cas**, même si l'épilogue échoue ou se
+   fait refuser par le budget : l'hôte a demandé que ça s'arrête, et laisser
+   la partie ouverte sur un tour que personne ne jouera serait pire qu'une fin
+   sans texte.
 
 ### Ce qui reste à vérifier avec une vraie clé
 
@@ -669,5 +772,8 @@ tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 2. La diffusion token par token. Elle est aujourd'hui faite par découpage de la
    réponse reçue : le rendu est le même, le gain de latence pas encore. Le point
    de bascule est isolé dans `AnthropicNarrationProvider::diffuser()`.
-3. L'API Batch pour le récapitulatif de séance (le drapeau est posé et mesuré).
+3. L'API Batch pour le récapitulatif de séance. Le chemin est demandé en lot
+   et le coût est compté plein tarif tant qu'il n'est pas branché : brancher
+   demande de déposer la demande puis de relever le résultat plus tard, donc
+   un état à conserver entre les deux.
 4. Les tarifs d'`ai_prices`, à confronter à la facture réelle.
