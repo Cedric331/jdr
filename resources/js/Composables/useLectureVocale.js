@@ -653,6 +653,18 @@ export function useLectureVocale(options = {}) {
         // Le panneau de réglages ne peut pas promettre la même chose d'une
         // voix locale et d'une voix distante : il doit savoir laquelle parle.
         moteur: computed(() => (serveur ? moteurServeur : 'navigateur')),
+        /**
+         * La synthèse est-elle gratuite ?
+         *
+         * `piper` tourne dans un conteneur local : fabriquer un son ne coûte
+         * que du temps machine, donc on peut le faire d'avance. Tout
+         * fournisseur distant se facture au caractère, et préparer ce que
+         * personne n'écoutera multiplie la facture par la table.
+         *
+         * Le navigateur est gratuit lui aussi, mais il n'y a rien à
+         * préparer : il parle depuis la machine du joueur.
+         */
+        gratuite: computed(() => serveur && moteurServeur === 'piper'),
         voix,
         nomVoix: readonly(nomVoix),
         vitesse: readonly(vitesse),

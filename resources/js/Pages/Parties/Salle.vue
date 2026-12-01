@@ -223,12 +223,24 @@ onUnmounted(() => clearInterval(veilleOuverture));
 watch(
     () => store.messagesDuFil.length,
     () => {
-        if (!voix.auto.value) return;
-
         const dernier = store.messagesDuFil[store.messagesDuFil.length - 1];
 
-        if (dernier?.auteurType === 'mj') {
+        if (dernier?.auteurType !== 'mj') return;
+
+        if (voix.auto.value) {
             voix.lire(dernier.contenu, `m${dernier.id}`);
+
+            return;
+        }
+
+        // Le service local ne coûte rien : on fabrique le son dès que la
+        // narration arrive, pour qu'« Écouter » parte sans attente. Chez un
+        // fournisseur facturé au caractère, on s'en garde bien : préparer
+        // chaque narration pour chaque timbre de la table paierait plusieurs
+        // fois un texte que personne n'écoutera peut-être. Là, c'est le
+        // survol du bouton qui déclenche la synthèse.
+        if (voix.gratuite.value) {
+            voix.prechauffer(`m${dernier.id}`);
         }
     },
 );
@@ -245,6 +257,18 @@ const paroleFermee = computed(
         store.tour?.statut === 'en_resolution' ||
         store.tour?.monStatut === 'valide' ||
         store.tour?.monStatut === 'passe',
+);
+
+/**
+ * J'ai fini, et le MJ n'a pas encore commencé à écrire.
+ *
+ * L'attente se joue en bas du fil, sous le dernier message, parce que c'est
+ * là que le regard est resté : un signe dans le bandeau du haut se lit
+ * comme un état de la partie, pas comme une réponse à ce qu'on vient
+ * d'envoyer.
+ */
+const mjAttendu = computed(
+    () => paroleFermee.value && !store.mjEcrit && !store.terminee,
 );
 
 const ongletActif = ref('fiche');
@@ -534,6 +558,7 @@ const copier = async () => {
                         :narration-en-cours="store.narrationEnCours"
                         :mj-ecrit="store.mjEcrit"
                         :actions-verrouillees="paroleFermee"
+                        :mj-attendu="mjAttendu"
                     />
                 </template>
 

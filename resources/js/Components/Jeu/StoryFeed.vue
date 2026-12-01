@@ -3,6 +3,7 @@ import BoutonEcoute from '@/Components/Jeu/BoutonEcoute.vue';
 import RecitDuMj from '@/Components/Jeu/RecitDuMj.vue';
 import DiceRollCard from '@/Components/Jeu/DiceRollCard.vue';
 import SceneImage from '@/Components/Jeu/SceneImage.vue';
+import DeQuiRoule from '@/Components/Jeu/DeQuiRoule.vue';
 import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
 import { useConfirmation } from '@/Composables/useConfirmation';
 import { router } from '@inertiajs/vue3';
@@ -24,6 +25,16 @@ const props = defineProps({
      * proposer : le joueur croit pouvoir se reprendre.
      */
     actionsVerrouillees: { type: Boolean, default: false },
+
+    /**
+     * J'ai valide, le MJ n'a pas encore commence a ecrire.
+     *
+     * L'attente se montre EN BAS DU FIL, sous le dernier message : c'est la
+     * que le regard est reste. Un signe dans le bandeau du haut se lit comme
+     * un etat de la partie, pas comme une reponse a ce qu'on vient
+     * d'envoyer.
+     */
+    mjAttendu: { type: Boolean, default: false },
     narrationEnCours: { type: String, default: '' },
     mjEcrit: { type: Boolean, default: false },
     /** Slug de la partie, pour corriger ou retirer un message. */
@@ -162,7 +173,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                     v-else
                     class="group animate-apparait"
                     :class="{
-                        'dark:bg-amber-950/40/70 rounded-md border-l-2 border-amber-500 bg-amber-50 py-3 pl-4 pr-3':
+                        'rounded-md border-l-[3px] border-amber-600/80 bg-amber-50/80 py-3 pl-4 pr-3 text-stone-800 dark:border-amber-600/70 dark:bg-amber-950/30 dark:text-stone-200':
                             entree.donnee.canal === 'prive_mj',
                     }"
                 >
@@ -180,7 +191,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
 
                         <span
                             v-if="entree.donnee.canal === 'prive_mj'"
-                            class="dark:bg-amber-800/60/80 rounded bg-amber-200 px-1.5 py-0.5 text-[11px] text-amber-900 dark:text-amber-200"
+                            class="rounded bg-amber-200/70 px-1.5 py-0.5 text-[11px] font-medium text-amber-900 dark:bg-amber-900/50 dark:text-amber-100"
                         >
                             {{
                                 entree.donnee.horsFiction
@@ -294,6 +305,17 @@ const estSysteme = (m) => m.auteurType === 'systeme';
 
                  Seul le curseur clignote : faire pulser le paragraphe entier
                  rendait illisible le texte qu'on est en train de lire. -->
+            <!-- Le MJ n'a pas encore ecrit un mot : on ne montre pas un
+                 paragraphe vide, seulement le signe que ca travaille. -->
+            <p
+                v-if="mjAttendu && !mjEcrit"
+                class="flex animate-apparait items-center gap-2 py-2 text-sm text-stone-500 dark:text-stone-500"
+                aria-live="polite"
+            >
+                <DeQuiRoule class="h-5 w-5" />
+                <span class="italic">Le maître du jeu réfléchit…</span>
+            </p>
+
             <article v-if="mjEcrit">
                 <RecitDuMj :texte="narrationEnCours">
                     <span

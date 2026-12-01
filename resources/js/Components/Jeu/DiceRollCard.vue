@@ -51,7 +51,7 @@ const couleurs = {
     critique:
         'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200',
     reussite:
-        'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40/60 text-emerald-900 dark:text-emerald-200',
+        'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200',
     echec: 'border-parchemin-200 dark:border-encre-700 bg-parchemin-100 dark:bg-encre-800 text-stone-700 dark:text-stone-300',
     'echec-critique':
         'border-red-400 bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-200',
