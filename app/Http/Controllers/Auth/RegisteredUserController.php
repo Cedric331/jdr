@@ -15,6 +15,7 @@ use Illuminate\Validation\Rules;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -80,14 +81,28 @@ class RegisteredUserController extends Controller
             'email_verified_at' => now(),
         ]);
 
-        $campagne = $this->invitations->accepter($invitation, $utilisateur);
+        $refus = null;
+
+        try {
+            $campagne = $this->invitations->accepter($invitation, $utilisateur);
+        } catch (RuntimeException $e) {
+            // Le compte est cree, et c'est voulu : l'invitation etait
+            // valable, c'est la partie qui a commence entre-temps. On ne lui
+            // referme pas la porte du site pour autant.
+            $campagne = null;
+            $refus = $e->getMessage();
+        }
 
         event(new Registered($utilisateur));
 
         Auth::login($utilisateur);
 
-        return $campagne !== null
-            ? redirect()->route('parties.show', $campagne)
-            : redirect()->route('parties.index');
+        if ($campagne !== null) {
+            return redirect()->route('parties.show', $campagne);
+        }
+
+        return redirect()
+            ->route('parties.index')
+            ->with('erreur', $refus);
     }
 }

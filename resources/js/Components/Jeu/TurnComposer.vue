@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
 import { useDictee } from '@/Composables/useDictee';
+import DeQuiRoule from '@/Components/Jeu/DeQuiRoule.vue';
 
 const props = defineProps({
     partie: Object,
@@ -94,9 +95,27 @@ watch(
     { immediate: true },
 );
 
-const peutEcrire = computed(
-    () => props.tour?.statut === 'ouvert' || form.canal === 'hors_jeu',
-);
+/**
+ * Ai-je encore la parole dans la fiction ?
+ *
+ * Valider est DÉFINITIF, et le composeur restait pourtant ouvert : on
+ * pouvait continuer à écrire, à dicter et à envoyer des actions après avoir
+ * dit qu'on avait fini. Le MJ est peut-être déjà en train de résoudre, et
+ * une action arrivée après coup n'entrerait dans aucun tour.
+ *
+ * Le hors-jeu, lui, reste ouvert : c'est précisément le canal fait pour
+ * parler ENTRE les tours, il n'avance pas le temps du jeu et ne part jamais
+ * au MJ. Le fermer priverait la table du seul endroit où patienter ensemble.
+ */
+const peutEcrire = computed(() => {
+    if (form.canal === 'hors_jeu') return true;
+
+    if (props.tour?.statut !== 'ouvert') return false;
+
+    return !(
+        props.tour?.monStatut === 'valide' || props.tour?.monStatut === 'passe'
+    );
+});
 
 /** Une validation n'a de sens que dans la fiction, et sur un tour ouvert. */
 const peutValider = computed(
@@ -201,6 +220,13 @@ const jAiJoue = computed(
     () =>
         props.tour?.monStatut === 'valide' || props.tour?.monStatut === 'passe',
 );
+
+// Valider ferme la parole : laisser le micro ouvert le faisait continuer a
+// ecrire dans un champ desormais verrouille, et le joueur se voyait ecoute
+// alors que plus rien ne partirait.
+watch(jAiJoue, (fini) => {
+    if (fini) arreter();
+});
 </script>
 
 <template>
@@ -277,7 +303,9 @@ const jAiJoue = computed(
                         :placeholder="
                             peutEcrire
                                 ? canalActif.invite
-                                : 'Le tour est en cours de résolution.'
+                                : jAiJoue
+                                  ? 'Vous avez validé votre tour.'
+                                  : 'Le tour est en cours de résolution.'
                         "
                         @keydown.enter.exact.prevent="envoyer"
                     ></textarea>
@@ -383,12 +411,26 @@ const jAiJoue = computed(
                     <!-- Valider est DÉFINITIF : le MJ peut déjà être en train de
                      résoudre, et reprendre sa parole après coup reviendrait à
                      retirer une action qu'il a lue. -->
+                    <!-- L'attente, avec le signe d'attente du projet : un
+                         message vert seul se lisait comme une confirmation
+                         et non comme « il se passe quelque chose ». -->
                     <p
                         v-else-if="peutValider"
-                        class="texte-fiche text-emerald-700 dark:text-emerald-400"
+                        class="texte-fiche flex items-center gap-2 text-stone-600 dark:text-stone-400"
+                        aria-live="polite"
                     >
-                        Tour validé. Le maître du jeu répondra quand tout le
-                        monde aura fini.
+                        <DeQuiRoule class="h-5 w-5" />
+                        <span>
+                            {{
+                                tour?.attendus?.length
+                                    ? 'Tour validé. On attend encore ' +
+                                      tour.attendus
+                                          .map((j) => j.name)
+                                          .join(', ') +
+                                      '.'
+                                    : 'Tour validé. Le maître du jeu écrit…'
+                            }}
+                        </span>
                     </p>
                 </div>
             </form>

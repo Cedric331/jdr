@@ -296,18 +296,7 @@ const copier = async () => {
                     titre="Le maître du jeu prépare la scène d'ouverture"
                     detail="Il pose le lieu, les personnages présents et l'accroche, puis ouvre le premier tour. Comptez une poignée de secondes."
                     :erreur="partie.ouvertureErreur"
-                >
-                    <template #actions>
-                        <button
-                            v-if="partie.peutLancer"
-                            type="button"
-                            class="rounded border border-rose-300 px-2.5 py-1 text-xs font-medium text-rose-900 transition hover:bg-rose-100 dark:border-rose-800 dark:text-rose-200 dark:hover:bg-rose-900/40"
-                            @click="lancer"
-                        >
-                            Relancer l'ouverture
-                        </button>
-                    </template>
-                </IndicateurAttente>
+                />
             </section>
 
             <!-- Ce qui se passera ensuite. Le tour de table ne se devine

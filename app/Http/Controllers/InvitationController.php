@@ -9,6 +9,7 @@ use App\Services\Invitations\InvitationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class InvitationController extends Controller
@@ -60,7 +61,15 @@ class InvitationController extends Controller
             return redirect()->route('inscription', $token);
         }
 
-        $campagne = $this->invitations->accepter($invitation, Auth::user());
+        try {
+            $campagne = $this->invitations->accepter($invitation, Auth::user());
+        } catch (RuntimeException $e) {
+            // Une partie lancee ne se rejoint plus. Le dire plutot que de
+            // rendre une erreur serveur : le lien etait valable hier.
+            return redirect()
+                ->route('parties.index')
+                ->with('erreur', $e->getMessage());
+        }
 
         if ($campagne === null) {
             return redirect()->route('parties.index');

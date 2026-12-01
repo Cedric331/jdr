@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CampaignStatus;
 use App\Models\Campaign;
 use App\Models\Invitation;
 use App\Models\User;
@@ -55,7 +56,9 @@ it('cree le compte et consomme l invitation', function (): void {
 });
 
 it('fait entrer directement dans la partie quand l invitation en porte une', function (): void {
-    $partie = Campaign::factory()->create();
+    // Une invitation se joue pendant la mise en place : une partie lancee
+    // ne se rejoint plus, meme avec un lien valable.
+    $partie = Campaign::factory()->create(['status' => CampaignStatus::Brouillon]);
     $invitation = Invitation::factory()->create(['campaign_id' => $partie->id]);
 
     $this->post(route('inscription.store', $invitation->token), [
@@ -85,7 +88,9 @@ it('reserve une invitation nominative a la personne visee', function (): void {
 });
 
 it('fait rejoindre un joueur deja inscrit sans repasser par l inscription', function (): void {
-    $partie = Campaign::factory()->create();
+    // Une invitation se joue pendant la mise en place : une partie lancee
+    // ne se rejoint plus, meme avec un lien valable.
+    $partie = Campaign::factory()->create(['status' => CampaignStatus::Brouillon]);
     $invitation = Invitation::factory()->create(['campaign_id' => $partie->id]);
     $joueur = User::factory()->create();
 
@@ -104,7 +109,9 @@ it('envoie un visiteur non connecte vers le formulaire d inscription', function 
 });
 
 it('ne compte pas deux fois un joueur qui reclique sur le lien', function (): void {
-    $partie = Campaign::factory()->create();
+    // Une invitation se joue pendant la mise en place : une partie lancee
+    // ne se rejoint plus, meme avec un lien valable.
+    $partie = Campaign::factory()->create(['status' => CampaignStatus::Brouillon]);
     $invitation = Invitation::factory()->create([
         'campaign_id' => $partie->id,
         'max_uses' => 5,

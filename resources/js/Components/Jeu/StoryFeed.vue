@@ -14,6 +14,16 @@ const props = defineProps({
      * fusionnés dans l'ordre chronologique. Chaque entrée porte son `type`.
      */
     entrees: { type: Array, default: () => [] },
+
+    /**
+     * La parole est fermee : tour valide, ou en cours de resolution.
+     *
+     * La policy refuse deja la correction cote serveur, mais le fil garde
+     * sa copie des messages et continuait d'afficher « Corriger » apres la
+     * validation. Proposer un geste qui sera refuse est pire que de ne rien
+     * proposer : le joueur croit pouvoir se reprendre.
+     */
+    actionsVerrouillees: { type: Boolean, default: false },
     narrationEnCours: { type: String, default: '' },
     mjEcrit: { type: Boolean, default: false },
     /** Slug de la partie, pour corriger ou retirer un message. */
@@ -254,7 +264,11 @@ const estSysteme = (m) => m.auteurType === 'systeme';
 
                         <!-- Se corriger, tant que le tour n'est pas validé. -->
                         <div
-                            v-if="entree.donnee.modifiable && partie"
+                            v-if="
+                                entree.donnee.modifiable &&
+                                partie &&
+                                !actionsVerrouillees
+                            "
                             class="mt-1 flex gap-2 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100"
                         >
                             <button

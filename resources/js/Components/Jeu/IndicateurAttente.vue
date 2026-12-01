@@ -71,7 +71,7 @@ defineProps({
             </p>
 
             <!-- Ce que le joueur peut faire, et que lui seul peut décider. -->
-            <div v-if="erreur || $slots.actions" class="mt-2">
+            <div v-if="$slots.actions" class="mt-2">
                 <slot name="actions" />
             </div>
         </div>

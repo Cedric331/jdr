@@ -233,6 +233,20 @@ watch(
     },
 );
 
+/**
+ * Ma parole est-elle fermée pour ce tour ?
+ *
+ * Soit j'ai validé, soit le MJ résout déjà. Dans les deux cas, corriger ou
+ * retirer un message n'a plus de sens : il est parti, et le MJ l'a peut-être
+ * déjà lu.
+ */
+const paroleFermee = computed(
+    () =>
+        store.tour?.statut === 'en_resolution' ||
+        store.tour?.monStatut === 'valide' ||
+        store.tour?.monStatut === 'passe',
+);
+
 const ongletActif = ref('fiche');
 const tiroirOuvert = ref(false);
 
@@ -443,7 +457,7 @@ const copier = async () => {
                     title="Le MJ écrira un épilogue. Coûte un appel."
                     @click="terminer"
                 >
-                    Terminer
+                    Terminer la partie
                 </button>
 
                 <button
@@ -457,7 +471,7 @@ const copier = async () => {
         </header>
 
         <div
-            v-if="lienInvitation"
+            v-if="lienInvitation && partie.peutInviter"
             class="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm dark:border-amber-900/60 dark:bg-amber-950/40 sm:px-6"
         >
             <span class="text-amber-900 dark:text-amber-200"
@@ -519,6 +533,7 @@ const copier = async () => {
                         :entrees="store.fil"
                         :narration-en-cours="store.narrationEnCours"
                         :mj-ecrit="store.mjEcrit"
+                        :actions-verrouillees="paroleFermee"
                     />
                 </template>
 

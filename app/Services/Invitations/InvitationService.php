@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Invitations;
 
 use App\Enums\CampaignRole;
+use App\Enums\CampaignStatus;
 use App\Models\Campaign;
 use App\Models\Invitation;
 use App\Models\User;
@@ -108,6 +109,19 @@ class InvitationService
 
             if ($dejaMembre) {
                 return $campagne;
+            }
+
+            // La table se ferme au lever de rideau, et pas seulement du cote
+            // de l'hote : interdire la FABRICATION d'une invitation ne suffit
+            // pas, un lien distribue pendant la mise en place restait
+            // utilisable une fois la partie lancee. L'arrivant entrait alors
+            // sans personnage, et le tour en cours le comptait parmi les
+            // joueurs attendus : la table se bloquait sur quelqu'un qui ne
+            // pouvait rien jouer.
+            if ($campagne->status !== CampaignStatus::Brouillon) {
+                throw new RuntimeException(
+                    'Cette partie a commence : il n\'est plus possible de la rejoindre.'
+                );
             }
 
             $campagne->members()->attach($utilisateur->id, [

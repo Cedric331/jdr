@@ -1,5 +1,6 @@
 <script setup>
 import { computed, inject } from 'vue';
+import DeQuiRoule from '@/Components/Jeu/DeQuiRoule.vue';
 
 const props = defineProps({
     texte: { type: String, required: true },
@@ -16,11 +17,25 @@ const actif = computed(
     () => voix?.cleEnCours.value === props.cle && voix?.enLecture.value,
 );
 
+/** Le serveur fabrique encore le son de CE passage. */
+const prepare = computed(() => actif.value && voix?.enPreparation.value);
+
 const libelle = computed(() => {
     if (!actif.value) return 'Écouter ce passage';
+    if (prepare.value) return 'Le son se prépare';
 
     return voix.enPause.value ? 'Reprendre la lecture' : 'Arrêter la lecture';
 });
+
+/**
+ * La synthèse part AVANT le clic.
+ *
+ * Le serveur fabrique l'audio à la demande : sans cela, le premier clic
+ * s'ouvrait sur plusieurs secondes de silence. Survoler ou atteindre le
+ * bouton au clavier révèle l'intention, donc on ne synthétise pas pour
+ * rien, ce qui compte : la voix est la seule dépense facturée au caractère.
+ */
+const preparer = () => voix?.prechauffer?.(props.cle);
 </script>
 
 <template>
@@ -35,10 +50,18 @@ const libelle = computed(() => {
             "
             :aria-label="libelle"
             :title="libelle"
+            @pointerenter="preparer"
+            @focus="preparer"
             @click="voix.basculerLecture(texte, cle)"
         >
+            <!-- Le dé pendant la fabrication du son : le même signe
+                 d'attente que partout ailleurs, plutôt qu'un bouton qui
+                 ne répond pas. -->
+            <DeQuiRoule v-if="prepare" class="h-4 w-4" />
+
             <!-- Haut-parleur : muet au repos, avec ses ondes à la lecture. -->
             <svg
+                v-else
                 class="h-4 w-4"
                 viewBox="0 0 24 24"
                 fill="none"
@@ -59,7 +82,9 @@ const libelle = computed(() => {
             </svg>
 
             <span :class="actif ? '' : 'sr-only sm:not-sr-only'">
-                {{ actif ? 'En lecture' : 'Écouter' }}
+                {{
+                    prepare ? 'Préparation…' : actif ? 'En lecture' : 'Écouter'
+                }}
             </span>
         </button>
 

@@ -206,6 +206,40 @@ it('ferme les invitations des que la partie est lancee', function (): void {
 });
 
 /**
+ * Fermer la fabrication des invitations ne suffisait pas.
+ *
+ * Un lien distribue pendant la mise en place restait utilisable apres le
+ * lancement : l'arrivant entrait sans personnage, et le tour en cours le
+ * comptait parmi les joueurs attendus. La table se bloquait sur quelqu'un
+ * qui ne pouvait rien jouer.
+ */
+it('refuse de rejoindre une partie deja lancee, meme avec un lien valable', function (): void {
+    $partie = Campaign::factory()->create([
+        'owner_id' => $this->hote->id,
+        'status' => CampaignStatus::Brouillon,
+    ]);
+    $partie->members()->attach($this->hote->id, ['role' => CampaignRole::Hote->value]);
+
+    // Le lien est fabrique pendant la mise en place : il est valable.
+    $this->actingAs($this->hote)
+        ->post(route('parties.invitations.store', $partie))
+        ->assertSessionHas('invitation');
+
+    $jeton = $partie->invitations()->sole()->token;
+
+    $partie->update(['status' => CampaignStatus::EnCours]);
+
+    $retardataire = User::factory()->create();
+
+    $this->actingAs($retardataire)
+        ->get(route('invitations.rejoindre', $jeton))
+        ->assertRedirect(route('parties.index'))
+        ->assertSessionHas('erreur');
+
+    expect($partie->members()->whereKey($retardataire->id)->exists())->toBeFalse();
+});
+
+/**
  * Le proprietaire supprime sa partie, et personne d'autre.
  *
  * Pas meme un administrateur : la policy l'exclut explicitement, parce que

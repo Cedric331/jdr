@@ -107,6 +107,15 @@ export function useLectureVocale(options = {}) {
 
     let lecteur = null;
 
+    /**
+     * Les passages deja demandes au serveur.
+     *
+     * La synthese se fait a la demande et se garde sous l'empreinte du
+     * texte : la reclamer deux fois ne coute rien au second appel, mais
+     * autant ne pas la reclamer pour rien.
+     */
+    const dejaPrechauffes = new Set();
+
     const disponible =
         typeof window !== 'undefined' && 'speechSynthesis' in window;
 
@@ -122,6 +131,14 @@ export function useLectureVocale(options = {}) {
     const auto = ref(localStorage.getItem(CLE_AUTO) === '1');
 
     const enLecture = ref(false);
+
+    /**
+     * Le serveur fabrique l'audio, et cela prend quelques secondes la
+     * premiere fois : le fichier n'existe pas encore quand on le demande.
+     * Sans cet etat, le joueur clique et il ne se passe RIEN de visible,
+     * ce qui se lit comme une panne plutot que comme une attente.
+     */
+    const enPreparation = ref(false);
     const enPause = ref(false);
 
     /**
@@ -379,6 +396,36 @@ export function useLectureVocale(options = {}) {
     };
 
     /**
+     * Demander l'audio avant qu'on le réclame.
+     *
+     * Le serveur synthétise à la demande : au premier clic, le fichier
+     * n'existe pas encore et le joueur attend devant un bouton muet. On le
+     * fabrique donc au survol ou à la prise de focus, parce que ce geste
+     * révèle l'intention : on ne paie pas une synthèse que personne n'allait
+     * écouter, et la facture de la voix se compte au caractère.
+     *
+     * Le résultat est gardé par le navigateur ET par le serveur, sous
+     * l'empreinte du texte : réécouter ne redemande rien.
+     */
+    const prechauffer = (cle) => {
+        if (!serveur || cle === null || cle === undefined) return;
+
+        const url = audioServeur(cle, nomVoix.value || null);
+
+        if (!url || dejaPrechauffes.has(url)) return;
+
+        dejaPrechauffes.add(url);
+
+        // `fetch` plutôt qu'un élément audio : rien n'est décodé, rien ne
+        // risque de se mettre à jouer, et l'échec ne regarde personne. Si le
+        // service est en panne, le clic basculera sur la voix du navigateur
+        // comme il le fait déjà.
+        fetch(url, { credentials: 'same-origin' }).catch(() => {
+            dejaPrechauffes.delete(url);
+        });
+    };
+
+    /**
      * Lecture par le serveur : un simple élément audio.
      *
      * L'URL est stable et le fichier immuable, donc le navigateur le garde
@@ -411,6 +458,7 @@ export function useLectureVocale(options = {}) {
             lecteur = null;
             enLecture.value = false;
             enPause.value = false;
+            enPreparation.value = false;
             cleEnCours.value = null;
         };
 
@@ -428,7 +476,16 @@ export function useLectureVocale(options = {}) {
 
         enLecture.value = true;
         enPause.value = false;
+        enPreparation.value = true;
         cleEnCours.value = cle;
+
+        // `playing` et non `play()` : la promesse de `play()` se resout
+        // des que la lecture est demandee, pas quand le son sort.
+        element.onplaying = () => {
+            if (lecteur !== element) return;
+
+            enPreparation.value = false;
+        };
 
         element.play().catch((e) => {
             // Même raison que ci-dessus : un arrêt demandé par le joueur
@@ -523,6 +580,9 @@ export function useLectureVocale(options = {}) {
 
         enLecture.value = false;
         enPause.value = false;
+        // Sinon un arret pendant la preparation laisserait le bouton
+        // annoncer une attente qui n'a plus lieu d'etre.
+        enPreparation.value = false;
         cleEnCours.value = null;
 
         if (!disponible) return;
@@ -598,11 +658,13 @@ export function useLectureVocale(options = {}) {
         vitesse: readonly(vitesse),
         auto: readonly(auto),
         enLecture: readonly(enLecture),
+        enPreparation: readonly(enPreparation),
         enPause: readonly(enPause),
         cleEnCours: readonly(cleEnCours),
         erreur: readonly(erreur),
         lire,
         basculerLecture,
+        prechauffer,
         pause,
         reprendre,
         basculerPause,
