@@ -54,10 +54,18 @@ class CampaignPolicy
         return $campaign->owner_id === $user->id;
     }
 
-    /** Inviter de nouveaux joueurs. */
+    /**
+     * Inviter de nouveaux joueurs, pendant la mise en place SEULEMENT.
+     *
+     * Une partie lancee a sa scene d'ouverture, ses fiches et son premier
+     * tour : un arrivant n'aurait pas de personnage, et le MJ devrait
+     * rattraper une histoire deja commencee. La table se ferme au lever de
+     * rideau, et c'est aussi ce qui rend le moment lisible pour l'hote.
+     */
     public function invite(User $user, Campaign $campaign): bool
     {
-        return $user->estHoteDe($campaign);
+        return $user->estHoteDe($campaign)
+            && $campaign->status === CampaignStatus::Brouillon;
     }
 
     /**

@@ -59,6 +59,9 @@ class CampaignController extends Controller
                     'joueurs' => $partie->members_count,
                     'role' => $partie->pivot->role,
                     'derniereSeance' => $partie->last_played_at?->diffForHumans(),
+                    // Le proprietaire, et lui seul : supprimer une partie
+                    // efface l'histoire de toute la table.
+                    'peutSupprimer' => $utilisateur->can('delete', $partie),
                 ]),
         ]);
     }
@@ -177,6 +180,13 @@ class CampaignController extends Controller
                 // qui peut les declencher, et elles annoncent la depense.
                 'peutTerminer' => $utilisateur->can('terminer', $partie),
                 'peutDemanderRecap' => $utilisateur->can('demanderRecap', $partie),
+                // La table se ferme au lever de rideau. Le bouton disparait
+                // au lieu de rester la et d'echouer silencieusement.
+                'peutInviter' => $utilisateur->can('invite', $partie),
+                // Le MJ ecrit la scene d'ouverture, dans un job : sans ces
+                // deux-la, l'hote clique et ne voit plus rien bouger.
+                'ouvertureEnCours' => $partie->opening_requested_at !== null,
+                'ouvertureErreur' => $partie->opening_error,
             ],
 
             // Le « precedemment... », paye une fois et relu autant qu'on
@@ -453,5 +463,31 @@ class CampaignController extends Controller
         ]);
 
         return back()->with('succes', 'Partie reprise. Bonne séance.');
+    }
+
+    /**
+     * Supprimer une partie.
+     *
+     * Le proprietaire, et personne d'autre : la policy refuse meme aux
+     * administrateurs, parce que supprimer efface l'histoire de toute la
+     * table et que cette decision appartient a qui l'a ouverte.
+     *
+     * La base etait deja prete : le contenu de jeu part en cascade, tandis
+     * qu'`ai_calls` et la chronique passent en `nullOnDelete`. Une partie
+     * effacee ne doit emporter ni l'historique des couts, qui sert a
+     * verifier une facture, ni la trace laissee au monde, qui appartient
+     * aux parties suivantes.
+     */
+    public function destroy(Campaign $partie): RedirectResponse
+    {
+        $this->authorize('delete', $partie);
+
+        $titre = $partie->title;
+
+        $partie->delete();
+
+        return redirect()
+            ->route('parties.index')
+            ->with('succes', "« {$titre} » a été supprimée.");
     }
 }

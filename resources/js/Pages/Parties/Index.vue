@@ -1,10 +1,37 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 
 defineProps({
     parties: Array,
 });
+
+/**
+ * Supprimer une partie.
+ *
+ * Réservé au propriétaire par la policy, et annoncé en entier avant d'agir :
+ * ce n'est pas la table de celui qui clique, c'est celle de tout le monde.
+ * Ce qui survit est dit aussi, parce que c'est contre-intuitif : les coûts
+ * restent, pour qu'une facture puisse encore se vérifier, et la Chronique
+ * aussi, parce qu'elle appartient aux parties suivantes.
+ */
+const supprimer = (partie) => {
+    if (
+        !window.confirm(
+            `Supprimer « ${partie.titre} » ?\n\n` +
+                'Le fil, les personnages, le journal et les résumés seront ' +
+                "effacés, pour tous les joueurs. L'historique des coûts et " +
+                'les entrées de Chronique déjà publiées sont conservés.\n\n' +
+                'Cela ne se défait pas.',
+        )
+    ) {
+        return;
+    }
+
+    router.delete(route('parties.destroy', partie.slug), {
+        preserveScroll: true,
+    });
+};
 
 const TONS = {
     brouillon:
@@ -67,7 +94,11 @@ const TONS = {
                 </div>
 
                 <ul v-else class="space-y-3">
-                    <li v-for="partie in parties" :key="partie.id">
+                    <li
+                        v-for="partie in parties"
+                        :key="partie.id"
+                        class="relative"
+                    >
                         <Link
                             :href="route('parties.show', partie.slug)"
                             class="group block rounded-lg border border-parchemin-200 bg-parchemin-50 p-5 transition hover:border-stone-300 hover:bg-white dark:border-encre-700 dark:bg-encre-800 dark:hover:bg-encre-700"
@@ -114,6 +145,15 @@ const TONS = {
                                 Jamais jouée
                             </p>
                         </Link>
+
+                        <button
+                            v-if="partie.peutSupprimer"
+                            type="button"
+                            class="dark:border-encre-600 absolute bottom-4 right-4 rounded border border-stone-300 bg-white/80 px-2.5 py-1 text-xs text-stone-500 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:bg-encre-900/60 dark:text-stone-400 dark:hover:border-rose-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
+                            @click="supprimer(partie)"
+                        >
+                            Supprimer
+                        </button>
                     </li>
                 </ul>
             </div>

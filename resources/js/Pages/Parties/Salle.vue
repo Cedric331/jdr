@@ -10,6 +10,7 @@ import BlocNotes from '@/Components/Jeu/BlocNotes.vue';
 import BandeauRecap from '@/Components/Jeu/BandeauRecap.vue';
 import EtatDeLaTable from '@/Components/Jeu/EtatDeLaTable.vue';
 import FinDePartie from '@/Components/Jeu/FinDePartie.vue';
+import IndicateurAttente from '@/Components/Jeu/IndicateurAttente.vue';
 import PoigneeDeColonne from '@/Components/Jeu/PoigneeDeColonne.vue';
 import ReglagesAffichage from '@/Components/Jeu/ReglagesAffichage.vue';
 import StoryFeed from '@/Components/Jeu/StoryFeed.vue';
@@ -209,6 +210,33 @@ const lancer = () =>
         },
     );
 
+/**
+ * L'ouverture se joue dans un job, pas dans la requête.
+ *
+ * Le bouton redevenait disponible dès que le POST rendait la main, c'est à
+ * dire bien avant que le MJ ait écrit un mot : l'hôte cliquait et ne voyait
+ * plus rien bouger. On redemande donc l'état tant que le travail court. Un
+ * simple rafraîchissement suffit, comme à la création des fiches : cela ne
+ * dure que quelques secondes et ne vaut pas un canal temps réel de plus.
+ */
+let veilleOuverture = null;
+
+const surveillerLOuverture = () => {
+    clearInterval(veilleOuverture);
+
+    if (!props.partie.ouvertureEnCours) return;
+
+    veilleOuverture = setInterval(() => {
+        router.reload({ only: ['partie', 'tour', 'messages'] });
+    }, 3000);
+};
+
+watch(() => props.partie.ouvertureEnCours, surveillerLOuverture, {
+    immediate: true,
+});
+
+onUnmounted(() => clearInterval(veilleOuverture));
+
 watch(
     () => store.messagesDuFil.length,
     () => {
@@ -361,10 +389,13 @@ const copier = async () => {
                     Rappel
                 </button>
 
+                <!-- La table se ferme au lever de rideau : le bouton disparaît
+                     au lieu de rester là et d'échouer en silence. -->
                 <button
-                    v-if="partie.estHote"
+                    v-if="partie.peutInviter"
                     type="button"
                     class="rounded border border-stone-300 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-stone-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                    title="Possible tant que la partie n'est pas lancée."
                     @click="inviter"
                 >
                     Inviter
@@ -435,32 +466,55 @@ const copier = async () => {
                             la scène.
                         </template>
                         Seul le canal hors-jeu est ouvert pour l'instant.
+                        <span class="block">
+                            Lancer la partie écrit la scène d'ouverture et
+                            <strong class="font-medium">ferme la table</strong>
+                            : plus aucune invitation ensuite.
+                        </span>
                     </p>
                 </div>
 
                 <div class="flex items-center gap-2">
                     <a
-                        v-if="!maFiche"
+                        v-if="!maFiche && !partie.ouvertureEnCours"
                         :href="partie.lienPersonnage"
                         class="rounded-md bg-stone-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-encre-900 dark:hover:bg-white"
                     >
                         Créer mon personnage
                     </a>
                     <button
-                        v-if="partie.peutLancer"
+                        v-if="partie.peutLancer && !partie.ouvertureEnCours"
                         type="button"
                         class="rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-600 disabled:opacity-50"
                         :disabled="lancementEnCours"
                         @click="lancer"
                     >
-                        {{
-                            lancementEnCours
-                                ? 'Le MJ écrit…'
-                                : 'Lancer la partie'
-                        }}
+                        {{ lancementEnCours ? 'Envoi…' : 'Lancer la partie' }}
                     </button>
                 </div>
             </div>
+
+            <!-- Ce que le MJ est en train de faire, ou ce qui l'en a
+                 empêché. Posé sous le bouton : c'est là que l'hôte
+                 regarde après avoir cliqué. -->
+            <IndicateurAttente
+                v-if="partie.ouvertureEnCours || partie.ouvertureErreur"
+                class="mt-3"
+                titre="Le maître du jeu prépare la scène d'ouverture"
+                detail="Il pose le lieu, les personnages présents et l'accroche, puis ouvre le premier tour. Comptez une poignée de secondes."
+                :erreur="partie.ouvertureErreur"
+            >
+                <template #actions>
+                    <button
+                        v-if="partie.peutLancer"
+                        type="button"
+                        class="rounded border border-rose-300 px-2.5 py-1 text-xs font-medium text-rose-900 transition hover:bg-rose-100 dark:border-rose-800 dark:text-rose-200 dark:hover:bg-rose-900/40"
+                        @click="lancer"
+                    >
+                        Relancer l'ouverture
+                    </button>
+                </template>
+            </IndicateurAttente>
         </div>
 
         <div class="flex flex-1 overflow-hidden">
@@ -569,12 +623,30 @@ const copier = async () => {
                     <!-- Le hors-jeu a son propre fil : il n'est jamais envoyé au MJ
                      et n'avance pas le temps du jeu. -->
                     <div v-else-if="ongletActif === 'horsjeu'" class="p-4">
+                        <!-- Ce canal n'allait pas de soi, et l'ignorer coûte
+                             cher : c'est ici que tombent les avertissements
+                             du serveur quand quelque chose échoue. -->
+                        <p
+                            class="mb-4 rounded border border-stone-200 bg-white p-3 text-xs leading-relaxed text-stone-600 dark:border-encre-700 dark:bg-encre-900/40 dark:text-stone-400"
+                        >
+                            La discussion entre joueurs, à côté de la fiction :
+                            s'organiser, commenter, poser une question à la
+                            table. Le maître du jeu ne la lit
+                            <strong class="font-medium">jamais</strong>, elle
+                            n'entre dans aucun prompt et ne coûte rien. Le temps
+                            du jeu n'avance pas.
+                            <span class="mt-1 block">
+                                Pour y écrire, choisissez « Hors-jeu » dans le
+                                sélecteur au-dessus de la zone de saisie. C'est
+                                aussi ici que le serveur signale ses pannes.
+                            </span>
+                        </p>
+
                         <p
                             v-if="store.horsJeu.length === 0"
                             class="text-sm text-stone-500 dark:text-stone-400"
                         >
-                            Rien ici. Ce canal reste entre joueurs : le maître
-                            du jeu ne le lit jamais.
+                            Rien ici pour l'instant.
                         </p>
                         <ul v-else class="space-y-3">
                             <li v-for="m in store.horsJeu" :key="m.id">

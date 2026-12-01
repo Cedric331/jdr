@@ -77,6 +77,18 @@ export default {
                     '0%': { opacity: '0', transform: 'translateY(4px)' },
                     '100%': { opacity: '1', transform: 'translateY(0)' },
                 },
+
+                // Un de qui roule, pas une roue qui tourne : il hesite au
+                // quart de tour, comme un de qui retombe sur une arete avant
+                // de basculer. Une rotation reguliere se lit comme un
+                // chargement de navigateur, pas comme un jet.
+                roule: {
+                    '0%': { transform: 'rotate(0deg) scale(1)' },
+                    '25%': { transform: 'rotate(105deg) scale(0.94)' },
+                    '50%': { transform: 'rotate(180deg) scale(1)' },
+                    '75%': { transform: 'rotate(285deg) scale(0.94)' },
+                    '100%': { transform: 'rotate(360deg) scale(1)' },
+                },
             },
 
             animation: {
@@ -85,6 +97,7 @@ export default {
                 // vite donne une impression d'urgence pendant que le MJ
                 // écrit, alors qu'il faut au contraire inviter à lire.
                 'pulse-slow': 'pulse 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                roule: 'roule 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite',
             },
         },
     },

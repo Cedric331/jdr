@@ -1,5 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import IndicateurAttente from '@/Components/Jeu/IndicateurAttente.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
@@ -177,6 +178,21 @@ onUnmounted(() => clearInterval(minuteur));
 
         <div class="py-8">
             <div class="mx-auto max-w-3xl space-y-6 px-4 sm:px-6 lg:px-8">
+                <!-- L'echec d'abord. Au pied du formulaire, il passait
+                     inapercu derriere sept champs a relire. -->
+                <IndicateurAttente
+                    v-if="etat === 'echec' && personnage?.erreur"
+                    titre="Création du personnage"
+                    :erreur="personnage.erreur"
+                >
+                    <template #actions>
+                        <p class="text-xs text-rose-800 dark:text-rose-300">
+                            Vos dés sont conservés : renvoyer le formulaire
+                            rejoue l'interprétation sur les mêmes valeurs, il
+                            n'y a rien à retirer.
+                        </p>
+                    </template>
+                </IndicateurAttente>
                 <!-- Le formulaire ne reste que tant que rien n'est lancé :
                      dès la soumission, il cède la place à l'attente. -->
                 <form
@@ -464,13 +480,6 @@ onUnmounted(() => clearInterval(minuteur));
                             Les dés seront lancés une seule fois, dès l'envoi.
                         </p>
                     </div>
-
-                    <p
-                        v-if="personnage?.erreur"
-                        class="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
-                    >
-                        {{ personnage.erreur }}
-                    </p>
                 </form>
 
                 <!-- Les dés, une fois tombés. Ils ne changeront plus. -->
@@ -520,26 +529,10 @@ onUnmounted(() => clearInterval(minuteur));
                     v-if="etat === 'en_attente'"
                     class="animate-apparait rounded-lg border border-parchemin-200 bg-parchemin-50 p-6 dark:border-encre-700 dark:bg-encre-800 sm:p-8"
                 >
-                    <div class="flex items-start gap-3">
-                        <span
-                            class="mt-1.5 inline-block h-2 w-2 shrink-0 animate-pulse-slow rounded-full bg-amber-600"
-                            aria-hidden="true"
-                        ></span>
-                        <div>
-                            <h3
-                                class="font-serif text-lg text-stone-900 dark:text-stone-100"
-                            >
-                                Le maître du jeu écrit votre fiche
-                            </h3>
-                            <p
-                                class="mt-1 text-sm leading-relaxed text-stone-600 dark:text-stone-400"
-                            >
-                                Il répartit vos valeurs selon ce que vous avez
-                                décrit, applique les bonus de votre peuple et
-                                choisit votre équipement. Quelques secondes.
-                            </p>
-                        </div>
-                    </div>
+                    <IndicateurAttente
+                        titre="Le maître du jeu écrit votre fiche"
+                        detail="Il répartit vos valeurs selon ce que vous avez décrit, applique les bonus de votre peuple et choisit son équipement. Comptez une poignée de secondes."
+                    />
 
                     <ol class="mt-6 space-y-3 text-sm">
                         <li

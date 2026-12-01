@@ -158,7 +158,10 @@ it('ne liste que les parties du joueur', function (): void {
 });
 
 it('reserve la creation d invitations a l hote', function (): void {
-    $partie = Campaign::factory()->create(['owner_id' => $this->hote->id]);
+    $partie = Campaign::factory()->create([
+        'owner_id' => $this->hote->id,
+        'status' => CampaignStatus::Brouillon,
+    ]);
     $partie->members()->attach($this->hote->id, ['role' => CampaignRole::Hote->value]);
 
     $joueur = User::factory()->create();
@@ -174,4 +177,95 @@ it('reserve la creation d invitations a l hote', function (): void {
         ->assertSessionHas('invitation');
 
     expect($partie->invitations()->count())->toBe(1);
+});
+
+/**
+ * La table se ferme au lever de rideau.
+ *
+ * Un arrivant en cours de partie n'aurait pas de personnage, et le MJ
+ * devrait rattraper une histoire deja commencee. C'est aussi ce qui rend le
+ * moment lisible pour l'hote : « lancer » veut dire quelque chose.
+ */
+it('ferme les invitations des que la partie est lancee', function (): void {
+    $partie = Campaign::factory()->create([
+        'owner_id' => $this->hote->id,
+        'status' => CampaignStatus::EnCours,
+    ]);
+    $partie->members()->attach($this->hote->id, ['role' => CampaignRole::Hote->value]);
+
+    $this->actingAs($this->hote)
+        ->post(route('parties.invitations.store', $partie))
+        ->assertForbidden();
+
+    expect($partie->invitations()->count())->toBe(0);
+
+    // Et la salle ne propose meme plus le bouton.
+    $this->actingAs($this->hote)
+        ->get(route('parties.show', $partie))
+        ->assertInertia(fn ($page) => $page->where('partie.peutInviter', false));
+});
+
+/**
+ * Le proprietaire supprime sa partie, et personne d'autre.
+ *
+ * Pas meme un administrateur : la policy l'exclut explicitement, parce que
+ * supprimer efface l'histoire de toute la table.
+ */
+it('laisse le proprietaire supprimer sa partie', function (): void {
+    $partie = Campaign::factory()->create(['owner_id' => $this->hote->id]);
+    $partie->members()->attach($this->hote->id, ['role' => CampaignRole::Hote->value]);
+
+    $this->actingAs($this->hote)
+        ->delete(route('parties.destroy', $partie))
+        ->assertRedirect(route('parties.index'));
+
+    expect(Campaign::find($partie->id))->toBeNull();
+});
+
+it('refuse la suppression a un joueur et a un administrateur', function (): void {
+    $partie = Campaign::factory()->create(['owner_id' => $this->hote->id]);
+
+    $joueur = User::factory()->create();
+    $partie->members()->attach($joueur->id, ['role' => CampaignRole::Joueur->value]);
+
+    $this->actingAs($joueur)
+        ->delete(route('parties.destroy', $partie))
+        ->assertForbidden();
+
+    $admin = User::factory()->create(['is_admin' => true]);
+
+    $this->actingAs($admin)
+        ->delete(route('parties.destroy', $partie))
+        ->assertForbidden();
+
+    expect(Campaign::find($partie->id))->not->toBeNull();
+});
+
+/**
+ * L'ouverture laisse une trace que l'ecran peut lire.
+ *
+ * Sans elle, l'hote cliquait « Lancer la partie » et ne voyait plus rien
+ * bouger : le POST rend la main avant que le MJ ait ecrit un mot.
+ */
+it('marque l ouverture en cours des le lancement', function (): void {
+    Queue::fake();
+
+    $this->actingAs($this->hote)->post(route('parties.store'), ['title' => 'En attente']);
+
+    $partie = Campaign::firstWhere('title', 'En attente');
+
+    Character::factory()->create([
+        'campaign_id' => $partie->id,
+        'user_id' => $this->hote->id,
+    ]);
+
+    expect($partie->opening_requested_at)->toBeNull();
+
+    $this->actingAs($this->hote)->post(route('parties.lancer', $partie));
+
+    expect($partie->fresh()->opening_requested_at)->not->toBeNull();
+
+    $this->actingAs($this->hote)
+        ->get(route('parties.show', $partie))
+        ->assertInertia(fn ($page) => $page->where('partie.ouvertureEnCours', true));
 });

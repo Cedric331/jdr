@@ -89,6 +89,14 @@ class CampaignService
             );
         }
 
+        // L'appel part en file : la requete rend la main avant que le MJ
+        // ait ecrit un mot. Sans cette trace, la salle n'a aucun moyen de
+        // distinguer « en cours » de « rien ne s'est passe ».
+        $campagne->forceFill([
+            'opening_requested_at' => now(),
+            'opening_error' => null,
+        ])->save();
+
         OuvrirSceneJob::dispatch($campagne->id);
     }
 

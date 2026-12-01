@@ -98,6 +98,7 @@ class Campaign extends Model
             'temps' => 'array',
             'last_played_at' => 'datetime',
             'session_started_at' => 'datetime',
+            'opening_requested_at' => 'datetime',
         ];
     }
 

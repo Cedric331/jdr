@@ -47,6 +47,7 @@ Route::middleware('auth')->group(function (): void {
 
     Route::prefix('/parties/{partie:slug}')->group(function (): void {
         Route::get('/', [CampaignController::class, 'show'])->name('parties.show');
+        Route::delete('/', [CampaignController::class, 'destroy'])->name('parties.destroy');
 
         // Creation du personnage. Les des sont lances par le serveur a la
         // premiere demande, et ne sont plus jamais relances : la limitation

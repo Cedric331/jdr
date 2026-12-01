@@ -143,6 +143,10 @@ class OuvrirSceneJob implements ShouldQueue
                 'status' => CampaignStatus::EnCours,
                 'session_started_at' => now(),
                 'last_played_at' => now(),
+                // L'attente est finie, et un echec precedent ne doit pas
+                // rester affiche au-dessus d'une scene qui s'est ouverte.
+                'opening_requested_at' => null,
+                'opening_error' => null,
             ])->save();
 
             MessagePosted::dispatch(Message::create([
@@ -169,6 +173,15 @@ class OuvrirSceneJob implements ShouldQueue
 
     private function prevenir(Campaign $campagne, string $raison): void
     {
+        // Le message hors-jeu ci-dessous reste, mais il ne suffisait pas :
+        // il tombe dans l'onglet ou personne ne regarde, et l'hote restait
+        // devant un bouton muet. La raison est donc aussi posee sur la
+        // partie, d'ou la salle la lit et l'affiche a l'endroit du clic.
+        $campagne->forceFill([
+            'opening_requested_at' => null,
+            'opening_error' => $raison,
+        ])->save();
+
         MessagePosted::dispatch(Message::create([
             'campaign_id' => $campagne->id,
             'turn_id' => null,

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
+import DeQuiRoule from '@/Components/Jeu/DeQuiRoule.vue';
 
 const props = defineProps({
     tour: Object,
@@ -73,9 +74,10 @@ const forcer = () => {
              du MJ a manqué. -->
         <span
             v-if="tour.statut === 'echoue'"
-            class="text-sm text-red-700 dark:text-red-300"
+            class="flex items-center gap-2 text-sm text-rose-700 dark:text-rose-300"
         >
-            Le MJ n'a pas pu répondre.
+            <DeQuiRoule class="h-5 w-5" arrete />
+            Le maître du jeu n'a pas pu répondre.
         </span>
 
         <button
@@ -87,14 +89,14 @@ const forcer = () => {
             Relancer la résolution
         </button>
 
+        <!-- L'attente la plus frequente de la partie : le tour est parti,
+             le MJ ecrit, et rien n'arrivera avant plusieurs secondes. -->
         <span
             v-else-if="tour.statut === 'en_resolution'"
             class="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-300"
         >
-            <span
-                class="h-2 w-2 animate-pulse rounded-full bg-amber-600"
-            ></span>
-            Le MJ écrit…
+            <DeQuiRoule class="h-5 w-5" />
+            Le maître du jeu écrit…
         </span>
 
         <span
