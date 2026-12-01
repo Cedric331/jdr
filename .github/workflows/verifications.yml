@@ -29,6 +29,16 @@ jobs:
             - name: Fichier d'environnement
               run: cp .env.example .env
 
+            # L'image de dev cree son utilisateur sur l'UID de l'hote, 1000 par
+            # defaut. Le runner fait son checkout en 1001 : sans cet alignement
+            # le conteneur n'a aucun droit d'ecriture sur le depot monte, et
+            # composer echoue des la creation de `vendor`. Pose ici, dans
+            # GITHUB_ENV, pour valoir aussi pour les etapes suivantes.
+            - name: Aligner l'utilisateur du conteneur sur le runner
+              run: |
+                  echo "UID=$(id -u)" >> "$GITHUB_ENV"
+                  echo "GID=$(id -g)" >> "$GITHUB_ENV"
+
             - name: Construction de l'image applicative
               run: docker compose build app
 
