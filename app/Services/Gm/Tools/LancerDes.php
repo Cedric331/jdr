@@ -69,9 +69,9 @@ class LancerDes implements OutilDeLecture
                             .'pas savoir : etre suivi, remarquer un piege, deviner un '
                             .'mensonge, etre repere. Lance-en aussi quand il ne se passe '
                             .'rien, sinon un jet annonce un danger a coup sur. Tu le '
-                            .'reveles par `jets_reveles` dans `cloturer_tour`, au moment '
-                            .'ou il a un effet ; la fin de scene revele tout ce qui '
-                            .'restait.',
+                            .'reveles par `jets_reveles` dans `cloturer_tour` au moment '
+                            .'ou il PRODUIT un effet, meme des scenes ou des jours plus '
+                            .'tard. Un jet sans effet visible peut rester secret.',
                     ],
                 ],
                 'required' => ['expression'],

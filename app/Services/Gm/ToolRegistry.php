@@ -367,16 +367,16 @@ class ToolRegistry
             'fin_de_scene' => [
                 'type' => 'boolean',
                 'description' => 'Vrai si la scene s\'acheve. Declenche la '
-                    .'reconsolidation des resumes, et revele tous les jets '
-                    .'caches qui restaient.',
+                    .'reconsolidation des resumes.',
             ],
             'jets_reveles' => [
                 'type' => 'array',
                 'description' => 'Identifiants des jets CACHES que tu montres '
-                    .'enfin a la table, parce qu\'ils viennent d\'avoir un effet. '
-                    .'Tu les reveles quand la verite eclate ; ceux que tu oublies '
-                    .'sortiront a la fin de la scene, pour que les joueurs '
-                    .'puissent verifier ton honnetete.',
+                    .'enfin a la table, parce qu\'ils viennent de produire un effet '
+                    .'dans le jeu. Tu les reveles au moment ou la verite eclate, '
+                    .'meme si cela arrive des scenes ou des jours plus tard, pour '
+                    .'que les joueurs puissent verifier ton honnetete. Un jet qui '
+                    .'ne produit aucun effet visible peut rester secret.',
                 'items' => ['type' => 'integer'],
             ],
 

@@ -48,6 +48,14 @@ class ContextBuilder
         private readonly ToolRegistry $outils,
     ) {}
 
+    /**
+     * Combien de jets caches le MJ se voit rappeler a chaque tour.
+     *
+     * Assez pour couvrir plusieurs seances, pas assez pour qu'une vieille
+     * campagne traine cent lignes dans chaque prompt.
+     */
+    private const JETS_CACHES_RAPPELES = 40;
+
     public function construire(Turn $tour): PromptContext
     {
         $campagne = $tour->campaign;
@@ -557,15 +565,35 @@ class ContextBuilder
         // ni te souvenir de ce que tu sais et que les joueurs ignorent.
         //
         // Presque toujours vide, donc gratuit, comme le combat et la date.
+        $enAttente = $campagne->diceRolls()
+            ->where('secret', true)
+            ->whereNull('revealed_at')
+            ->count();
+
+        // Borne, depuis que la section 16 a ete amendee.
+        //
+        // La fin de scene ne solde plus rien : un jet sans effet visible
+        // peut rester secret indefiniment, et sur une longue campagne ils
+        // s'accumulent. Chacun coute une ligne a CHAQUE tour. On rend donc
+        // les plus recents, qui sont ceux dont l'effet est encore a venir,
+        // et on dit combien dorment plus loin plutot que de faire comme
+        // s'ils n'existaient pas.
         $caches = $campagne->diceRolls()
             ->where('secret', true)
             ->whereNull('revealed_at')
-            ->orderBy('id')
-            ->get();
+            ->latest('id')
+            ->limit(self::JETS_CACHES_RAPPELES)
+            ->get()
+            ->reverse();
 
         if ($caches->isNotEmpty()) {
+            $plusAnciens = $enAttente - $caches->count();
+
             $lignes[] = 'Jets caches non reveles, que la table ne voit pas '
-                .'encore (revele-les par `jets_reveles` quand ils ont un effet) :';
+                .'encore (revele-les par `jets_reveles` quand ils produisent '
+                .'un effet)'
+                .($plusAnciens > 0 ? ", plus {$plusAnciens} plus anciens" : '')
+                .' :';
 
             foreach ($caches as $jet) {
                 $lignes[] = '- #'.$jet->id.' '.$jet->expression.' = '.$jet->total

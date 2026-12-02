@@ -283,10 +283,22 @@ jamais, quoi qu'en dise une clôture.
 
 Un **jet caché** (`lancer_des` avec `cache`) ne part pas au navigateur : le
 filtre est sur la requête, pas sur l'affichage, parce qu'un jet diffusé puis
-masqué à l'écran serait déjà lisible dans la console. Mais il finit
-**toujours** par être montré : le MJ le révèle par `jets_reveles`, et la fin
-de scène solde ce qui restait. C'est ce qui sépare un jet secret d'un jet
-truqué, et la §1 l'exige : tous les jets sont affichés.
+masqué à l'écran serait déjà lisible dans la console. Le MJ le révèle par
+`jets_reveles` **au moment où il produit un effet**, même des scènes ou des
+jours plus tard.
+
+La §16 a été amendée le 2 décembre 2026 : la fin de scène ne solde plus
+rien, et **un jet sans effet visible peut rester secret**. Le solde forcé
+désamorçait la menace qu'il devait servir — un suiveur repéré au tour trois
+était dévoilé parce que la scène s'achevait, alors qu'il devait frapper la
+semaine suivante. Ce que la table ne perd pas : tout jet qui **compte** finit
+montré, avec son dé et sa difficulté. Seuls restent dans l'ombre ceux qui
+n'ont rien changé, et qui n'avaient donc rien à vérifier.
+
+Conséquence à surveiller : les jets en attente s'accumulent désormais sans
+limite. Le rappel au MJ est borné aux **40 plus récents**, et annonce combien
+dorment plus loin ; sans cette borne, une vieille campagne traînerait cent
+lignes dans chaque prompt.
 
 Une **jauge de menace** (`menaces`) ne se révèle jamais. Elle n'existe que
 pour le MJ, ne quitte pas le serveur, et quand elle est pleine, elle frappe.

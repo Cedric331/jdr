@@ -109,15 +109,22 @@ class TurnOutcomeApplier
                 $campagne, $cloture['jets_reveles'] ?? [],
             );
 
+            // La fin de scene ne solde plus les jets caches.
+            //
+            // La section 16 a ete amendee : un jet se revele quand il
+            // PRODUIT un effet, « meme si cela arrive des scenes ou des
+            // jours plus tard », et « un jet qui ne produit aucun effet
+            // visible peut rester secret ». Un suiveur repere au tour trois
+            // n'avait aucune raison d'etre devoile parce que la scene
+            // s'achevait, alors qu'il frappera la semaine prochaine : la
+            // revelation forcee desamorcait la menace qu'elle devait servir.
+            //
+            // Ce que la table ne perd pas : tout jet qui COMPTE finit
+            // montre, avec son de et sa difficulte. Seuls restent dans
+            // l'ombre les jets sans consequence, qui par definition
+            // n'avaient rien a verifier.
             if (($cloture['fin_de_scene'] ?? false) === true) {
                 $sceneTerminee = $this->terminerLaScene($tour);
-
-                // « Au plus tard a la fin de la scene. » C'est ce qui
-                // distingue un jet cache d'un jet truque : la table finit
-                // TOUJOURS par voir le de et la difficulte, et peut verifier
-                // que le MJ n'a rien arrange. Un oubli du MJ ne doit pas
-                // pouvoir transformer le secret en opacite.
-                $compteurs['jets_reveles'] += $this->revelerLesJetsRestants($campagne);
             }
 
             $etatChange = $this->etatDeJeu($campagne, $cloture, $sceneTerminee !== null);
@@ -634,10 +641,11 @@ class TurnOutcomeApplier
     /**
      * Le MJ montre les jets qu'il avait lances en secret.
      *
-     * « Le resultat est revele, de et difficulte compris, au moment ou il a
-     * un effet » (section 16). On ne diffuse que ceux qui etaient bien
-     * caches ET pas encore reveles : rediffuser un jet deja visible le
-     * ferait apparaitre deux fois dans le fil.
+     * « Le resultat est revele, de, difficulte et tranches compris, au
+     * moment ou il PRODUIT un effet dans le jeu, meme si cela arrive des
+     * scenes ou des jours plus tard » (section 16). On ne diffuse que ceux
+     * qui etaient bien caches ET pas encore reveles : rediffuser un jet
+     * deja visible le ferait apparaitre deux fois dans le fil.
      *
      * @param  array<int, mixed>  $ids
      */
@@ -654,24 +662,6 @@ class TurnOutcomeApplier
             ->get();
 
         return $this->devoiler($jets);
-    }
-
-    /**
-     * La fin de scene solde ce qui restait cache.
-     *
-     * C'est ce qui separe un jet cache d'un jet truque : la table finit
-     * TOUJOURS par voir le de et la difficulte, et peut verifier que rien
-     * n'a ete arrange. Un oubli du MJ ne doit pas pouvoir transformer le
-     * secret en opacite.
-     */
-    private function revelerLesJetsRestants(Campaign $campagne): int
-    {
-        return $this->devoiler(
-            $campagne->diceRolls()
-                ->where('secret', true)
-                ->whereNull('revealed_at')
-                ->get()
-        );
     }
 
     /**

@@ -168,8 +168,18 @@ it('montre un jet quand le MJ le revele', function (): void {
     Event::assertDispatched(DiceRolled::class);
 });
 
-it('solde tous les jets caches a la fin de la scene', function (): void {
-    $oublies = DiceRoll::factory()->count(3)->create([
+/**
+ * La fin de scene ne solde plus rien (section 16, amendee).
+ *
+ * Un jet se revele quand il PRODUIT un effet, « meme si cela arrive des
+ * scenes ou des jours plus tard », et « un jet qui ne produit aucun effet
+ * visible peut rester secret ». Un suiveur repere au tour trois n'avait
+ * aucune raison d'etre devoile parce que la scene s'achevait, alors qu'il
+ * frappera la semaine prochaine : la revelation forcee desamorcait la
+ * menace qu'elle devait servir.
+ */
+it('laisse un jet cache traverser la fin de scene', function (): void {
+    $enAttente = DiceRoll::factory()->count(3)->create([
         'campaign_id' => $this->partie->id,
         'secret' => true,
     ]);
@@ -178,10 +188,26 @@ it('solde tous les jets caches a la fin de la scene', function (): void {
         'fin_de_scene' => true,
     ]);
 
-    // Un oubli du MJ ne doit pas pouvoir transformer le secret en opacite.
-    foreach ($oublies as $jet) {
-        expect($jet->fresh()->revealed_at)->not->toBeNull();
+    foreach ($enAttente as $jet) {
+        expect($jet->fresh()->revealed_at)->toBeNull();
     }
+});
+
+it('rappelle au MJ les plus recents, et compte les autres', function (): void {
+    // Sans solde de fin de scene, ils s'accumulent : le rappel est borne,
+    // sinon une vieille campagne trainerait cent lignes a chaque tour.
+    DiceRoll::factory()->count(45)->create([
+        'campaign_id' => $this->partie->id,
+        'secret' => true,
+    ]);
+
+    $contexte = app(ContextBuilder::class)->construire($this->tour->fresh());
+    $assemble = collect($contexte->blocs)->map->contenu->implode("\n");
+
+    expect($assemble)->toContain('plus 5 plus anciens')
+        // Les 40 derniers sont rendus : le plus ancien du lot, pas les cinq
+        // qui dorment derriere.
+        ->and(substr_count($assemble, "\n- #"))->toBe(40);
 });
 
 it('ne revele pas deux fois le meme jet', function (): void {

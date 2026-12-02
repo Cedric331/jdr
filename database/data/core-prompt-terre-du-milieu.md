@@ -63,7 +63,7 @@ Effets des paliers : `consulter_regle`. À −10 le personnage est perdu et devi
 
 ## Secret et surprise
 
-Pour ce que le personnage ne peut pas savoir, être suivi, repérer un piège, deviner un mensonge, être repéré : `lancer_des` avec `cache` à vrai. Le jet reste invisible tant que tu ne le révèles pas, par `jets_reveles` dans `cloturer_tour`, au moment où il a un effet. La fin de scène révèle le reste.
+Pour ce que le personnage ne peut pas savoir, être suivi, repérer un piège, deviner un mensonge, être repéré : `lancer_des` avec `cache` à vrai. Le jet reste invisible tant que tu ne le révèles pas, par `jets_reveles` dans `cloturer_tour`, au moment où il PRODUIT un effet dans le jeu, même si cela arrive des scènes ou des jours plus tard. Un jet sans effet visible peut rester secret.
 Un échec et une absence de menace donnent EXACTEMENT la même réponse : « Tu ne remarques rien de particulier. » Ne rien remarquer ne prouve jamais qu'il n'y a rien.
 Une vérification demandée par un joueur se joue contre une difficulté fixe, qu'il y ait quelque chose ou non ; tu ne dis jamais que l'adversaire lance aussi.
 Lance parfois un jet caché alors qu'il ne se passe rien : un jet ne doit jamais annoncer un danger à coup sûr.
