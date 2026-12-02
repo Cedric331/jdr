@@ -97,12 +97,18 @@ Route::middleware('auth')->group(function (): void {
 
         // L'audio d'un message. Meme autorisation que le texte : le son
         // d'un message prive ne doit pas etre telechargeable par les autres.
-        Route::get('/voix/{message}', [VoixController::class, 'message'])->name('parties.voix');
+        // Et un quota : chaque synthese pas encore en cache se paie, en CPU
+        // ou en caracteres factures.
+        Route::get('/voix/{message}', [VoixController::class, 'message'])
+            ->middleware('throttle:voix')
+            ->name('parties.voix');
 
         // Un extrait, pour entendre une voix avant de la choisir dans les
         // reglages. Declaree APRES, le segment etant fixe elle ne peut pas
         // etre confondue avec un identifiant de message.
-        Route::get('/voix-essai', [VoixController::class, 'essai'])->name('parties.voix.essai');
+        Route::get('/voix-essai', [VoixController::class, 'essai'])
+            ->middleware('throttle:voix')
+            ->name('parties.voix.essai');
 
         Route::post('/lancer', [CampaignController::class, 'lancer'])->name('parties.lancer');
         Route::post('/pause', [CampaignController::class, 'pause'])->name('parties.pause');

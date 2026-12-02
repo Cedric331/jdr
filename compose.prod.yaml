@@ -128,7 +128,10 @@ services:
         volumes:
             - mysql-data:/var/lib/mysql
         healthcheck:
-            test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-u', '${DB_USERNAME:-jdr}', '-p${DB_PASSWORD}']
+            # Le mot de passe passe par l'environnement, pas en argument de
+            # commande : un `-p...` serait visible dans la liste des
+            # processus du conteneur. Meme precaution que la sauvegarde.
+            test: ['CMD-SHELL', 'MYSQL_PWD="$$MYSQL_PASSWORD" mysqladmin ping -h 127.0.0.1 -u "$$MYSQL_USER"']
             interval: 10s
             timeout: 5s
             retries: 20

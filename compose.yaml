@@ -115,8 +115,10 @@ services:
     mysql:
         image: mysql:8.0
         restart: unless-stopped
+        # Lie a la boucle locale : la base de dev n'a pas a etre joignable
+        # depuis le reseau de la machine.
         ports:
-            - '${DB_PORT_FORWARD:-3312}:3306'
+            - '127.0.0.1:${DB_PORT_FORWARD:-3312}:3306'
         environment:
             MYSQL_DATABASE: ${DB_DATABASE:-jdr}
             MYSQL_USER: ${DB_USERNAME:-jdr}
@@ -146,8 +148,9 @@ services:
         image: redis:8-alpine
         restart: unless-stopped
         command: redis-server --appendonly yes
+        # Meme raison que MySQL : Redis de dev n'a aucun mot de passe.
         ports:
-            - '${REDIS_PORT_FORWARD:-6395}:6379'
+            - '127.0.0.1:${REDIS_PORT_FORWARD:-6395}:6379'
         volumes:
             - redis-data:/data
         healthcheck:
@@ -162,7 +165,7 @@ services:
         profiles: [tools]
         restart: unless-stopped
         ports:
-            - '${PMA_PORT:-8097}:80'
+            - '127.0.0.1:${PMA_PORT:-8097}:80'
         environment:
             PMA_HOST: mysql
             PMA_USER: ${DB_USERNAME:-jdr}

@@ -274,10 +274,15 @@ tokens de **sortie**, les plus chers, pour un calcul qu'il fait mal.
 | ce qui change chez un compagnon | le reste de sa fiche simplifiée |
 | les talents **ajoutés** | la liste complète |
 
-Trois règles s'appliquent **sans dépendre de sa vigilance**, comme la mort à
+Ces règles s'appliquent **sans dépendre de sa vigilance**, comme la mort à
 0 PV : un personnage à −10 sur la barre est perdu et passe à l'Ennemi, une
 troupe à zéro combattant cesse d'exister, et un compagnon mort ne revient
-jamais, quoi qu'en dise une clôture.
+jamais, quoi qu'en dise une clôture. **Les PJ non plus** : un `statut: vivant`
+sur un mort ou un perdu est refusé, des PV négatifs (« 2 PV moins 5 dégâts »)
+sont bornés à 0, donc tuent, au lieu d'être rejetés, ce qui faisait survivre
+le personnage à sa propre mort, et même l'annulation d'une révision depuis
+l'administration rétablit des chiffres, jamais un destin. Une résurrection ne
+pourra venir un jour que d'une mécanique de jeu explicite, pas d'une clôture.
 
 ### Le secret a deux régimes, et un seul a une échéance
 
@@ -500,8 +505,23 @@ pour les images, si un service payant devenait nécessaire.
 
 ### Tous les appels IA passent par un job
 
-Jamais dans une requête HTTP. `ResoudreTourJob` prend un **verrou** sur la
-partie pour éviter tout double appel.
+Jamais dans une requête HTTP. `ResoudreTourJob` prend un **verrou** sur le
+tour pour éviter tout double appel, et ce verrou est **daté** : un worker tué
+net (timeout, mémoire, redéploiement) ne passe par aucun `catch`, et le tour
+restait en résolution pour toujours, sans remède dans l'interface. Au-delà du
+timeout du job plus une marge, la commande des tours expirés le passe en
+échec et le rend à l'hôte. Ouverture et conclusion ont la même **réclamation
+atomique** : deux clics rapprochés ou deux workers ne paient qu'un appel.
+
+Un tour **résolu ne se rebascule jamais** en échec : il est payé et appliqué,
+et un raté sur l'ouverture du tour suivant ou le compactage se journalise au
+lieu d'inviter l'hôte à payer et appliquer une seconde fois.
+
+Un **refus de budget suspend la relance automatique** (`budget_refused_at`) :
+sans ce marqueur, le planificateur redispatchait le tour chaque minute, un
+message système et une ligne `ai_calls` refusée à chaque fois, toute la nuit.
+L'hôte force la résolution après avoir ajusté le budget, et la reprise de
+séance lève la suspension d'elle-même.
 
 ---
 
@@ -706,7 +726,11 @@ griffonne dans son coin.
 
 - **Les clés API vivent uniquement dans `.env`.** Jamais dans le code, jamais
   en base, jamais envoyées au navigateur, jamais saisies dans Filament.
-- Inscription **sur invitation uniquement**.
+- Inscription **sur invitation uniquement**. Les jetons d'invitation ne
+  vivent en base qu'en **empreinte SHA-256** : une invitation plateforme vaut
+  inscription, et une fuite de base ou de sauvegarde ne doit livrer aucun
+  lien d'entrée vivant. Le clair n'existe qu'à la création, pour fabriquer le
+  lien envoyé.
 - Policies Laravel : un joueur ne voit que ses parties et ses propres messages
   privés. Les canaux Reverb sont autorisés de la même façon.
 - Injection de prompt : les messages des joueurs sont placés dans des balises
@@ -748,7 +772,9 @@ Trois principes y tiennent :
 
 - **Un message se lit et se masque, il ne se réécrit pas.** Le réécrire
   changerait ce que les joueurs ont dit, et ce que le MJ a déjà lu, il a pu
-  bâtir un tour dessus.
+  bâtir un tour dessus. Le privilège d'administration suit la même règle
+  (`MessagePolicy::before` ne couvre que lire et masquer) : en jeu, un admin
+  est un joueur comme un autre, c'est une décision actée.
 - **Une version de règles se lit, elle ne se réécrit pas.** Pas de page de
   création, pas de page d'édition, pas de formulaire modifiable : une version
   naît d'un import. Réécrire le `core_prompt` d'une version déjà jouée
@@ -831,7 +857,7 @@ l'identique.
 
 **État : les quatre phases sont écrites et le parcours de jeu est complet,
 de la création d'une partie à son épilogue.**
-562 tests, 11 759 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
+679 tests, 12 075 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
 tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 `FakeSummaryProvider` sont liés en test et tant que `ANTHROPIC_API_KEY` est vide.
 
@@ -866,10 +892,16 @@ tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 
    Deux chemins y mènent, et c'est le même job. L'**hôte** clôt la table, et
    personne d'autre : clore met fin à l'histoire de tout le monde et déclenche
-   un appel facturé. Ou la table se clôt d'elle-même, quand un PJ meurt dans
-   une partie à **deux** : il ne reste qu'un survivant, ce n'est plus la partie
-   qui avait commencé, et ouvrir un tour de plus n'aurait aucun sens. À trois
-   ou plus, rien ne s'arrête.
+   un appel facturé. Ou la table se clôt d'elle-même, quand **plus aucun PJ
+   n'est vivant**, morts et perdus dans l'Ombre confondus : ouvrir un tour sur
+   une table de disparus n'aurait aucun sens.
+
+   Tant qu'il reste **un** vivant, la partie continue, à deux joueurs comme à
+   cinq : c'est une décision actée (2 décembre 2026), qui remplace l'ancienne
+   clôture automatique à la mort d'un PJ dans une partie à deux. Le joueur
+   dont le personnage est mort ou perdu **reste à la table** : il lit tout et
+   la messagerie lui reste ouverte, mais il n'est **plus attendu** au tour et
+   ne peut plus poster d'action en fiction, un mort ne parle pas au MJ.
 
    Le statut est posé **dans tous les cas**, même si l'épilogue échoue ou se
    fait refuser par le budget : l'hôte a demandé que ça s'arrête, et laisser

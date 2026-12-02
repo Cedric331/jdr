@@ -125,3 +125,9 @@ FROM nginx:1.29-alpine AS web
 COPY docker/nginx/prod.conf /etc/nginx/templates/default.conf.template
 ENV NGINX_ENVSUBST_FILTER=JDR_
 COPY --from=build /var/www/html/public /var/www/html/public
+
+# Le lien public/storage doit exister DANS cette image : .dockerignore
+# l'exclut du contexte a juste titre, et le volume de stockage est monte a
+# cote, sur /var/www/html/storage. Sans ce lien, `location /storage/`
+# rendrait 404 le jour ou le module images s'allume, en silence.
+RUN ln -s ../storage/app/public /var/www/html/public/storage

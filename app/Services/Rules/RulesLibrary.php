@@ -90,11 +90,10 @@ class RulesLibrary
      */
     private function nomDisponible(string $souhaite): string
     {
-        $extension = pathinfo($souhaite, PATHINFO_EXTENSION) ?: 'md';
-
-        // Le nom est assaini : un fichier televerse ne doit pas pouvoir
-        // sortir du dossier par un `../`, ni porter de caracteres qui
-        // compliqueraient le menage.
+        // Le nom est assaini, extension COMPRISE : un fichier televerse ne
+        // doit pas pouvoir sortir du dossier par un `../`, ni porter de
+        // caracteres qui compliqueraient le menage.
+        $extension = Str::slug(pathinfo($souhaite, PATHINFO_EXTENSION)) ?: 'md';
         $base = Str::slug(pathinfo($souhaite, PATHINFO_FILENAME)) ?: 'regles';
 
         $nom = "{$base}.{$extension}";

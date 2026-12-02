@@ -153,5 +153,16 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)
                 ->by($request->user()?->id ?: $request->ip());
         });
+
+        // La voix : chaque couple (texte, timbre) pas encore en cache
+        // declenche une synthese, du CPU Piper ou des caracteres Gemini
+        // factures, plus ~4 Mo de WAV. Sans borne, un compte membre pouvait
+        // scripter la synthese de tout le fil sur tous les timbres et
+        // consommer le plafond du mois au detriment de la table. Trente par
+        // minute laisse une lecture continue confortable.
+        RateLimiter::for('voix', function (Request $request): Limit {
+            return Limit::perMinute(30)
+                ->by($request->user()?->id ?: $request->ip());
+        });
     }
 }
