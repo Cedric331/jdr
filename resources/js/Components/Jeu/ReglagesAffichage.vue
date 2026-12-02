@@ -1,5 +1,5 @@
 <script setup>
-import { inject, ref } from 'vue';
+import { inject, onMounted, onUnmounted, ref } from 'vue';
 import {
     LARGEURS_FIL,
     PANNEAU_MAX,
@@ -23,6 +23,15 @@ const confort = inject('confort', null);
 const alertes = inject('alertes', null);
 
 const ouvert = ref(false);
+
+// Escape referme, comme le clic à côté : un panneau qui ne se ferme qu'à
+// la souris exclut le clavier.
+const surEchap = (e) => {
+    if (e.key === 'Escape' && ouvert.value) ouvert.value = false;
+};
+
+onMounted(() => window.addEventListener('keydown', surEchap));
+onUnmounted(() => window.removeEventListener('keydown', surEchap));
 </script>
 
 <template>

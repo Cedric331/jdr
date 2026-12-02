@@ -17,9 +17,24 @@ const props = defineProps({
      */
     aUneFiche: { type: Boolean, default: false },
 
+    /**
+     * Le statut de MON personnage. Mort ou perdu, il ne joue plus : la
+     * fiction se ferme, la messagerie reste, et on le dit plutôt que de
+     * laisser un composeur qui échoue en silence.
+     */
+    monStatut: { type: String, default: null },
+
     /** La table, pour savoir s'il y a quelqu'un à qui écrire. */
     joueurs: { type: Array, default: () => [] },
 });
+
+/**
+ * Mon personnage est mort ou perdu dans l'Ombre : la partie continue avec
+ * les survivants, moi je lis, et la messagerie me reste ouverte.
+ */
+const personnageDisparu = computed(
+    () => props.aUneFiche && props.monStatut && props.monStatut !== 'vivant',
+);
 
 /**
  * Les canaux disponibles, qui dépendent du moment et de la table.
@@ -35,7 +50,11 @@ const props = defineProps({
 const canaux = computed(() => {
     const disponibles = [];
 
-    if (!props.partie.enMiseEnPlace && props.aUneFiche) {
+    if (
+        !props.partie.enMiseEnPlace &&
+        props.aUneFiche &&
+        !personnageDisparu.value
+    ) {
         disponibles.push(
             {
                 valeur: 'public',
@@ -119,7 +138,10 @@ const peutEcrire = computed(() => {
 
 /** Une validation n'a de sens que dans la fiction, et sur un tour ouvert. */
 const peutValider = computed(
-    () => !props.partie.enMiseEnPlace && props.aUneFiche,
+    () =>
+        !props.partie.enMiseEnPlace &&
+        props.aUneFiche &&
+        !personnageDisparu.value,
 );
 
 /**
@@ -207,12 +229,18 @@ const envoyer = () => {
     });
 };
 
+// Un envoi à la fois : valider est définitif, le bouton n'a pas à rester
+// cliquable pendant que la requête part.
+const envoiEnCours = ref(false);
+
 const action = (nom) =>
     router.post(
         route(`parties.tour.${nom}`, props.partie.slug),
         {},
         {
             preserveScroll: true,
+            onStart: () => (envoiEnCours.value = true),
+            onFinish: () => (envoiEnCours.value = false),
         },
     );
 
@@ -234,13 +262,24 @@ watch(jAiJoue, (fini) => {
          il n'y a personne a qui ecrire et rien a jouer. Mieux vaut pas de
          composeur qu'un composeur inerte. -->
     <div
-        v-if="canaux.length || besoinDeFiche"
+        v-if="canaux.length || besoinDeFiche || personnageDisparu"
         class="relative border-t border-parchemin-200 bg-parchemin-100/70 px-4 py-3 dark:border-encre-700 dark:bg-encre-900/60 sm:px-6"
     >
         <span
             class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-laiton-400/50 to-transparent dark:via-laiton-600/50"
             aria-hidden="true"
         ></span>
+
+        <p
+            v-if="personnageDisparu"
+            class="mb-2 text-xs text-stone-600 dark:text-stone-400"
+        >
+            Votre personnage ne peut plus agir : la partie continue avec les
+            survivants, et vous suivez le récit.
+            <template v-if="canaux.length">
+                La messagerie vous reste ouverte.
+            </template>
+        </p>
 
         <p
             v-if="besoinDeFiche"
@@ -396,7 +435,7 @@ watch(jAiJoue, (fini) => {
                     <button
                         v-if="peutValider && !jAiJoue"
                         type="button"
-                        :disabled="!jAiParle || !peutEcrire"
+                        :disabled="!jAiParle || !peutEcrire || envoiEnCours"
                         class="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-amber-700 dark:hover:bg-amber-600"
                         :title="
                             jAiParle

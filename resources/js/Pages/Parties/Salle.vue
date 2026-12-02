@@ -198,6 +198,20 @@ watch(
 );
 
 /**
+ * Le temps réel revient après une coupure : tout ce qui a été diffusé
+ * entre-temps est PERDU, pusher-js ne rejoue rien. On redemande donc l'état
+ * complet au serveur, et le store se réinitialise par le watch des props.
+ */
+watch(
+    () => store.connexionPerdue,
+    (perdue, avant) => {
+        if (!perdue && avant) {
+            router.reload({ preserveScroll: true });
+        }
+    },
+);
+
+/**
  * L'ouverture se joue dans un job, pas dans la requête.
  *
  * Le bouton redevenait disponible dès que le POST rendait la main, c'est à
@@ -284,6 +298,17 @@ const mjAttendu = computed(
 
 const ongletActif = ref('fiche');
 const tiroirOuvert = ref(false);
+
+// Le tiroir mobile se ferme aussi au clavier : un réglage de confort qui
+// n'existe qu'au doigt exclut ceux qui en ont le plus besoin.
+const surEchap = (e) => {
+    if (e.key === 'Escape' && tiroirOuvert.value) {
+        tiroirOuvert.value = false;
+    }
+};
+
+onMounted(() => window.addEventListener('keydown', surEchap));
+onUnmounted(() => window.removeEventListener('keydown', surEchap));
 
 /**
  * Les onglets du panneau, qui dépendent du moment et de la table.
@@ -410,8 +435,11 @@ const copier = async () => {
     >
         <!-- Bandeau de partie : l'en-tete du document, pas une barre
              d'outils. Le titre y est le nom de l'histoire en cours. -->
+        <!-- `flex-wrap` : sur un petit écran, un hôte cumule assez de
+             boutons pour déborder ; ils passent à la ligne au lieu de
+             sortir de l'écran. -->
         <header
-            class="relative flex items-center gap-3 border-b border-parchemin-200 bg-parchemin-50 px-4 py-2.5 dark:border-encre-700 dark:bg-encre-900 sm:px-6"
+            class="relative flex flex-wrap items-center gap-3 border-b border-parchemin-200 bg-parchemin-50 px-4 py-2.5 dark:border-encre-700 dark:bg-encre-900 sm:px-6"
         >
             <span
                 class="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-laiton-400/60 to-transparent dark:via-laiton-600/60"
@@ -505,6 +533,23 @@ const copier = async () => {
             </div>
         </header>
 
+        <!-- Coupure du temps réel : sans ce bandeau, le joueur resterait
+             devant un écran figé et mensonger, sans savoir qu'il manque
+             des événements. La resynchronisation se fait toute seule au
+             retour de la connexion. -->
+        <div
+            v-if="store.connexionPerdue"
+            class="flex flex-wrap items-center gap-2 border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200 sm:px-6"
+            role="status"
+        >
+            <span
+                class="inline-block h-2 w-2 animate-pulse rounded-full bg-red-500"
+                aria-hidden="true"
+            ></span>
+            Connexion au serveur perdue. Reconnexion en cours, le fil se mettra
+            à jour tout seul au retour.
+        </div>
+
         <div
             v-if="lienInvitation && partie.peutInviter"
             class="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm dark:border-amber-900/60 dark:bg-amber-950/40 sm:px-6"
@@ -585,6 +630,7 @@ const copier = async () => {
                     :partie="partie"
                     :tour="store.tour"
                     :a-une-fiche="!!maFiche"
+                    :mon-statut="maFiche?.statut ?? null"
                     :joueurs="joueurs"
                 />
             </main>
@@ -597,6 +643,16 @@ const copier = async () => {
                 :max="PANNEAU_MAX"
                 :defaut="PANNEAU_DEFAUT"
             />
+
+            <!-- Fond assombri du tiroir mobile : cliquer à côté ferme,
+                 comme Escape. Sans lui, le tiroir semblait faire partie de
+                 la page et rien n'indiquait comment en sortir. -->
+            <div
+                v-if="tiroirOuvert"
+                class="fixed inset-0 z-10 bg-encre-950/40 lg:hidden"
+                aria-hidden="true"
+                @click="tiroirOuvert = false"
+            ></div>
 
             <!-- Panneau latéral : tiroir sur mobile, colonne sur grand écran.
 
@@ -684,9 +740,11 @@ const copier = async () => {
                             n'entre dans aucun prompt et ne coûte rien. Le temps
                             du jeu n'avance pas.
                             <span class="mt-1 block">
-                                Pour y écrire, choisissez « Hors-jeu » dans le
+                                Pour y écrire, choisissez « Messagerie » dans le
                                 sélecteur au-dessus de la zone de saisie. C'est
-                                aussi ici que le serveur signale ses pannes.
+                                aussi ici que le serveur signale les pannes
+                                d'ouverture et de fin de partie ; un tour qui
+                                échoue, lui, s'annonce dans le fil.
                             </span>
                         </p>
 

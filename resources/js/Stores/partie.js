@@ -1,5 +1,9 @@
 import { defineStore } from 'pinia';
 
+// Gestionnaire d'état de connexion, hors du store : une fonction n'a rien à
+// faire dans un état réactif, et il faut la même référence pour se détacher.
+let surEtatConnexion = null;
+
 /**
  * État d'une partie côté navigateur.
  *
@@ -32,6 +36,12 @@ export const usePartieStore = defineStore('partie', {
 
         // La partie est close : plus de composeur, plus de tour.
         terminee: false,
+
+        // Le temps réel est coupé. Une séance dure deux heures : une
+        // micro-coupure Wi-Fi est quasi certaine, et les événements émis
+        // pendant la coupure sont PERDUS. Ce drapeau affiche le bandeau,
+        // et la salle resynchronise tout au retour.
+        connexionPerdue: false,
     }),
 
     getters: {
@@ -236,7 +246,14 @@ export const usePartieStore = defineStore('partie', {
                 })
                 .listen('.message.poste', (e) => {
                     // Le texte définitif remplace le tampon de diffusion.
-                    if (e.message.auteurType === 'mj') {
+                    // Un message SYSTÈME le vide aussi : quand la résolution
+                    // échoue en plein flux, c'est lui qui arrive à la place
+                    // du texte du MJ, et sans cela « Le maître du jeu
+                    // écrit... » restait affiché sous le bandeau d'échec.
+                    if (
+                        e.message.auteurType === 'mj' ||
+                        e.message.auteurType === 'systeme'
+                    ) {
                         this.narrationEnCours = '';
                         this.mjEcrit = false;
                     }
@@ -261,6 +278,37 @@ export const usePartieStore = defineStore('partie', {
                 '.message.prive',
                 (e) => this.ajouterMessage(e.message),
             );
+
+            this.surveillerLaConnexion();
+        },
+
+        /**
+         * Suit l'état de la socket.
+         *
+         * pusher-js retente tout seul : on ne reconnecte rien ici. Mais les
+         * événements émis pendant la coupure sont perdus, et sans indicateur
+         * le joueur restait devant « le MJ réfléchit... » pour toujours. Le
+         * drapeau affiche le bandeau ; la salle, qui le surveille, redemande
+         * l'état complet au serveur dès le retour.
+         */
+        surveillerLaConnexion() {
+            const connexion = window.Echo?.connector?.pusher?.connection;
+
+            if (!connexion || surEtatConnexion) {
+                return;
+            }
+
+            surEtatConnexion = ({ current }) => {
+                if (current === 'connected') {
+                    this.connexionPerdue = false;
+                } else if (
+                    ['unavailable', 'failed', 'disconnected'].includes(current)
+                ) {
+                    this.connexionPerdue = true;
+                }
+            };
+
+            connexion.bind('state_change', surEtatConnexion);
         },
 
         arreter() {
@@ -268,8 +316,17 @@ export const usePartieStore = defineStore('partie', {
                 return;
             }
 
+            if (surEtatConnexion) {
+                window.Echo.connector?.pusher?.connection?.unbind(
+                    'state_change',
+                    surEtatConnexion,
+                );
+                surEtatConnexion = null;
+            }
+
             window.Echo.leave(this.canalEcoute);
             this.canalEcoute = null;
+            this.connexionPerdue = false;
         },
     },
 });

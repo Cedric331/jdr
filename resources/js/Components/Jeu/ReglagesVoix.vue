@@ -1,9 +1,18 @@
 <script setup>
-import { computed, inject, ref } from 'vue';
+import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
 
 const voix = inject('voix', null);
 
 const ouvert = ref(false);
+
+// Escape referme, comme le clic à côté : un panneau qui ne se ferme qu'à
+// la souris exclut le clavier.
+const surEchap = (e) => {
+    if (e.key === 'Escape' && ouvert.value) ouvert.value = false;
+};
+
+onMounted(() => window.addEventListener('keydown', surEchap));
+onUnmounted(() => window.removeEventListener('keydown', surEchap));
 
 const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
 

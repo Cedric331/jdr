@@ -22,6 +22,7 @@ const ouvert = ref(true);
         <button
             type="button"
             class="flex w-full items-center gap-2 text-left"
+            :aria-expanded="ouvert"
             @click="ouvert = !ouvert"
         >
             <span

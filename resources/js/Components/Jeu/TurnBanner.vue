@@ -15,6 +15,16 @@ const horloge = setInterval(() => (maintenant.value = Date.now()), 1000);
 onUnmounted(() => clearInterval(horloge));
 
 /**
+ * L'horloge du joueur peut être décalée : le compte à rebours se calcule
+ * dans le référentiel du SERVEUR, qui seul décide de la résolution. Le
+ * décalage est mesuré une fois, au rendu : il ne bouge pas en cours de
+ * séance, seule l'heure locale avance.
+ */
+const decalage = props.partie.maintenant
+    ? Date.now() - new Date(props.partie.maintenant).getTime()
+    : 0;
+
+/**
  * Le minuteur part de la PREMIÈRE validation, pas de l'ouverture du tour :
  * tant que personne n'a joué, rien n'est imposé.
  */
@@ -27,7 +37,10 @@ const secondesRestantes = computed(() => {
         new Date(props.tour.premiereValidationA).getTime() +
         props.partie.minuteur * 1000;
 
-    return Math.max(0, Math.round((fin - maintenant.value) / 1000));
+    return Math.max(
+        0,
+        Math.round((fin - (maintenant.value - decalage)) / 1000),
+    );
 });
 
 const minuteur = computed(() => {
@@ -38,17 +51,26 @@ const minuteur = computed(() => {
 });
 
 /**
+ * Un envoi à la fois : ces deux boutons déclenchent un appel facturé, et le
+ * verrou du serveur protège déjà le portefeuille, mais un bouton qui reste
+ * cliquable pendant la requête invite au double-clic.
+ */
+const envoiEnCours = ref(false);
+
+const options = {
+    preserveScroll: true,
+    onStart: () => (envoiEnCours.value = true),
+    onFinish: () => (envoiEnCours.value = false),
+};
+
+/**
  * Relancer après un échec.
  *
  * Rien n'est perdu : les actions des joueurs sont toujours là, c'est la
  * réponse du MJ qui avait manqué.
  */
 const relancer = () =>
-    router.post(
-        route('parties.tour.relancer', props.partie.slug),
-        {},
-        { preserveScroll: true },
-    );
+    router.post(route('parties.tour.relancer', props.partie.slug), {}, options);
 
 const confirmation = useConfirmation();
 
@@ -64,11 +86,7 @@ const forcer = async () => {
 
     if (!accorde) return;
 
-    router.post(
-        route('parties.tour.forcer', props.partie.slug),
-        {},
-        { preserveScroll: true },
-    );
+    router.post(route('parties.tour.forcer', props.partie.slug), {}, options);
 };
 </script>
 
@@ -94,7 +112,8 @@ const forcer = async () => {
         <button
             v-if="tour.statut === 'echoue' && partie.estHote"
             type="button"
-            class="rounded-md bg-amber-600 px-3 py-1 text-xs font-medium text-white transition hover:bg-amber-500 dark:bg-amber-700 dark:hover:bg-amber-600"
+            class="rounded-md bg-amber-600 px-3 py-1 text-xs font-medium text-white transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-amber-700 dark:hover:bg-amber-600"
+            :disabled="envoiEnCours"
             @click="relancer"
         >
             Relancer la résolution
@@ -144,7 +163,8 @@ const forcer = async () => {
                 tour.attendus.length > 0
             "
             type="button"
-            class="ml-auto rounded border border-parchemin-200 px-3 py-1 text-xs text-stone-700 transition hover:bg-stone-200 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+            class="ml-auto rounded border border-parchemin-200 px-3 py-1 text-xs text-stone-700 transition hover:bg-stone-200 disabled:cursor-not-allowed disabled:opacity-60 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+            :disabled="envoiEnCours"
             @click="forcer"
         >
             Forcer la résolution
