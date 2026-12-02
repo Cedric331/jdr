@@ -452,6 +452,42 @@ export function useLectureVocale(options = {}) {
         lecteur = element;
         element.playbackRate = vitesse.value;
 
+        /**
+         * Un élément audio ne dit pas le statut HTTP : on redemande l'URL
+         * pour distinguer la panne, où le navigateur prend le relais sans
+         * bruit, du crédit épuisé (402), qui doit se LIRE. Le joueur saurait
+         * sinon seulement que la voix a changé, jamais pourquoi, et c'est à
+         * l'hôte de recharger ou de couper la voix payante.
+         */
+        const diagnostiquerPuisReplier = (cause) => {
+            const indisponible = () => {
+                erreur.value =
+                    `Voix du serveur indisponible (${cause}), ` +
+                    'lecture par le navigateur.';
+                replier(texte, cle);
+            };
+
+            fetch(url, { credentials: 'same-origin' })
+                .then((reponse) => {
+                    if (reponse.status !== 402) {
+                        indisponible();
+
+                        return;
+                    }
+
+                    erreur.value =
+                        'Plus de crédit pour la voix : l’hôte peut recharger ' +
+                        'le compte, ou couper la voix payante dans les ' +
+                        'réglages de la partie.';
+                    congedierLeLecteur();
+                    enLecture.value = false;
+                    enPause.value = false;
+                    enPreparation.value = false;
+                    cleEnCours.value = null;
+                })
+                .catch(indisponible);
+        };
+
         element.onended = () => {
             if (lecteur !== element) return;
 
@@ -467,11 +503,7 @@ export function useLectureVocale(options = {}) {
             // le service qui a failli.
             if (lecteur !== element) return;
 
-            erreur.value =
-                `Voix du serveur indisponible (${causeMedia(element)}), ` +
-                'lecture par le navigateur.';
-
-            replier(texte, cle);
+            diagnostiquerPuisReplier(causeMedia(element));
         };
 
         enLecture.value = true;
@@ -505,11 +537,7 @@ export function useLectureVocale(options = {}) {
                 return;
             }
 
-            erreur.value =
-                `Voix du serveur indisponible (${e?.name ?? 'erreur'}), ` +
-                'lecture par le navigateur.';
-
-            replier(texte, cle);
+            diagnostiquerPuisReplier(e?.name ?? 'erreur');
         });
     };
 

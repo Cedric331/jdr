@@ -153,7 +153,7 @@ it('ne paie qu une fois une narration ecoutee par plusieurs joueurs', function (
     Storage::disk('local')->assertExists('voix/defaut/'.hash('sha256', 'Un texte precis.').'.wav');
 });
 
-it('se tait plutot que de depasser le plafond du mois', function (): void {
+it('dit au joueur que le credit est epuise plutot que de se taire', function (): void {
     Http::fake(['api.openai.com/*' => reponseAudio()]);
 
     config(['jdr.voix.plafond_caracteres' => 20]);
@@ -161,13 +161,29 @@ it('se tait plutot que de depasser le plafond du mois', function (): void {
 
     $message = narrationDuMj($this->partie, 'Une narration bien trop longue pour ce qu il reste.');
 
-    // Le serveur se tait, le navigateur reprend la main : une facture ne
-    // doit pas pouvoir surprendre.
+    // 402 et pas 503 : ce n'est pas une panne, c'est le credit. Le joueur
+    // doit le LIRE au lieu d'entendre la voix du navigateur sans comprendre
+    // pourquoi la bonne s'est tue.
     $this->actingAs($this->joueur)
         ->get(route('parties.voix', [$this->partie, $message]))
-        ->assertStatus(503);
+        ->assertStatus(402);
 
     Http::assertNothingSent();
+});
+
+it('traduit un refus de facturation du fournisseur en credit epuise', function (): void {
+    Http::fake(['api.openai.com/*' => Http::response(
+        ['error' => ['type' => 'insufficient_quota']], 429,
+    )]);
+
+    $message = narrationDuMj($this->partie, 'Douze mots.');
+
+    $this->actingAs($this->joueur)
+        ->get(route('parties.voix', [$this->partie, $message]))
+        ->assertStatus(402);
+
+    // Rien n'a ete servi : le plafond du mois n'est pas entame non plus.
+    expect(Cache::get('voix.caracteres.'.now()->format('Y-m')))->toBeNull();
 });
 
 it('compte les caracteres reellement synthetises', function (): void {

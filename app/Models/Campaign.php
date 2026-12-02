@@ -93,6 +93,10 @@ class Campaign extends Model
         'bascule_modele_moins_cher' => false,
         'images_enabled' => false,
         'images_quota_seance' => 5,
+        // La voix payante est PROPOSEE par defaut quand le global et la cle
+        // le permettent : l'hote la coupe s'il ne veut pas que sa table
+        // l'utilise. Les illustrations, elles, sont un choix d'activation.
+        'voix_openai_enabled' => true,
     ];
 
     protected function casts(): array
@@ -364,7 +368,22 @@ class Campaign extends Model
      */
     public function imagesActivees(): bool
     {
-        return (bool) config('jdr.images.enabled')
+        // DEUX interrupteurs : le global, en base et pilote depuis Filament,
+        // et celui de la partie, aux mains de l'hote. Il suffit qu'un seul
+        // manque pour que rien ne parte, pas meme un token dans le prompt.
+        return AppSetting::actif('images_enabled', (bool) config('jdr.images.enabled'))
             && (bool) $this->reglage('images_enabled', false);
+    }
+
+    /**
+     * La voix payante est-elle proposee a CETTE table ?
+     *
+     * C'est le reglage de l'hote. L'interrupteur global, lui, est tenu par
+     * l'administration et s'applique en amont, dans la liaison du
+     * fournisseur : coupe la-bas, ce reglage-ci n'a plus rien a autoriser.
+     */
+    public function voixOpenAiActivee(): bool
+    {
+        return (bool) $this->reglage('voix_openai_enabled', true);
     }
 }

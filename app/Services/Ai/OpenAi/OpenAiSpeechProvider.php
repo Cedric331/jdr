@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Ai\OpenAi;
 
 use App\Services\Ai\Contracts\SpeechProvider;
+use App\Services\Voix\CreditVoixEpuise;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -93,7 +94,10 @@ class OpenAiSpeechProvider implements SpeechProvider
         }
 
         if (! $this->sousLePlafond($texte)) {
-            return null;
+            // Le joueur doit LIRE pourquoi la voix s'est tue, plutot que
+            // d'entendre celle du navigateur sans comprendre : c'est a
+            // l'hote de recharger, ou de couper la voix payante.
+            throw new CreditVoixEpuise('Plafond mensuel de synthese atteint.');
         }
 
         try {
@@ -111,6 +115,12 @@ class OpenAiSpeechProvider implements SpeechProvider
                 'statut' => $reponse->status(),
                 'corps' => mb_substr($reponse->body(), 0, 200),
             ]);
+
+            // Un refus de FACTURATION n'est pas une panne : le service va
+            // tres bien, c'est le credit qui manque, et ca se dit au joueur.
+            if ($this->manqueDeCredit($reponse->status(), $reponse->body())) {
+                throw new CreditVoixEpuise('Le fournisseur refuse : credit insuffisant.');
+            }
 
             return null;
         }
@@ -208,6 +218,23 @@ class OpenAiSpeechProvider implements SpeechProvider
             : (string) $this->voix();
 
         return self::CATALOGUE[$choisie]['timbre'] ?? 'onyx';
+    }
+
+    /**
+     * Le refus est-il une affaire de credit ?
+     *
+     * 429 avec `insufficient_quota` : le compte n'a plus de credit. 402 :
+     * paiement requis. Un simple depassement de debit (429 sans ce code)
+     * reste une panne passagere, et retombe sur la voix du navigateur.
+     */
+    private function manqueDeCredit(int $statut, string $corps): bool
+    {
+        if ($statut === 402) {
+            return true;
+        }
+
+        return $statut === 429
+            && (str_contains($corps, 'insufficient_quota') || str_contains($corps, 'billing'));
     }
 
     /**

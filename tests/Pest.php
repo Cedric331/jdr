@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AppSetting;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -58,7 +59,14 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Bascule un interrupteur global (table app_settings).
+ *
+ * Par le MODELE et non par une requete : c'est l'enregistrement qui invalide
+ * le cache de l'interrupteur, exactement comme la bascule de Filament.
+ */
+function interrupteurGlobal(string $cle, bool $actif): void
 {
-    // ..
+    $reglage = AppSetting::query()->firstOrCreate(['cle' => $cle]);
+    $reglage->update(['actif' => $actif]);
 }

@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\Storage;
  * comporte correctement, et surtout qu'il ne peut pas deborder.
  */
 beforeEach(function (): void {
-    config()->set('jdr.images.enabled', true);
+    interrupteurGlobal('images_enabled', true);
     config()->set('services.openai.key', 'cle-de-test');
     config()->set('jdr.images.disque', 'images-test');
 
@@ -63,7 +63,7 @@ it('n ajoute demande_image au schema que lorsque le module est allume', function
 
     expect($cloture['input_schema']['properties'])->toHaveKey('demande_image');
 
-    config()->set('jdr.images.enabled', false);
+    interrupteurGlobal('images_enabled', false);
 
     $eteint = app(ToolRegistry::class)->definitionCloture($this->partie->fresh());
 

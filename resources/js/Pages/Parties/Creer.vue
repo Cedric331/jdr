@@ -24,6 +24,10 @@ const form = useForm({
         // Vide = on suit le défaut du registre. L'hôte n'impose un modèle
         // que s'il le choisit explicitement.
         modele_narration: props.modeles.find((m) => m.defaut)?.id ?? null,
+        // Les deux options payantes, aux mains de l'hôte, modifiables en
+        // cours de partie depuis la salle.
+        images_enabled: false,
+        voix_openai_enabled: true,
     },
 });
 
@@ -224,6 +228,52 @@ const submit = () => form.post(route('parties.store'));
                                     après une pause.
                                 </p>
                             </div>
+                        </div>
+
+                        <div class="mt-6 space-y-4">
+                            <label class="flex items-start gap-2">
+                                <input
+                                    type="checkbox"
+                                    v-model="form.settings.images_enabled"
+                                    class="mt-0.5 rounded border-parchemin-200 text-amber-600 focus:ring-amber-500 dark:border-encre-700"
+                                />
+                                <span
+                                    class="text-sm text-stone-700 dark:text-stone-300"
+                                >
+                                    Illustrations des moments forts
+                                    <span
+                                        class="block text-xs text-stone-500 dark:text-stone-400"
+                                    >
+                                        Le MJ propose une image aux grands
+                                        moments : nouveau lieu, rencontre,
+                                        adversaire marquant. Générée par OpenAI,
+                                        facturée à l'image, avec un quota par
+                                        séance. Modifiable en cours de partie.
+                                    </span>
+                                </span>
+                            </label>
+
+                            <label class="flex items-start gap-2">
+                                <input
+                                    type="checkbox"
+                                    v-model="form.settings.voix_openai_enabled"
+                                    class="mt-0.5 rounded border-parchemin-200 text-amber-600 focus:ring-amber-500 dark:border-encre-700"
+                                />
+                                <span
+                                    class="text-sm text-stone-700 dark:text-stone-300"
+                                >
+                                    Voix du MJ jouée (payante)
+                                    <span
+                                        class="block text-xs text-stone-500 dark:text-stone-400"
+                                    >
+                                        La narration est jouée par OpenAI, récit
+                                        et répliques sur des tons différents.
+                                        Décochée, la voix locale gratuite
+                                        reprend la main pour toute la table.
+                                        Modifiable en cours de partie.
+                                    </span>
+                                </span>
+                            </label>
                         </div>
                     </fieldset>
 

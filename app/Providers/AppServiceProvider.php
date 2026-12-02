@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use Anthropic\Client;
+use App\Models\AppSetting;
 use App\Services\Ai\Anthropic\AnthropicNarrationProvider;
 use App\Services\Ai\Anthropic\AnthropicSummaryProvider;
 use App\Services\Ai\Anthropic\PayloadBuilder;
@@ -36,16 +37,17 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Le module images est ETEINT : c'est l'implementation inerte qui est
-        // liee. Elle ne genere rien, n'appelle rien, et ne coute rien. La
-        // phase 4 remplacera cette liaison par OpenAiImageProvider.
         // Le module images ne s'allume que si l'interrupteur GLOBAL est
         // actif ET qu'une cle existe. Sinon c'est l'implementation inerte :
         // elle ne genere rien, n'appelle rien, et ne coute rien.
         $this->app->bind(ImageProvider::class, function ($app) {
             $cle = config('services.openai.key');
 
-            if (! config('jdr.images.enabled') || ! is_string($cle) || $cle === '') {
+            // L'interrupteur global vit en base, pilote depuis Filament : le
+            // .env ne fournit que la valeur d'amorcage de la migration.
+            $actif = AppSetting::actif('images_enabled', (bool) config('jdr.images.enabled'));
+
+            if (! $actif || ! is_string($cle) || $cle === '') {
                 return new NullImageProvider;
             }
 
@@ -69,6 +71,10 @@ class AppServiceProvider extends ServiceProvider
             if (config('jdr.voix.moteur') === 'openai'
                 && ! $app->environment('testing')
                 && is_string($cle) && $cle !== ''
+                // L'interrupteur global, tenu par l'administration : coupe,
+                // la voix payante disparait de toutes les parties et la
+                // marche gratuite reprend la main.
+                && AppSetting::actif('voix_openai_enabled', true)
             ) {
                 return new OpenAiSpeechProvider;
             }

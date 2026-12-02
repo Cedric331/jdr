@@ -10,6 +10,7 @@ use App\Enums\ImageStatus;
 use App\Enums\SheetStatus;
 use App\Jobs\RecapSeanceJob;
 use App\Models\AiModel;
+use App\Models\AppSetting;
 use App\Models\Campaign;
 use App\Models\Ruleset;
 use App\Models\User;
@@ -20,6 +21,7 @@ use App\Services\Jeu\CharacterService;
 use App\Services\Jeu\ChroniqueService;
 use App\Services\Jeu\TurnService;
 use App\Services\Rules\SheetGlossaire;
+use App\Services\Voix\VoixDeLaPartie;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -113,6 +115,8 @@ class CampaignController extends Controller
             'settings.max_tokens' => ['nullable', 'integer', 'min:200', 'max:16000'],
             'settings.budget_seance_usd' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'settings.modele_narration' => ['nullable', 'string', 'exists:ai_models,model_id'],
+            'settings.images_enabled' => ['nullable', 'boolean'],
+            'settings.voix_openai_enabled' => ['nullable', 'boolean'],
         ]);
 
         $partie = $this->parties->creer(Auth::user(), $donnees);
@@ -131,7 +135,10 @@ class CampaignController extends Controller
 
         $utilisateur = Auth::user();
         $tour = $partie->tourCourant();
-        $synthese = app(SpeechProvider::class);
+
+        // La voix de CETTE partie : l'hote peut avoir coupe la voix payante,
+        // et la salle doit promettre exactement ce que la route audio sert.
+        $synthese = app(VoixDeLaPartie::class)->pour($partie);
 
         $maFiche = $partie->characters()
             ->where('user_id', $utilisateur->id)
@@ -198,6 +205,22 @@ class CampaignController extends Controller
                 // deux-la, l'hote clique et ne voit plus rien bouger.
                 'ouvertureEnCours' => $partie->opening_requested_at !== null,
                 'ouvertureErreur' => $partie->opening_error,
+                // Les reglages que l'hote peut basculer en pleine partie,
+                // avec, pour chacun, si l'administration l'autorise : un
+                // interrupteur grise vaut mieux qu'un interrupteur menteur.
+                'reglages' => $utilisateur->estHoteDe($partie) ? [
+                    'images' => (bool) $partie->reglage('images_enabled', false),
+                    'imagesDisponibles' => AppSetting::actif(
+                        'images_enabled', (bool) config('jdr.images.enabled'),
+                    ) && is_string(config('services.openai.key'))
+                        && config('services.openai.key') !== '',
+                    'voixOpenai' => $partie->voixOpenAiActivee(),
+                    // Le fournisseur global integre deja l'interrupteur
+                    // d'administration et la cle : s'il ne parle pas OpenAI,
+                    // la voix payante n'est pas disponible, quel que soit le
+                    // reglage de la partie.
+                    'voixOpenaiDisponible' => app(SpeechProvider::class)->moteur() === 'openai',
+                ] : null,
             ],
 
             // Le « precedemment... », paye une fois et relu autant qu'on
@@ -409,6 +432,31 @@ class CampaignController extends Controller
         }
 
         return back()->with('succes', 'Le MJ prépare la scène d\'ouverture.');
+    }
+
+    /**
+     * Les reglages que l'hote peut basculer en pleine partie.
+     *
+     * Illustrations et voix payante sont des envies de table, pas des choix
+     * d'installation : elles s'allument a la creation comme au milieu d'une
+     * seance. Cote MJ, rien a prevenir : le champ `demande_image` et sa
+     * consigne entrent dans le schema de `cloturer_tour` au tour suivant,
+     * des que le module est actif pour la partie.
+     */
+    public function reglages(Request $request, Campaign $partie): RedirectResponse
+    {
+        $this->authorize('update', $partie);
+
+        $donnees = $request->validate([
+            'images_enabled' => ['required', 'boolean'],
+            'voix_openai_enabled' => ['required', 'boolean'],
+        ]);
+
+        $partie->update([
+            'settings' => [...$partie->settings, ...$donnees],
+        ]);
+
+        return back()->with('succes', 'Réglages de la partie enregistrés.');
     }
 
     /**

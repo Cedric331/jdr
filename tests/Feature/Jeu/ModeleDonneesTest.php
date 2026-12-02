@@ -90,7 +90,7 @@ it('garde le module images eteint tant que les deux interrupteurs ne sont pas ac
     expect($sansRien->imagesActivees())->toBeFalse()
         ->and($avecPartie->imagesActivees())->toBeFalse();
 
-    config()->set('jdr.images.enabled', true);
+    interrupteurGlobal('images_enabled', true);
 
     expect($sansRien->fresh()->imagesActivees())->toBeFalse()
         ->and($avecPartie->fresh()->imagesActivees())->toBeTrue();

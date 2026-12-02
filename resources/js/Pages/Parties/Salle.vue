@@ -4,6 +4,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import BasculeTheme from '@/Components/BasculeTheme.vue';
 import CharacterSheet from '@/Components/Jeu/CharacterSheet.vue';
 import PremierePartie from '@/Components/Jeu/PremierePartie.vue';
+import ReglagesPartie from '@/Components/Jeu/ReglagesPartie.vue';
 import ReglagesVoix from '@/Components/Jeu/ReglagesVoix.vue';
 import JournalPanel from '@/Components/Jeu/JournalPanel.vue';
 import BlocNotes from '@/Components/Jeu/BlocNotes.vue';
@@ -480,6 +481,10 @@ const copier = async () => {
                 <ReglagesAffichage />
 
                 <ReglagesVoix />
+
+                <!-- Les réglages de la partie, visibles de l'hôte seul :
+                     illustrations et voix payante, modifiables en séance. -->
+                <ReglagesPartie :partie="partie" />
 
                 <button
                     v-if="partie.imagesActivees"

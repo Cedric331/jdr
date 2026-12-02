@@ -416,6 +416,20 @@ pas pouvoir faire payer une suite de tests.
 fait sortir aucun mot du récit de la machine, une voix distante si. Le
 panneau de réglages ne peut pas promettre la même chose dans les deux cas.
 
+**La voix payante a les mêmes deux étages que les images.** L'interrupteur
+global vit dans `app_settings` (Filament) ; celui de la partie appartient à
+l'hôte, à la création comme en pleine séance, et coupé, la marche gratuite
+reprend la main pour toute sa table, par `VoixDeLaPartie`, le seul point qui
+résout la voix d'une partie : la salle, la route audio et le panneau passent
+tous par lui, sinon l'un promettrait ce que l'autre refuse. C'est aussi la
+couture prévue pour le jour où chaque hôte portera sa propre clé.
+
+**Le crédit épuisé se LIT, il ne se devine pas.** Plafond mensuel atteint ou
+refus de facturation OpenAI : la route audio rend **402**, et le navigateur
+affiche « plus de crédit » au joueur au lieu de basculer en silence sur sa
+propre voix. Une vraie panne, elle, garde le repli silencieux : le joueur
+veut entendre le texte, pas apprendre qu'un service est tombé.
+
 **Piper reste le repli gratuit.** La synthèse tourne dans le conteneur
 **`tts`**, sous le profil Docker `voix` : `make voix`. Les modèles français
 sont embarqués dans l'image, donc aucun téléchargement au démarrage et aucun
@@ -536,17 +550,24 @@ séance lève la suspension d'elle-même.
 
 ---
 
-## Module images (OpenAI), posé, éteint
+## Module images (OpenAI), écrit, éteint par défaut
 
-Développer uniquement ce que la spéc prévoit : interface `ImageProvider`,
-`NullImageProvider` lié par défaut, table `images`, champ `appearance` sur les
-personnages, événement `ImageReady`, deux interrupteurs (global et par partie,
-les deux doivent être actifs).
+Interface `ImageProvider`, `OpenAiImageProvider` lié dès que le global et la
+clé le permettent, `NullImageProvider` sinon, table `images`, champ
+`appearance` sur les personnages, événement `ImageReady`, quota par séance et
+budget séparé de la narration.
 
-**Tant qu'il est éteint, le module n'ajoute pas un seul token au prompt** :
-le champ `demande_image` n'apparaît pas dans le schéma de `cloturer_tour`, et
-la consigne d'illustration de la §10 des règles est **exclue du `core_prompt`**.
-`OpenAiImageProvider` ne s'écrit qu'en phase 4.
+**Deux interrupteurs, et chacun a son maître.** Le global vit dans
+`app_settings`, piloté depuis Filament (« Interrupteurs ») : le `.env`
+(`IMAGES_ENABLED`) n'est que la valeur d'amorçage de la migration. Celui de
+la partie appartient à l'hôte : à la création **et en pleine partie**, depuis
+le panneau « Partie » de la salle. Il suffit qu'un seul manque pour que rien
+ne parte.
+
+**Tant qu'il est éteint pour une partie, le module n'y ajoute pas un seul
+token** : le champ `demande_image` n'apparaît pas dans le schéma de
+`cloturer_tour`. Allumé, le MJ le voit au tour suivant, avec sa consigne :
+proposer une image aux moments forts seulement.
 
 ## La salle de jeu
 
@@ -775,7 +796,9 @@ griffonne dans son coin.
 
 ## Administration (Filament)
 
-Onze ressources, groupées en **IA** (appels, modèles, tarifs), **Jeu**
+Douze ressources, dont les **Interrupteurs** globaux (illustrations et voix
+payante, table `app_settings` : couper là prime sur tous les réglages de
+partie), groupées en **IA** (appels, modèles, tarifs), **Jeu**
 (parties, personnages, journal, mémoire, messages, invitations), **Monde**
 (chronique) et **Règles**.
 
@@ -868,7 +891,7 @@ l'identique.
 
 **État : les quatre phases sont écrites et le parcours de jeu est complet,
 de la création d'une partie à son épilogue.**
-679 tests, 12 075 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
+690 tests, 12 115 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
 tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 `FakeSummaryProvider` sont liés en test et tant que `ANTHROPIC_API_KEY` est vide.
 

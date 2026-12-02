@@ -110,6 +110,11 @@ Route::middleware('auth')->group(function (): void {
             ->middleware('throttle:voix')
             ->name('parties.voix.essai');
 
+        // Les reglages que l'hote bascule en pleine partie : illustrations
+        // et voix payante.
+        Route::patch('/reglages', [CampaignController::class, 'reglages'])
+            ->name('parties.reglages');
+
         Route::post('/lancer', [CampaignController::class, 'lancer'])->name('parties.lancer');
         Route::post('/pause', [CampaignController::class, 'pause'])->name('parties.pause');
         // Reserve a l'hote : clore la table met fin a l'histoire de tous,

@@ -25,7 +25,7 @@ it('ne genere rien et ne coute rien', function (): void {
 });
 
 it('exige les deux interrupteurs pour s allumer', function (bool $global, bool $partie, bool $attendu): void {
-    config()->set('jdr.images.enabled', $global);
+    interrupteurGlobal('images_enabled', $global);
 
     $campagne = Campaign::factory()->create([
         'settings' => [...Campaign::REGLAGES_PAR_DEFAUT, 'images_enabled' => $partie],
@@ -45,7 +45,7 @@ it('exige les deux interrupteurs pour s allumer', function (bool $global, bool $
  * l'outil serait paye en tokens a chaque tour, pour rien.
  */
 it('n ajoute pas demande_image au schema de cloturer_tour quand il est eteint', function (): void {
-    config()->set('jdr.images.enabled', false);
+    interrupteurGlobal('images_enabled', false);
 
     $partie = Campaign::factory()->create();
 
@@ -55,7 +55,7 @@ it('n ajoute pas demande_image au schema de cloturer_tour quand il est eteint', 
 });
 
 it('ajoute demande_image seulement quand les deux interrupteurs sont actifs', function (): void {
-    config()->set('jdr.images.enabled', true);
+    interrupteurGlobal('images_enabled', true);
 
     $partie = Campaign::factory()->avecImages()->create();
 

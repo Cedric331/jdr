@@ -8,6 +8,8 @@ use App\Enums\MessageChannel;
 use App\Models\Campaign;
 use App\Models\Message;
 use App\Services\Ai\Contracts\SpeechProvider;
+use App\Services\Voix\CreditVoixEpuise;
+use App\Services\Voix\VoixDeLaPartie;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
@@ -35,7 +37,7 @@ class VoixController extends Controller
         .'sans toucher à sa chope.';
 
     public function __construct(
-        private readonly SpeechProvider $voix,
+        private readonly VoixDeLaPartie $voixParPartie,
     ) {}
 
     public function message(Request $requete, Campaign $partie, Message $message): Response
@@ -56,7 +58,7 @@ class VoixController extends Controller
         // absence de bouton.
         abort_if($message->channel === MessageChannel::PriveMj, 404);
 
-        return $this->servir(trim($message->content), $requete);
+        return $this->servir($partie, trim($message->content), $requete);
     }
 
     /**
@@ -69,15 +71,19 @@ class VoixController extends Controller
     {
         $this->authorize('view', $partie);
 
-        return $this->servir(self::ESSAI, $requete);
+        return $this->servir($partie, self::ESSAI, $requete);
     }
 
-    private function servir(string $texte, Request $requete): Response
+    private function servir(Campaign $partie, string $texte, Request $requete): Response
     {
-        abort_unless($this->voix->estActif(), 503, 'La voix du serveur est éteinte.');
+        // La voix de CETTE partie : l'hote peut avoir coupe la voix payante
+        // dans ses reglages, et la marche gratuite reprend alors la main.
+        $voix = $this->voixParPartie->pour($partie);
+
+        abort_unless($voix->estActif(), 503, 'La voix du serveur est éteinte.');
         abort_if($texte === '', 404);
 
-        $choisie = $this->voixDemandee($requete);
+        $choisie = $this->voixDemandee($requete, $voix);
 
         // Le chemin porte la voix : deux timbres du meme texte sont deux
         // fichiers, et une preference perimee ne sert jamais le mauvais son.
@@ -85,7 +91,14 @@ class VoixController extends Controller
         $disque = Storage::disk((string) config('jdr.voix.disque', 'local'));
 
         if (! $disque->exists($chemin)) {
-            $audio = $this->voix->synthetiser($texte, $choisie);
+            try {
+                $audio = $voix->synthetiser($texte, $choisie);
+            } catch (CreditVoixEpuise) {
+                // 402 et pas 503 : ce n'est pas une panne, c'est le credit.
+                // Le navigateur du joueur l'affiche en toutes lettres au
+                // lieu de basculer en silence sur sa propre voix.
+                abort(402, 'Plus de crédit pour la voix.');
+            }
 
             if ($audio === null) {
                 abort(503, 'La synthèse a échoué.');
@@ -110,7 +123,7 @@ class VoixController extends Controller
      * fichier, et une valeur libre laisserait un membre de la table
      * remplir le disque d'un repertoire par caprice.
      */
-    private function voixDemandee(Request $requete): ?string
+    private function voixDemandee(Request $requete, SpeechProvider $voix): ?string
     {
         $demandee = trim((string) $requete->query('voix', ''));
 
@@ -118,7 +131,7 @@ class VoixController extends Controller
             return null;
         }
 
-        $connues = array_column($this->voix->voixDisponibles(), 'id');
+        $connues = array_column($voix->voixDisponibles(), 'id');
 
         return in_array($demandee, $connues, true) ? $demandee : null;
     }
