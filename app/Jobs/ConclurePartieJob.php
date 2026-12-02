@@ -258,10 +258,13 @@ class ConclurePartieJob implements ShouldQueue
             CharacterStatus::Mort => ChronicleFate::Mort,
             CharacterStatus::Disparu => ChronicleFate::Disparu,
             CharacterStatus::Exile => ChronicleFate::Exil,
+            CharacterStatus::Perdu => ChronicleFate::Perdu,
             CharacterStatus::Vivant => ChronicleFate::Vivant,
         };
 
-        if ($surLaFiche === ChronicleFate::Mort) {
+        // La mort et la perte dans l'Ombre sont les deux sorts sans retour :
+        // l'epilogue ne peut pas les adoucir.
+        if ($surLaFiche === ChronicleFate::Mort || $surLaFiche === ChronicleFate::Perdu) {
             return $surLaFiche;
         }
 

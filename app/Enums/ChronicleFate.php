@@ -11,6 +11,9 @@ enum ChronicleFate: string
     case Vivant = 'vivant';
     case Exil = 'exil';
 
+    /** A −10 sur la barre Ombre et Lumiere : passe a l'Ennemi (section 20). */
+    case Perdu = 'perdu';
+
     public function libelle(): string
     {
         return match ($this) {
@@ -18,6 +21,7 @@ enum ChronicleFate: string
             self::Disparu => 'Disparu',
             self::Vivant => 'Vivant',
             self::Exil => 'En exil',
+            self::Perdu => 'Perdu dans l\'Ombre',
         };
     }
 }

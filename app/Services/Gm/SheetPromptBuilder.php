@@ -164,10 +164,18 @@ class SheetPromptBuilder
         ### Ce que le joueur a repondu
 
         Il a repondu aux questions de creation des regles : peuple, origine,
-        epoque, lieu de depart, role, motivation, ambiance. CES REPONSES
-        S'IMPOSENT. Tu les completes, tu ne les contredis pas : un joueur qui
-        a demande un Nain forgeron du Mont Solitaire ne doit pas recevoir un
-        Hobbit.
+        epoque, lieu de depart, role, motivation, ambiance, age et deux
+        talents. CES REPONSES S'IMPOSENT. Tu les completes, tu ne les
+        contredis pas : un joueur qui a demande un Nain forgeron du Mont
+        Solitaire ne doit pas recevoir un Hobbit.
+
+        L'age, les talents, les langues de depart et la position sur la barre
+        Ombre et Lumiere sont tenus par le SERVEUR, comme les six des : les
+        effets de l'age sur les caracteristiques sont deja appliques, et tu
+        n'as ni a les recalculer ni a les renvoyer. Tu en tiens compte dans
+        ce que tu ecris : un Nain de 210 ans ne se presente pas comme un
+        jeune homme, et ses deux talents transparaissent dans son
+        equipement et dans son `resume`.
 
         S'il n'a pas donne de nom, propose-en un adapte a son peuple et a sa
         langue, sindarin, rohirrique, khuzdul, Noir Parler.
@@ -239,6 +247,8 @@ class SheetPromptBuilder
             'motivation' => 'Motivation',
             'ambiance' => 'Ambiance souhaitee',
             'nom' => 'Nom voulu',
+            'age' => 'Age',
+            'talents' => 'Deux talents choisis',
             'description' => 'En quelques mots',
             'precisions' => 'Precisions demandees apres relecture',
         ];
@@ -247,7 +257,10 @@ class SheetPromptBuilder
         $lignes = [];
 
         foreach ($libelles as $champ => $libelle) {
-            $valeur = trim((string) ($reponses[$champ] ?? ''));
+            $brut = $reponses[$champ] ?? '';
+            $valeur = is_array($brut)
+                ? implode(', ', array_map('strval', $brut))
+                : trim((string) $brut);
 
             if ($valeur === '') {
                 continue;

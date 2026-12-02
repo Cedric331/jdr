@@ -151,6 +151,39 @@ class ToolRegistry
                             'enum' => ['vivant', 'mort', 'disparu', 'exile'],
                             'description' => 'La mort est definitive : pas de resurrection.',
                         ],
+                        'ombre_lumiere' => [
+                            'type' => 'integer',
+                            'description' => 'Deplacement sur la barre, de −3 a +3 selon '
+                                .'l\'acte. N\'envoie ce champ que si l\'ame du personnage '
+                                .'a bouge, et dis TOUJOURS pourquoi dans `raison` : le '
+                                .'serveur l\'affiche au joueur. A −10 le personnage est '
+                                .'perdu et passe au service de l\'Ennemi.',
+                        ],
+                        'talents_ajoutes' => [
+                            'type' => 'array',
+                            'description' => 'Talents acquis, un tous les deux niveaux et '
+                                .'seulement s\'il a ete pratique ou etudie en jeu.',
+                            'items' => ['type' => 'string'],
+                        ],
+                        'langues_etudiees' => [
+                            'type' => 'array',
+                            'description' => 'Temps passe a apprendre une langue. Tu '
+                                .'declares la METHODE et les semaines ; le serveur compte '
+                                .'les points, franchit les paliers et annonce le niveau '
+                                .'atteint. Ne tiens pas de total toi-meme.',
+                            'items' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'langue' => ['type' => 'string'],
+                                    'methode' => [
+                                        'type' => 'string',
+                                        'enum' => ['professeur', 'immersion', 'livres'],
+                                    ],
+                                    'semaines' => ['type' => 'integer'],
+                                ],
+                                'required' => ['langue', 'methode', 'semaines'],
+                            ],
+                        ],
                         'raison' => ['type' => 'string'],
                     ],
                     'required' => ['personnage'],
@@ -181,10 +214,110 @@ class ToolRegistry
                     'required' => ['type', 'cle', 'titre', 'contenu'],
                 ],
             ],
+            'menaces' => [
+                'type' => 'array',
+                'description' => 'Jauges SECRETES des menaces (section 16). Les '
+                    .'joueurs ne les voient jamais : elles n\'existent que pour toi. '
+                    .'Pose une jauge de 4 a 6 etapes par grande menace, et fais-la '
+                    .'avancer avec le temps et les echecs des joueurs. Quand elle est '
+                    .'pleine, la menace frappe, qu\'ils s\'y soient prepares ou non. '
+                    .'N\'envoie que ce qui change.',
+                'items' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'cle' => [
+                            'type' => 'string',
+                            'description' => 'Identifiant stable, pour retrouver la '
+                                .'jauge au lieu d\'en creer une seconde.',
+                        ],
+                        'titre' => ['type' => 'string'],
+                        'etapes' => [
+                            'type' => 'integer',
+                            'description' => 'De 4 a 6. Fixe a la creation.',
+                        ],
+                        'avance_de' => [
+                            'type' => 'integer',
+                            'description' => 'De combien d\'etapes elle progresse ce '
+                                .'tour-ci. Le serveur tient le total : ne le renvoie pas.',
+                        ],
+                        'note' => ['type' => 'string'],
+                        'ecartee' => [
+                            'type' => 'boolean',
+                            'description' => 'Vrai quand les joueurs l\'ont dejouee ou '
+                                .'qu\'elle a frappe : la jauge disparait.',
+                        ],
+                    ],
+                    'required' => ['cle'],
+                ],
+            ],
+            'compagnons' => [
+                'type' => 'array',
+                'description' => 'Compagnons, troupes et montures qui changent : '
+                    .'recrutes, blesses, soignes, dont la Loyaute bouge, ou qui '
+                    .'meurent. N\'envoie QUE ce qui change ; le serveur garde le '
+                    .'reste et te le rendra. Un compagnon mort ne revient pas.',
+                'items' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'nom' => ['type' => 'string'],
+                        'genre' => [
+                            'type' => 'string',
+                            'enum' => ['compagnon', 'troupe', 'monture'],
+                        ],
+                        'proprietaire' => [
+                            'type' => 'string',
+                            'description' => 'Le personnage a qui il appartient. '
+                                .'A omettre pour une troupe qui suit le groupe.',
+                        ],
+                        'valeur_combat' => [
+                            'type' => 'integer',
+                            'description' => 'Un seul nombre, qui sert de Force ET de '
+                                .'Dexterite.',
+                        ],
+                        'pv' => ['type' => 'integer'],
+                        'pv_max' => ['type' => 'integer', 'description' => 'Cheval : 15.'],
+                        'arme' => ['type' => 'string'],
+                        'armure' => ['type' => 'string'],
+                        'loyaute' => [
+                            'type' => 'string',
+                            'enum' => [
+                                'ennemi_jure', 'hostile', 'mefiant', 'neutre',
+                                'amical', 'allie_fidele',
+                            ],
+                            'description' => 'A `hostile`, la troupe deserte ou se '
+                                .'retourne : le serveur le signale a la table.',
+                        ],
+                        'nombre' => [
+                            'type' => 'integer',
+                            'description' => 'Combattants restants, pour une troupe.',
+                        ],
+                        'mort' => [
+                            'type' => 'boolean',
+                            'description' => 'Definitif. Sa perte peut affecter le '
+                                .'moral des autres.',
+                        ],
+                        'note' => [
+                            'type' => 'string',
+                            'description' => 'Solde due, fourrage, blessure, promesse.',
+                        ],
+                    ],
+                    'required' => ['nom'],
+                ],
+            ],
             'fin_de_scene' => [
                 'type' => 'boolean',
                 'description' => 'Vrai si la scene s\'acheve. Declenche la '
-                    .'reconsolidation des resumes.',
+                    .'reconsolidation des resumes, et revele tous les jets '
+                    .'caches qui restaient.',
+            ],
+            'jets_reveles' => [
+                'type' => 'array',
+                'description' => 'Identifiants des jets CACHES que tu montres '
+                    .'enfin a la table, parce qu\'ils viennent d\'avoir un effet. '
+                    .'Tu les reveles quand la verite eclate ; ceux que tu oublies '
+                    .'sortiront a la fin de la scene, pour que les joueurs '
+                    .'puissent verifier ton honnetete.',
+                'items' => ['type' => 'integer'],
             ],
 
             // Ce que le serveur tient a ta place. Tu le poses, il te le

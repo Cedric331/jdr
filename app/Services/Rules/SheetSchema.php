@@ -73,6 +73,10 @@ class SheetSchema
     public const CHAMPS_DE_CREATION = [
         'peuple', 'origine', 'epoque', 'lieu_depart', 'role', 'motivation',
         'ambiance', 'nom',
+        // Ajoutes par la version 2 des regles : l'age (section 2) et les
+        // deux talents (section 18). Tous deux ont un effet CHIFFRE, l'age
+        // sur les caracteristiques et les talents sur les jets concernes.
+        'age', 'talents',
     ];
 
     /** @var array<int, string> */
@@ -112,6 +116,182 @@ class SheetSchema
         'Voyage et decouverte',
         'Legere, presque bucolique',
     ];
+
+    /**
+     * Categories d'age par peuple, et bornes de vie (regles, section 2).
+     *
+     * L'ordre compte : la recherche se fait par sous-chaine, comme pour les
+     * bonus, et « numenoreen » doit etre teste avant « homme », qu'il
+     * contient. Les bornes sont des DEBUTS de categorie ; la derniere vaut
+     * jusqu'au maximum.
+     *
+     * @var array<string, array{majorite: int, paliers: array<string, int>, max: int, venerable: int|null}>
+     */
+    public const AGES_PAR_PEUPLE = [
+        'numenoreen' => [
+            'majorite' => 18,
+            'paliers' => ['jeune' => 18, 'adulte' => 30, 'mur' => 60, 'age' => 85],
+            'max' => 120,
+            'venerable' => 105,
+        ],
+        'dunadan' => [
+            'majorite' => 20,
+            'paliers' => ['jeune' => 20, 'adulte' => 40, 'mur' => 90, 'age' => 120],
+            'max' => 160,
+            'venerable' => 140,
+        ],
+        'hobbit' => [
+            'majorite' => 33,
+            'paliers' => ['jeune' => 33, 'adulte' => 45, 'mur' => 70, 'age' => 90],
+            'max' => 130,
+            'venerable' => 110,
+        ],
+        'nain' => [
+            'majorite' => 40,
+            'paliers' => ['jeune' => 40, 'adulte' => 80, 'mur' => 150, 'age' => 200],
+            'max' => 260,
+            'venerable' => 240,
+        ],
+        'uruk-hai' => [
+            'majorite' => 10,
+            'paliers' => ['jeune' => 10, 'adulte' => 15, 'mur' => 35, 'age' => 55],
+            'max' => 80,
+            'venerable' => 70,
+        ],
+        'orque' => [
+            'majorite' => 12,
+            'paliers' => ['jeune' => 12, 'adulte' => 20, 'mur' => 45, 'age' => 65],
+            'max' => 100,
+            'venerable' => 85,
+        ],
+        // Les Elfes ne vieillissent pas : leur age n'ajoute qu'experience et
+        // sagesse, d'ou des categories qui leur sont propres et aucun
+        // maximum. `max` a 0 vaut « immortel ».
+        'elfe' => [
+            'majorite' => 50,
+            'paliers' => ['jeune' => 50, 'adulte' => 200, 'ancien' => 1000, 'tres-ancien' => 3000],
+            'max' => 0,
+            'venerable' => null,
+        ],
+        'homme' => [
+            'majorite' => 16,
+            'paliers' => ['jeune' => 16, 'adulte' => 25, 'mur' => 45, 'age' => 60],
+            'max' => 100,
+            'venerable' => 80,
+        ],
+    ];
+
+    /**
+     * Effets de l'age, appliques APRES les bonus de peuple (section 2).
+     *
+     * @var array<string, array<string, int>>
+     */
+    public const EFFETS_DE_L_AGE = [
+        'jeune' => ['endurance' => 1, 'dexterite' => 1, 'intelligence' => -1, 'charisme' => -1],
+        'adulte' => [],
+        'mur' => ['intelligence' => 1, 'charisme' => 1],
+        'age' => ['intelligence' => 2, 'charisme' => 2, 'force' => -1, 'dexterite' => -1, 'endurance' => -1],
+        'venerable' => ['intelligence' => 3, 'charisme' => 3, 'force' => -2, 'dexterite' => -2, 'endurance' => -2],
+        // Aucun declin physique chez les Elfes.
+        'ancien' => ['intelligence' => 1, 'charisme' => 1, 'perception' => 1],
+        'tres-ancien' => ['intelligence' => 2, 'charisme' => 2, 'perception' => 1],
+    ];
+
+    /**
+     * Les six domaines de talents et leurs exemples (regles, section 18).
+     *
+     * Des EXEMPLES, pas une liste fermee : le joueur choisit « deux talents
+     * coherents avec son peuple, son origine et son role », et c'est le MJ
+     * qui refuse un talent incoherent. Les proposer en clair evite au joueur
+     * d'avoir a deviner ce que le document autorise.
+     *
+     * @var array<string, array<int, string>>
+     */
+    public const TALENTS_PAR_DOMAINE = [
+        'Combat' => ['Épée', 'Hache', 'Arc', 'Lance', 'Combat à mains nues', 'Bouclier'],
+        'Survie' => ['Pistage', 'Chasse', 'Herboristerie', 'Orientation', 'Connaissance des bêtes'],
+        'Mobilité' => ['Discrétion', 'Équitation', 'Escalade', 'Natation', 'Navigation'],
+        'Artisanat' => ['Forge', 'Menuiserie', 'Taille de pierre', 'Cuisine', 'Couture', 'Tannerie'],
+        'Savoir' => ['Lecture et écriture', 'Histoire', 'Médecine', 'Stratégie', 'Cartographie'],
+        'Social' => ['Marchandage', 'Commandement', 'Chant et contes', 'Déguisement', 'Intimidation'],
+    ];
+
+    /** Nombre de talents choisis a la creation (regles, section 18). */
+    public const TALENTS_A_LA_CREATION = 2;
+
+    /**
+     * Langues connues au depart, au niveau Maitrise (regles, section 19).
+     *
+     * @var array<string, array<int, string>>
+     */
+    public const LANGUES_DE_DEPART = [
+        'numenoreen' => ['Parler commun', 'Sindarin'],
+        'dunadan' => ['Parler commun', 'Sindarin'],
+        'hobbit' => ['Parler commun'],
+        'nain' => ['Khuzdul', 'Parler commun'],
+        'uruk-hai' => ['Dialecte orque', 'Noir Parler (rudimentaire)'],
+        'orque' => ['Dialecte orque', 'Noir Parler (rudimentaire)'],
+        'elfe' => ['Sindarin', 'Parler commun'],
+        'homme' => ['Parler commun', 'Langue de son peuple'],
+    ];
+
+    /**
+     * Position de depart sur la barre Ombre et Lumiere (regles, section 20).
+     *
+     * @var array<string, int>
+     */
+    public const OMBRE_DE_DEPART = [
+        'numenoreen' => 0,
+        'dunadan' => 2,
+        'hobbit' => 3,
+        'nain' => 1,
+        'uruk-hai' => -5,
+        'orque' => -5,
+        'elfe' => 3,
+        'homme' => 0,
+    ];
+
+    /**
+     * Les quatre niveaux de langue, du plus bas au plus haut (section 19).
+     *
+     * @var array<int, string>
+     */
+    public const NIVEAUX_DE_LANGUE = ['aucun', 'notions', 'courant', 'maitrise'];
+
+    /**
+     * Points d'apprentissage pour ATTEINDRE un niveau (section 19).
+     *
+     * Cumulatifs : 10 pour Notions, puis 20 de plus pour Courant, puis 40
+     * de plus pour la Maitrise. Le compteur ne retombe jamais a zero, sinon
+     * un joueur perdrait ses semaines d'etude en changeant de niveau.
+     *
+     * @var array<string, int>
+     */
+    public const POINTS_DE_LANGUE = [
+        'aucun' => 0,
+        'notions' => 10,
+        'courant' => 30,
+        'maitrise' => 70,
+    ];
+
+    /**
+     * Points gagnes par semaine, selon la methode (section 19).
+     *
+     * @var array<string, int>
+     */
+    public const METHODES_DE_LANGUE = [
+        'professeur' => 3,
+        'immersion' => 2,
+        'livres' => 1,
+    ];
+
+    /** Bonus hebdomadaire a partir de cette Intelligence (section 19). */
+    public const INTELLIGENCE_QUI_AIDE = 15;
+
+    /** Bornes de la barre Ombre et Lumiere (regles, section 20). */
+    public const OMBRE_MIN = -10;
+
+    public const OMBRE_MAX = 10;
 
     private const MIN_CARAC = 1;
 
@@ -188,6 +368,201 @@ class SheetSchema
     }
 
     /**
+     * La cle de peuple reconnue dans une reponse libre.
+     *
+     * Le joueur repond ce qu'il veut, y compris un peuple qui n'existe pas :
+     * on cherche donc une sous-chaine, et on retombe sur « homme » faute de
+     * mieux, parce qu'une fiche sans age ni langue serait pire qu'une fiche
+     * approximative. Les cles les plus specifiques passent en premier.
+     */
+    public function clePeuple(string $peuple): string
+    {
+        $peuple = mb_strtolower(trim($peuple));
+
+        foreach (array_keys(self::AGES_PAR_PEUPLE) as $cle) {
+            if (str_contains($peuple, $cle)) {
+                return $cle;
+            }
+        }
+
+        return 'homme';
+    }
+
+    /**
+     * La categorie d'age d'un personnage, ou null si l'age est impossible.
+     *
+     * « Un age au-dela du maximum de son peuple, ou en dessous de la
+     * majorite, est refuse » (section 2). On rend null plutot que de
+     * corriger : c'est au joueur de donner un autre age, pas au serveur
+     * d'en inventer un.
+     */
+    public function categorieDAge(string $peuple, int $age): ?string
+    {
+        $table = self::AGES_PAR_PEUPLE[$this->clePeuple($peuple)];
+
+        if ($age < $table['majorite']) {
+            return null;
+        }
+
+        if ($table['max'] > 0 && $age > $table['max']) {
+            return null;
+        }
+
+        // Le venerable n'est pas une categorie du tableau des paliers :
+        // c'est un seuil pose PAR-DESSUS la derniere, et il l'emporte.
+        if ($table['venerable'] !== null && $age >= $table['venerable']) {
+            return 'venerable';
+        }
+
+        $categorie = null;
+
+        foreach ($table['paliers'] as $nom => $debut) {
+            if ($age >= $debut) {
+                $categorie = $nom;
+            }
+        }
+
+        return $categorie;
+    }
+
+    /**
+     * Pourquoi cet age est refuse, en une phrase, ou null s'il convient.
+     *
+     * Les regles demandent au MJ de l'expliquer « en une phrase » : autant
+     * que le serveur la formule, elle ne depend que de deux nombres.
+     */
+    public function refusDAge(string $peuple, int $age): ?string
+    {
+        $cle = $this->clePeuple($peuple);
+        $table = self::AGES_PAR_PEUPLE[$cle];
+
+        if ($age < $table['majorite']) {
+            return "Un {$cle} n'est majeur qu'à {$table['majorite']} ans.";
+        }
+
+        if ($table['max'] > 0 && $age > $table['max']) {
+            return "Un {$cle} ne vit pas au-delà de {$table['max']} ans.";
+        }
+
+        return null;
+    }
+
+    /**
+     * Effets de l'age sur les caracteristiques.
+     *
+     * @return array<string, int>
+     */
+    public function effetsDeLAge(string $peuple, int $age): array
+    {
+        $categorie = $this->categorieDAge($peuple, $age);
+
+        return $categorie === null ? [] : (self::EFFETS_DE_L_AGE[$categorie] ?? []);
+    }
+
+    /**
+     * Les langues connues au depart, au niveau Maitrise (section 19).
+     *
+     * @return array<int, string>
+     */
+    public function languesDeDepart(string $peuple): array
+    {
+        return self::LANGUES_DE_DEPART[$this->clePeuple($peuple)] ?? ['Parler commun'];
+    }
+
+    /**
+     * Le niveau qu'atteint un total de points (section 19).
+     *
+     * Le serveur compte, le MJ raconte. Lui laisser l'arithmetique
+     * l'obligerait a retenir un total d'un tour sur l'autre et a le
+     * renvoyer, ce qui coute des tokens de SORTIE a chaque semaine d'etude,
+     * pour un calcul qu'il fait mal.
+     */
+    public function niveauDeLangue(int $points): string
+    {
+        $atteint = 'aucun';
+
+        foreach (self::POINTS_DE_LANGUE as $niveau => $seuil) {
+            if ($points >= $seuil) {
+                $atteint = $niveau;
+            }
+        }
+
+        return $atteint;
+    }
+
+    /**
+     * Points gagnes en etudiant, pour une methode et des semaines.
+     *
+     * « Bonus si Intelligence de 15 ou plus : +1 » : il s'ajoute PAR
+     * SEMAINE, comme la methode elle-meme.
+     */
+    public function pointsDEtude(string $methode, int $semaines, int $intelligence): int
+    {
+        $parSemaine = self::METHODES_DE_LANGUE[mb_strtolower(trim($methode))] ?? 0;
+
+        if ($parSemaine === 0) {
+            return 0;
+        }
+
+        if ($intelligence >= self::INTELLIGENCE_QUI_AIDE) {
+            $parSemaine++;
+        }
+
+        return $parSemaine * max(0, $semaines);
+    }
+
+    /**
+     * Une langue de la fiche, sous sa forme complete.
+     *
+     * Les anciennes fiches portent de simples chaines, parfois suffixees
+     * (« Rohirrique (Notions) ») : on les releve plutot que de les perdre.
+     * Une langue connue sans precision est maitrisee, ce qui est le cas des
+     * langues de depart.
+     *
+     * @param  mixed  $brute
+     * @return array{nom: string, niveau: string, points: int}
+     */
+    public function langueNormalisee($brute): array
+    {
+        if (is_array($brute)) {
+            $nom = trim((string) ($brute['nom'] ?? ''));
+            $points = max(0, (int) ($brute['points'] ?? 0));
+            $niveau = (string) ($brute['niveau'] ?? '');
+
+            if (! in_array($niveau, self::NIVEAUX_DE_LANGUE, true)) {
+                $niveau = $this->niveauDeLangue($points);
+            }
+
+            // Le niveau pose explicitement fait foi, et le compteur se cale
+            // dessus : sans cela, une langue de depart « maitrise » a zero
+            // point retomberait a « aucun » a la premiere etude.
+            $points = max($points, self::POINTS_DE_LANGUE[$niveau]);
+
+            return ['nom' => $nom, 'niveau' => $niveau, 'points' => $points];
+        }
+
+        $texte = trim((string) $brute);
+        $niveau = 'maitrise';
+
+        if (preg_match('/^(.*?)\s*\((aucun|notions|courant|maitrise|maîtrise)\)\s*$/iu', $texte, $m) === 1) {
+            $texte = trim($m[1]);
+            $niveau = mb_strtolower(str_replace('î', 'i', $m[2]));
+        }
+
+        return [
+            'nom' => $texte,
+            'niveau' => $niveau,
+            'points' => self::POINTS_DE_LANGUE[$niveau] ?? 0,
+        ];
+    }
+
+    /** Position de depart sur la barre Ombre et Lumiere (section 20). */
+    public function ombreDeDepart(string $peuple): int
+    {
+        return self::OMBRE_DE_DEPART[$this->clePeuple($peuple)] ?? 0;
+    }
+
+    /**
      * Remet une fiche d'accord avec les regles.
      *
      * Appliquee a ce que renvoie l'IA : les valeurs tirees sont imposees,
@@ -204,13 +579,27 @@ class SheetSchema
 
         $repartition = $this->repartition($fiche, $valeursTirees, $corrections);
 
-        $bonus = $this->bonusDePeuple((string) ($fiche['peuple'] ?? ''));
+        $peuple = (string) ($fiche['peuple'] ?? '');
+
+        $bonus = $this->bonusDePeuple($peuple);
 
         foreach ($bonus as $carac => $valeur) {
             $repartition[$carac] = $repartition[$carac] + $valeur;
         }
 
-        // Maximum 20, minimum 1, apres bonus (regles, section 2).
+        // L'age vient APRES les bonus de peuple, les regles sont explicites
+        // sur l'ordre (section 2). Un age impossible ne donne aucun effet :
+        // il a deja ete refuse a la saisie, et en inventer un ici
+        // fabriquerait un personnage que le joueur n'a pas demande.
+        $age = (int) ($fiche['age'] ?? 0);
+
+        if ($age > 0) {
+            foreach ($this->effetsDeLAge($peuple, $age) as $carac => $valeur) {
+                $repartition[$carac] = $repartition[$carac] + $valeur;
+            }
+        }
+
+        // Maximum 20, minimum 1, apres bonus ET age (regles, section 2).
         foreach ($repartition as $carac => $valeur) {
             $repartition[$carac] = max(self::MIN_CARAC, min(self::MAX_CARAC, $valeur));
         }
@@ -233,6 +622,52 @@ class SheetSchema
             $corrections[] = 'Fortune de depart remise a la valeur tiree.';
         }
         $fiche['argent_pa'] = $fortune;
+
+        // L'age, les talents, les langues et la barre Ombre et Lumiere font
+        // partie de la fiche des la creation (section 2). Le serveur les
+        // tient : l'IA habille, elle ne decide pas de ces valeurs-la, pas
+        // plus que des six des.
+        $fiche['age'] = $age > 0 ? $age : null;
+        $fiche['age_categorie'] = $age > 0 ? $this->categorieDAge($peuple, $age) : null;
+
+        $talents = array_values(array_filter(
+            array_map('trim', (array) ($fiche['talents'] ?? [])),
+            static fn (string $t): bool => $t !== '',
+        ));
+
+        if (count($talents) > self::TALENTS_A_LA_CREATION) {
+            $corrections[] = 'Talents ramenes a '.self::TALENTS_A_LA_CREATION.'.';
+            $talents = array_slice($talents, 0, self::TALENTS_A_LA_CREATION);
+        }
+
+        $fiche['talents'] = $talents;
+
+        // Les langues portent leur niveau ET leur compteur de points : une
+        // simple liste de noms ne permettrait pas de suivre une courbe
+        // d'apprentissage. Les anciennes fiches sont relevees au passage.
+        $langues = [];
+
+        foreach ((array) ($fiche['langues'] ?? []) as $brute) {
+            $langue = $this->langueNormalisee($brute);
+
+            if ($langue['nom'] !== '') {
+                $langues[] = $langue;
+            }
+        }
+
+        if ($langues === []) {
+            foreach ($this->languesDeDepart($peuple) as $nom) {
+                $langues[] = $this->langueNormalisee($nom);
+            }
+        }
+
+        $fiche['langues'] = $langues;
+
+        $ombre = array_key_exists('ombre_lumiere', $fiche)
+            ? (int) $fiche['ombre_lumiere']
+            : $this->ombreDeDepart($peuple);
+
+        $fiche['ombre_lumiere'] = max(self::OMBRE_MIN, min(self::OMBRE_MAX, $ombre));
 
         $fiche['niveau'] = max(1, (int) ($fiche['niveau'] ?? 1));
         $fiche['xp'] = max(0, (int) ($fiche['xp'] ?? 0));

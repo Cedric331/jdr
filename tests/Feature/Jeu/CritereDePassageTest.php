@@ -103,6 +103,8 @@ it('fait jouer deux joueurs ensemble, de l invitation a l echange', function ():
     $this->actingAs($hote)->post(route('parties.personnage.store', $partie), [
         'peuple' => 'Homme',
         'role' => 'pisteur',
+        'age' => 34,
+        'talents' => ['Pistage', 'Arc'],
         'origine' => 'Le Nord',
         'lieu_depart' => 'Bree',
         'motivation' => 'Veiller sur les routes',
@@ -112,6 +114,8 @@ it('fait jouer deux joueurs ensemble, de l invitation a l echange', function ():
     $this->actingAs($joueur)->post(route('parties.personnage.store', $partie), [
         'peuple' => 'Elfe',
         'role' => 'pisteur',
+        'age' => 420,
+        'talents' => ['Arc', 'Discrétion'],
         'motivation' => 'Retrouver un frere disparu',
         'description' => 'Archere sylvaine.',
     ]);

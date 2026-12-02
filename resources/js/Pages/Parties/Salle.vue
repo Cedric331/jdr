@@ -41,6 +41,10 @@ const props = defineProps({
     jets: { type: Array, default: () => [] },
     images: { type: Array, default: () => [] },
 
+    // Compagnons, troupes et montures. Vide la plupart du temps : on ne
+    // voyage pas toujours escorté.
+    compagnons: { type: Array, default: () => [] },
+
     // Le « précédemment... », payé une fois et relu autant qu'on veut.
     recap: { type: Object, default: null },
 
@@ -644,6 +648,7 @@ const copier = async () => {
                 <div class="defilement-discret min-h-0 flex-1 overflow-y-auto">
                     <CharacterSheet
                         v-if="ongletActif === 'fiche'"
+                        :compagnons="compagnons"
                         :fiche="maFiche"
                         :lien-creation="partie.lienPersonnage"
                         :glossaire="glossaire"

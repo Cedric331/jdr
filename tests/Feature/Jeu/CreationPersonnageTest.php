@@ -388,6 +388,8 @@ it('met la generation en file depuis le formulaire, sans appeler l API', functio
         ->post(route('parties.personnage.store', $this->partie), [
             'peuple' => 'Nain',
             'role' => 'artisan',
+            'age' => 120,
+            'talents' => ['Forge', 'Hache'],
             'origine' => 'Montagne Solitaire',
             'motivation' => 'Retrouver son frere disparu',
             'description' => 'Taciturne, rancunier, loyal.',
@@ -408,6 +410,42 @@ it('exige au moins le peuple et le role', function (): void {
         ->assertSessionHasErrors(['peuple', 'role']);
 });
 
+/**
+ * L'age impossible est refuse AVANT l'appel.
+ *
+ * Les regles demandent au MJ de l'expliquer en une phrase. La poser ici
+ * evite surtout de depenser un appel pour une fiche qui sera rejetee.
+ */
+it('refuse un age impossible pour le peuple, sans rien depenser', function (): void {
+    Queue::fake();
+
+    $this->actingAs($this->joueur)
+        ->post(route('parties.personnage.store', $this->partie), [
+            'peuple' => 'Homme',
+            'role' => 'soldat',
+            'age' => 800,
+            'talents' => ['Épée', 'Commandement'],
+        ])
+        ->assertSessionHasErrors('age');
+
+    Queue::assertNotPushed(CreerFicheJob::class);
+});
+
+it('exige deux talents, ni un ni trois', function (): void {
+    Queue::fake();
+
+    $this->actingAs($this->joueur)
+        ->post(route('parties.personnage.store', $this->partie), [
+            'peuple' => 'Nain',
+            'role' => 'artisan',
+            'age' => 120,
+            'talents' => ['Forge'],
+        ])
+        ->assertSessionHasErrors('talents');
+
+    Queue::assertNotPushed(CreerFicheJob::class);
+});
+
 it('refuse de regenerer une fiche deja prete', function (): void {
     Character::factory()->create([
         'campaign_id' => $this->partie->id,
@@ -418,6 +456,8 @@ it('refuse de regenerer une fiche deja prete', function (): void {
         ->post(route('parties.personnage.store', $this->partie), [
             'peuple' => 'Elfe',
             'role' => 'pisteur',
+            'age' => 300,
+            'talents' => ['Arc', 'Pistage'],
             'description' => 'Je change d avis, je veux un elfe archer.',
         ])
         ->assertSessionHasErrors('peuple');

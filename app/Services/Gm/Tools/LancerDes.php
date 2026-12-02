@@ -62,6 +62,17 @@ class LancerDes implements OutilDeLecture
                         'type' => 'string',
                         'description' => 'Ce qui est tente, en quelques mots.',
                     ],
+                    'cache' => [
+                        'type' => 'boolean',
+                        'description' => 'Jet SECRET, invisible des joueurs jusqu\'a ce '
+                            .'que tu le reveles. Pour tout ce que le personnage ne peut '
+                            .'pas savoir : etre suivi, remarquer un piege, deviner un '
+                            .'mensonge, etre repere. Lance-en aussi quand il ne se passe '
+                            .'rien, sinon un jet annonce un danger a coup sur. Tu le '
+                            .'reveles par `jets_reveles` dans `cloturer_tour`, au moment '
+                            .'ou il a un effet ; la fin de scene revele tout ce qui '
+                            .'restait.',
+                    ],
                 ],
                 'required' => ['expression'],
             ],
@@ -91,16 +102,27 @@ class LancerDes implements OutilDeLecture
                 ->first()
             : null;
 
+        $cache = (bool) ($entree['cache'] ?? false);
+
         $enregistre = $campagne->diceRolls()->create([
             ...$jet->pourLaBase(),
             'turn_id' => $tour?->id,
             'character_id' => $personnage?->id,
+            'secret' => $cache,
         ]);
 
-        // Les joueurs voient le de tomber avant la narration qui en decoule.
-        DiceRolled::dispatch($enregistre);
+        // Les joueurs voient le de tomber avant la narration qui en decoule,
+        // SAUF s'il est cache : la diffusion est ce qui le rendrait visible,
+        // et un jet secret diffuse puis masque a l'ecran serait deja lisible
+        // dans la console du navigateur.
+        if (! $cache) {
+            DiceRolled::dispatch($enregistre);
+        }
 
         return [
+            // L'identifiant sert au MJ a reveler ce jet precis plus tard.
+            'id' => $enregistre->id,
+            'cache' => $cache,
             'expression' => $jet->expression,
             'des' => $jet->des(),
             'modificateur' => $jet->modificateur,

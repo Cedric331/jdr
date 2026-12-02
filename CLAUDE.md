@@ -12,9 +12,19 @@ joueurs actifs, puis résout le tour **en un seul appel à l'API**.
 | `docs/regles.md` | Règles du jeu, **déjà établies, ne jamais les modifier ni les réinterpréter** |
 | `docs/images/` | Les deux schémas de la spéc (architecture, feuille de route) |
 
-Les `.docx` d'origine restent à la racine. Les `.md` ont été produits par un
-convertisseur maison (pandoc n'est pas installé) ; pour les régénérer :
-`python3` + le script dans le dossier de travail de la session.
+Les `.docx` d'origine restent à la racine. Les `.md` en sont tirés par
+`docs/docx-vers-md.py`, versionné cette fois : pandoc n'est pas installé et
+ne doit pas le devenir, le projet n'a aucune dépendance hors Docker. Une
+seule commande, et elle doit rendre le fichier à l'identique :
+
+```sh
+python3 docs/docx-vers-md.py regles.docx > docs/regles.md
+```
+
+Il préserve ce qui compte dans ces documents : les titres, le gras et
+surtout les **tableaux**, qui portent les âges, les talents et les langues.
+Il remonte aussi les titres d'un cran, parce que l'importeur découpe les
+sections sur le niveau 2.
 
 ## Commandes
 
@@ -63,6 +73,28 @@ messages de validation.
 
 Ces points tranchent des divergences entre la spécification et les règles.
 Ils ont été validés et ne sont pas à rouvrir.
+
+### 0. Les règles ont une version 2, et elle est en vigueur
+
+Le document de référence est passé de 15 à 23 sections le 2 décembre 2026.
+Sept sections sont neuves : règles d'or du MJ, **§16 secret et surprise**,
+**§17 magie et personnages interdits**, **§18 talents**, **§19 langues**,
+**§20 Ombre et Lumière**, **§21 compagnons**, **§22 modèle de sauvegarde**.
+La création de personnage a triplé de volume.
+
+Ce qui en découle côté code est décrit plus bas. Ce qui n'en découle pas
+mérite d'être dit : **beaucoup de ces règles n'ont besoin d'aucun code**.
+Elles vivent en base, importées depuis `docs/regles.md`, et atteignent le MJ
+par `consulter_regle` et le prompt condensé. C'est le cas de §16 et §17 en
+entier, hors des deux outils qu'elles réclament.
+
+La **§22 est largement caduque chez nous**, et c'est voulu : elle décrit le
+format d'une sauvegarde écrite à la main, parce que le jeu d'origine se
+jouait dans une fenêtre de discussion. Ici la base de données EST la
+sauvegarde, et chacune de ses rubriques a déjà son porteur : la fiche, le
+journal, `character_revisions` pour les raisons, `companions`, les jets
+cachés et les jauges de menaces. Rien n'a été construit pour elle, et ce
+n'est pas un oubli.
 
 ### 1. N joueurs, section 14 des règles généralisée
 
@@ -192,8 +224,8 @@ envoyé à chaque tour serait payé pour rien.
 
 L'**écriture** tient en un seul appel final à `cloturer_tour` :
 `messages_prives`, `modifications_personnages`, `journal`, `fin_de_scene`,
-`combat`, `temps`, et `demande_image` **uniquement si le module images est
-actif**.
+`combat`, `temps`, `compagnons`, `menaces`, `jets_reveles`, et
+`demande_image` **uniquement si le module images est actif**.
 
 `combat` et `temps` sont ce que le **serveur tient à la place du MJ** : l'ordre
 d'initiative, les PV connus des ennemis, la date du jour. Le MJ les posait dans
@@ -203,6 +235,45 @@ et **rendus au MJ au tour suivant** dans le bloc du tour courant, jamais dans
 le préfixe mis en cache. Vides, ils ne coûtent pas un token, et c'est le cas le
 plus fréquent : on se bat quelques tours par séance. Le combat s'efface quand
 il se termine, et quand la scène change.
+
+### Ce que le serveur compte à la place du MJ
+
+La règle est la même partout, et elle a une raison de coût : **le MJ
+raconte, le serveur compte**. Lui laisser l'arithmétique l'obligerait à
+retenir un total d'un tour sur l'autre et à le renvoyer, ce qui se paie en
+tokens de **sortie**, les plus chers, pour un calcul qu'il fait mal.
+
+| Il déclare | Le serveur tient |
+|---|---|
+| un déplacement d'âme de −3 à +3 | la barre Ombre et Lumière, bornée à ±10 |
+| une méthode et des semaines d'étude | les points de langue, et le palier franchi |
+| de combien une menace avance | la jauge, et le moment où elle est pleine |
+| ce qui change chez un compagnon | le reste de sa fiche simplifiée |
+| les talents **ajoutés** | la liste complète |
+
+Trois règles s'appliquent **sans dépendre de sa vigilance**, comme la mort à
+0 PV : un personnage à −10 sur la barre est perdu et passe à l'Ennemi, une
+troupe à zéro combattant cesse d'exister, et un compagnon mort ne revient
+jamais, quoi qu'en dise une clôture.
+
+### Le secret a deux régimes, et un seul a une échéance
+
+Un **jet caché** (`lancer_des` avec `cache`) ne part pas au navigateur : le
+filtre est sur la requête, pas sur l'affichage, parce qu'un jet diffusé puis
+masqué à l'écran serait déjà lisible dans la console. Mais il finit
+**toujours** par être montré : le MJ le révèle par `jets_reveles`, et la fin
+de scène solde ce qui restait. C'est ce qui sépare un jet secret d'un jet
+truqué, et la §1 l'exige : tous les jets sont affichés.
+
+Une **jauge de menace** (`menaces`) ne se révèle jamais. Elle n'existe que
+pour le MJ, ne quitte pas le serveur, et quand elle est pleine, elle frappe.
+C'est le seul secret du jeu sans échéance.
+
+Dans les deux cas, le MJ se les voit **rappeler à chaque tour** dans le bloc
+du tour courant : un résultat de jet n'existe que dans le tour où il a été
+demandé, et sans ce rappel il ne pourrait ni révéler ses propres secrets ni
+savoir où en sont les plans qu'il a posés. Vides, ces blocs ne coûtent pas un
+token, et c'est le cas le plus fréquent.
 
 ### Modèles, registre en base, pas dans le code
 

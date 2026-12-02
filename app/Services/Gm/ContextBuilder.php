@@ -508,6 +508,72 @@ class ContextBuilder
             }
         }
 
+        // La suite : compagnons, troupes et montures encore vivants.
+        //
+        // Elle doit revenir a chaque tour, sinon le MJ l'oublie : une troupe
+        // qu'on ne voit plus ne mange pas, ne reclame pas sa solde et ne
+        // deserte jamais. Vide, cela ne coute rien, et c'est le cas le plus
+        // frequent.
+        $suite = $campagne->companions()->vivants()->orderBy('id')->get();
+
+        if ($suite->isNotEmpty()) {
+            $lignes[] = 'Ta suite (section 21), a tenir a jour par `compagnons` :';
+
+            foreach ($suite as $compagnon) {
+                $lignes[] = '- '.$compagnon->enTexte();
+            }
+        }
+
+        // Les jauges secretes des menaces.
+        //
+        // Elles n'existent que pour le MJ, et c'est le seul secret du jeu
+        // sans echeance : une jauge ne se revele pas, elle frappe. Sans ce
+        // rappel, il n'aurait aucun moyen de savoir ou en sont les plans
+        // qu'il a lui-meme poses, et une menace annoncee au premier tour
+        // n'arriverait jamais.
+        $menaces = $campagne->menaces();
+
+        if ($menaces !== []) {
+            $lignes[] = 'Tes menaces, invisibles des joueurs (`menaces` pour les '
+                .'faire avancer) :';
+
+            foreach ($menaces as $menace) {
+                $avancement = (int) ($menace['avancement'] ?? 0);
+                $etapes = (int) ($menace['etapes'] ?? 4);
+
+                $lignes[] = '- '.($menace['titre'] ?? $menace['cle'] ?? '?')
+                    .' ['.($menace['cle'] ?? '?').'] : '
+                    .$avancement.'/'.$etapes
+                    .($avancement >= $etapes ? ', PLEINE : elle frappe maintenant' : '')
+                    .(filled($menace['note'] ?? null) ? ' ('.$menace['note'].')' : '');
+            }
+        }
+
+        // Les jets caches que tu n'as pas encore montres.
+        //
+        // Sans ce rappel, tu ne reverrais jamais tes propres secrets : le
+        // resultat d'un jet n'existe que dans le tour ou il a ete demande.
+        // Tu ne pourrais donc ni le reveler « au moment ou il a un effet »,
+        // ni te souvenir de ce que tu sais et que les joueurs ignorent.
+        //
+        // Presque toujours vide, donc gratuit, comme le combat et la date.
+        $caches = $campagne->diceRolls()
+            ->where('secret', true)
+            ->whereNull('revealed_at')
+            ->orderBy('id')
+            ->get();
+
+        if ($caches->isNotEmpty()) {
+            $lignes[] = 'Jets caches non reveles, que la table ne voit pas '
+                .'encore (revele-les par `jets_reveles` quand ils ont un effet) :';
+
+            foreach ($caches as $jet) {
+                $lignes[] = '- #'.$jet->id.' '.$jet->expression.' = '.$jet->total
+                    .($jet->difficulty !== null ? ' contre '.$jet->difficulty : '')
+                    .($jet->reason !== null ? ' ('.$jet->reason.')' : '');
+            }
+        }
+
         return $lignes === []
             ? ''
             : "## Ce que le serveur tient pour toi\n\n".implode("\n", $lignes);

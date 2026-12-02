@@ -8,20 +8,26 @@ use App\Enums\AuthorType;
 use App\Enums\CharacterStatus;
 use App\Enums\ChronicleFate;
 use App\Enums\JournalType;
+use App\Enums\Loyaute;
 use App\Enums\MessageChannel;
 use App\Enums\SceneStatus;
 use App\Enums\SheetStatus;
 use App\Events\CharacterUpdated;
+use App\Events\DiceRolled;
 use App\Events\EtatDeJeuMisAJour;
 use App\Events\PrivateMessage;
 use App\Models\Campaign;
 use App\Models\Character;
 use App\Models\ChronicleEntry;
+use App\Models\Companion;
+use App\Models\DiceRoll;
 use App\Models\JournalEntry;
 use App\Models\Message;
 use App\Models\Turn;
 use App\Models\User;
 use App\Services\Jeu\ImageService;
+use App\Services\Rules\SheetSchema;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -50,6 +56,10 @@ class TurnOutcomeApplier
     public function __construct(
         private readonly CompactLineBuilder $lignesCompactes,
         private readonly ImageService $images,
+        // Les regles chiffrees vivent la-bas, pas ici : paliers de langue,
+        // bornes de l'ame, effets de l'age. Les recopier ferait deux
+        // verites.
+        private readonly SheetSchema $schema,
     ) {}
 
     /**
@@ -67,6 +77,9 @@ class TurnOutcomeApplier
             'messages_prives' => 0,
             'personnages' => 0,
             'journal' => 0,
+            'jets_reveles' => 0,
+            'compagnons' => 0,
+            'menaces' => 0,
         ];
 
         DB::transaction(function () use ($tour, $campagne, $cloture, &$rejets, &$compteurs, &$sceneTerminee, &$etatChange): void {
@@ -82,8 +95,29 @@ class TurnOutcomeApplier
                 $tour, $campagne, $cloture['journal'] ?? [], $rejets,
             );
 
+            $compteurs['compagnons'] = $this->compagnons(
+                $campagne, $cloture['compagnons'] ?? [], $rejets,
+            );
+
+            $compteurs['menaces'] = $this->menaces(
+                $campagne, $cloture['menaces'] ?? [], $rejets,
+            );
+
+            // Les jets que le MJ montre enfin, parce qu'ils viennent
+            // d'avoir un effet.
+            $compteurs['jets_reveles'] = $this->revelerLesJets(
+                $campagne, $cloture['jets_reveles'] ?? [],
+            );
+
             if (($cloture['fin_de_scene'] ?? false) === true) {
                 $sceneTerminee = $this->terminerLaScene($tour);
+
+                // « Au plus tard a la fin de la scene. » C'est ce qui
+                // distingue un jet cache d'un jet truque : la table finit
+                // TOUJOURS par voir le de et la difficulte, et peut verifier
+                // que le MJ n'a rien arrange. Un oubli du MJ ne doit pas
+                // pouvoir transformer le secret en opacite.
+                $compteurs['jets_reveles'] += $this->revelerLesJetsRestants($campagne);
             }
 
             $etatChange = $this->etatDeJeu($campagne, $cloture, $sceneTerminee !== null);
@@ -290,6 +324,380 @@ class TurnOutcomeApplier
     */
 
     /**
+     * Les semaines d'etude d'un personnage (regles, section 19).
+     *
+     * Rend la liste complete des langues, ou null si rien n'a bouge : le
+     * diff ne doit porter que ce qui change, sinon chaque tour reecrirait
+     * la meme liste et gonflerait l'historique des revisions.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @param  array<int, mixed>  $etudes
+     * @param  array<int, string>  $refus
+     * @return array<int, array<string, mixed>>|null
+     */
+    private function etudierLesLangues(array $fiche, array $etudes, array &$refus): ?array
+    {
+        $langues = [];
+
+        foreach ((array) ($fiche['langues'] ?? []) as $brute) {
+            $langue = $this->schema->langueNormalisee($brute);
+
+            if ($langue['nom'] !== '') {
+                $langues[mb_strtolower($langue['nom'])] = $langue;
+            }
+        }
+
+        $intelligence = (int) data_get($fiche, 'caracteristiques.intelligence', 0);
+        $change = false;
+
+        foreach ($etudes as $etude) {
+            if (! is_array($etude)) {
+                continue;
+            }
+
+            $nom = trim((string) ($etude['langue'] ?? ''));
+            $methode = (string) ($etude['methode'] ?? '');
+            $semaines = (int) ($etude['semaines'] ?? 0);
+
+            if ($nom === '' || $semaines <= 0) {
+                continue;
+            }
+
+            $gagnes = $this->schema->pointsDEtude($methode, $semaines, $intelligence);
+
+            if ($gagnes === 0) {
+                $refus[] = "Methode d'apprentissage inconnue : {$methode}.";
+
+                continue;
+            }
+
+            $cle = mb_strtolower($nom);
+
+            // Une langue qu'on commence n'existe pas encore sur la fiche :
+            // elle y entre au niveau « aucun », avec ses premiers points.
+            $langues[$cle] ??= ['nom' => $nom, 'niveau' => 'aucun', 'points' => 0];
+
+            $langues[$cle]['points'] += $gagnes;
+            $langues[$cle]['niveau'] = $this->schema->niveauDeLangue($langues[$cle]['points']);
+
+            $change = true;
+        }
+
+        return $change ? array_values($langues) : null;
+    }
+
+    /**
+     * Les jauges secretes des menaces (regles, section 16).
+     *
+     * « Chaque grande menace a une jauge secrete de 4 a 6 etapes, qui
+     * avance avec le temps et les echecs du joueur. » Le MJ dit DE COMBIEN
+     * elle progresse, le serveur tient le total : sans cela il devrait s'en
+     * souvenir d'un tour sur l'autre, et une menace annoncee au premier
+     * tour n'arriverait jamais.
+     *
+     * Cet etat ne quitte jamais le serveur en direction des joueurs. C'est
+     * le seul endroit du jeu ou le secret n'a pas d'echeance : une jauge
+     * ne se revele pas, elle frappe.
+     *
+     * @param  array<int, mixed>  $menaces
+     * @param  array<int, string>  $rejets
+     */
+    private function menaces(Campaign $campagne, array $menaces, array &$rejets): int
+    {
+        if ($menaces === []) {
+            return 0;
+        }
+
+        $actuelles = [];
+
+        foreach ($campagne->menaces() as $menace) {
+            $cle = (string) ($menace['cle'] ?? '');
+
+            if ($cle !== '') {
+                $actuelles[$cle] = $menace;
+            }
+        }
+
+        $compte = 0;
+
+        foreach ($menaces as $entree) {
+            if (! is_array($entree)) {
+                continue;
+            }
+
+            $cle = trim((string) ($entree['cle'] ?? ''));
+
+            if ($cle === '') {
+                $rejets[] = 'Menace sans cle.';
+
+                continue;
+            }
+
+            if (($entree['ecartee'] ?? false) === true) {
+                unset($actuelles[$cle]);
+                $compte++;
+
+                continue;
+            }
+
+            $menace = $actuelles[$cle] ?? [
+                'cle' => $cle,
+                'titre' => $cle,
+                'etapes' => 4,
+                'avancement' => 0,
+            ];
+
+            if (isset($entree['titre'])) {
+                $menace['titre'] = mb_substr(trim((string) $entree['titre']), 0, 120);
+            }
+
+            if (isset($entree['etapes'])) {
+                // « De 4 a 6 etapes » : une jauge de deux crans frapperait
+                // avant que la table ait eu le temps de la voir venir.
+                $etapes = (int) $entree['etapes'];
+
+                if ($etapes < 4 || $etapes > 6) {
+                    $rejets[] = "Jauge hors bornes pour {$cle} ({$etapes}, de 4 a 6).";
+                } else {
+                    $menace['etapes'] = $etapes;
+                }
+            }
+
+            if (isset($entree['avance_de'])) {
+                $menace['avancement'] = max(
+                    0,
+                    min(
+                        (int) $menace['etapes'],
+                        (int) $menace['avancement'] + (int) $entree['avance_de'],
+                    ),
+                );
+            }
+
+            if (array_key_exists('note', $entree)) {
+                $note = trim((string) $entree['note']);
+                $menace['note'] = $note !== '' ? mb_substr($note, 0, 200) : null;
+            }
+
+            $actuelles[$cle] = $menace;
+            $compte++;
+        }
+
+        $campagne->forceFill(['threats' => array_values($actuelles)])->save();
+
+        return $compte;
+    }
+
+    /**
+     * Compagnons, troupes et montures (regles, section 21).
+     *
+     * Le MJ n'envoie QUE ce qui change : un compagnon absent de la cloture
+     * garde son etat. Lui faire relister toute la suite a chaque tour
+     * coute des tokens de sortie, et un oubli effacerait quelqu'un.
+     *
+     * La recherche se fait sur le nom, parce que c'est ce que le MJ
+     * manipule : il raconte Faelon, il ne tient pas un registre
+     * d'identifiants.
+     *
+     * @param  array<int, array<string, mixed>>  $compagnons
+     * @param  array<int, string>  $rejets
+     */
+    private function compagnons(Campaign $campagne, array $compagnons, array &$rejets): int
+    {
+        $compte = 0;
+
+        foreach ($compagnons as $entree) {
+            $nom = trim((string) ($entree['nom'] ?? ''));
+
+            if ($nom === '') {
+                $rejets[] = 'Compagnon sans nom.';
+
+                continue;
+            }
+
+            $existant = $campagne->companions()
+                ->whereRaw('LOWER(name) = ?', [mb_strtolower($nom)])
+                ->first();
+
+            // « Un compagnon mort ne revient pas. » On garde le mort en
+            // base, parce que sa perte « peut affecter le moral des
+            // autres », mais rien ne le ressuscite.
+            if ($existant !== null && ! $existant->alive) {
+                $rejets[] = "{$nom} est mort : un compagnon mort ne revient pas.";
+
+                continue;
+            }
+
+            $champs = $this->champsDuCompagnon($entree, $campagne, $existant, $rejets);
+
+            if ($champs === []) {
+                continue;
+            }
+
+            if ($existant === null) {
+                $campagne->companions()->create([
+                    'name' => $nom,
+                    ...$champs,
+                ]);
+            } else {
+                $existant->fill($champs)->save();
+            }
+
+            $compte++;
+        }
+
+        return $compte;
+    }
+
+    /**
+     * Ce qui change chez un compagnon, valide.
+     *
+     * @param  array<string, mixed>  $entree
+     * @param  array<int, string>  $rejets
+     * @return array<string, mixed>
+     */
+    private function champsDuCompagnon(
+        array $entree,
+        Campaign $campagne,
+        ?Companion $existant,
+        array &$rejets,
+    ): array {
+        $champs = [];
+
+        if (isset($entree['genre'])) {
+            $genre = (string) $entree['genre'];
+
+            if (in_array($genre, Companion::KINDS, true)) {
+                $champs['kind'] = $genre;
+            } else {
+                $rejets[] = "Genre de compagnon inconnu : {$genre}.";
+            }
+        }
+
+        if (isset($entree['proprietaire'])) {
+            $proprietaire = $campagne->characters()
+                ->whereRaw('LOWER(name) = ?', [mb_strtolower((string) $entree['proprietaire'])])
+                ->first();
+
+            if ($proprietaire !== null) {
+                $champs['character_id'] = $proprietaire->id;
+            }
+        }
+
+        if (isset($entree['valeur_combat'])) {
+            $champs['combat_value'] = max(1, min(30, (int) $entree['valeur_combat']));
+        }
+
+        if (isset($entree['pv_max'])) {
+            $champs['hp_max'] = max(1, (int) $entree['pv_max']);
+        }
+
+        if (isset($entree['pv'])) {
+            $max = $champs['hp_max'] ?? $existant?->hp_max ?? 10;
+            $champs['hp'] = max(0, min($max, (int) $entree['pv']));
+        }
+
+        foreach (['arme' => 'weapon', 'armure' => 'armor', 'note' => 'note'] as $de => $vers) {
+            if (array_key_exists($de, $entree)) {
+                $valeur = trim((string) $entree[$de]);
+                $champs[$vers] = $valeur !== '' ? mb_substr($valeur, 0, 120) : null;
+            }
+        }
+
+        if (isset($entree['loyaute'])) {
+            $loyaute = Loyaute::tryFrom((string) $entree['loyaute']);
+
+            if ($loyaute === null) {
+                $rejets[] = "Loyaute inconnue : {$entree['loyaute']}.";
+            } else {
+                $champs['loyalty'] = $loyaute;
+            }
+        }
+
+        if (isset($entree['nombre'])) {
+            $champs['count'] = max(0, (int) $entree['nombre']);
+        }
+
+        // Une troupe reduite a zero combattant n'existe plus, que le MJ ait
+        // pense a le dire ou non.
+        if (($champs['count'] ?? $existant?->count ?? 1) === 0) {
+            $champs['alive'] = false;
+        }
+
+        if (($entree['mort'] ?? false) === true) {
+            $champs['alive'] = false;
+            $champs['hp'] = 0;
+        }
+
+        return $champs;
+    }
+
+    /**
+     * Le MJ montre les jets qu'il avait lances en secret.
+     *
+     * « Le resultat est revele, de et difficulte compris, au moment ou il a
+     * un effet » (section 16). On ne diffuse que ceux qui etaient bien
+     * caches ET pas encore reveles : rediffuser un jet deja visible le
+     * ferait apparaitre deux fois dans le fil.
+     *
+     * @param  array<int, mixed>  $ids
+     */
+    private function revelerLesJets(Campaign $campagne, array $ids): int
+    {
+        if ($ids === []) {
+            return 0;
+        }
+
+        $jets = $campagne->diceRolls()
+            ->whereIn('id', array_map('intval', $ids))
+            ->where('secret', true)
+            ->whereNull('revealed_at')
+            ->get();
+
+        return $this->devoiler($jets);
+    }
+
+    /**
+     * La fin de scene solde ce qui restait cache.
+     *
+     * C'est ce qui separe un jet cache d'un jet truque : la table finit
+     * TOUJOURS par voir le de et la difficulte, et peut verifier que rien
+     * n'a ete arrange. Un oubli du MJ ne doit pas pouvoir transformer le
+     * secret en opacite.
+     */
+    private function revelerLesJetsRestants(Campaign $campagne): int
+    {
+        return $this->devoiler(
+            $campagne->diceRolls()
+                ->where('secret', true)
+                ->whereNull('revealed_at')
+                ->get()
+        );
+    }
+
+    /**
+     * @param  Collection<int, DiceRoll>  $jets
+     */
+    private function devoiler($jets): int
+    {
+        $compte = 0;
+
+        foreach ($jets as $jet) {
+            if (! $jet->reveler()) {
+                continue;
+            }
+
+            // Le jet entre dans le fil MAINTENANT, a sa place d'aujourd'hui :
+            // le faire resurgir a son horodatage d'origine le glisserait au
+            // milieu d'une scene que la table a deja lue.
+            DiceRolled::dispatch($jet);
+
+            $compte++;
+        }
+
+        return $compte;
+    }
+
+    /**
      * @param  array<int, array<string, mixed>>  $messages
      * @param  array<int, string>  $rejets
      */
@@ -447,6 +855,52 @@ class TurnOutcomeApplier
             $diff[$champ] = $valeur;
         }
 
+        // La barre d'ame bouge par DEPLACEMENT, pas par valeur absolue : le
+        // MJ raconte un acte (« il a epargne le garde »), il ne tient pas un
+        // compteur. Lui faire renvoyer un total l'obligerait a se souvenir
+        // du precedent, et une erreur figerait l'ame du personnage.
+        if (array_key_exists('ombre_lumiere', $modification)) {
+            $pas = (int) $modification['ombre_lumiere'];
+
+            if ($pas < -3 || $pas > 3) {
+                $refus[] = "Deplacement d'ame hors bornes ({$pas}, de −3 a +3).";
+            } elseif ($pas !== 0) {
+                $actuel = (int) data_get($fiche, 'ombre_lumiere', 0);
+
+                $diff['ombre_lumiere'] = max(
+                    SheetSchema::OMBRE_MIN,
+                    min(SheetSchema::OMBRE_MAX, $actuel + $pas),
+                );
+            }
+        }
+
+        // Un talent s'ajoute, il ne remplace pas : le MJ n'a pas a relister
+        // ceux que le personnage avait deja, et un oubli les effacerait.
+        if (isset($modification['talents_ajoutes']) && is_array($modification['talents_ajoutes'])) {
+            $nouveaux = array_values(array_filter(
+                array_map(static fn (mixed $t): string => trim((string) $t), $modification['talents_ajoutes']),
+                static fn (string $t): bool => $t !== '',
+            ));
+
+            if ($nouveaux !== []) {
+                $anciens = array_map('strval', (array) data_get($fiche, 'talents', []));
+                $diff['talents'] = array_values(array_unique([...$anciens, ...$nouveaux]));
+            }
+        }
+
+        // Une semaine d'etude, pas un total. Le MJ raconte (« il a passe
+        // trois semaines avec un maitre rohirrique »), le serveur compte les
+        // points, franchit les paliers et constate le niveau atteint.
+        if (isset($modification['langues_etudiees']) && is_array($modification['langues_etudiees'])) {
+            $apres = $this->etudierLesLangues(
+                $fiche, $modification['langues_etudiees'], $refus,
+            );
+
+            if ($apres !== null) {
+                $diff['langues'] = $apres;
+            }
+        }
+
         if (isset($modification['statut'])) {
             $statut = CharacterStatus::tryFrom((string) $modification['statut']);
 
@@ -504,6 +958,16 @@ class TurnOutcomeApplier
         // depend pas de ce que le MJ a pense a renseigner.
         if ((int) data_get($fiche, 'pv.actuels', 1) <= 0) {
             $statut = CharacterStatus::Mort;
+        }
+
+        // Meme raison au fond de la barre : « a −10, le personnage est perdu,
+        // il devient un PNJ au service de l'Ennemi » (section 20). C'est une
+        // fin sans retour, et elle ne doit pas dependre de la vigilance du
+        // MJ plus que la mort n'en depend.
+        if ((int) data_get($fiche, 'ombre_lumiere', 0) <= SheetSchema::OMBRE_MIN
+            && $statut === CharacterStatus::Vivant
+        ) {
+            $statut = CharacterStatus::Perdu;
         }
 
         $devientMort = $statut === CharacterStatus::Mort

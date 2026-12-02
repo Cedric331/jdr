@@ -143,13 +143,33 @@ class CharacterService
      * borne serait le moyen le plus simple d'alourdir un appel.
      *
      * @param  array<string, mixed>  $reponses
-     * @return array<string, string>
+     * @return array<string, string|array<int, string>>
      */
     private function nettoyer(array $reponses): array
     {
         $propres = [];
 
         foreach ([...SheetSchema::CHAMPS_DE_CREATION, 'description'] as $champ) {
+            // Les talents sont une LISTE, pas une reponse libre : les passer
+            // par le meme moule les reduirait a « Array ».
+            if ($champ === 'talents') {
+                $talents = array_values(array_filter(
+                    array_map(
+                        static fn (mixed $t): string => mb_substr(trim((string) $t), 0, 60),
+                        (array) ($reponses['talents'] ?? []),
+                    ),
+                    static fn (string $t): bool => $t !== '',
+                ));
+
+                if ($talents !== []) {
+                    $propres['talents'] = array_slice(
+                        $talents, 0, SheetSchema::TALENTS_A_LA_CREATION,
+                    );
+                }
+
+                continue;
+            }
+
             $valeur = trim((string) ($reponses[$champ] ?? ''));
 
             if ($valeur !== '') {

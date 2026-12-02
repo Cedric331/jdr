@@ -54,6 +54,10 @@ class DiceRolled implements ShouldBroadcast
                 'echecCritique' => $this->jet->critical_failure,
                 'personnage' => $this->jet->character?->name,
                 'raison' => $this->jet->reason,
+                // Un jet qui arrive apres coup etait SECRET. Le dire est ce
+                // qui rend l'honnetete verifiable : la table voit le de, la
+                // difficulte, et qu'il avait ete lance plus tot.
+                'revele' => $this->jet->secret,
                 'date' => $this->jet->created_at->format(DATE_RFC3339_EXTENDED),
             ],
         ];

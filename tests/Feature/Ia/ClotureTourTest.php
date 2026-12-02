@@ -282,10 +282,11 @@ it('termine la scene et en ouvre une nouvelle', function (): void {
 it('ne touche a rien quand la cloture est vide', function (): void {
     $rapport = $this->applier->appliquer($this->tour, []);
 
-    expect($rapport['applique'])->toBe([
-        'messages_prives' => 0,
-        'personnages' => 0,
-        'journal' => 0,
-    ])->and($rapport['rejete'])->toBeEmpty()
+    // On verifie que RIEN n'a bouge, pas la forme exacte du rapport :
+    // figer la liste obligeait a corriger ce test a chaque compteur
+    // ajoute, sans rien verifier de plus.
+    expect($rapport['applique'])->not->toBeEmpty()
+        ->and(array_filter($rapport['applique']))->toBeEmpty()
+        ->and($rapport['rejete'])->toBeEmpty()
         ->and($this->elwen->fresh()->version)->toBe(1);
 });

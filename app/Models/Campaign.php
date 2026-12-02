@@ -30,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property array<array-key, mixed> $settings
  * @property ?array<array-key, mixed> $combat
  * @property ?array<array-key, mixed> $temps
+ * @property ?array<array-key, mixed> $threats
  * @property ?Carbon $last_played_at
  * @property ?Carbon $created_at
  * @property ?Carbon $updated_at
@@ -38,6 +39,7 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'title', 'slug', 'ruleset_id', 'owner_id', 'status', 'world_prompt',
     'settings', 'last_played_at', 'session_started_at', 'combat', 'temps',
+    'threats',
 ])]
 class Campaign extends Model
 {
@@ -96,6 +98,7 @@ class Campaign extends Model
             'settings' => 'array',
             'combat' => 'array',
             'temps' => 'array',
+            'threats' => 'array',
             'last_played_at' => 'datetime',
             'session_started_at' => 'datetime',
             'opening_requested_at' => 'datetime',
@@ -201,6 +204,16 @@ class Campaign extends Model
     public function diceRolls(): HasMany
     {
         return $this->hasMany(DiceRoll::class);
+    }
+
+    /**
+     * Compagnons, troupes et montures (regles, section 21).
+     *
+     * @return HasMany<Companion, $this>
+     */
+    public function companions(): HasMany
+    {
+        return $this->hasMany(Companion::class);
     }
 
     /** @return HasMany<AiCall, $this> */
@@ -309,6 +322,22 @@ class Campaign extends Model
         $combat = $this->combat;
 
         return is_array($combat) && $combat !== [] ? $combat : null;
+    }
+
+    /**
+     * Les jauges secretes des menaces (regles, sections 16 et 22).
+     *
+     * « Les ennemis et allies importants poursuivent leurs propres plans. »
+     * Cet etat est tenu POUR LE MJ : il ne part jamais au navigateur, sans
+     * quoi la menace cesserait d'etre une menace.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function menaces(): array
+    {
+        $menaces = $this->threats;
+
+        return is_array($menaces) ? array_values($menaces) : [];
     }
 
     /**

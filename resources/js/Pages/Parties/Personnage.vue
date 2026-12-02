@@ -49,6 +49,8 @@ const form = useForm({
     motivation: reponses.motivation ?? '',
     ambiance: reponses.ambiance ?? '',
     nom: reponses.nom ?? '',
+    age: reponses.age ?? '',
+    talents: reponses.talents ?? ['', ''],
     description: reponses.description ?? props.personnage?.brief ?? '',
 });
 
@@ -78,6 +80,51 @@ const multiplicateurDuRole = computed(() => {
 
     return null;
 });
+
+/**
+ * Les bornes d'âge du peuple saisi.
+ *
+ * « Un âge au-delà du maximum de son peuple, ou en dessous de la majorité,
+ * est refusé. » Autant les montrer : se faire refuser un âge qu'on ne
+ * pouvait pas deviner n'apprend rien au joueur.
+ */
+const agesDuPeuple = computed(() => {
+    const saisi = form.peuple.trim().toLowerCase();
+    if (!saisi) return null;
+
+    return (
+        (props.choix.ages ?? []).find((a) => saisi.includes(a.peuple)) ?? null
+    );
+});
+
+const bornesDAge = computed(() => {
+    const t = agesDuPeuple.value;
+    if (!t) return null;
+
+    const majorite = `majeur à ${t.majorite} ans`;
+    const max = t.max > 0 ? `, vit jusqu'à ${t.max}` : ', immortel';
+    const venerable = t.venerable ? `, vénérable à ${t.venerable}` : '';
+
+    return majorite + max + venerable + '.';
+});
+
+/** Tous les talents du document, à plat, pour les suggestions. */
+const tousLesTalents = computed(() =>
+    Object.values(props.choix.talents ?? {}).flat(),
+);
+
+/**
+ * Cliquer un exemple le pose dans le premier champ encore vide.
+ *
+ * Le catalogue est long : le recopier à la main invite à la faute de
+ * frappe, et un talent mal orthographié ne sera reconnu ni par le MJ ni
+ * par les jets.
+ */
+const choisirTalent = (talent) => {
+    const libre = form.talents.findIndex((t) => !t || !t.trim());
+
+    form.talents[libre === -1 ? 0 : libre] = talent;
+};
 
 const retouche = useForm({ precisions: '' });
 
@@ -295,6 +342,130 @@ onUnmounted(() => clearInterval(minuteur));
                                 :message="form.errors.role"
                             />
                         </div>
+
+                        <!-- L'âge est le TROISIÈME choix à effet chiffré,
+                             après le peuple et le rôle : il modifie les
+                             caractéristiques une fois les bonus de peuple
+                             appliqués. -->
+                        <div>
+                            <InputLabel for="age" value="Âge" />
+                            <TextInput
+                                id="age"
+                                v-model="form.age"
+                                type="number"
+                                min="1"
+                                class="mt-1 block w-full"
+                                required
+                                :disabled="etat === 'en_attente'"
+                                placeholder="en années"
+                            />
+                            <p
+                                v-if="bornesDAge"
+                                class="mt-1 text-xs text-emerald-800 dark:text-emerald-300"
+                            >
+                                {{ bornesDAge }}
+                            </p>
+                            <p
+                                v-else
+                                class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                            >
+                                Chaque peuple a sa majorité et sa durée de vie.
+                                Indiquez d'abord le peuple.
+                            </p>
+                            <InputError
+                                class="mt-1"
+                                :message="form.errors.age"
+                            />
+                        </div>
+                    </div>
+
+                    <!-- Les deux talents, avec le catalogue du document
+                         sous les yeux : le joueur ne doit pas avoir à
+                         deviner ce que les règles autorisent. -->
+                    <div>
+                        <InputLabel value="Vos deux talents" />
+                        <p
+                            class="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400"
+                        >
+                            Chacun donne +3 aux jets où il s'applique. Ils
+                            doivent être cohérents avec votre peuple, votre
+                            origine et votre rôle : le MJ peut refuser un talent
+                            qui ne l'est pas. Un talent de combat ne concerne
+                            qu'un type d'arme.
+                        </p>
+
+                        <div class="mt-2 grid gap-3 sm:grid-cols-2">
+                            <div>
+                                <TextInput
+                                    id="talent-1"
+                                    v-model="form.talents[0]"
+                                    list="liste-talents"
+                                    class="block w-full"
+                                    required
+                                    :disabled="etat === 'en_attente'"
+                                    placeholder="Premier talent"
+                                    aria-label="Premier talent"
+                                />
+                            </div>
+                            <div>
+                                <TextInput
+                                    id="talent-2"
+                                    v-model="form.talents[1]"
+                                    list="liste-talents"
+                                    class="block w-full"
+                                    required
+                                    :disabled="etat === 'en_attente'"
+                                    placeholder="Second talent"
+                                    aria-label="Second talent"
+                                />
+                            </div>
+                        </div>
+
+                        <datalist id="liste-talents">
+                            <option
+                                v-for="t in tousLesTalents"
+                                :key="t"
+                                :value="t"
+                            />
+                        </datalist>
+
+                        <InputError
+                            class="mt-1"
+                            :message="
+                                form.errors.talents ??
+                                form.errors['talents.0'] ??
+                                form.errors['talents.1']
+                            "
+                        />
+
+                        <!-- Le catalogue des règles, en clair. -->
+                        <dl
+                            class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3"
+                        >
+                            <div
+                                v-for="(exemples, domaine) in choix.talents"
+                                :key="domaine"
+                            >
+                                <dt class="mention">{{ domaine }}</dt>
+                                <dd
+                                    class="mt-0.5 text-xs leading-relaxed text-stone-600 dark:text-stone-400"
+                                >
+                                    <button
+                                        v-for="(t, i) in exemples"
+                                        :key="t"
+                                        type="button"
+                                        class="rounded px-0.5 underline-offset-2 transition hover:text-amber-800 hover:underline dark:hover:text-amber-300"
+                                        :disabled="etat === 'en_attente'"
+                                        @click="choisirTalent(t)"
+                                    >
+                                        {{ t
+                                        }}{{
+                                            i < exemples.length - 1 ? ',' : ''
+                                        }}
+                                    </button>
+                                </dd>
+                            </div>
+                        </dl>
                     </div>
 
                     <!-- Le décor : facultatif, mais c'est lui qui donne au

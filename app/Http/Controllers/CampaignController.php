@@ -214,6 +214,30 @@ class CampaignController extends Controller
             // Ce que le serveur tient a la place du MJ : l'ordre
             // d'initiative, les PV connus des ennemis, la date du jour.
             // Vide hors combat, et c'est le cas le plus frequent.
+            // Compagnons, troupes et montures encore vivants (section 21).
+            // Les morts restent en base, parce que leur perte compte, mais
+            // ils ne figurent plus parmi ceux qui suivent.
+            'compagnons' => $partie->companions()
+                ->vivants()
+                ->with('character:id,name')
+                ->orderBy('id')
+                ->get()
+                ->map(fn ($c) => [
+                    'id' => $c->id,
+                    'nom' => $c->name,
+                    'genre' => $c->kind,
+                    'valeurCombat' => $c->combat_value,
+                    'pv' => $c->hp,
+                    'pvMax' => $c->hp_max,
+                    'arme' => $c->weapon,
+                    'armure' => $c->armor,
+                    'loyaute' => $c->loyalty->libelle(),
+                    'aRompu' => $c->loyalty->aRompu(),
+                    'nombre' => $c->estUneTroupe() ? $c->count : null,
+                    'proprietaire' => $c->character?->name,
+                    'note' => $c->note,
+                ]),
+
             'combat' => $partie->combatEnCours(),
             'temps' => $partie->tempsDeJeu(),
             'tour' => $tour === null ? null : [
@@ -319,6 +343,11 @@ class CampaignController extends Controller
                 ]),
 
             'jets' => $partie->diceRolls()
+                // Un jet cache n'existe pas pour la table tant que le MJ ne
+                // l'a pas revele. Le filtre est sur la REQUETE : un jet
+                // secret envoye au navigateur est deja perdu, quoi qu'en
+                // fasse l'affichage ensuite.
+                ->visible()
                 ->with('character:id,name')
                 ->latest('id')
                 ->limit(20)
@@ -340,6 +369,8 @@ class CampaignController extends Controller
                     'echecCritique' => $j->critical_failure,
                     'personnage' => $j->character?->name,
                     'raison' => $j->reason,
+                    // Secret au moment du jet, montre depuis.
+                    'revele' => $j->secret,
                     'date' => $j->created_at->format(DATE_RFC3339_EXTENDED),
                 ]),
         ]);

@@ -64,13 +64,17 @@ const couleurs = {
          le recit passe en serif, parce que c'est un tableau de chiffres et
          non de la prose, et il est plus etroit que le recit pour se
          reconnaitre sans se lire. -->
+    <!-- Un jet révélé après coup porte un filet à gauche : il n'est pas
+         arrivé au moment où il a été lancé, et la table doit le savoir.
+         C'est ce qui rend le secret vérifiable plutôt qu'opaque. -->
     <div
         class="texte-jet mx-auto max-w-lg rounded-lg border px-4 py-3"
-        :class="
+        :class="[
             verdict
                 ? couleurs[verdict.ton]
-                : 'border-parchemin-200 bg-parchemin-100 text-stone-800 dark:border-encre-700 dark:bg-encre-800 dark:text-stone-200'
-        "
+                : 'border-parchemin-200 bg-parchemin-100 text-stone-800 dark:border-encre-700 dark:bg-encre-800 dark:text-stone-200',
+            jet.revele ? 'border-l-[3px] border-l-laiton-500' : '',
+        ]"
         role="status"
         :aria-label="resume"
     >
@@ -78,7 +82,7 @@ const couleurs = {
             <De class="h-4 w-4 shrink-0 self-center opacity-70" />
 
             <span class="text-[11px] font-semibold uppercase tracking-[0.14em]">
-                Jet de dés
+                {{ jet.revele ? 'Jet caché, révélé' : 'Jet de dés' }}
             </span>
 
             <span v-if="jet.personnage" class="truncate font-medium">

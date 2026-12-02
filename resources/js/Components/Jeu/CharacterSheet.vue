@@ -1,9 +1,12 @@
 <script setup>
 import { computed } from 'vue';
+import Compagnons from '@/Components/Jeu/Compagnons.vue';
 
 import Infobulle from '@/Components/Jeu/Infobulle.vue';
 
 const props = defineProps({
+    /** Compagnons, troupes et montures de la partie (section 21). */
+    compagnons: { type: Array, default: () => [] },
     fiche: Object,
     lienCreation: String,
 
@@ -21,6 +24,72 @@ const props = defineProps({
 });
 
 const sheet = computed(() => props.fiche?.sheet ?? {});
+
+/** Les catégories d'âge du document, rendues lisibles. */
+const CATEGORIES_D_AGE = {
+    jeune: 'jeune',
+    adulte: 'adulte',
+    mur: 'mûr',
+    age: 'âgé',
+    venerable: 'vénérable',
+    ancien: 'ancien',
+    'tres-ancien': 'très ancien',
+};
+
+/** Les quatre niveaux du document (section 19). */
+const NIVEAUX = {
+    aucun: 'Aucun',
+    notions: 'Notions',
+    courant: 'Courant',
+    maitrise: 'Maîtrise',
+};
+
+/**
+ * Les langues, toujours sous leur forme complète.
+ *
+ * Les fiches d'avant la version 2 des règles portent de simples chaînes :
+ * les relever ici évite une colonne vide sur une partie en cours.
+ */
+const langues = computed(() =>
+    (sheet.value.langues ?? []).map((l) =>
+        typeof l === 'string' ? { nom: l, niveau: 'maitrise' } : l,
+    ),
+);
+
+const categorieDAge = computed(
+    () => CATEGORIES_D_AGE[sheet.value.age_categorie] ?? null,
+);
+
+/**
+ * La barre Ombre et Lumière, de −10 à +10.
+ *
+ * Zéro est une valeur, pas une absence : on teste la présence du champ et
+ * non sa vérité, sinon un personnage parfaitement neutre n'aurait pas de
+ * barre du tout.
+ */
+const ombre = computed(() =>
+    sheet.value.ombre_lumiere === undefined ||
+    sheet.value.ombre_lumiere === null
+        ? null
+        : Number(sheet.value.ombre_lumiere),
+);
+
+/** Les cinq paliers du document (section 20). */
+const paliergDAme = computed(() => {
+    const v = ombre.value;
+    if (v === null) return '';
+    if (v >= 6) return 'Lumineux';
+    if (v >= 2) return 'Juste';
+    if (v >= -1) return 'Neutre';
+    if (v >= -5) return 'Trouble';
+
+    return 'Ombre';
+});
+
+// La barre va de −10 à +10 : on la ramène sur 0 à 100 %.
+const largeurDAme = computed(() =>
+    ombre.value === null ? '0%' : `${((ombre.value + 10) / 20) * 100}%`,
+);
 
 const CARACS = [
     ['force', 'Force'],
@@ -158,6 +227,11 @@ const gloseObjet = (objet) => {
             <p class="text-stone-500 dark:text-stone-400">
                 {{ sheet.peuple }} · {{ sheet.role }}
                 <span v-if="sheet.statut"> · {{ sheet.statut }}</span>
+                <span v-if="sheet.age">
+                    · {{ sheet.age }} ans<template v-if="categorieDAge">
+                        ({{ categorieDAge }})</template
+                    ></span
+                >
             </p>
         </div>
 
@@ -362,6 +436,86 @@ const gloseObjet = (objet) => {
                 Armes, protections et objets encombrants occupent un emplacement
                 chacun ; les petits objets se rangent par cinq.
             </p>
+        </section>
+
+        <section
+            v-if="sheet.talents?.length"
+            class="border-t border-parchemin-200 pt-4 dark:border-encre-700"
+        >
+            <h4 class="mention">Talents</h4>
+            <ul class="mt-1.5 space-y-0.5">
+                <li
+                    v-for="t in sheet.talents"
+                    :key="t"
+                    class="flex items-baseline justify-between gap-2"
+                >
+                    <span class="text-stone-700 dark:text-stone-300">{{
+                        t
+                    }}</span>
+                    <span class="text-stone-400 dark:text-stone-500">+3</span>
+                </li>
+            </ul>
+        </section>
+
+        <!-- La suite, sous les talents : on la consulte en voyage et en
+             combat, plus souvent que les caracteristiques. -->
+        <Compagnons :compagnons="compagnons" />
+
+        <section
+            v-if="langues.length"
+            class="border-t border-parchemin-200 pt-4 dark:border-encre-700"
+        >
+            <h4 class="mention">Langues</h4>
+            <ul class="mt-1.5 space-y-0.5">
+                <li
+                    v-for="l in langues"
+                    :key="l.nom"
+                    class="flex items-baseline justify-between gap-2"
+                >
+                    <span class="text-stone-700 dark:text-stone-300">
+                        {{ l.nom }}
+                    </span>
+                    <!-- Le niveau n'est pas un ornement : il décide d'un
+                         −5 ou d'un +2 au Charisme dans cette langue. -->
+                    <span
+                        class="text-xs"
+                        :class="
+                            l.niveau === 'maitrise'
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-stone-500 dark:text-stone-400'
+                        "
+                    >
+                        {{ NIVEAUX[l.niveau] ?? l.niveau }}
+                    </span>
+                </li>
+            </ul>
+        </section>
+
+        <!-- La barre d'âme. Elle décide de bonus et de malus au Charisme,
+             donc elle se voit, comme les PV et la charge. -->
+        <section
+            v-if="ombre !== null"
+            class="border-t border-parchemin-200 pt-4 dark:border-encre-700"
+        >
+            <h4 class="mention flex items-baseline justify-between gap-2">
+                <span>Ombre et Lumière</span>
+                <span class="text-stone-500 dark:text-stone-400">
+                    {{ ombre > 0 ? '+' : '' }}{{ ombre }} · {{ paliergDAme }}
+                </span>
+            </h4>
+            <div
+                class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-parchemin-200 dark:bg-encre-700"
+            >
+                <div
+                    class="h-full rounded-full transition-all"
+                    :class="
+                        ombre < 0
+                            ? 'bg-cire-500'
+                            : 'bg-amber-400 dark:bg-amber-500'
+                    "
+                    :style="{ width: largeurDAme }"
+                ></div>
+            </div>
         </section>
 
         <section

@@ -63,6 +63,23 @@ class CharacterController extends Controller
                 // Groupes par multiplicateur : le role decide de la fortune
                 // de depart, le joueur doit le voir en choisissant.
                 'roles' => $this->schema->rolesParFortune(),
+                // Les talents sont une liste d'EXEMPLES par domaine
+                // (section 18) : le joueur en choisit deux, coherents avec
+                // son peuple, son origine et son role. Les afficher en
+                // clair lui evite de deviner ce que le document autorise.
+                'talents' => SheetSchema::TALENTS_PAR_DOMAINE,
+                // Les bornes d'age de chaque peuple (section 2). Sans
+                // elles, le joueur propose un age au hasard et se le fait
+                // refuser, ce qui est exactement ce qu'il faut eviter.
+                'ages' => collect(SheetSchema::AGES_PAR_PEUPLE)
+                    ->map(fn (array $t, string $cle) => [
+                        'peuple' => $cle,
+                        'majorite' => $t['majorite'],
+                        'max' => $t['max'],
+                        'venerable' => $t['venerable'],
+                    ])
+                    ->values()
+                    ->all(),
             ],
             'enAttente' => $this->personnages->enAttenteDeFiche($partie),
         ]);
@@ -84,8 +101,26 @@ class CharacterController extends Controller
             'motivation' => ['nullable', 'string', 'max:120'],
             'ambiance' => ['nullable', 'string', 'max:120'],
             'nom' => ['nullable', 'string', 'max:60'],
+            // L'age modifie les caracteristiques et la facon dont les
+            // autres traitent le personnage (section 2) : c'est le
+            // troisieme choix a effet chiffre, apres le peuple et le role.
+            'age' => ['required', 'integer', 'min:1', 'max:10000'],
+            // Deux talents a la creation (section 18), +3 aux jets ou ils
+            // s'appliquent.
+            'talents' => ['required', 'array', 'size:'.SheetSchema::TALENTS_A_LA_CREATION],
+            'talents.*' => ['required', 'string', 'max:60'],
             'description' => ['nullable', 'string', 'max:1500'],
         ]);
+
+        // « Un age au-dela du maximum de son peuple, ou en dessous de la
+        // majorite, est refuse : le MJ l'explique en une phrase et demande
+        // un autre age. » Le refuser ici evite de depenser un appel pour
+        // une fiche qui sera rejetee.
+        $refus = $this->schema->refusDAge($donnees['peuple'], (int) $donnees['age']);
+
+        if ($refus !== null) {
+            return back()->withErrors(['age' => $refus])->withInput();
+        }
 
         try {
             $this->personnages->demander(

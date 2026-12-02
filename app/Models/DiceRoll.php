@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Database\Factories\DiceRollFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -29,13 +30,15 @@ use Illuminate\Support\Carbon;
  * @property bool $critical_success
  * @property bool $critical_failure
  * @property ?string $reason
+ * @property bool $secret
+ * @property ?Carbon $revealed_at
  * @property ?Carbon $created_at
  * @property ?Carbon $updated_at
  */
 #[Fillable([
     'campaign_id', 'turn_id', 'character_id', 'expression', 'results',
     'modifier', 'total', 'difficulty', 'critical_success', 'critical_failure',
-    'reason',
+    'reason', 'secret', 'revealed_at',
 ])]
 class DiceRoll extends Model
 {
@@ -57,7 +60,38 @@ class DiceRoll extends Model
             'results' => 'array',
             'critical_success' => 'boolean',
             'critical_failure' => 'boolean',
+            'secret' => 'boolean',
+            'revealed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Les jets que la table a le droit de voir.
+     *
+     * Un jet cache n'existe pas pour les joueurs tant que le MJ ne l'a pas
+     * revele. Le filtre est ICI, sur la requete, et pas dans l'affichage :
+     * un jet secret qui part au navigateur est deja perdu, quoi qu'en fasse
+     * le JavaScript ensuite.
+     *
+     * @param  Builder<DiceRoll>  $query
+     */
+    public function scopeVisible(Builder $query): void
+    {
+        $query->where(function (Builder $q): void {
+            $q->where('secret', false)->orWhereNotNull('revealed_at');
+        });
+    }
+
+    /** Le MJ montre enfin ce qu'il avait lance en secret. */
+    public function reveler(): bool
+    {
+        if (! $this->secret || $this->revealed_at !== null) {
+            return false;
+        }
+
+        $this->forceFill(['revealed_at' => now()])->save();
+
+        return true;
     }
 
     /** @return BelongsTo<Campaign, $this> */

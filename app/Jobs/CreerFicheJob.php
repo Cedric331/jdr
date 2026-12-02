@@ -126,6 +126,23 @@ class CreerFicheJob implements ShouldQueue
             $brut['peuple'] = $peupleVoulu;
         }
 
+        // Meme raison pour l'age et les talents : ce sont des reponses du
+        // joueur a effet CHIFFRE. L'age modifie les caracteristiques apres
+        // les bonus de peuple, un talent vaut +3 aux jets concernes. Les
+        // laisser a l'IA, c'est accepter qu'elle rajeunisse un personnage
+        // ou lui change ses talents entre deux relectures.
+        $ageVoulu = (int) data_get($personnage->creation_answers, 'age', 0);
+
+        if ($ageVoulu > 0) {
+            $brut['age'] = $ageVoulu;
+        }
+
+        $talentsVoulus = (array) data_get($personnage->creation_answers, 'talents', []);
+
+        if ($talentsVoulus !== []) {
+            $brut['talents'] = $talentsVoulus;
+        }
+
         [$fiche, $corrections] = $schema->normaliser(
             fiche: $brut,
             valeursTirees: $personnage->valeursTirees(),
