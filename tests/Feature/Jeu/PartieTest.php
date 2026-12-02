@@ -220,12 +220,14 @@ it('refuse de rejoindre une partie deja lancee, meme avec un lien valable', func
     ]);
     $partie->members()->attach($this->hote->id, ['role' => CampaignRole::Hote->value]);
 
-    // Le lien est fabrique pendant la mise en place : il est valable.
+    // Le lien est fabrique pendant la mise en place : il est valable. On le
+    // prend tel qu'il est envoye : la base, elle, n'a que l'empreinte.
     $this->actingAs($this->hote)
         ->post(route('parties.invitations.store', $partie))
         ->assertSessionHas('invitation');
 
-    $jeton = $partie->invitations()->sole()->token;
+    $lien = session('invitation')['lien'];
+    $jeton = basename(parse_url($lien, PHP_URL_PATH));
 
     $partie->update(['status' => CampaignStatus::EnCours]);
 

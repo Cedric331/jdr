@@ -70,7 +70,9 @@ it('fait jouer deux joueurs ensemble, de l invitation a l echange', function ():
     */
     $this->actingAs($hote)->post(route('parties.invitations.store', $partie));
 
-    $invitation = Invitation::where('campaign_id', $partie->id)->firstOrFail();
+    // Le lien se prend tel qu'il est envoye a l'hote : la base, elle, ne
+    // garde que l'empreinte du jeton.
+    $jeton = basename(parse_url(session('invitation')['lien'], PHP_URL_PATH));
 
     /*
     |----------------------------------------------------------------------
@@ -81,7 +83,7 @@ it('fait jouer deux joueurs ensemble, de l invitation a l echange', function ():
     */
     auth()->logout();
 
-    $this->post(route('inscription.store', $invitation->token), [
+    $this->post(route('inscription.store', $jeton), [
         'name' => 'Elwen',
         'email' => 'elwen@exemple.fr',
         'password' => 'motdepasse-solide',

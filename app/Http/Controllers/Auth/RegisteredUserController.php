@@ -74,12 +74,17 @@ class RegisteredUserController extends Controller
             ]);
         }
 
-        $utilisateur = User::create([
+        $utilisateur = new User([
             'name' => $donnees['name'],
             'email' => $donnees['email'],
             'password' => $donnees['password'],
-            'email_verified_at' => now(),
         ]);
+
+        // `email_verified_at` n'est pas assignable en masse, a juste titre :
+        // passe a `create()`, il etait jete EN SILENCE et les comptes invites
+        // naissaient non verifies. L'invitation vaut verification, c'est tout
+        // son role ; `forceFill` le dit explicitement, comme `jdr:creer-admin`.
+        $utilisateur->forceFill(['email_verified_at' => now()])->save();
 
         $refus = null;
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\Campaign;
+use App\Models\Invitation;
 use App\Services\Invitations\InvitationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -84,7 +85,13 @@ class InvitationController extends Controller
     {
         $this->authorize('invite', $partie);
 
-        $invitation = $partie->invitations()->where('token', $token)->firstOrFail();
+        // La base ne garde que l'empreinte ; l'administration, elle, ne voit
+        // que l'empreinte. Le lien comme la ligne copiee revoque donc.
+        $invitation = $partie->invitations()
+            ->where(fn ($q) => $q
+                ->where('token', Invitation::empreinte($token))
+                ->orWhere('token', $token))
+            ->firstOrFail();
 
         $this->invitations->revoquer($invitation);
 

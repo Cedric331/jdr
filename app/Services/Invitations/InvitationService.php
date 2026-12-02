@@ -68,9 +68,11 @@ class InvitationService
 
     public function trouverValide(string $token): ?Invitation
     {
+        // La base ne garde que l'empreinte du jeton : c'est elle qu'on
+        // cherche. Un jeton invalide rend le meme 404 qu'un jeton inconnu.
         $invitation = Invitation::query()
             ->with('campaign')
-            ->where('token', $token)
+            ->where('token', Invitation::empreinte($token))
             ->first();
 
         return $invitation?->estValide() === true ? $invitation : null;
@@ -90,11 +92,19 @@ class InvitationService
      */
     public function accepter(Invitation $invitation, User $utilisateur): ?Campaign
     {
-        if (! $invitation->estValide()) {
-            throw new RuntimeException('Cette invitation n\'est plus valable.');
-        }
-
         return DB::transaction(function () use ($invitation, $utilisateur): ?Campaign {
+            // La validite se verifie SOUS verrou, dans la transaction : deux
+            // acceptations simultanees du meme lien se comptaient toutes les
+            // deux sous le plafond et le depassaient d'une unite.
+            $invitation = Invitation::query()
+                ->whereKey($invitation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $invitation->estValide()) {
+                throw new RuntimeException('Cette invitation n\'est plus valable.');
+            }
+
             $campagne = $invitation->campaign;
 
             if ($campagne === null) {
