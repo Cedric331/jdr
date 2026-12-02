@@ -25,13 +25,16 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $first_ready_at
  * @property ?Carbon $resolved_at
  * @property ?string $lock_token
+ * @property ?Carbon $locked_at
+ * @property ?Carbon $budget_refused_at
  * @property int $resolution_attempts
  * @property ?Carbon $created_at
  * @property ?Carbon $updated_at
  */
 #[Fillable([
     'campaign_id', 'scene_id', 'number', 'status', 'opened_at',
-    'first_ready_at', 'resolved_at', 'lock_token', 'resolution_attempts',
+    'first_ready_at', 'resolved_at', 'lock_token', 'locked_at',
+    'budget_refused_at', 'resolution_attempts',
 ])]
 class Turn extends Model
 {
@@ -45,6 +48,8 @@ class Turn extends Model
             'opened_at' => 'datetime',
             'first_ready_at' => 'datetime',
             'resolved_at' => 'datetime',
+            'locked_at' => 'datetime',
+            'budget_refused_at' => 'datetime',
         ];
     }
 
@@ -137,6 +142,15 @@ class Turn extends Model
     public function doitEtreResolu(): bool
     {
         if ($this->status !== TurnStatus::Ouvert) {
+            return false;
+        }
+
+        // Refuse faute de budget : la relance automatique s'arrete la.
+        // Sans ce marqueur, le planificateur redispatcherait chaque minute,
+        // un message systeme et une ligne ai_calls refusee a chaque fois.
+        // L'hote force la resolution apres avoir ajuste le budget, ou la
+        // reprise de seance remet le compteur a zero.
+        if ($this->budget_refused_at !== null) {
             return false;
         }
 

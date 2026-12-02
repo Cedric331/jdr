@@ -29,6 +29,9 @@ class CampaignPolicy
      * - `lancer` n'a de sens qu'en brouillon ;
      * - `terminer`, `forcerResolution` et `demanderRecap` dependent de
      *   l'etat de la partie, et les deux dernieres DEPENSENT ;
+     * - `pause` et `reprendre` aussi : la pause declenche un recapitulatif
+     *   facture sur le budget de la table, et ces deux gestes de seance
+     *   appartiennent a l'hote ;
      * - `changerVersionRegles` ne doit pas bouger sous une partie en cours.
      *
      * L'oubli coute cher et ne se voit pas : l'hote d'une partie lancee
@@ -39,7 +42,7 @@ class CampaignPolicy
      */
     private const HORS_PRIVILEGE = [
         'delete', 'invite', 'lancer', 'terminer', 'forcerResolution',
-        'demanderRecap', 'changerVersionRegles',
+        'demanderRecap', 'changerVersionRegles', 'pause', 'reprendre',
     ];
 
     /**
@@ -113,10 +116,31 @@ class CampaignPolicy
             && $campaign->status === CampaignStatus::Brouillon;
     }
 
-    /** Mettre en pause ou reprendre (fin de seance). */
+    /**
+     * Mettre en pause (fin de seance).
+     *
+     * Seule une partie EN COURS se met en pause. Sans cette garde, une
+     * partie en brouillon passait en pause, et comme `lancer` exige le
+     * brouillon et que `reprendre` l'aurait mise « en cours » sans scene ni
+     * tour, la table etait definitivement injouable.
+     */
     public function pause(User $user, Campaign $campaign): bool
     {
-        return $user->estHoteDe($campaign);
+        return $user->estHoteDe($campaign)
+            && $campaign->status === CampaignStatus::EnCours;
+    }
+
+    /**
+     * Reprendre (debut de seance).
+     *
+     * Seule une partie EN PAUSE se reprend. Sans cette garde, une partie
+     * terminee ressuscitait apres son epilogue, sans tour ouvert, et
+     * « terminer » repayait un second epilogue.
+     */
+    public function reprendre(User $user, Campaign $campaign): bool
+    {
+        return $user->estHoteDe($campaign)
+            && $campaign->status === CampaignStatus::EnPause;
     }
 
     /**

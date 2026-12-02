@@ -67,6 +67,13 @@ class TurnController extends Controller
             return back();
         }
 
+        // Forcer est un geste de l'hote : il leve aussi la suspension posee
+        // par un refus de budget, sinon le tour resterait inerte apres que
+        // les reglages ont ete ajustes.
+        if ($tour->budget_refused_at !== null) {
+            $tour->forceFill(['budget_refused_at' => null])->save();
+        }
+
         foreach ($this->tours->attendus($tour) as $joueur) {
             $tour->participants()->updateExistingPivot($joueur['id'], [
                 'status' => TurnParticipationStatus::Passe->value,
@@ -78,7 +85,7 @@ class TurnController extends Controller
         // informe sans ambiguite.
         $this->tours->resoudreSiNecessaire($tour->fresh());
 
-        return back()->with('succes', 'Tour force : le MJ resout sans attendre les retardataires.');
+        return back()->with('succes', 'Tour forcé : le MJ résout sans attendre les retardataires.');
     }
 
     private function marquer(Campaign $partie, TurnParticipationStatus $statut): RedirectResponse

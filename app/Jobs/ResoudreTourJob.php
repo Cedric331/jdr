@@ -6,6 +6,7 @@ namespace App\Jobs;
 
 use App\Enums\AiPurpose;
 use App\Enums\AuthorType;
+use App\Enums\CampaignStatus;
 use App\Enums\MessageChannel;
 use App\Enums\TurnStatus;
 use App\Events\MessagePosted;
@@ -14,6 +15,7 @@ use App\Models\Campaign;
 use App\Models\Message;
 use App\Models\Turn;
 use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Ai\NarrationInterrompue;
 use App\Services\Gm\ContextBuilder;
 use App\Services\Gm\CostGuard;
 use App\Services\Gm\GuardDecision;
@@ -45,7 +47,13 @@ class ResoudreTourJob implements ShouldQueue
      */
     public int $tries = 1;
 
-    public int $timeout = 300;
+    /**
+     * Partage avec la commande des tours expires : c'est a partir de ce
+     * delai, plus une marge, qu'un verrou de resolution est juge perime.
+     */
+    public const int TIMEOUT = 300;
+
+    public int $timeout = self::TIMEOUT;
 
     public function __construct(
         public int $turnId,
@@ -85,6 +93,11 @@ class ResoudreTourJob implements ShouldQueue
                 return;
             }
 
+            // Le modele decide par le garde est celui qui repond : s'il a
+            // retrograde vers un modele moins cher, l'appel part la-bas,
+            // sinon `ai_calls` facturerait le mauvais tarif.
+            $contexte = $contexte->avecModele($decision->modele);
+
             $tampon = new TamponDeNarration($campagne->id, $tour->id);
 
             $resultat = $narrateur->narrer(
@@ -122,33 +135,79 @@ class ResoudreTourJob implements ShouldQueue
                 'status' => TurnStatus::Resolu,
                 'resolved_at' => now(),
                 'lock_token' => null,
+                'locked_at' => null,
+                'budget_refused_at' => null,
             ])->save();
+        } catch (Throwable $e) {
+            $this->echouer($tour, $tours, $garde, $decision, $e);
 
-            $campagne->forceFill(['last_played_at' => now()])->save();
+            throw $e;
+        }
 
-            TurnStatusChanged::dispatch($tour);
+        // A partir d'ici le tour est paye, applique et marque resolu : plus
+        // RIEN ne doit le rebasculer en echec. Un rate sur l'ouverture du
+        // tour suivant ou le compactage se journalise et se repare a la
+        // main ; il ne fait pas rejouer un appel facture dont la cloture
+        // serait appliquee deux fois.
+        $campagne->forceFill(['last_played_at' => now()])->save();
 
-            // L'histoire peut s'etre arretee d'elle-meme, par exemple a la
-            // mort d'un personnage dans une partie a deux. Ouvrir le tour
-            // suivant laisserait la table devant un composeur sur une
-            // histoire finie.
+        TurnStatusChanged::dispatch($tour);
+
+        try {
+            // L'histoire peut s'etre arretee d'elle-meme, par exemple quand
+            // plus aucun personnage n'est vivant. Ouvrir le tour suivant
+            // laisserait la table devant un composeur sur une histoire finie.
             if (filled($rapport['conclusion'] ?? null)) {
                 ConclurePartieJob::dispatch($campagne->id, (string) $rapport['conclusion']);
 
                 return;
             }
 
-            // Le tour suivant s'ouvre aussitot : les joueurs enchainent.
-            $tours->ouvrir($campagne->fresh());
+            $campagne = $campagne->fresh();
+
+            // La partie a pu etre close pendant la resolution : on n'ouvre
+            // pas de tour sur une histoire terminee.
+            if ($campagne->status !== CampaignStatus::Terminee) {
+                // Le tour suivant s'ouvre aussitot : les joueurs enchainent.
+                $tours->ouvrir($campagne);
+            }
 
             // Le compactage part en arriere-plan : il ne doit jamais
             // retarder un tour.
             $this->compacterSiNecessaire($campagne, $rapport, $compacteur);
         } catch (Throwable $e) {
-            $this->echouer($tour, $tours, $garde, $decision, $e);
-
-            throw $e;
+            Log::error('Suite de tour en echec apres resolution', [
+                'tour' => $tour->id,
+                'erreur' => $e->getMessage(),
+            ]);
         }
+    }
+
+    /**
+     * Le worker est mort sans passer par le `catch` : timeout du job,
+     * memoire, redeploiement. Sans ce filet, le tour resterait verrouille et
+     * la table figee sur « le MJ ecrit... » pour toujours. La liberation est
+     * conditionnelle : un tour deja resolu n'est jamais touche.
+     */
+    public function failed(?Throwable $e): void
+    {
+        $tour = Turn::find($this->turnId);
+
+        if ($tour === null || $tour->status !== TurnStatus::EnResolution) {
+            return;
+        }
+
+        app(TurnService::class)->liberer($tour, echoue: true);
+
+        $this->messageSysteme(
+            $tour,
+            'Le MJ n\'a pas pu répondre. L\'hôte peut relancer la résolution.',
+        );
+
+        Log::error('Resolution de tour interrompue, verrou rendu', [
+            'tour' => $tour->id,
+            'erreur' => $e?->getMessage(),
+        ]);
     }
 
     /**
@@ -175,13 +234,18 @@ class ResoudreTourJob implements ShouldQueue
     private function refuser(Turn $tour, TurnService $tours, string $raison): void
     {
         // Le tour reste OUVERT : les joueurs n'ont pas a rejouer leurs
-        // actions, l'hote ajuste le budget et relance.
+        // actions. Mais la relance automatique s'arrete ici : sans ce
+        // marqueur, le planificateur redispatcherait chaque minute, un
+        // message systeme et une ligne ai_calls refusee a chaque fois.
+        $tour->forceFill(['budget_refused_at' => now()])->save();
+
         $tours->liberer($tour, echoue: false);
 
         $this->messageSysteme(
             $tour,
-            "Le tour n'a pas ete resolu. {$raison} Ajustez le budget dans les "
-            .'reglages de la partie, ou reprenez plus tard.',
+            "Le tour n'a pas été résolu. {$raison} L'hôte peut ajuster le "
+            .'budget dans les réglages de la partie puis forcer la '
+            .'résolution, ou reprendre la séance plus tard.',
         );
     }
 
@@ -193,14 +257,20 @@ class ResoudreTourJob implements ShouldQueue
         Throwable $e,
     ): void {
         if ($decision !== null) {
-            $garde->enregistrerErreur($decision->trace, $e->getMessage());
+            // Les allers-retours deja servis ont ete factures : l'appel est
+            // solde a son cout reel, pas a zero.
+            $garde->enregistrerErreur(
+                $decision->trace,
+                $e->getMessage(),
+                $e instanceof NarrationInterrompue ? $e : null,
+            );
         }
 
         $tours->liberer($tour, echoue: true);
 
         $this->messageSysteme(
             $tour,
-            "Le MJ n'a pas pu repondre. L'hote peut relancer la resolution.",
+            "Le MJ n'a pas pu répondre. L'hôte peut relancer la résolution.",
         );
 
         Log::error('Resolution de tour en echec', [

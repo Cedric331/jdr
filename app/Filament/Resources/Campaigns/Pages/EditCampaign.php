@@ -11,6 +11,7 @@ use App\Jobs\RecapSeanceJob;
 use App\Jobs\ResoudreTourJob;
 use App\Models\Campaign;
 use App\Services\Gm\MemoryCompactor;
+use App\Services\Jeu\CampaignService;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
@@ -68,6 +69,13 @@ class EditCampaign extends EditRecord
                     return;
                 }
 
+                // Le geste leve aussi la suspension posee par un refus de
+                // budget : l'administrateur vient probablement d'ajuster
+                // les reglages.
+                if ($tour->budget_refused_at !== null) {
+                    $tour->forceFill(['budget_refused_at' => null])->save();
+                }
+
                 ResoudreTourJob::dispatch($tour->id);
 
                 Notification::make()
@@ -118,10 +126,7 @@ class EditCampaign extends EditRecord
             ->color('success')
             ->visible(fn (Campaign $record) => $record->status === CampaignStatus::EnPause)
             ->action(function (Campaign $record): void {
-                $record->update([
-                    'status' => CampaignStatus::EnCours,
-                    'session_started_at' => now(),
-                ]);
+                app(CampaignService::class)->reprendre($record);
 
                 Notification::make()
                     ->title('Partie reprise. Le plafond de séance repart à zéro.')
@@ -149,7 +154,19 @@ class EditCampaign extends EditRecord
                 number_format(app(MemoryCompactor::class)->tokensEnAttente($record), 0, ',', ' '),
             ))
             ->action(function (Campaign $record): void {
-                CompacterMemoireJob::dispatch($record->id);
+                if (app(MemoryCompactor::class)->tokensEnAttente($record) === 0) {
+                    // Rien a absorber : annoncer un appel facture puis ne
+                    // rien faire laisserait croire que le compactage a eu
+                    // lieu.
+                    Notification::make()
+                        ->title('Rien à compacter : aucun tour en attente.')
+                        ->warning()
+                        ->send();
+
+                    return;
+                }
+
+                CompacterMemoireJob::dispatch($record->id, sansSeuil: true);
 
                 Notification::make()->title('Compactage lancé.')->success()->send();
             });

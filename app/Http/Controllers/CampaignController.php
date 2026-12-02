@@ -147,6 +147,10 @@ class CampaignController extends Controller
                 'regles' => $partie->ruleset->nomComplet(),
                 'estHote' => $utilisateur->estHoteDe($partie),
                 'minuteur' => (int) $partie->reglage('minuteur_secondes'),
+                // L'heure du serveur, pour que le compte a rebours du tour
+                // se calcule dans son referentiel : l'horloge d'un joueur
+                // peut etre decalee de plusieurs minutes.
+                'maintenant' => now()->format(DATE_RFC3339_EXTENDED),
                 // Le bouton « Illustrer » n'apparait que si le module est
                 // reellement en mesure de servir.
                 'imagesActivees' => app(ImageProvider::class)
@@ -292,6 +296,9 @@ class CampaignController extends Controller
                 'name' => $maFiche->name,
                 'sheet' => $maFiche->ficheAffichee(),
                 'compact_line' => $maFiche->compact_line,
+                // Mort ou perdu, le personnage ne joue plus : le composeur
+                // ferme la fiction et le dit, au lieu d'echouer en silence.
+                'statut' => $maFiche->status->value,
             ],
 
             // Ce que chaque ligne de la fiche veut dire, en mots des REGLES.
@@ -502,12 +509,9 @@ class CampaignController extends Controller
      */
     public function reprendre(Campaign $partie): RedirectResponse
     {
-        $this->authorize('pause', $partie);
+        $this->authorize('reprendre', $partie);
 
-        $partie->update([
-            'status' => CampaignStatus::EnCours,
-            'session_started_at' => now(),
-        ]);
+        $this->parties->reprendre($partie);
 
         return back()->with('succes', 'Partie reprise. Bonne séance.');
     }

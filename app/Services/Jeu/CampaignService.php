@@ -6,6 +6,7 @@ namespace App\Services\Jeu;
 
 use App\Enums\CampaignRole;
 use App\Enums\CampaignStatus;
+use App\Enums\TurnStatus;
 use App\Jobs\ConclurePartieJob;
 use App\Jobs\OuvrirSceneJob;
 use App\Models\Campaign;
@@ -127,6 +128,25 @@ class CampaignService
     }
 
     /**
+     * Reprise de seance : le plafond de budget repart a zero.
+     *
+     * Un tour suspendu par un refus de budget redevient donc eligible a la
+     * resolution automatique : la raison du refus vient de disparaitre.
+     */
+    public function reprendre(Campaign $campagne): void
+    {
+        $campagne->update([
+            'status' => CampaignStatus::EnCours,
+            'session_started_at' => now(),
+        ]);
+
+        $campagne->turns()
+            ->where('status', TurnStatus::Ouvert)
+            ->whereNotNull('budget_refused_at')
+            ->update(['budget_refused_at' => null]);
+    }
+
+    /**
      * Rattache un joueur a une partie et, si un tour est deja ouvert, le
      * place parmi les joueurs attendus.
      */
@@ -134,6 +154,15 @@ class CampaignService
     {
         DB::transaction(function () use ($campagne, $joueur, $role): void {
             if (! $campagne->members()->whereKey($joueur->id)->exists()) {
+                // La meme garde que les invitations : la table se ferme au
+                // lever de rideau. Un arrivant sans personnage serait compte
+                // parmi les joueurs attendus et bloquerait le tour.
+                if ($campagne->status !== CampaignStatus::Brouillon) {
+                    throw new RuntimeException(
+                        'Cette partie a commence : il n\'est plus possible de la rejoindre.'
+                    );
+                }
+
                 $campagne->members()->attach($joueur->id, [
                     'role' => $role->value,
                     'active' => true,

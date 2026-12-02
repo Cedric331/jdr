@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Jeu;
 
 use App\Enums\CampaignRole;
+use App\Enums\CharacterStatus;
 use App\Enums\TurnParticipationStatus;
 use App\Enums\TurnStatus;
 use App\Events\PlayerReady;
@@ -67,6 +68,17 @@ class TurnService
         }
 
         $actifs = $tour->campaign->activeMembers()->pluck('users.id');
+
+        // Un joueur dont le personnage est mort ou perdu reste a la table,
+        // mais on n'attend plus rien de lui : la partie continue avec les
+        // survivants, a deux joueurs comme a cinq.
+        $horsJeu = $tour->campaign->characters()
+            ->whereIn('user_id', $actifs)
+            ->where('status', '!=', CharacterStatus::Vivant)
+            ->pluck('user_id');
+
+        $actifs = $actifs->diff($horsJeu);
+
         $deja = $tour->participants()->pluck('users.id');
 
         $manquants = $actifs->diff($deja);
@@ -94,6 +106,14 @@ class TurnService
         TurnParticipationStatus $statut,
     ): void {
         if ($tour->status !== TurnStatus::Ouvert) {
+            return;
+        }
+
+        // Seuls les joueurs attendus marquent le tour : sans cette garde,
+        // `syncWithoutDetaching` reinscrirait un joueur que la
+        // synchronisation a volontairement ecarte, un personnage mort par
+        // exemple, et la table l'attendrait de nouveau.
+        if (! $tour->participants()->whereKey($joueur->id)->exists()) {
             return;
         }
 
@@ -155,6 +175,8 @@ class TurnService
         $tour->forceFill([
             'status' => TurnStatus::Ouvert,
             'lock_token' => null,
+            'locked_at' => null,
+            'budget_refused_at' => null,
         ])->save();
 
         TurnStatusChanged::dispatch($tour);
@@ -164,9 +186,6 @@ class TurnService
         return true;
     }
 
-    /**
-     * Le joueur revient sur sa validation tant que le tour est ouvert.
-     */
     /**
      * Qui est encore attendu, pour l'affichage du bandeau de tour.
      *
@@ -198,6 +217,10 @@ class TurnService
             ->update([
                 'status' => TurnStatus::EnResolution->value,
                 'lock_token' => $jeton,
+                // Le verrou est date : c'est ce qui permet au planificateur
+                // de reconnaitre un verrou perime si le worker meurt sans
+                // jamais le rendre.
+                'locked_at' => now(),
                 'resolution_attempts' => DB::raw('resolution_attempts + 1'),
                 'updated_at' => now(),
             ]);
@@ -216,15 +239,52 @@ class TurnService
 
     /**
      * Rend le verrou sans resoudre : l'appel a echoue ou a ete refuse.
+     *
+     * L'ecriture est conditionnelle : seul un tour encore EN RESOLUTION peut
+     * etre rendu. Un tour deja resolu est un tour paye et applique, et rien,
+     * pas meme un echec tardif d'ouverture ou de compactage, ne doit le
+     * rebasculer en echec : l'hote relancerait, et paierait une seconde fois
+     * un tour dont la cloture serait appliquee deux fois.
      */
     public function liberer(Turn $tour, bool $echoue = false): void
     {
-        $tour->forceFill([
-            'status' => $echoue ? TurnStatus::Echoue : TurnStatus::Ouvert,
-            'lock_token' => null,
-        ])->save();
+        $rendu = Turn::query()
+            ->whereKey($tour->id)
+            ->where('status', TurnStatus::EnResolution)
+            ->update([
+                'status' => ($echoue ? TurnStatus::Echoue : TurnStatus::Ouvert)->value,
+                'lock_token' => null,
+                'locked_at' => null,
+                'updated_at' => now(),
+            ]);
+
+        if ($rendu === 0) {
+            return;
+        }
+
+        $tour->refresh();
 
         TurnStatusChanged::dispatch($tour);
+    }
+
+    /**
+     * Passe en echec un tour dont le verrou est perime.
+     *
+     * Un worker tue net (timeout, memoire, redeploiement) ne passe par aucun
+     * `catch` : le tour restait en resolution pour toujours, et aucune action
+     * de l'interface ne pouvait le rendre a la table. Au-dela du delai, plus
+     * aucun worker ne peut etre vivant sur ce tour : on le rend a l'hote,
+     * qui peut relancer.
+     */
+    public function echouerVerrouPerime(Turn $tour): bool
+    {
+        if ($tour->status !== TurnStatus::EnResolution) {
+            return false;
+        }
+
+        $this->liberer($tour, echoue: true);
+
+        return $tour->status === TurnStatus::Echoue;
     }
 
     private function ouvrirPremiereScene(Campaign $campagne): Scene

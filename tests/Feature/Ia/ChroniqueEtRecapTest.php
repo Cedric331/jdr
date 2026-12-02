@@ -176,6 +176,10 @@ it('demande le recapitulatif en lot sans escompter la remise', function (): void
 it('remet le compteur de seance a zero a la reprise', function (): void {
     $avant = $this->partie->session_started_at;
 
+    // Seule une partie en pause se reprend : c'est le flux reel d'une fin
+    // de seance, et la garde de statut est testee par PauseEtRepriseTest.
+    $this->partie->forceFill(['status' => CampaignStatus::EnPause])->save();
+
     $this->actingAs($this->hote)->post(route('parties.reprendre', $this->partie));
 
     expect($this->partie->fresh()->session_started_at->greaterThan($avant))->toBeTrue()
