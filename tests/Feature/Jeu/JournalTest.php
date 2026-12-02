@@ -90,6 +90,40 @@ it('n invente pas de date quand le MJ n en tient pas', function (): void {
     expect(JournalEntry::firstWhere('key', 'osgiliath')->dateDeJeu())->toBeNull();
 });
 
+it('se rabat sur le jour de l aventure quand aucune date n est tenue', function (): void {
+    $this->partie->forceFill(['temps' => ['jours_ecoules' => 12]])->save();
+
+    auJournal([[
+        'type' => 'evenement', 'cle' => 'embuscade', 'titre' => 'Embuscade au gue',
+        'contenu' => 'Trois orques.',
+    ]]);
+
+    // « Jour 12 » situe mieux qu'une ligne vide, et ne suppose pas un
+    // calendrier que le MJ ne tient pas encore.
+    expect(JournalEntry::firstWhere('key', 'embuscade')->dateDeJeu())->toBe('Jour 12');
+});
+
+it('separe les faits du recit, dans un ordre fixe', function (): void {
+    auJournal([[
+        'type' => 'pnj',
+        'cle' => 'dorgil',
+        'titre' => 'Dorgil',
+        'contenu' => 'Il compte deux fois la dizaine.',
+        'meta' => [
+            'equipement' => 'Cotte de mailles, épée',
+            'role' => 'Lieutenant de la porte est',
+            'attitude' => 'mefiant',
+        ],
+    ]]);
+
+    $faits = JournalEntry::firstWhere('key', 'dorgil')->faits();
+
+    // L'ordre est celui du modele, pas celui ou le MJ les a envoyes : une
+    // fiche dont les lignes changent de place ne se lit pas d'un coup
+    // d'oeil. Et l'attitude n'en fait pas partie, elle a son etiquette.
+    expect(array_column($faits, 'cle'))->toBe(['role', 'equipement']);
+});
+
 it('sert le journal dans l ordre de l histoire', function (): void {
     auJournal([['type' => 'lieu', 'cle' => 'bree', 'titre' => 'Bree', 'contenu' => '.']]);
     auJournal([['type' => 'pnj', 'cle' => 'aragorn', 'titre' => 'Grands-Pas', 'contenu' => '.']]);

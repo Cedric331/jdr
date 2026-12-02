@@ -1145,8 +1145,16 @@ class TurnOutcomeApplier
                 ->where('key', $cle)
                 ->first();
 
+            $temps = $campagne->tempsDeJeu();
+
+            // A defaut de date du calendrier, le jour de l'aventure en est
+            // une aussi : « jour 12 » situe mieux qu'une ligne vide, et ne
+            // suppose pas un calendrier que le MJ ne tient pas encore.
             $dateDeJeu = $existante?->dateDeJeu()
-                ?? data_get($campagne->tempsDeJeu(), 'date');
+                ?? data_get($temps, 'date')
+                ?? (isset($temps['jours_ecoules'])
+                    ? 'Jour '.$temps['jours_ecoules']
+                    : null);
 
             if (filled($dateDeJeu)) {
                 $meta['date_de_jeu'] = $dateDeJeu;

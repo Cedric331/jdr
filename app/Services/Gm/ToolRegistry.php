@@ -208,8 +208,68 @@ class ToolRegistry
                         ],
                         'titre' => ['type' => 'string'],
                         'contenu' => ['type' => 'string'],
-                        'statut' => ['type' => 'string'],
-                        'meta' => ['type' => 'object', 'description' => 'Attitude d\'un PNJ, reputation, distance.'],
+                        'statut' => [
+                            'type' => 'string',
+                            'description' => 'Ou en est cette entree, en deux ou trois '
+                                .'mots : « en cours », « accomplie », « echouee », '
+                                .'« abandonnee » pour une quete ; « visite », « a '
+                                .'explorer », « detruit » pour un lieu ; « vivant », '
+                                .'« mort », « disparu » pour un PNJ. Le fil l\'affiche '
+                                .'en etiquette, pas dans le texte.',
+                        ],
+                        'meta' => [
+                            'type' => 'object',
+                            'description' => 'Les FAITS de l\'entree, separes du recit. '
+                                .'Le fil les affiche en tableau lisible ; les ecrire '
+                                .'dans `contenu` les noierait dans la prose. Ne renseigne '
+                                .'que ce que les joueurs SAVENT : tu ne reveles ni '
+                                .'caracteristiques ni PV d\'un PNJ qu\'ils ne peuvent pas '
+                                .'jauger (section 16).',
+                            'properties' => [
+                                'attitude' => [
+                                    'type' => 'string',
+                                    'enum' => [
+                                        'allie fidele', 'amical', 'neutre', 'mefiant',
+                                        'hostile', 'ennemi jure',
+                                    ],
+                                    'description' => 'Attitude d\'un PNJ (section 9).',
+                                ],
+                                'role' => [
+                                    'type' => 'string',
+                                    'description' => 'Ce qu\'il est : forgeron, '
+                                        .'lieutenant, aubergiste.',
+                                ],
+                                'lieu' => [
+                                    'type' => 'string',
+                                    'description' => 'Ou on le trouve, ou ou se trouve '
+                                        .'ce lieu.',
+                                ],
+                                'pv' => [
+                                    'type' => 'string',
+                                    'description' => 'Seulement si les joueurs l\'ont '
+                                        .'jauge, par exemple « 18/18 ».',
+                                ],
+                                'equipement' => [
+                                    'type' => 'string',
+                                    'description' => 'Ce qu\'on lui a VU porter.',
+                                ],
+                                'distance' => [
+                                    'type' => 'string',
+                                    'description' => 'Pour un lieu. Inscrite ici, elle '
+                                        .'devient definitive.',
+                                ],
+                                'reputation' => ['type' => 'string'],
+                                'objectif' => [
+                                    'type' => 'string',
+                                    'description' => 'Pour une quete : ce qu\'il faut '
+                                        .'accomplir.',
+                                ],
+                                'danger' => [
+                                    'type' => 'string',
+                                    'description' => 'Ce qui est connu du risque.',
+                                ],
+                            ],
+                        ],
                     ],
                     'required' => ['type', 'cle', 'titre', 'contenu'],
                 ],

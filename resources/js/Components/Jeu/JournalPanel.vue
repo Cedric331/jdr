@@ -36,6 +36,75 @@ const SINGULIERS = {
     faction: 'Faction',
 };
 
+/**
+ * Le filet de tranche, par type.
+ *
+ * Dans une liste chronologique, les types se mélangent : une couleur de
+ * bord permet de retrouver tous les PNJ du coin de l'œil, sans défaire la
+ * chronologie ni activer un filtre.
+ */
+const TRANCHES = {
+    pnj: 'bg-laiton-400',
+    lieu: 'bg-emerald-600',
+    objet: 'bg-amber-500',
+    quete: 'bg-sky-600',
+    evenement: 'bg-cire-500',
+    faction: 'bg-violet-500',
+};
+
+/**
+ * Les six attitudes de la section 9, de la plus franche à la pire.
+ *
+ * La couleur n'est pas un ornement : l'attitude décide de l'accueil, des
+ * prix et des jets de Charisme. On doit voir d'un coup d'œil qui nous
+ * veut du mal.
+ */
+const TONS_ATTITUDE = {
+    'allié fidèle':
+        'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
+    'allie fidele':
+        'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
+    amical: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300',
+    neutre: 'bg-parchemin-200 text-stone-700 dark:bg-encre-700 dark:text-stone-300',
+    méfiant:
+        'bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200',
+    mefiant:
+        'bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200',
+    hostile: 'bg-cire-100 text-cire-700 dark:bg-cire-700/40 dark:text-cire-300',
+    'ennemi juré':
+        'bg-cire-200 text-cire-700 dark:bg-cire-700/60 dark:text-cire-200',
+    'ennemi jure':
+        'bg-cire-200 text-cire-700 dark:bg-cire-700/60 dark:text-cire-200',
+};
+
+/** Les statuts qu'on rencontre, et ce qu'ils veulent dire d'un coup d'œil. */
+const TONS_STATUT = {
+    'en cours': 'bg-sky-100 text-sky-900 dark:bg-sky-950/50 dark:text-sky-200',
+    accomplie:
+        'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
+    accompli:
+        'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
+    réussie:
+        'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
+    échouée: 'bg-cire-100 text-cire-700 dark:bg-cire-700/40 dark:text-cire-300',
+    echouee: 'bg-cire-100 text-cire-700 dark:bg-cire-700/40 dark:text-cire-300',
+    abandonnée:
+        'bg-parchemin-200 text-stone-600 dark:bg-encre-700 dark:text-stone-400',
+    mort: 'bg-cire-200 text-cire-700 dark:bg-cire-700/60 dark:text-cire-200',
+    disparu:
+        'bg-parchemin-200 text-stone-600 dark:bg-encre-700 dark:text-stone-400',
+};
+
+const NEUTRE =
+    'bg-parchemin-200 text-stone-700 dark:bg-encre-700 dark:text-stone-300';
+
+const ton = (table, valeur) =>
+    table[
+        String(valeur ?? '')
+            .toLowerCase()
+            .trim()
+    ] ?? NEUTRE;
+
 const typeChoisi = ref(null);
 
 /**
@@ -108,47 +177,89 @@ const basculer = (type) => {
                 <li
                     v-for="entree in visibles"
                     :key="entree.id"
-                    class="border-l-2 border-parchemin-200 pl-3 dark:border-encre-700"
+                    class="feuille relative overflow-hidden py-2.5 pl-4 pr-3"
                 >
+                    <!-- La tranche du dossier : on reconnaît un PNJ d'un
+                         lieu sans avoir à lire, et sans défaire l'ordre. -->
+                    <span
+                        class="absolute inset-y-0 left-0 w-1 opacity-80"
+                        :class="TRANCHES[entree.type] ?? 'bg-laiton-300'"
+                        aria-hidden="true"
+                    ></span>
+
                     <div class="flex items-baseline justify-between gap-2">
                         <p
                             class="text-sm font-medium text-stone-800 dark:text-stone-200"
                         >
                             {{ entree.title }}
                         </p>
-                        <!-- Le type reste lisible même sans filtre actif :
-                             sans lui, une liste chronologique mélange un PNJ
-                             et une quête sans qu'on sache lequel est quoi. -->
                         <span class="mention shrink-0">
                             {{ SINGULIERS[entree.type] ?? entree.type }}
                         </span>
                     </div>
 
-                    <p
-                        v-if="entree.dateDeJeu"
-                        class="text-[11px] italic text-laiton-600 dark:text-laiton-400"
+                    <!-- Les étiquettes : attitude et statut décident de
+                         l'accueil, des prix et des jets. Noyées dans le
+                         texte, il fallait les y chercher à chaque fois. -->
+                    <div
+                        v-if="
+                            entree.attitude || entree.statut || entree.dateDeJeu
+                        "
+                        class="mt-1 flex flex-wrap items-center gap-1"
                     >
-                        {{ entree.dateDeJeu }}
-                    </p>
+                        <span
+                            v-if="entree.attitude"
+                            class="rounded px-1.5 py-0.5 text-[11px] font-medium"
+                            :class="ton(TONS_ATTITUDE, entree.attitude)"
+                        >
+                            {{ entree.attitude }}
+                        </span>
+
+                        <span
+                            v-if="entree.statut"
+                            class="rounded px-1.5 py-0.5 text-[11px] font-medium"
+                            :class="ton(TONS_STATUT, entree.statut)"
+                        >
+                            {{ entree.statut }}
+                        </span>
+
+                        <span
+                            v-if="entree.dateDeJeu"
+                            class="text-[11px] italic text-laiton-600 dark:text-laiton-400"
+                        >
+                            {{ entree.dateDeJeu }}
+                        </span>
+                    </div>
 
                     <p
-                        class="mt-0.5 text-xs leading-relaxed text-stone-600 dark:text-stone-400"
+                        v-if="entree.content"
+                        class="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-stone-600 dark:text-stone-400"
                     >
                         {{ entree.content }}
                     </p>
 
-                    <p
-                        v-if="entree.attitude || entree.statut"
-                        class="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400"
+                    <!-- Les faits, en colonnes alignées. Écrits en prose,
+                         un rôle, des points de vie et un équipement se
+                         lisent comme une phrase ; ici ils se consultent. -->
+                    <dl
+                        v-if="entree.faits?.length"
+                        class="mt-1.5 space-y-0.5 border-t border-parchemin-200 pt-1.5 text-[11px] dark:border-encre-700"
                     >
-                        <span v-if="entree.attitude">
-                            Attitude : {{ entree.attitude }}
-                        </span>
-                        <span v-if="entree.statut">
-                            <span v-if="entree.attitude"> · </span
-                            >{{ entree.statut }}
-                        </span>
-                    </p>
+                        <div
+                            v-for="fait in entree.faits"
+                            :key="fait.cle"
+                            class="flex gap-2"
+                        >
+                            <dt
+                                class="w-20 shrink-0 text-stone-400 dark:text-stone-500"
+                            >
+                                {{ fait.libelle }}
+                            </dt>
+                            <dd class="text-stone-600 dark:text-stone-400">
+                                {{ fait.valeur }}
+                            </dd>
+                        </div>
+                    </dl>
                 </li>
             </ul>
         </template>

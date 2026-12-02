@@ -326,6 +326,9 @@ class CampaignController extends Controller
                     'content' => $e->content,
                     'statut' => $e->status,
                     'attitude' => $e->attitude(),
+                    // Les faits, separes du recit : ecrits en prose, ils se
+                    // noient dans le texte.
+                    'faits' => $e->faits(),
                     // La date du calendrier, pas l'heure reelle : une
                     // seance de deux heures peut couvrir trois semaines.
                     'dateDeJeu' => $e->dateDeJeu(),

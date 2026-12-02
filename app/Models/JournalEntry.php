@@ -81,6 +81,51 @@ class JournalEntry extends Model
     }
 
     /**
+     * Les faits de l'entree, separes du recit.
+     *
+     * Le MJ les pose dans `meta` plutot que dans `contenu` : ecrits en
+     * prose, l'attitude d'un PNJ et ses points de vie se noient dans le
+     * texte, et le joueur doit les y chercher a chaque fois.
+     *
+     * L'ordre est fixe ici, pas rendu tel que le MJ l'a envoye : une fiche
+     * dont les lignes changent de place d'une entree a l'autre ne se lit
+     * pas d'un coup d'oeil.
+     *
+     * @return array<int, array{cle: string, libelle: string, valeur: string}>
+     */
+    public function faits(): array
+    {
+        $libelles = [
+            'role' => 'Rôle',
+            'lieu' => 'Lieu',
+            'objectif' => 'Objectif',
+            'distance' => 'Distance',
+            'pv' => 'Points de vie',
+            'equipement' => 'Équipement',
+            'reputation' => 'Réputation',
+            'danger' => 'Danger',
+        ];
+
+        $faits = [];
+
+        foreach ($libelles as $cle => $libelle) {
+            $valeur = data_get($this->meta, $cle);
+
+            if (blank($valeur)) {
+                continue;
+            }
+
+            $faits[] = [
+                'cle' => $cle,
+                'libelle' => $libelle,
+                'valeur' => (string) $valeur,
+            ];
+        }
+
+        return $faits;
+    }
+
+    /**
      * La date du calendrier au moment ou l'entree a ete ecrite.
      *
      * C'est celle que les joueurs retiennent, et elle n'a rien a voir avec
