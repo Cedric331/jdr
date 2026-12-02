@@ -38,6 +38,32 @@ final readonly class PromptContext
     ) {}
 
     /**
+     * Le meme prompt, servi par un autre modele.
+     *
+     * C'est ce qui rend la bascule de CostGuard HONNETE : quand le garde
+     * retrograde vers un modele moins cher, l'appel doit partir vers ce
+     * modele-la. Sans cela, le modele cher repondait et `ai_calls`
+     * facturait au tarif du pas cher, ce que le projet s'interdit.
+     */
+    public function avecModele(AiModel $modele): self
+    {
+        if ($modele->is($this->modele)) {
+            return $this;
+        }
+
+        return new self(
+            blocs: $this->blocs,
+            outils: $this->outils,
+            modele: $modele,
+            maxTokens: $this->maxTokens,
+            cacheTtl: $this->cacheTtl,
+            promptVersion: $this->promptVersion,
+            tokensParBloc: $this->tokensParBloc,
+            sortie: $this->sortie,
+        );
+    }
+
+    /**
      * Blocs destines au champ `system` de l'API.
      *
      * @return array<int, PromptBlock>

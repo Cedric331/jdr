@@ -15,6 +15,7 @@ use App\Models\Message;
 use App\Models\Scene;
 use App\Services\Ai\Contracts\NarrationProvider;
 use App\Services\Ai\Fake\FakeNarrationProvider;
+use App\Services\Ai\NarrationInterrompue;
 use App\Services\Ai\NarrationResult;
 use App\Services\Gm\CostGuard;
 use App\Services\Gm\ScenePromptBuilder;
@@ -66,6 +67,23 @@ class OuvrirSceneJob implements ShouldQueue
             return;
         }
 
+        // Reclamation ATOMIQUE : deux clics rapproches ou deux workers
+        // concurrents passaient tous les deux les verifications ci-dessus et
+        // payaient deux fois la scene d'ouverture. Le premier qui reclame la
+        // date gagne ; la reclamation se perime, pour qu'un worker mort ne
+        // bloque pas la relance.
+        $pris = Campaign::query()
+            ->whereKey($campagne->id)
+            ->where('status', CampaignStatus::Brouillon)
+            ->where(fn ($q) => $q
+                ->whereNull('opening_claimed_at')
+                ->orWhere('opening_claimed_at', '<', now()->subSeconds($this->timeout + 120)))
+            ->update(['opening_claimed_at' => now(), 'updated_at' => now()]);
+
+        if ($pris === 0) {
+            return;
+        }
+
         $decision = null;
 
         try {
@@ -77,6 +95,10 @@ class OuvrirSceneJob implements ShouldQueue
 
                 return;
             }
+
+            // Le modele decide par le garde est celui qui repond, bascule
+            // vers un modele moins cher comprise.
+            $contexte = $contexte->avecModele($decision->modele);
 
             $tampon = new TamponDeNarration($campagne->id, 0);
 
@@ -93,9 +115,9 @@ class OuvrirSceneJob implements ShouldQueue
                 $this->prevenir($campagne, $resultat->modele === FakeNarrationProvider::NOM
                     // Meme piege que pour les fiches : cle presente dans le
                     // .env, mais worker demarre avant.
-                    ? 'Aucune cle d\'API active dans le worker : c\'est le faux '
-                        .'fournisseur qui a repondu. Lancez `make cle`, puis relancez.'
-                    : 'Le MJ n\'a pas ecrit de scene d\'ouverture.');
+                    ? 'Aucune clé d\'API active dans le worker : c\'est le faux '
+                        .'fournisseur qui a répondu. Lancez `make cle`, puis relancez.'
+                    : 'Le MJ n\'a pas écrit de scène d\'ouverture.');
 
                 return;
             }
@@ -103,10 +125,14 @@ class OuvrirSceneJob implements ShouldQueue
             $this->ouvrir($campagne, $resultat, $applier, $tours);
         } catch (Throwable $e) {
             if ($decision !== null) {
-                $garde->enregistrerErreur($decision->trace, $e->getMessage());
+                $garde->enregistrerErreur(
+                    $decision->trace,
+                    $e->getMessage(),
+                    $e instanceof NarrationInterrompue ? $e : null,
+                );
             }
 
-            $this->prevenir($campagne, 'L\'ouverture a echoue. Vous pouvez relancer.');
+            $this->prevenir($campagne, 'L\'ouverture a échoué. Vous pouvez relancer.');
 
             Log::error('Ouverture de scene en echec', [
                 'partie' => $campagne->id,
@@ -147,6 +173,7 @@ class OuvrirSceneJob implements ShouldQueue
                 // rester affiche au-dessus d'une scene qui s'est ouverte.
                 'opening_requested_at' => null,
                 'opening_error' => null,
+                'opening_claimed_at' => null,
             ])->save();
 
             MessagePosted::dispatch(Message::create([
@@ -177,10 +204,18 @@ class OuvrirSceneJob implements ShouldQueue
         // il tombe dans l'onglet ou personne ne regarde, et l'hote restait
         // devant un bouton muet. La raison est donc aussi posee sur la
         // partie, d'ou la salle la lit et l'affiche a l'endroit du clic.
-        $campagne->forceFill([
+        // Requete directe et non `forceFill` : l'instance en memoire date
+        // d'avant la reclamation, et un champ deja nul chez elle ne serait
+        // pas repute modifie, donc pas ecrit. La reclamation est rendue :
+        // l'hote peut relancer tout de suite, sans attendre qu'elle perime.
+        Campaign::query()->whereKey($campagne->id)->update([
             'opening_requested_at' => null,
             'opening_error' => $raison,
-        ])->save();
+            'opening_claimed_at' => null,
+            'updated_at' => now(),
+        ]);
+
+        $campagne->refresh();
 
         MessagePosted::dispatch(Message::create([
             'campaign_id' => $campagne->id,

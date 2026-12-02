@@ -6,9 +6,11 @@ namespace App\Services\Ai\Anthropic;
 
 use Anthropic\Client;
 use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Ai\NarrationInterrompue;
 use App\Services\Ai\NarrationResult;
 use App\Services\Ai\PromptContext;
 use RuntimeException;
+use Throwable;
 
 /**
  * Acces reel a l'API Anthropic.
@@ -56,9 +58,16 @@ class AnthropicNarrationProvider implements NarrationProvider
         $modeleServi = null;
 
         for ($tour = 0; $tour < self::MAX_ALLERS_RETOURS; $tour++) {
-            $reponse = $this->client->messages->create(
-                ...$this->payloads->construire($contexte, $historique),
-            );
+            try {
+                $reponse = $this->client->messages->create(
+                    ...$this->payloads->construire($contexte, $historique),
+                );
+            } catch (Throwable $e) {
+                // Les allers-retours deja servis ont ete factures : les
+                // compteurs partent avec l'exception, pour que CostGuard
+                // solde l'appel a son cout reel au lieu de zero.
+                throw new NarrationInterrompue($e, $input, $cacheWrite, $cacheRead, $output, $modeleServi);
+            }
 
             // Les compteurs s'additionnent sur tous les allers-retours : le
             // prompt est relu depuis le cache a chaque fois, donc ils sont

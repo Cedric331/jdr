@@ -211,3 +211,33 @@ it('demande a l ouverture la meme typographie qu aux tours', function (): void {
         ->toContain('guillemets')
         ->toContain('tiret cadratin');
 });
+
+/**
+ * Deux clics rapproches ou deux workers concurrents passaient tous les deux
+ * les verifications et payaient deux fois la scene d'ouverture : la
+ * reclamation atomique ne laisse passer que le premier.
+ */
+it('ne paie pas une seconde ouverture pendant qu une premiere est en cours', function (): void {
+    $this->partie->forceFill(['opening_claimed_at' => now()])->save();
+
+    $this->mj->repondra(narration: 'Scene.', cloture: ouverture());
+
+    lancerOuverture($this->partie->id);
+
+    expect($this->partie->fresh()->status)->toBe(CampaignStatus::Brouillon)
+        ->and(AiCall::count())->toBe(0);
+});
+
+it('rend la reclamation quand l ouverture echoue, pour que l hote relance', function (): void {
+    // Le budget refuse : la reclamation doit etre rendue tout de suite,
+    // sinon la relance de l'hote serait bloquee jusqu'a sa peremption.
+    config()->set('jdr.budget.mensuel_usd', 0.0001);
+
+    lancerOuverture($this->partie->id);
+
+    $partie = $this->partie->fresh();
+
+    expect($partie->status)->toBe(CampaignStatus::Brouillon)
+        ->and($partie->opening_claimed_at)->toBeNull()
+        ->and($partie->opening_error)->not->toBeNull();
+});

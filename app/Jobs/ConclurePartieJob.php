@@ -22,6 +22,7 @@ use App\Models\ChronicleEntry;
 use App\Models\Message;
 use App\Services\Ai\Contracts\NarrationProvider;
 use App\Services\Ai\Fake\FakeNarrationProvider;
+use App\Services\Ai\NarrationInterrompue;
 use App\Services\Ai\NarrationResult;
 use App\Services\Gm\ConclusionPromptBuilder;
 use App\Services\Gm\CostGuard;
@@ -73,6 +74,23 @@ class ConclurePartieJob implements ShouldQueue
             return;
         }
 
+        // Reclamation ATOMIQUE : la verification ci-dessus ne protege pas de
+        // deux workers concurrents (deux clics, ou l'hote qui clot pendant
+        // qu'une mort collective conclut d'elle-meme), qui paieraient deux
+        // epilogues. La reclamation se perime, pour qu'un worker mort ne
+        // laisse pas la partie inconcluable.
+        $pris = Campaign::query()
+            ->whereKey($campagne->id)
+            ->where('status', '!=', CampaignStatus::Terminee)
+            ->where(fn ($q) => $q
+                ->whereNull('conclusion_claimed_at')
+                ->orWhere('conclusion_claimed_at', '<', now()->subSeconds($this->timeout + 120)))
+            ->update(['conclusion_claimed_at' => now(), 'updated_at' => now()]);
+
+        if ($pris === 0) {
+            return;
+        }
+
         $decision = null;
 
         try {
@@ -89,6 +107,10 @@ class ConclurePartieJob implements ShouldQueue
                 return;
             }
 
+            // Le modele decide par le garde est celui qui repond, bascule
+            // vers un modele moins cher comprise.
+            $contexte = $contexte->avecModele($decision->modele);
+
             $tampon = new TamponDeNarration($campagne->id, 0);
 
             $resultat = $narrateur->narrer(
@@ -103,10 +125,14 @@ class ConclurePartieJob implements ShouldQueue
             $this->clore($campagne, $resultat, $this->avertissementSiMuet($resultat));
         } catch (Throwable $e) {
             if ($decision !== null) {
-                $garde->enregistrerErreur($decision->trace, $e->getMessage());
+                $garde->enregistrerErreur(
+                    $decision->trace,
+                    $e->getMessage(),
+                    $e instanceof NarrationInterrompue ? $e : null,
+                );
             }
 
-            $this->clore($campagne, null, 'L\'epilogue n\'a pas pu etre ecrit.');
+            $this->clore($campagne, null, 'L\'épilogue n\'a pas pu être écrit.');
 
             Log::error('Conclusion de partie en echec', [
                 'partie' => $campagne->id,
@@ -134,10 +160,10 @@ class ConclurePartieJob implements ShouldQueue
         }
 
         return $resultat->modele === FakeNarrationProvider::NOM
-            ? 'Aucune cle d\'API active dans le worker : c\'est le faux '
-                .'fournisseur qui a repondu, et il n\'ecrit pas d\'epilogue. '
+            ? 'Aucune clé d\'API active dans le worker : c\'est le faux '
+                .'fournisseur qui a répondu, et il n\'écrit pas d\'épilogue. '
                 .'Lancez `make cle`.'
-            : 'Le MJ n\'a pas ecrit d\'epilogue.';
+            : 'Le MJ n\'a pas écrit d\'épilogue.';
     }
 
     /**
@@ -153,10 +179,19 @@ class ConclurePartieJob implements ShouldQueue
         ));
 
         DB::transaction(function () use ($campagne, $resultat, $epilogue): void {
-            // Un tour encore ouvert n'attend plus personne.
+            // Un tour encore ouvert n'attend plus personne. Un tour EN
+            // RESOLUTION non plus : son worker, s'il vit encore, terminera
+            // sur le meme statut, et `liberer()` refuse de toute facon de
+            // rebasculer un tour resolu. Sans lui, la conclusion laissait un
+            // tour verrouille derriere elle.
             $campagne->turns()
-                ->whereIn('status', [TurnStatus::Ouvert, TurnStatus::Echoue])
-                ->update(['status' => TurnStatus::Resolu, 'resolved_at' => now()]);
+                ->whereIn('status', [TurnStatus::Ouvert, TurnStatus::Echoue, TurnStatus::EnResolution])
+                ->update([
+                    'status' => TurnStatus::Resolu,
+                    'resolved_at' => now(),
+                    'lock_token' => null,
+                    'locked_at' => null,
+                ]);
 
             $campagne->scenes()
                 ->where('status', SceneStatus::EnCours)
@@ -226,6 +261,22 @@ class ConclurePartieJob implements ShouldQueue
 
         foreach ($personnages as $pj) {
             $ecrit = $parNom[mb_strtolower($pj->name)] ?? null;
+            $existante = ChronicleEntry::where('character_id', $pj->id)->first();
+
+            // Un mort ou un perdu a eu son entree au moment de sa fin. Si
+            // elle n'existe plus, c'est que son joueur l'a REFUSEE, et
+            // refuser efface : la recreer ici reposerait une question deja
+            // tranchee.
+            if ($existante === null
+                && in_array($pj->status, [CharacterStatus::Mort, CharacterStatus::Perdu], true)) {
+                continue;
+            }
+
+            // Une entree CONFIRMEE ne se reecrit pas et ne se depublie pas :
+            // la decision du joueur l'emporte sur l'epilogue.
+            if ($existante?->published === true) {
+                continue;
+            }
 
             ChronicleEntry::updateOrCreate(
                 ['character_id' => $pj->id],

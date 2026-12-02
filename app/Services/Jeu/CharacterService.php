@@ -62,9 +62,20 @@ class CharacterService
                 );
             }
 
+            if ($existant?->sheet_status === SheetStatus::EnAttente) {
+                // Deux demandes pendant une generation feraient deux appels
+                // payes pour la meme fiche.
+                throw new RuntimeException(
+                    'Une generation est deja en cours. Attendez la fiche.'
+                );
+            }
+
             // Le tirage n'a lieu qu'a la PREMIERE demande. Si une generation
-            // a echoue, on relance l'appel sur les memes des.
-            $tirage = $existant?->creation_roll ?? $this->schema->tirageDeDepart($role);
+            // a echoue, on relance l'appel sur les memes des, mais la fortune
+            // suit le role repondu AUJOURD'HUI : son multiplicateur en vient.
+            $tirage = $existant?->creation_roll !== null
+                ? $this->schema->tirageAvecRole($existant->creation_roll, $role)
+                : $this->schema->tirageDeDepart($role);
 
             $attributs = [
                 'sheet_status' => SheetStatus::EnAttente,
@@ -106,6 +117,14 @@ class CharacterService
         if ($personnage->creation_attempts >= self::RETOUCHES_MAX) {
             throw new RuntimeException(
                 'Nombre de retouches atteint. Demandez a l\'hote de corriger la fiche.'
+            );
+        }
+
+        if ($personnage->sheet_status === SheetStatus::EnAttente) {
+            // Deux retouches pendant une generation feraient deux appels
+            // payes pour la meme fiche.
+            throw new RuntimeException(
+                'Une generation est deja en cours. Attendez la fiche.'
             );
         }
 

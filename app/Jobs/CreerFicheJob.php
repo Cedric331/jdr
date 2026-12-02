@@ -10,6 +10,7 @@ use App\Events\CharacterUpdated;
 use App\Models\Character;
 use App\Services\Ai\Contracts\NarrationProvider;
 use App\Services\Ai\Fake\FakeNarrationProvider;
+use App\Services\Ai\NarrationInterrompue;
 use App\Services\Ai\NarrationResult;
 use App\Services\Gm\CompactLineBuilder;
 use App\Services\Gm\CostGuard;
@@ -73,7 +74,8 @@ class CreerFicheJob implements ShouldQueue
             // Pas de diffusion au fil de l'ecriture : une fiche n'est lisible
             // qu'une fois complete, et aucun outil de lecture n'est ouvert
             // ici, l'IA n'a rien a consulter pour creer un personnage.
-            $resultat = $narrateur->narrer($contexte);
+            // Le modele decide par le garde est celui qui repond.
+            $resultat = $narrateur->narrer($contexte->avecModele($decision->modele));
 
             $garde->enregistrer($decision->trace, $resultat);
 
@@ -86,10 +88,14 @@ class CreerFicheJob implements ShouldQueue
             $this->appliquer($personnage, $resultat->cloture, $schema, $lignes);
         } catch (Throwable $e) {
             if ($decision !== null) {
-                $garde->enregistrerErreur($decision->trace, $e->getMessage());
+                $garde->enregistrerErreur(
+                    $decision->trace,
+                    $e->getMessage(),
+                    $e instanceof NarrationInterrompue ? $e : null,
+                );
             }
 
-            $this->echouer($personnage, 'La creation a echoue. Vous pouvez relancer.');
+            $this->echouer($personnage, 'La création a échoué. Vous pouvez relancer.');
 
             Log::error('Creation de fiche en echec', [
                 'personnage' => $personnage->id,

@@ -12,9 +12,11 @@ use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Turn;
 use App\Services\Ai\Fake\FakeNarrationProvider;
+use App\Services\Ai\NarrationInterrompue;
 use App\Services\Ai\NarrationResult;
 use App\Services\Ai\Pricing\CostCalculator;
 use App\Services\Ai\PromptContext;
+use App\Services\Ai\TokenEstimator;
 
 /**
  * Le garde-fou de cout.
@@ -74,7 +76,12 @@ class CostGuard
         $estimation = $this->calculateur->estimer(
             provider: $modele->provider,
             modele: $modele->model_id,
-            tokensEntree: $contexte->totalTokensEstime(),
+            // Des qu'un outil est declare, l'API ajoute d'elle-meme un
+            // prompt d'activation qui ne figure nulle part dans ce qu'on
+            // envoie, mais qui est facture. Un garde-fou qui l'ignore
+            // sous-evalue, et laisse passer l'appel qu'il devait refuser.
+            tokensEntree: $contexte->totalTokensEstime()
+                + ($contexte->outils !== [] ? TokenEstimator::SURCOUT_OUTILS : 0),
             tokensCachables: $this->tokensCachables($contexte),
             maxTokensSortie: $contexte->maxTokens,
             cacheTtl: $contexte->cacheTtl,
@@ -272,12 +279,48 @@ class CostGuard
         return $trace;
     }
 
-    public function enregistrerErreur(AiCall $trace, string $message): AiCall
-    {
-        $trace->forceFill([
+    /**
+     * Solde un appel en erreur.
+     *
+     * Quand l'echec survient en pleine boucle d'outils, les allers-retours
+     * deja servis ont ete FACTURES par le fournisseur : leurs compteurs
+     * arrivent avec l'exception, et l'appel est solde a son cout reel.
+     * L'enregistrer a zero ferait sous-compter les plafonds, exactement ce
+     * qu'`ai_calls` existe pour empecher.
+     */
+    public function enregistrerErreur(
+        AiCall $trace,
+        string $message,
+        ?NarrationInterrompue $interrompue = null,
+    ): AiCall {
+        $champs = [
             'status' => AiCallStatus::Erreur,
             'error_payload' => ['message' => $message],
-        ])->save();
+        ];
+
+        if ($interrompue?->aConsomme() === true) {
+            $champs = [
+                ...$champs,
+                'input_tokens' => $interrompue->inputTokens,
+                'cache_write_tokens' => $interrompue->cacheWriteTokens,
+                'cache_read_tokens' => $interrompue->cacheReadTokens,
+                'output_tokens' => $interrompue->outputTokens,
+                'served_model' => $interrompue->modeleServi,
+                'cost_usd' => $this->calculateur->cout(
+                    provider: $trace->provider,
+                    modele: $trace->model,
+                    inputTokens: $interrompue->inputTokens,
+                    cacheWriteTokens: $interrompue->cacheWriteTokens,
+                    cacheReadTokens: $interrompue->cacheReadTokens,
+                    outputTokens: $interrompue->outputTokens,
+                    cacheTtl: $trace->cache_ttl ?? '5m',
+                    batch: false,
+                    date: $trace->created_at,
+                ),
+            ];
+        }
+
+        $trace->forceFill($champs)->save();
 
         return $trace;
     }
@@ -336,14 +379,14 @@ class CostGuard
     ): ?string {
         if ($plafondSeance > 0 && $seanceApres > $plafondSeance) {
             return sprintf(
-                'Plafond de seance atteint : %.2f $ estimes pour un plafond de %.2f $.',
+                'Plafond de séance atteint : %.2f $ estimés pour un plafond de %.2f $.',
                 $seanceApres, $plafondSeance,
             );
         }
 
         if ($plafondMois > 0 && $moisApres > $plafondMois) {
             return sprintf(
-                'Plafond mensuel atteint : %.2f $ estimes pour un plafond de %.2f $.',
+                'Plafond mensuel atteint : %.2f $ estimés pour un plafond de %.2f $.',
                 $moisApres, $plafondMois,
             );
         }

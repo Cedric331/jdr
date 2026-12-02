@@ -39,7 +39,9 @@ return [
     */
     'budget' => [
         'mensuel_usd' => (float) env('AI_BUDGET_MENSUEL_USD', 40),
-        'seance_usd' => (float) env('AI_BUDGET_SEANCE_USD', 5),
+        // Pas de plafond de seance ici : il est un REGLAGE DE PARTIE
+        // (`settings.budget_seance_usd`), parce qu'une table ne vaut pas
+        // l'autre. Seul le plafond mensuel est global.
         'alerte_pourcent' => (int) env('AI_ALERTE_POURCENT', 80),
         // Bascule automatique vers le modele actif le moins cher du
         // registre quand le seuil d'alerte est franchi.
@@ -59,10 +61,9 @@ return [
     'prompt' => [
         'max_tokens' => (int) env('AI_MAX_TOKENS', 8000),
 
-        // La reflexion etendue est desactivee par defaut. Attention : sur
-        // Sonnet 5 elle est ACTIVE si le parametre est omis, il faut donc
-        // l'eteindre explicitement.
-        'reflexion_etendue' => false,
+        // La reflexion ne se regle PAS ici : le mot pour l'eteindre vit dans
+        // le registre `ai_models` (`mode_reflexion`), modele par modele,
+        // parce que les modeles recents ne parlent pas tous le meme dialecte.
 
         // low | medium | high. Non precise, l'API retient `high`.
         'effort' => env('AI_EFFORT', 'low'),

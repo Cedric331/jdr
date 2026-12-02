@@ -35,6 +35,10 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $created_at
  * @property ?Carbon $updated_at
  * @property ?Carbon $session_started_at
+ * @property ?Carbon $opening_requested_at
+ * @property ?string $opening_error
+ * @property ?Carbon $opening_claimed_at
+ * @property ?Carbon $conclusion_claimed_at
  */
 #[Fillable([
     'title', 'slug', 'ruleset_id', 'owner_id', 'status', 'world_prompt',
@@ -102,6 +106,8 @@ class Campaign extends Model
             'last_played_at' => 'datetime',
             'session_started_at' => 'datetime',
             'opening_requested_at' => 'datetime',
+            'opening_claimed_at' => 'datetime',
+            'conclusion_claimed_at' => 'datetime',
         ];
     }
 

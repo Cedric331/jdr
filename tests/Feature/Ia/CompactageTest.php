@@ -6,6 +6,7 @@ use App\Enums\AiUsage;
 use App\Enums\MemoryLevel;
 use App\Enums\SceneStatus;
 use App\Enums\TurnStatus;
+use App\Jobs\CompacterMemoireJob;
 use App\Models\AiCall;
 use App\Models\AiModel;
 use App\Models\Campaign;
@@ -196,7 +197,32 @@ it('respecte un resume verrouille', function (): void {
     $this->resumeur->repondra('Version automatique.');
     $this->compacteur->compacter($this->partie);
 
-    expect($verrouille->fresh()->content)->toBe('Version corrigee a la main.');
+    expect($verrouille->fresh()->content)->toBe('Version corrigee a la main.')
+        // Le verrou gele le compactage EN AMONT : pas d'appel paye pour un
+        // resume qui serait jete, et surtout pas de messages marques
+        // compactes sans etre entres nulle part, ce serait une amnesie
+        // silencieuse du MJ.
+        ->and($this->resumeur->appels)->toBeEmpty()
+        ->and($this->partie->messages()->nonCompacte()->count())->toBeGreaterThan(0);
+});
+
+/**
+ * « Relancer le compactage » promet de compacter sans attendre le seuil :
+ * le drapeau du job doit tenir cette promesse, sinon l'action annonce un
+ * appel facture puis ne fait rien, sans un mot.
+ */
+it('compacte sous le seuil quand on le force', function (): void {
+    tourResoluAvec(1, 100);
+
+    expect($this->compacteur->doitCompacter($this->partie))->toBeFalse();
+
+    $this->resumeur->repondra('Resume force.');
+
+    (new CompacterMemoireJob($this->partie->id, sansSeuil: true))
+        ->handle($this->compacteur);
+
+    expect($this->partie->messages()->nonCompacte()->count())->toBe(0)
+        ->and(MemorySummary::where('level', MemoryLevel::Scene)->count())->toBe(1);
 });
 
 /*

@@ -9,10 +9,12 @@ use App\Models\AiCall;
 use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Services\Ai\Fake\FakeNarrationProvider;
+use App\Services\Ai\NarrationInterrompue;
 use App\Services\Ai\NarrationResult;
 use App\Services\Ai\Pricing\CostCalculator;
 use App\Services\Ai\PromptBlock;
 use App\Services\Ai\PromptContext;
+use App\Services\Ai\TokenEstimator;
 use App\Services\Gm\CostGuard;
 
 beforeEach(function (): void {
@@ -169,7 +171,7 @@ it('refuse un appel qui ferait depasser le plafond de seance', function (): void
     );
 
     expect($decision->autorise)->toBeFalse()
-        ->and($decision->raison)->toContain('Plafond de seance')
+        ->and($decision->raison)->toContain('Plafond de séance')
         ->and($decision->trace->status)->toBe(AiCallStatus::Refuse)
         ->and((float) $decision->trace->cost_usd)->toBe(0.0);
 });
@@ -440,11 +442,12 @@ it('compte les allers-retours d outils dans son estimation', function (): void {
     // Quatre allers : le prefixe est ecrit une fois puis relu trois fois,
     // et la part non cachable repart a chaque tour. La sortie, elle, ne se
     // compte qu'une fois : les allers intermediaires ne portent que des
-    // appels d'outils.
+    // appels d'outils. S'y ajoute le prompt d'activation des outils que
+    // l'API insere d'elle-meme et facture (SURCOUT_OUTILS).
     $attendu = $this->calculateur->cout(
         provider: 'anthropic',
         modele: 'modele-cher',
-        inputTokens: 2_000 * 4,
+        inputTokens: (2_000 + TokenEstimator::SURCOUT_OUTILS) * 4,
         cacheWriteTokens: 8_000,
         cacheReadTokens: 8_000 * 3,
         outputTokens: 1_000,
@@ -547,4 +550,53 @@ it('estime au tarif plein meme pour un objet qui part en lot', function (): void
     );
 
     expect($recap->coutEstime)->toBe($narration->coutEstime);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Solde d'un appel en erreur
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Une erreur au troisieme aller-retour n'annule pas la facture des deux
+ * premiers : Anthropic les a servis. Les enregistrer a zero ferait
+ * sous-compter les plafonds, exactement ce qu'ai_calls existe pour empecher.
+ */
+it('solde au cout reel un appel interrompu en pleine boucle d outils', function (): void {
+    $decision = $this->guard->verifier(
+        $this->partie, contexteDe($this->modele), AiPurpose::Narration,
+    );
+
+    $interrompue = new NarrationInterrompue(
+        new RuntimeException('coupure reseau'),
+        inputTokens: 2_000,
+        cacheWriteTokens: 0,
+        cacheReadTokens: 16_000,
+        outputTokens: 800,
+        modeleServi: 'modele-cher-20260101',
+    );
+
+    $trace = $this->guard->enregistrerErreur($decision->trace, $interrompue->getMessage(), $interrompue);
+
+    expect($trace->status)->toBe(AiCallStatus::Erreur)
+        ->and($trace->output_tokens)->toBe(800)
+        ->and((float) $trace->cost_usd)->toBeGreaterThan(0)
+        ->and($trace->served_model)->toBe('modele-cher-20260101');
+});
+
+it('solde a zero une erreur survenue avant tout aller-retour', function (): void {
+    $decision = $this->guard->verifier(
+        $this->partie, contexteDe($this->modele), AiPurpose::Narration,
+    );
+
+    $interrompue = new NarrationInterrompue(
+        new RuntimeException('cle invalide'),
+        inputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0, outputTokens: 0,
+    );
+
+    $trace = $this->guard->enregistrerErreur($decision->trace, $interrompue->getMessage(), $interrompue);
+
+    expect($trace->status)->toBe(AiCallStatus::Erreur)
+        ->and((float) $trace->cost_usd)->toBe(0.0);
 });

@@ -80,6 +80,15 @@ class MemoryCompactor
         $scene = $campagne->sceneCourante();
         $existant = $this->resumeCourant($campagne, MemoryLevel::Scene, $scene);
 
+        // Un resume verrouille dans Filament GELE le compactage de sa scene,
+        // en amont de tout : payer un resume qui serait jete, puis marquer
+        // les messages compactes sans qu'ils soient entres nulle part,
+        // c'etait une amnesie silencieuse facturee. Les tours restent dans
+        // le bloc brut jusqu'a la fin de la scene, rien n'est perdu.
+        if ($existant?->locked === true) {
+            return $existant;
+        }
+
         $matiere = $this->matiere($messages, $existant?->content);
 
         $decision = $this->garde->verifierSimple(
@@ -141,6 +150,13 @@ class MemoryCompactor
 
         $resumeScene = $this->resumeCourant($campagne, MemoryLevel::Scene, $scene);
         $resumeCampagne = $this->resumeCourant($campagne, MemoryLevel::Campagne);
+
+        // Meme gel qu'au compactage de scene : un resume de campagne
+        // verrouille ne s'ecrase pas, donc on ne paie pas un appel pour un
+        // texte qui serait jete, et on ne marque rien compacte.
+        if ($resumeCampagne?->locked === true) {
+            return $resumeCampagne;
+        }
 
         $restants = $this->messagesACompacter($campagne);
 

@@ -336,6 +336,34 @@ class SheetSchema
         ];
     }
 
+    /**
+     * Rejoue la fortune d'un tirage existant pour un autre role.
+     *
+     * Les des ne se relancent jamais (section 2), mais le multiplicateur de
+     * fortune suit le ROLE repondu : apres une generation echouee, un « roi »
+     * redemande en « esclave » gardait une fortune de roi. Le d100 d'origine
+     * reste, seul le multiplicateur est recalcule.
+     *
+     * @param  array<string, mixed>  $tirage
+     * @return array<string, mixed>
+     */
+    public function tirageAvecRole(array $tirage, string $role): array
+    {
+        $brute = (int) data_get($tirage, 'jets.fortune_brute', 0);
+
+        if ($brute <= 0) {
+            // Tirage d'avant ce champ : rien a recalculer sans le d100.
+            return $tirage;
+        }
+
+        $multiplicateur = $this->multiplicateurDeRole($role);
+
+        $tirage['fortune'] = (int) floor($brute * $multiplicateur);
+        data_set($tirage, 'jets.multiplicateur', $multiplicateur);
+
+        return $tirage;
+    }
+
     public function multiplicateurDeRole(string $role): float
     {
         $role = mb_strtolower(trim($role));

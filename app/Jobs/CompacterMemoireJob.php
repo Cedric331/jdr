@@ -26,6 +26,13 @@ class CompacterMemoireJob implements ShouldQueue
     public function __construct(
         public int $campaignId,
         public ?int $sceneTermineeId = null,
+        /**
+         * Compacter sans attendre le seuil : c'est ce que promet l'action
+         * « Relancer le compactage » de l'administration. Sans ce drapeau,
+         * elle annoncait un appel facture puis ne faisait rien sous le
+         * seuil, sans un mot.
+         */
+        public bool $sansSeuil = false,
     ) {}
 
     public function handle(MemoryCompactor $compacteur): void
@@ -48,7 +55,7 @@ class CompacterMemoireJob implements ShouldQueue
             return;
         }
 
-        if ($compacteur->doitCompacter($campagne)) {
+        if ($this->sansSeuil || $compacteur->doitCompacter($campagne)) {
             $compacteur->compacter($campagne);
         }
     }
