@@ -126,6 +126,27 @@ it('ne ressuscite personne en annulant', function (): void {
     expect($personnage->fresh()->status)->toBe(CharacterStatus::Mort);
 });
 
+it('ne defait pas une mort meme en annulant le changement de statut', function (): void {
+    // L'annulation retablit des chiffres, pas un destin : meme la revision
+    // qui a tue ne se defait pas, c'est la regle du jeu (section 5), et
+    // elle ne depend pas du chemin pris pour la contourner.
+    $personnage = Character::factory()->mort()->create();
+
+    $revision = CharacterRevision::factory()->create([
+        'character_id' => $personnage->id,
+        'diff' => ['statut' => 'mort', 'pv.actuels' => 0],
+        'before' => ['statut' => 'vivant', 'pv.actuels' => 12],
+    ]);
+
+    app(SheetRollback::class)->annuler($revision);
+
+    $personnage = $personnage->fresh();
+
+    // Les chiffres reviennent, le destin reste.
+    expect($personnage->pvActuels())->toBe(12)
+        ->and($personnage->status)->toBe(CharacterStatus::Mort);
+});
+
 it('enregistre l etat d avant quand le MJ modifie une fiche', function (): void {
     $personnage = Character::factory()->create();
     $pvAvant = $personnage->pvActuels();

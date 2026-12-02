@@ -53,6 +53,15 @@ class TurnOutcomeApplier
      */
     private array $mortsDuTour = [];
 
+    /**
+     * Personnages joueurs passes a l'Ombre pendant CE tour : l'autre fin
+     * sans retour, qui compte comme une mort pour decider si la table peut
+     * encore jouer.
+     *
+     * @var array<int, string>
+     */
+    private array $perdusDuTour = [];
+
     public function __construct(
         private readonly CompactLineBuilder $lignesCompactes,
         private readonly ImageService $images,
@@ -73,6 +82,7 @@ class TurnOutcomeApplier
         $sceneTerminee = null;
         $etatChange = false;
         $this->mortsDuTour = [];
+        $this->perdusDuTour = [];
         $compteurs = [
             'messages_prives' => 0,
             'personnages' => 0,
@@ -294,33 +304,38 @@ class TurnOutcomeApplier
     /**
      * La table peut-elle encore jouer ?
      *
-     * A DEUX personnages, la mort de l'un met fin a l'histoire : il ne reste
-     * qu'un survivant, et une partie a un seul joueur n'est plus la partie
-     * qui avait commence. Le MJ ecrit alors sa conclusion tout de suite,
-     * plutot que d'ouvrir un tour que la table n'a aucune raison de jouer.
-     *
-     * Au-dela de deux, rien ne s'arrete : les autres continuent, et c'est a
-     * l'hote de decider quand clore.
+     * La partie continue tant qu'il reste UN personnage vivant, quelle que
+     * soit la taille de la table : un joueur dont le PJ meurt reste
+     * spectateur, les survivants portent l'histoire. C'est quand plus
+     * personne n'est vivant, morts et perdus confondus, que le MJ ecrit sa
+     * conclusion tout de suite, plutot que d'ouvrir un tour sur une table
+     * de disparus.
      */
     private function motifDeFinDePartie(Campaign $campagne): ?string
     {
-        if ($this->mortsDuTour === []) {
+        if ($this->mortsDuTour === [] && $this->perdusDuTour === []) {
             return null;
         }
 
-        $total = $campagne->playerCharacters()
+        $vivants = $campagne->playerCharacters()
             ->where('sheet_status', SheetStatus::Prete)
+            ->where('status', CharacterStatus::Vivant)
             ->count();
 
-        if ($total !== 2) {
+        if ($vivants > 0) {
             return null;
         }
 
+        $disparus = [
+            ...array_map(fn (string $n) => "{$n} vient de mourir", $this->mortsDuTour),
+            ...array_map(fn (string $n) => "{$n} vient de passer a l'Ombre", $this->perdusDuTour),
+        ];
+
         return sprintf(
-            '%s vient de mourir. La table ne comptait que deux personnages : '
-            .'l\'histoire s\'arrete ici. Conclus-la maintenant, en tenant '
-            .'compte de cette mort et de ce qu\'elle laisse au survivant.',
-            implode(' et ', $this->mortsDuTour),
+            '%s, et plus aucun personnage n\'est vivant : l\'histoire '
+            .'s\'arrete ici. Conclus-la maintenant, en tenant compte de '
+            .'cette fin et de ce que la table laisse au monde.',
+            implode(', ', $disparus),
         );
     }
 
@@ -467,6 +482,9 @@ class TurnOutcomeApplier
                     $rejets[] = "Jauge hors bornes pour {$cle} ({$etapes}, de 4 a 6).";
                 } else {
                     $menace['etapes'] = $etapes;
+                    // Une jauge qui retrecit ne laisse pas un avancement
+                    // au-dela de son nouveau plafond : 5/4 ne veut rien dire.
+                    $menace['avancement'] = min((int) $menace['avancement'], $etapes);
                 }
             }
 
@@ -820,9 +838,17 @@ class TurnOutcomeApplier
             $pv = (int) $modification['pv'];
             $max = $personnage->pvMax();
 
-            if ($pv < 0 || ($max > 0 && $pv > $max)) {
-                // Les PV ne sortent jamais de leurs bornes : ni negatifs, ni
-                // au-dessus du maximum de la fiche.
+            // Un coup mortel exprime en PV negatifs (« 2 PV moins 5 degats »)
+            // est une sortie plausible du MJ. Le rejeter ferait SURVIVRE le
+            // personnage a sa propre mort : on borne a 0, et 0 PV tue
+            // (section 5), exactement ce que le MJ voulait dire.
+            if ($pv < 0) {
+                $pv = 0;
+            }
+
+            if ($max > 0 && $pv > $max) {
+                // Au-dessus du maximum de la fiche, en revanche, rien ne
+                // permet de deviner l'intention : refus.
                 $refus[] = "PV hors bornes ({$pv}, maximum {$max}).";
             } else {
                 $diff['pv.actuels'] = $pv;
@@ -896,6 +922,21 @@ class TurnOutcomeApplier
 
             if ($statut === null) {
                 $refus[] = "Statut inconnu : {$modification['statut']}.";
+            } elseif ($statut !== $personnage->status && (
+                $personnage->status === CharacterStatus::Mort
+                || ($personnage->status === CharacterStatus::Perdu
+                    && $statut !== CharacterStatus::Mort)
+            )) {
+                // La mort est definitive (section 5), et « perdu » est
+                // l'autre fin sans retour (section 20). La garde ne depend
+                // pas de la vigilance du MJ : un `statut: vivant` au tour
+                // suivant ne ressuscite personne, quoi qu'en dise la
+                // cloture. Les compagnons ont la meme garde.
+                $refus[] = sprintf(
+                    '%s est %s : ce destin ne se defait pas.',
+                    $personnage->name,
+                    $personnage->status->value,
+                );
             } else {
                 $diff['statut'] = $statut;
             }
@@ -963,6 +1004,13 @@ class TurnOutcomeApplier
         $devientMort = $statut === CharacterStatus::Mort
             && $personnage->status !== CharacterStatus::Mort;
 
+        // « Perdu » est l'autre fin sans retour (section 20) : ce destin
+        // entre dans la Chronique comme une mort, et compte comme elle pour
+        // decider si la table peut encore jouer. Calcule AVANT l'ecriture,
+        // comme la mort : apres `save()`, l'etat d'avant n'existe plus.
+        $devientPerdu = $statut === CharacterStatus::Perdu
+            && $personnage->status !== CharacterStatus::Perdu;
+
         $personnage->forceFill([
             'sheet' => $fiche,
             'status' => $statut,
@@ -979,10 +1027,18 @@ class TurnOutcomeApplier
         ]);
 
         if ($devientMort) {
-            $this->inscrireALaChronique($personnage);
+            $this->inscrireALaChronique($personnage, ChronicleFate::Mort);
 
             if ($personnage->estPj()) {
                 $this->mortsDuTour[] = $personnage->name;
+            }
+        }
+
+        if ($devientPerdu) {
+            $this->inscrireALaChronique($personnage, ChronicleFate::Perdu);
+
+            if ($personnage->estPj()) {
+                $this->perdusDuTour[] = $personnage->name;
             }
         }
 
@@ -1014,7 +1070,7 @@ class TurnOutcomeApplier
     }
 
     /**
-     * Prepare l'entree de Chronique d'un personnage mort.
+     * Prepare l'entree de Chronique d'un personnage mort ou perdu.
      *
      * La Chronique est l'histoire partagee entre les parties : ce que les
      * anciens personnages ont fait reste vrai pour les suivants. L'entree
@@ -1023,7 +1079,7 @@ class TurnOutcomeApplier
      *
      * Redigee ici sans appel a l'IA : les faits sont deja sur la fiche.
      */
-    private function inscrireALaChronique(Character $personnage): void
+    private function inscrireALaChronique(Character $personnage, ChronicleFate $destin): void
     {
         if (! $personnage->estPj()) {
             return;
@@ -1043,14 +1099,15 @@ class TurnOutcomeApplier
             'era' => data_get($fiche, 'epoque'),
             'rank' => data_get($fiche, 'statut'),
             'acts' => sprintf(
-                '%s, %s. Niveau %d, %d XP. Mort au cours de « %s ».',
+                '%s, %s. Niveau %d, %d XP. %s au cours de « %s ».',
                 $personnage->name,
                 data_get($fiche, 'role', 'aventurier'),
                 (int) data_get($fiche, 'niveau', 1),
                 (int) data_get($fiche, 'xp', 0),
+                $destin === ChronicleFate::Perdu ? 'Perdu dans l\'Ombre' : 'Mort',
                 $personnage->campaign->title,
             ),
-            'fate' => ChronicleFate::Mort,
+            'fate' => $destin,
             // Brouillon : une partie abandonnee sans accord n'entre pas
             // dans la Chronique.
             'published' => false,

@@ -150,3 +150,39 @@ it('ne compte pas le hors-jeu comme une action du tour', function (): void {
         ->get(route('parties.show', $this->partie))
         ->assertInertia(fn ($page) => $page->where('tour.jAiEcrit', false));
 });
+
+/*
+|--------------------------------------------------------------------------
+| Le privilege d'administration ne reecrit pas la table
+|--------------------------------------------------------------------------
+*/
+
+it('ne laisse pas un administrateur corriger le message d un autre', function (): void {
+    // Le droit d'administration sert a lire et a masquer, pas a jouer :
+    // reecrire ce qu'un joueur a dit changerait ce que le MJ a deja lu.
+    $admin = User::factory()->create(['is_admin' => true]);
+
+    $this->actingAs($admin)
+        ->patch(route('parties.messages.update', [$this->partie, $this->message]), [
+            'contenu' => 'Je reecris l histoire.',
+        ])
+        ->assertForbidden();
+
+    expect($this->message->fresh()->content)->toBe('Je pousse la porte.');
+});
+
+it('fait masquer, et non supprimer, quand un administrateur retire le message d un autre', function (): void {
+    // « Un message se lit et se masque, il ne se reecrit pas » : le
+    // privilege couvre le masquage, jamais la suppression franche, qui
+    // effacerait ce que la table a dit.
+    $admin = User::factory()->create(['is_admin' => true]);
+
+    $this->actingAs($admin)
+        ->delete(route('parties.messages.destroy', [$this->partie, $this->message]))
+        ->assertRedirect();
+
+    $message = Message::find($this->message->id);
+
+    expect($message)->not->toBeNull()
+        ->and($message->hidden_at)->not->toBeNull();
+});

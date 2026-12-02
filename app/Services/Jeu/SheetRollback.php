@@ -73,10 +73,17 @@ class SheetRollback
             }
 
             // La mort reste definitive : remonter les PV ne ressuscite
-            // personne (regles, section 5). Seul un changement de statut
-            // explicitement enregistre peut defaire une mort.
+            // personne (regles, section 5).
             if ((int) data_get($fiche, 'pv.actuels', 1) <= 0) {
                 $statut = CharacterStatus::Mort;
+            }
+
+            // Et l'annulation non plus. Elle retablit des chiffres, pas un
+            // destin : la mort et la perte (section 20) ne se defont pas,
+            // meme depuis l'administration. C'est le meme principe que la
+            // garde de `cloturer_tour`, et il ne depend pas du chemin pris.
+            if (in_array($personnage->status, [CharacterStatus::Mort, CharacterStatus::Perdu], true)) {
+                $statut = $personnage->status;
             }
 
             $personnage->forceFill([

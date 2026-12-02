@@ -142,18 +142,65 @@ it('met a jour la ligne d etat injectee a chaque tour', function (): void {
  * Les bornes sont verifiees cote serveur : c'est la difference entre une
  * erreur de l'IA et une incoherence durable de la partie.
  */
-it('rejette des PV hors bornes sans rien modifier', function (string $valeur, int $pv): void {
+it('rejette des PV au-dessus du maximum sans rien modifier', function (): void {
     $rapport = $this->applier->appliquer($this->tour, [
-        'modifications_personnages' => [['personnage' => 'Elwen', 'pv' => $pv]],
+        'modifications_personnages' => [['personnage' => 'Elwen', 'pv' => 99]],
     ]);
 
     expect($this->elwen->fresh()->pvActuels())->toBe(24)
         ->and($rapport['rejete'])->toHaveCount(1)
         ->and($rapport['rejete'][0])->toContain('hors bornes');
-})->with([
-    'negatifs' => ['negatifs', -5],
-    'au-dessus du maximum' => ['au-dessus', 99],
-]);
+});
+
+/**
+ * « 2 PV moins 5 degats » est une sortie plausible du MJ. Rejeter des PV
+ * negatifs ferait SURVIVRE le personnage a sa propre mort : on borne a 0,
+ * et 0 PV tue (section 5), exactement ce que le MJ voulait dire.
+ */
+it('borne un coup mortel en PV negatifs a zero, et la mort s applique', function (): void {
+    $rapport = $this->applier->appliquer($this->tour, [
+        'modifications_personnages' => [['personnage' => 'Elwen', 'pv' => -5, 'raison' => 'Un coup de masse.']],
+    ]);
+
+    $elwen = $this->elwen->fresh();
+
+    expect($elwen->pvActuels())->toBe(0)
+        ->and($elwen->status)->toBe(CharacterStatus::Mort)
+        ->and($rapport['rejete'])->toBeEmpty();
+});
+
+/**
+ * La mort est definitive (section 5) : un `statut: vivant` au tour suivant
+ * ne ressuscite personne, quoi qu'en dise la cloture.
+ */
+it('refuse de ressusciter un personnage mort par un statut vivant', function (): void {
+    $this->elwen->forceFill(['status' => CharacterStatus::Mort])->save();
+
+    $rapport = $this->applier->appliquer($this->tour, [
+        'modifications_personnages' => [
+            ['personnage' => 'Elwen', 'statut' => 'vivant', 'pv' => 10, 'raison' => 'Il respire encore.'],
+        ],
+    ]);
+
+    expect($this->elwen->fresh()->status)->toBe(CharacterStatus::Mort)
+        ->and($rapport['rejete'][0])->toContain('ne se defait pas');
+});
+
+/**
+ * Meme fin sans retour du cote de l'Ombre (section 20).
+ */
+it('refuse de ramener un personnage perdu dans l Ombre', function (): void {
+    $this->elwen->forceFill(['status' => CharacterStatus::Perdu])->save();
+
+    $rapport = $this->applier->appliquer($this->tour, [
+        'modifications_personnages' => [
+            ['personnage' => 'Elwen', 'statut' => 'vivant', 'raison' => 'Elle revient a elle.'],
+        ],
+    ]);
+
+    expect($this->elwen->fresh()->status)->toBe(CharacterStatus::Perdu)
+        ->and($rapport['rejete'][0])->toContain('ne se defait pas');
+});
 
 it('rejette un gain d XP negatif', function (): void {
     $rapport = $this->applier->appliquer($this->tour, [

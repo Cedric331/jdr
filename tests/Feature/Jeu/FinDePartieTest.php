@@ -207,28 +207,66 @@ it('ne conclut jamais deux fois la meme partie', function (): void {
 
 /*
 |--------------------------------------------------------------------------
-| La mort a deux
+| La table joue tant qu'il reste un vivant
 |--------------------------------------------------------------------------
 */
 
 /**
- * A deux personnages, la mort de l'un met fin a l'histoire : il ne reste
- * qu'un survivant, et ce n'est plus la partie qui avait commence. Le MJ
- * conclut tout de suite, plutot que d'ouvrir un tour que la table n'a
- * aucune raison de jouer.
+ * La partie continue avec les survivants, quelle que soit la taille de la
+ * table : le joueur dont le personnage meurt reste spectateur, il n'est
+ * simplement plus attendu au tour. A deux comme a cinq.
  */
-it('acheve la partie quand un personnage meurt a deux', function (): void {
+it('continue la partie quand il reste un survivant', function (): void {
     $rapport = app(TurnOutcomeApplier::class)->appliquer($this->tour, [
         'modifications_personnages' => [
             ['personnage' => 'Elwen', 'pv' => 0, 'raison' => 'Une fleche.'],
         ],
     ]);
 
-    expect($rapport['conclusion'])->toContain('Elwen')
+    expect($rapport['conclusion'])->toBeNull()
         ->and($this->pjJoueur->fresh()->status)->toBe(CharacterStatus::Mort);
 });
 
-it('ne met fin a rien quand la table compte trois personnages', function (): void {
+/**
+ * C'est quand plus personne n'est vivant que le MJ conclut tout de suite,
+ * plutot que d'ouvrir un tour sur une table de disparus.
+ */
+it('acheve la partie quand plus aucun personnage n est vivant', function (): void {
+    $rapport = app(TurnOutcomeApplier::class)->appliquer($this->tour, [
+        'modifications_personnages' => [
+            ['personnage' => 'Elwen', 'pv' => 0, 'raison' => 'Une fleche.'],
+            ['personnage' => 'Baldor', 'pv' => 0, 'raison' => 'L\'eboulement.'],
+        ],
+    ]);
+
+    expect($rapport['conclusion'])->toContain('Elwen')
+        ->and($rapport['conclusion'])->toContain('Baldor')
+        ->and($this->pjJoueur->fresh()->status)->toBe(CharacterStatus::Mort)
+        ->and($this->pjHote->fresh()->status)->toBe(CharacterStatus::Mort);
+});
+
+/**
+ * Un personnage perdu dans l'Ombre (section 20) ne compte pas parmi les
+ * vivants : un mort et un perdu, c'est une table sans histoire a jouer.
+ */
+it('acheve la partie quand le dernier vivant passe a l Ombre', function (): void {
+    $this->pjHote->forceFill(['status' => CharacterStatus::Mort])->save();
+
+    $fiche = $this->pjJoueur->sheet;
+    $fiche['ombre_lumiere'] = -8;
+    $this->pjJoueur->forceFill(['sheet' => $fiche])->save();
+
+    $rapport = app(TurnOutcomeApplier::class)->appliquer($this->tour, [
+        'modifications_personnages' => [
+            ['personnage' => 'Elwen', 'ombre_lumiere' => -3, 'raison' => 'Elle a livre le village aux Orques.'],
+        ],
+    ]);
+
+    expect($this->pjJoueur->fresh()->status)->toBe(CharacterStatus::Perdu)
+        ->and($rapport['conclusion'])->toContain('Elwen');
+});
+
+it('ne met fin a rien quand la table compte encore des vivants', function (): void {
     Character::factory()->create([
         'campaign_id' => $this->partie->id,
         'user_id' => User::factory()->create()->id,
@@ -293,6 +331,17 @@ it('prepare une entree de Chronique par personnage, en brouillon', function (): 
  */
 it('ne ressuscite personne dans la Chronique', function (): void {
     $this->pjJoueur->update(['status' => CharacterStatus::Mort]);
+
+    // L'entree a ete creee au moment de la mort, en brouillon : c'est le
+    // flux reel. Sans elle, l'absence vaudrait refus du joueur et la
+    // conclusion ne recreerait rien.
+    ChronicleEntry::factory()->create([
+        'character_id' => $this->pjJoueur->id,
+        'campaign_id' => $this->partie->id,
+        'name' => 'Elwen',
+        'fate' => ChronicleFate::Mort,
+        'published' => false,
+    ]);
 
     $this->mj->repondra(cloture: [
         'narration' => 'Fin.',
@@ -417,4 +466,98 @@ it('place la Chronique dans le bloc mis en cache, pas dans le tour', function ()
         ->blocSystemePublic($nouvelle);
 
     expect($systeme)->toContain('pont de Tharbad');
+});
+
+/**
+ * Deux conclusions concurrentes (l'hote qui clot pendant qu'une mort
+ * collective conclut d'elle-meme) paieraient deux epilogues : la
+ * reclamation atomique ne laisse passer que la premiere.
+ */
+it('ne paie pas un second epilogue pendant qu un premier s ecrit', function (): void {
+    $this->partie->forceFill(['conclusion_claimed_at' => now()])->save();
+
+    $this->mj->repondra(cloture: ['narration' => 'Fin.', 'chronique' => []]);
+
+    (new ConclurePartieJob($this->partie->id, 'Fin.'))->handle(
+        app(ConclusionPromptBuilder::class),
+        app(CostGuard::class),
+        $this->mj,
+    );
+
+    expect(AiCall::where('purpose', 'conclusion')->count())->toBe(0)
+        ->and($this->partie->fresh()->status)->toBe(CampaignStatus::EnCours);
+});
+
+it('ferme aussi un tour reste en resolution', function (): void {
+    // Sans cela, la conclusion laissait derriere elle un tour verrouille
+    // que plus rien ne pouvait rendre.
+    $this->tour->forceFill([
+        'status' => TurnStatus::EnResolution,
+        'lock_token' => 'abc',
+    ])->save();
+
+    $this->mj->repondra(cloture: ['narration' => 'Fin.', 'chronique' => []]);
+
+    (new ConclurePartieJob($this->partie->id, 'Fin.'))->handle(
+        app(ConclusionPromptBuilder::class),
+        app(CostGuard::class),
+        $this->mj,
+    );
+
+    $tour = $this->tour->fresh();
+
+    expect($tour->status)->toBe(TurnStatus::Resolu)
+        ->and($tour->lock_token)->toBeNull();
+});
+
+/**
+ * La decision du joueur l'emporte sur l'epilogue : une entree confirmee ne
+ * se reecrit pas et ne se depublie pas, une entree refusee (donc effacee)
+ * ne se recree pas.
+ */
+it('ne touche pas une entree de Chronique deja confirmee', function (): void {
+    ChronicleEntry::factory()->create([
+        'character_id' => $this->pjJoueur->id,
+        'campaign_id' => $this->partie->id,
+        'name' => 'Elwen',
+        'acts' => 'Le texte que le joueur a confirme.',
+        'published' => true,
+    ]);
+
+    $this->mj->repondra(cloture: [
+        'narration' => 'Fin.',
+        'chronique' => [[
+            'personnage' => 'Elwen',
+            'faits' => 'Une autre version.',
+        ]],
+    ]);
+
+    (new ConclurePartieJob($this->partie->id, 'Fin.'))->handle(
+        app(ConclusionPromptBuilder::class),
+        app(CostGuard::class),
+        $this->mj,
+    );
+
+    $entree = ChronicleEntry::where('character_id', $this->pjJoueur->id)->sole();
+
+    expect($entree->acts)->toBe('Le texte que le joueur a confirme.')
+        ->and($entree->published)->toBeTrue();
+});
+
+it('ne recree pas l entree d un mort qui l avait refusee', function (): void {
+    // Refuser EFFACE l'entree : la reponse du joueur etait non. L'entree
+    // creee a la mort a disparu, la conclusion ne repose pas la question.
+    $this->pjJoueur->update(['status' => CharacterStatus::Mort]);
+
+    $this->mj->repondra(cloture: ['narration' => 'Fin.', 'chronique' => []]);
+
+    (new ConclurePartieJob($this->partie->id, 'Fin.'))->handle(
+        app(ConclusionPromptBuilder::class),
+        app(CostGuard::class),
+        $this->mj,
+    );
+
+    expect(ChronicleEntry::where('character_id', $this->pjJoueur->id)->exists())->toBeFalse()
+        // Le survivant, lui, a bien la sienne.
+        ->and(ChronicleEntry::where('character_id', $this->pjHote->id)->exists())->toBeTrue();
 });

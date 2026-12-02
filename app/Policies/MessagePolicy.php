@@ -13,9 +13,21 @@ use App\Models\User;
 
 class MessagePolicy
 {
+    /**
+     * Le privilege d'administration couvre LIRE et MASQUER, rien d'autre.
+     *
+     * Corriger, retirer ou poster restent des gestes de joueur, soumis aux
+     * regles du jeu meme pour un administrateur : reecrire le message d'un
+     * autre changerait ce que les joueurs ont dit, et ce que le MJ a deja
+     * lu, il a pu batir un tour dessus. Meme principe que `CampaignPolicy`.
+     */
     public function before(User $user, string $ability): ?bool
     {
-        return $user->is_admin ? true : null;
+        if ($user->is_admin && in_array($ability, ['viewAny', 'view', 'hide'], true)) {
+            return true;
+        }
+
+        return null;
     }
 
     /**
@@ -58,7 +70,25 @@ class MessagePolicy
             return $channel === MessageChannel::HorsJeu;
         }
 
-        return $campaign->status === CampaignStatus::EnCours;
+        if ($campaign->status !== CampaignStatus::EnCours) {
+            return false;
+        }
+
+        // Un joueur dont le personnage est mort ou perdu reste a la table :
+        // il lit tout, et le hors-jeu lui reste ouvert. Mais son personnage
+        // n'agit plus : une action publiee au nom d'un mort partirait au MJ
+        // comme si de rien n'etait.
+        if ($channel !== MessageChannel::HorsJeu) {
+            $personnage = $campaign->characters()
+                ->where('user_id', $user->id)
+                ->first();
+
+            if ($personnage !== null && ! $personnage->status->peutAgir()) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

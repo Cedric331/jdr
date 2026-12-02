@@ -79,6 +79,17 @@ it('ne laisse pas une jauge depasser ses etapes', function (): void {
     expect($this->partie->fresh()->menaces()[0]['avancement'])->toBe(4);
 });
 
+it('ramene l avancement quand la jauge retrecit', function (): void {
+    avancer([['cle' => 'siege', 'etapes' => 6]]);
+    avancer([['cle' => 'siege', 'avance_de' => 5]]);
+    avancer([['cle' => 'siege', 'etapes' => 4]]);
+
+    // Une jauge 5/4 ne veut rien dire : retrecir la jauge ramene aussi
+    // l'avancement sous son nouveau plafond.
+    expect($this->partie->fresh()->menaces()[0])
+        ->toMatchArray(['etapes' => 4, 'avancement' => 4]);
+});
+
 it('refuse une jauge hors des bornes du document', function (): void {
     $resultat = app(TurnOutcomeApplier::class)->appliquer($this->tour, [
         'menaces' => [['cle' => 'eclair', 'etapes' => 2]],
