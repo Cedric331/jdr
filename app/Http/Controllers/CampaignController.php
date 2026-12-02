@@ -312,9 +312,12 @@ class CampaignController extends Controller
 
             // Le journal est deja en base : l'afficher ne coute aucun token.
             // C'est l'IA qui le consulte par outil, pas l'inverse.
+            // Dans l'ordre ou l'histoire les a produites. Le tri par type
+            // etait un classement d'archive : il range bien, mais il perd
+            // ce qui fait un journal, la suite des evenements. Le filtre
+            // par type vit maintenant a l'ecran, ou il se defait d'un clic.
             'journal' => $partie->journalEntries()
-                ->orderBy('type')
-                ->orderBy('title')
+                ->orderBy('id')
                 ->get()
                 ->map(fn ($e) => [
                     'id' => $e->id,
@@ -323,6 +326,9 @@ class CampaignController extends Controller
                     'content' => $e->content,
                     'statut' => $e->status,
                     'attitude' => $e->attitude(),
+                    // La date du calendrier, pas l'heure reelle : une
+                    // seance de deux heures peut couvrir trois semaines.
+                    'dateDeJeu' => $e->dateDeJeu(),
                 ]),
 
             'images' => $partie->images()

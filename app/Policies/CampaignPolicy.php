@@ -17,12 +17,37 @@ use App\Models\User;
 class CampaignPolicy
 {
     /**
-     * Les administrateurs passent partout, sauf la ou la decision appartient
-     * au proprietaire (voir `delete`).
+     * Ce qu'un administrateur ne peut PAS contourner.
+     *
+     * Le droit d'administration sert a VOIR et a corriger, pas a jouer. Ces
+     * capacites-la n'encodent pas une permission mais une REGLE DU JEU, et
+     * une regle ne se contourne pas parce qu'on a la main sur le serveur :
+     *
+     * - `delete` appartient au proprietaire, pas a l'administration ;
+     * - `invite` se ferme au lever de rideau, sinon un arrivant entrerait
+     *   sans personnage et le tour en cours l'attendrait ;
+     * - `lancer` n'a de sens qu'en brouillon ;
+     * - `terminer`, `forcerResolution` et `demanderRecap` dependent de
+     *   l'etat de la partie, et les deux dernieres DEPENSENT ;
+     * - `changerVersionRegles` ne doit pas bouger sous une partie en cours.
+     *
+     * L'oubli coute cher et ne se voit pas : l'hote d'une partie lancee
+     * voyait encore son bouton « Inviter » simplement parce qu'il etait
+     * administrateur.
+     *
+     * @var array<int, string>
+     */
+    private const HORS_PRIVILEGE = [
+        'delete', 'invite', 'lancer', 'terminer', 'forcerResolution',
+        'demanderRecap', 'changerVersionRegles',
+    ];
+
+    /**
+     * Les administrateurs voient tout, et jouent comme tout le monde.
      */
     public function before(User $user, string $ability): ?bool
     {
-        if ($user->is_admin && $ability !== 'delete') {
+        if ($user->is_admin && ! in_array($ability, self::HORS_PRIVILEGE, true)) {
             return true;
         }
 

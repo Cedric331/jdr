@@ -240,6 +240,32 @@ it('refuse de rejoindre une partie deja lancee, meme avec un lien valable', func
 });
 
 /**
+ * Etre administrateur ne rouvre pas la table.
+ *
+ * Le contournement de `before()` accordait tout a un `is_admin` : l'hote
+ * d'une partie lancee voyait donc encore son bouton « Inviter », simplement
+ * parce qu'il etait administrateur. Le droit d'administration sert a VOIR
+ * et a corriger, pas a defaire une regle du jeu.
+ */
+it('ferme les invitations meme a un hote administrateur', function (): void {
+    $admin = User::factory()->create(['is_admin' => true]);
+
+    $partie = Campaign::factory()->create([
+        'owner_id' => $admin->id,
+        'status' => CampaignStatus::EnCours,
+    ]);
+    $partie->members()->attach($admin->id, ['role' => CampaignRole::Hote->value]);
+
+    $this->actingAs($admin)
+        ->post(route('parties.invitations.store', $partie))
+        ->assertForbidden();
+
+    $this->actingAs($admin)
+        ->get(route('parties.show', $partie))
+        ->assertInertia(fn ($page) => $page->where('partie.peutInviter', false));
+});
+
+/**
  * Le proprietaire supprime sa partie, et personne d'autre.
  *
  * Pas meme un administrateur : la policy l'exclut explicitement, parce que

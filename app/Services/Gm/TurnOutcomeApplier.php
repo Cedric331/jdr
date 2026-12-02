@@ -1129,6 +1129,29 @@ class TurnOutcomeApplier
                 continue;
             }
 
+            $meta = is_array($entree['meta'] ?? null) ? $entree['meta'] : [];
+
+            // La date du calendrier, telle que le serveur la tient au moment
+            // ou l'entree est ecrite.
+            //
+            // « Rencontre le 12 mars » vaut mieux qu'un rang dans une liste :
+            // c'est la date que les joueurs retiennent, et elle n'a rien a
+            // voir avec l'heure reelle. Posee UNE FOIS, a la premiere
+            // ecriture : revoir un PNJ ne change pas le jour ou on l'a
+            // rencontre.
+            $existante = JournalEntry::query()
+                ->where('campaign_id', $campagne->id)
+                ->where('type', $type)
+                ->where('key', $cle)
+                ->first();
+
+            $dateDeJeu = $existante?->dateDeJeu()
+                ?? data_get($campagne->tempsDeJeu(), 'date');
+
+            if (filled($dateDeJeu)) {
+                $meta['date_de_jeu'] = $dateDeJeu;
+            }
+
             // La cle rend la mise a jour idempotente : le MJ qui revient sur
             // un PNJ met a jour son entree au lieu d'en creer une seconde.
             JournalEntry::updateOrCreate(
@@ -1142,7 +1165,7 @@ class TurnOutcomeApplier
                     'title' => (string) ($entree['titre'] ?? $cle),
                     'content' => (string) ($entree['contenu'] ?? ''),
                     'status' => $entree['statut'] ?? null,
-                    'meta' => is_array($entree['meta'] ?? null) ? $entree['meta'] : null,
+                    'meta' => $meta !== [] ? $meta : null,
                 ],
             );
 

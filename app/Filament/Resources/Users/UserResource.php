@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Users;
 
 use App\Filament\Resources\Users\Pages\CreateUser;
@@ -14,11 +16,19 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 
+/**
+ * Les comptes du site.
+ *
+ * L'inscription publique est fermee : on n'entre que par un lien
+ * d'invitation, fabrique depuis une partie. C'est ici qu'un administrateur
+ * ouvre un compte a quelqu'un qui n'est invite nulle part, pour qu'il
+ * puisse se connecter et creer SA propre partie.
+ */
 class UserResource extends Resource
 {
     protected static ?string $model = User::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
 
     protected static string|\UnitEnum|null $navigationGroup = 'Comptes';
 
