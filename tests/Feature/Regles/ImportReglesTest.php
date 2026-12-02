@@ -80,16 +80,24 @@ it('garde les regles condensees sous le plafond de tokens', function (): void {
     // 37 %. Le bloc systeme pese donc plus que prevu, mais il est mis en
     // cache : il n'est paye plein tarif qu'a la premiere requete d'une
     // fenetre, pas a chaque tour.
-    // Le plafond est passe de 3 500 a 4 300 quand le document est passe de
-    // 15 a 23 sections. Ce n'est pas un renoncement, c'est une mesure : les
-    // 800 tokens de plus coutent environ trois centimes par seance, en
-    // ecriture de cache et en relecture, la ou la SORTIE d'un seul tour en
-    // coute cinq a dix. Ce qui tient la discipline n'est pas ce nombre,
-    // c'est la regle qui le precede : seul ce qui s'applique a CHAQUE tour
-    // reste ici, le reste part derriere `consulter_regle`.
+    // Un garde-fou contre l'emballement, PAS un budget.
+    //
+    // La premiere version de ce test serrait a 3 500 tokens, et cette
+    // economie-la etait un contresens : sortir une regle du prompt pour la
+    // laisser derriere `consulter_regle` ajoute un ALLER-RETOUR, et le
+    // modele de cout du projet dit qu'un aller-retour relit TOUT le prefixe
+    // en cache. Porter 300 tokens de plus en permanence coute donc moins
+    // cher qu'une consultation occasionnelle, sans parler du vrai risque :
+    // que le MJ n'y pense pas et applique la regle de travers.
+    //
+    // Mesure, aux tarifs d'Opus 5.5 : 4 400 tokens residents relus quatre
+    // fois par tour font moins de quatre dixiemes de centime, quand la
+    // SORTIE d'un seul tour en coute cinq a dix. Le plafond ne sert donc
+    // qu'a reperer un emballement, un prompt qui doublerait sans qu'on
+    // l'ait voulu.
     expect($ruleset->core_prompt_tokens)
         ->toBeGreaterThan(1500)   // en dessous, on a perdu des regles
-        ->toBeLessThan(4300);
+        ->toBeLessThan(9000);     // au-dessus, quelque chose a derape
 });
 
 /**

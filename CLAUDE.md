@@ -236,6 +236,29 @@ le préfixe mis en cache. Vides, ils ne coûtent pas un token, et c'est le cas l
 plus fréquent : on se bat quelques tours par séance. Le combat s'efface quand
 il se termine, et quand la scène change.
 
+### Le prompt résident ne se rogne pas
+
+**Sortir une règle du prompt condensé pour la laisser derrière
+`consulter_regle` n'est PAS une économie.** C'est un aller-retour de plus,
+et un aller-retour relit tout le préfixe en cache : c'est exactement ce que
+mesure `jdr.prompt.allers_retours_estimes`, quatre par tour. Porter trois
+cents tokens de plus en permanence coûte donc moins cher qu'une consultation
+occasionnelle.
+
+Et le vrai risque n'est pas le prix : c'est que le MJ **n'y pense pas**. Une
+règle qu'il ne voit plus est une règle qu'il applique de travers.
+
+Le plafond du test sur `core_prompt_tokens` est donc un **garde-fou contre
+l'emballement, pas un budget** : il repère un prompt qui doublerait sans
+qu'on l'ait voulu, rien de plus. Mesure aux tarifs d'Opus 5.5 : 4 400 tokens
+résidents relus quatre fois par tour font moins de quatre dixièmes de
+centime, quand la sortie d'un seul tour en coûte cinq à dix. Le seul vrai
+levier reste `longueur_narration`.
+
+Ce qui vaut la peine de rester derrière l'outil, ce sont les **tableaux** :
+le détail des prix, les distances entre lieux, les tables d'événements. Pas
+les règles qu'on applique à chaque tour.
+
 ### Ce que le serveur compte à la place du MJ
 
 La règle est la même partout, et elle a une raison de coût : **le MJ
@@ -445,8 +468,8 @@ pour les images, si un service payant devenait nécessaire.
 - `max_tokens` est un **plafond, pas un quota** : on ne paie que ce que le MJ
   écrit vraiment. Le baisser n'économise rien, cela coupe seulement la
   réponse, et **une réponse coupée n'applique aucune clôture** : le tour est
-  payé pour rien. Défaut **8 000** : le plafond n'est plus un budget, c'est
-  un garde-fou contre l'emballement. Les autres chemins ont le leur, et pour
+  payé pour rien. Défaut **8 000** : ce plafond-là non plus n'est pas un
+  budget, c'est un garde-fou contre l'emballement. Les autres chemins ont le leur, et pour
   la même raison : scène d'ouverture, fiche et épilogue à **6 000** chacun.
   Seuls les résumés de `MemoryCompactor` restent serrés (500 et 600), parce
   qu'eux sont réinjectés **à chaque tour** : là, c'est bien un quota.
