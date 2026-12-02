@@ -2,23 +2,30 @@
 
 declare(strict_types=1);
 
-namespace App\Services\Ai\Gemini;
+namespace App\Services\Ai\OpenAi;
 
 use App\Services\Ai\Contracts\SpeechProvider;
-use App\Services\Voix\DecoupageNarration;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * La voix du MJ, jouee par Gemini TTS.
+ * La voix du MJ, jouee par OpenAI.
  *
  * Piper ne sait que LIRE : le meme ton pour le decor et pour la replique du
- * garde. Ce moteur-ci accepte une direction de jeu segment par segment, et
- * c'est tout ce qui separe une narration recitee d'une narration jouee.
+ * garde. Ce moteur-ci accepte une direction de jeu, et c'est tout ce qui
+ * separe une narration recitee d'une narration jouee. OpenAI plutot que
+ * Gemini, decision actee : une seule cle couvre la voix ET les illustrations
+ * du module images, au lieu d'un deuxieme fournisseur pour un seul usage.
  *
- * Il se facture au caractere, ce que le projet refusait jusqu'ici. Trois
+ * La direction passe par le champ `instructions`, UNE consigne pour tout
+ * l'appel : le texte part entier, guillemets compris, et la consigne dit au
+ * moteur d'incarner ce qui est entre guillemets. Decouper en un appel par
+ * segment donnerait des morceaux a recoller, des silences aux jointures, et
+ * autant d'appels factures.
+ *
+ * Il se facture a l'usage, ce que le projet refusait jusqu'ici. Trois
  * garde-fous le rendent tenable, et aucun n'est decoratif :
  *
  * 1. le cache disque sous l'empreinte du TEXTE, tenu par le controleur :
@@ -29,40 +36,41 @@ use Throwable;
  * 3. un plafond mensuel de caracteres. Au-dela, le serveur se tait et le
  *    navigateur reprend la main. Une facture ne doit pas pouvoir surprendre.
  */
-class GeminiSpeechProvider implements SpeechProvider
+class OpenAiSpeechProvider implements SpeechProvider
 {
-    private const URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+    private const URL = 'https://api.openai.com/v1/audio/speech';
 
     /** Une narration de quatre paragraphes se synthetise en quelques secondes. */
     private const DELAI = 60;
 
     /**
-     * Au-dela, ce n'est plus une narration.
+     * Au-dela, ce n'est plus une narration, et c'est aussi la limite du
+     * point de terminaison.
      *
      * Le plafond mensuel protege la facture du mois ; celui-ci protege d'un
      * seul appel parti de travers sur un texte envoye par erreur.
      */
-    private const MAX_CARACTERES = 5000;
+    private const MAX_CARACTERES = 4096;
 
     /**
-     * Quatre voix, pas trente.
+     * Quatre voix, pas onze.
      *
-     * Le moteur en propose une trentaine, mais chaque timbre supplementaire
+     * Le moteur en propose une dizaine, mais chaque timbre supplementaire
      * est une synthese de plus a payer pour le MEME texte. Quatre suffisent
      * a ce que chacun trouve une voix qu'il supporte deux heures durant.
+     *
+     * Les identifiants sont ceux du catalogue Gemini d'avant : une
+     * preference de joueur enregistree hier designe encore une voix du meme
+     * caractere aujourd'hui.
      *
      * @var array<string, array{timbre: string, libelle: string, genre: string}>
      */
     private const CATALOGUE = [
-        'conteur' => ['timbre' => 'Charon', 'libelle' => 'Conteur (voix masculine, grave)', 'genre' => 'm'],
-        'barde' => ['timbre' => 'Puck', 'libelle' => 'Barde (voix masculine, vive)', 'genre' => 'm'],
-        'conteuse' => ['timbre' => 'Kore', 'libelle' => 'Conteuse (voix féminine, posée)', 'genre' => 'f'],
-        'oracle' => ['timbre' => 'Leda', 'libelle' => 'Oracle (voix féminine, claire)', 'genre' => 'f'],
+        'conteur' => ['timbre' => 'onyx', 'libelle' => 'Conteur (voix masculine, grave)', 'genre' => 'm'],
+        'barde' => ['timbre' => 'echo', 'libelle' => 'Barde (voix masculine, vive)', 'genre' => 'm'],
+        'conteuse' => ['timbre' => 'sage', 'libelle' => 'Conteuse (voix féminine, posée)', 'genre' => 'f'],
+        'oracle' => ['timbre' => 'nova', 'libelle' => 'Oracle (voix féminine, claire)', 'genre' => 'f'],
     ];
-
-    public function __construct(
-        private readonly DecoupageNarration $decoupage = new DecoupageNarration,
-    ) {}
 
     public function estActif(): bool
     {
@@ -88,17 +96,10 @@ class GeminiSpeechProvider implements SpeechProvider
             return null;
         }
 
-        $segments = $this->decoupage->decouper($texte);
-
-        if ($segments === []) {
-            return null;
-        }
-
         try {
             $reponse = Http::timeout(self::DELAI)
-                ->withHeaders(['x-goog-api-key' => $cle])
-                ->acceptJson()
-                ->post(self::URL, $this->charge($segments, $voix));
+                ->withToken($cle)
+                ->post(self::URL, $this->charge($texte, $voix));
         } catch (Throwable $e) {
             Log::warning('Service de voix injoignable', ['erreur' => $e->getMessage()]);
 
@@ -114,9 +115,10 @@ class GeminiSpeechProvider implements SpeechProvider
             return null;
         }
 
-        $audio = $this->audio($reponse->json());
+        // La reponse EST l'audio : pas d'enveloppe JSON, pas de base64.
+        $audio = $reponse->body();
 
-        if ($audio === null) {
+        if ($audio === '') {
             Log::warning('Reponse de synthese sans audio');
 
             return null;
@@ -131,7 +133,7 @@ class GeminiSpeechProvider implements SpeechProvider
 
     public function voix(): ?string
     {
-        $defaut = (string) config('jdr.voix.gemini.defaut', '');
+        $defaut = (string) config('jdr.voix.openai.defaut', '');
 
         return isset(self::CATALOGUE[$defaut]) ? $defaut : array_key_first(self::CATALOGUE);
     }
@@ -153,62 +155,44 @@ class GeminiSpeechProvider implements SpeechProvider
 
     public function moteur(): string
     {
-        return 'gemini';
+        return 'openai';
     }
 
     /**
-     * La requete : un segment de texte par ton a prendre.
+     * La requete : le texte entier, une consigne, un timbre.
      *
-     * Le recit et les repliques partent dans le MEME appel. Les decouper en
-     * plusieurs appels donnerait des morceaux a recoller, des silences aux
-     * jointures, et autant d'allers-retours factures.
+     * Le format demande est le WAV, comme Piper : le cache disque, la purge
+     * et le navigateur traitent deja ce conteneur, et le chemin du fichier
+     * porte l'extension.
      *
-     * @param  list<array{texte: string, dialogue: bool}>  $segments
      * @return array<string, mixed>
      */
-    private function charge(array $segments, ?string $voix): array
+    private function charge(string $texte, ?string $voix): array
     {
-        $contenu = [];
-
-        foreach ($segments as $segment) {
-            $contenu[] = [
-                'type' => 'text',
-                'text' => $segment['texte'],
-                'annotations' => [[
-                    'type' => 'speech_metadata',
-                    'style' => $this->direction($segment['dialogue']),
-                ]],
-            ];
-        }
-
         return [
-            'model' => (string) config('jdr.voix.gemini.modele'),
-            'input' => [[
-                'type' => 'user_input',
-                'content' => $contenu,
-            ]],
-            // Sans flux : la reponse unitaire porte un vrai conteneur WAV,
-            // que le cache disque et le navigateur savent deja traiter. Le
-            // flux rendrait du PCM nu, a emballer nous-memes pour un gain de
-            // latence que le cache annule des la deuxieme ecoute.
-            'response_format' => ['type' => 'audio'],
-            'generation_config' => [
-                'speech_config' => [['voice' => $this->timbre($voix)]],
-            ],
+            'model' => (string) config('jdr.voix.openai.modele'),
+            'input' => $texte,
+            'voice' => $this->timbre($voix),
+            'instructions' => $this->direction(),
+            'response_format' => 'wav',
         ];
     }
 
     /**
      * Ce qu'on demande au moteur de JOUER.
      *
-     * Reglable sans toucher au code : le ton juste pour une table ne l'est
-     * pas pour une autre, et c'est le seul endroit ou il se regle.
+     * Une seule consigne pour tout l'appel : le recit d'abord, puis ce qu'il
+     * faut faire des repliques, que le MJ ecrit deja entre guillemets
+     * francais. Reglable sans toucher au code : le ton juste pour une table
+     * ne l'est pas pour une autre.
      */
-    private function direction(bool $dialogue): string
+    private function direction(): string
     {
-        return (string) config($dialogue
-            ? 'jdr.voix.gemini.style_dialogue'
-            : 'jdr.voix.gemini.style_recit');
+        return trim(sprintf(
+            '%s Les passages entre guillemets « » sont des répliques de personnages : %s',
+            (string) config('jdr.voix.openai.style_recit'),
+            (string) config('jdr.voix.openai.style_dialogue'),
+        ));
     }
 
     /**
@@ -223,56 +207,7 @@ class GeminiSpeechProvider implements SpeechProvider
             ? $voix
             : (string) $this->voix();
 
-        return self::CATALOGUE[$choisie]['timbre'] ?? 'Charon';
-    }
-
-    /**
-     * L'audio de la reponse, quelle que soit la forme qu'elle prend.
-     *
-     * Il arrive en base64, tantot sous `output_audio`, tantot au fond des
-     * etapes de l'interaction. On accepte les deux plutot que de rendre la
-     * table muette sur un detail de forme.
-     */
-    private function audio(mixed $corps): ?string
-    {
-        if (! is_array($corps)) {
-            return null;
-        }
-
-        $donnees = $corps['output_audio']['data'] ?? null;
-
-        if (! is_string($donnees)) {
-            $donnees = $this->premiereDonnee($corps['steps'] ?? null);
-        }
-
-        if (! is_string($donnees) || $donnees === '') {
-            return null;
-        }
-
-        $decode = base64_decode($donnees, true);
-
-        return $decode === false || $decode === '' ? null : $decode;
-    }
-
-    private function premiereDonnee(mixed $noeud): ?string
-    {
-        if (! is_array($noeud)) {
-            return null;
-        }
-
-        if (isset($noeud['data']) && is_string($noeud['data'])) {
-            return $noeud['data'];
-        }
-
-        foreach ($noeud as $enfant) {
-            $trouve = $this->premiereDonnee($enfant);
-
-            if ($trouve !== null) {
-                return $trouve;
-            }
-        }
-
-        return null;
+        return self::CATALOGUE[$choisie]['timbre'] ?? 'onyx';
     }
 
     /**
@@ -323,7 +258,7 @@ class GeminiSpeechProvider implements SpeechProvider
 
     private function cle(): ?string
     {
-        $cle = config('services.gemini.key');
+        $cle = config('services.openai.key');
 
         return is_string($cle) && $cle !== '' ? $cle : null;
     }

@@ -57,14 +57,11 @@ return [
         'admin_key' => env('ANTHROPIC_ADMIN_KEY'),
     ],
 
+    // Une seule cle pour la VOIX du MJ et les ILLUSTRATIONS, jamais pour la
+    // narration : c'est Claude qui arbitre la partie. Vide, la synthese
+    // retombe sur le conteneur local et le module images reste inerte.
     'openai' => [
         'key' => env('OPENAI_API_KEY'),
-    ],
-
-    // Ne sert qu'a la VOIX du MJ, pas a la narration : c'est Claude qui
-    // arbitre la partie. Vide, la synthese retombe sur le conteneur local.
-    'gemini' => [
-        'key' => env('GEMINI_API_KEY'),
     ],
 
 ];

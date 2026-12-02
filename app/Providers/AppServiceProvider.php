@@ -15,11 +15,11 @@ use App\Services\Ai\Contracts\SummaryProvider;
 use App\Services\Ai\Contracts\TranscriptionProvider;
 use App\Services\Ai\Fake\FakeNarrationProvider;
 use App\Services\Ai\Fake\FakeSummaryProvider;
-use App\Services\Ai\Gemini\GeminiSpeechProvider;
 use App\Services\Ai\Null\NullImageProvider;
 use App\Services\Ai\Null\NullSpeechProvider;
 use App\Services\Ai\Null\NullTranscriptionProvider;
 use App\Services\Ai\OpenAi\OpenAiImageProvider;
+use App\Services\Ai\OpenAi\OpenAiSpeechProvider;
 use App\Services\Ai\Piper\PiperSpeechProvider;
 use App\Services\Gm\ToolRegistry;
 use App\Services\Gm\Tools\ConsulterFiche;
@@ -54,22 +54,23 @@ class AppServiceProvider extends ServiceProvider
 
         // La voix du MJ, en trois marches, de la meilleure a la derniere.
         //
-        // Gemini JOUE le texte au lieu de le lire, mais se facture au
-        // caractere : il ne prend la main que si une cle existe. Sans elle,
+        // OpenAI JOUE le texte au lieu de le lire, mais se facture a
+        // l'usage : il ne prend la main que si une cle existe. Sans elle,
         // le conteneur local reste le repli gratuit, et sans lui le
         // navigateur lit avec ses propres voix. Rien ne casse d'une marche
         // a l'autre, seule la qualite change.
         //
-        // En test, jamais Gemini : une cle trainant dans un `.env` de
-        // developpement ne doit pas pouvoir faire payer une suite de tests.
+        // En test, jamais la voix facturee : une cle trainant dans un `.env`
+        // de developpement ne doit pas pouvoir faire payer une suite de
+        // tests.
         $this->app->singleton(SpeechProvider::class, function ($app) {
-            $cle = config('services.gemini.key');
+            $cle = config('services.openai.key');
 
-            if (config('jdr.voix.moteur') === 'gemini'
+            if (config('jdr.voix.moteur') === 'openai'
                 && ! $app->environment('testing')
                 && is_string($cle) && $cle !== ''
             ) {
-                return new GeminiSpeechProvider;
+                return new OpenAiSpeechProvider;
             }
 
             $url = config('jdr.voix.url');
@@ -155,7 +156,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // La voix : chaque couple (texte, timbre) pas encore en cache
-        // declenche une synthese, du CPU Piper ou des caracteres Gemini
+        // declenche une synthese, du CPU Piper ou des caracteres OpenAI
         // factures, plus ~4 Mo de WAV. Sans borne, un compte membre pouvait
         // scripter la synthese de tout le fil sur tous les timbres et
         // consommer le plafond du mois au detriment de la table. Trente par

@@ -357,7 +357,7 @@ suivante, et aucune chute ne casse quoi que ce soit : seule la qualité change.
 
 | Moteur | Coût | Ce qu'il fait du texte |
 |---|---|---|
-| `gemini` | **facturé au caractère** | il le **joue** |
+| `openai` | **facturé à l'usage** | il le **joue** |
 | `piper` | nul, conteneur local `tts` | il le **lit** |
 | navigateur | nul | il le lit, mal |
 
@@ -367,16 +367,25 @@ Mais le vrai manque n'est pas le timbre, c'est qu'un moteur sans direction
 récite la réplique d'un garde du ton dont il décrit une pièce vide. Pour ce
 jeu, la narration lue à voix haute est **primordiale**, pas un confort.
 Mesuré : ~1 640 caractères par narration, ~50 000 par séance, ~500 000 par
-mois à dix séances, soit quelques dollars chez Gemini contre une centaine
-chez les fournisseurs les plus expressifs.
+mois à dix séances, soit quelques dollars par mois au tarif du modèle TTS
+léger d'OpenAI, contre une centaine chez les fournisseurs les plus expressifs.
 
-**La direction de jeu est calculée par le serveur.** `DecoupageNarration`
-sépare le récit des répliques sur les guillemets que le MJ écrit déjà, et
-chaque segment part avec son propre `style` dans **un seul appel**. Demander
-au MJ de baliser ses répliques coûterait des tokens de **sortie** à chaque
-tour, et la sortie est déjà 60 à 80 % du coût d'un tour. Les styles sont dans
-la configuration, pas dans le code : le ton juste pour une table ne l'est pas
-pour une autre.
+**Le moteur payant est OpenAI, décision actée (2 décembre 2026)** : la même
+clé `OPENAI_API_KEY` couvre la voix ET les illustrations du module images,
+quand Gemini, essayé d'abord puis retiré, était une deuxième clé à gérer
+pour un seul usage. La narration, elle, reste à Claude : la clé OpenAI ne
+sert jamais à arbitrer la partie.
+
+**La direction de jeu part avec l'appel.** Le texte est envoyé **entier,
+guillemets compris**, en **un seul appel**, avec une consigne
+(`instructions`) qui dit au moteur de raconter le récit et d'incarner ce qui
+est entre guillemets, le modèle (`gpt-4o-mini-tts`) est le seul du catalogue
+à l'accepter, et c'est précisément pour elle qu'on le paie. Demander au MJ de
+baliser ses répliques coûterait des tokens de **sortie** à chaque tour, et la
+sortie est déjà 60 à 80 % du coût d'un tour. Les styles sont dans la
+configuration, pas dans le code : le ton juste pour une table ne l'est pas
+pour une autre. `DecoupageNarration` continue de séparer récit et répliques
+pour **l'affichage** du fil (voir « Trois régimes dans un seul fil »).
 
 Une guillemet jamais refermée reste du **récit**, et les guillemets droits
 sont bornés à leur ligne : sans cela, un simple accent d'insistance ferait
@@ -389,17 +398,19 @@ du fil (voir « Trois régimes dans un seul fil »).
 **Trois garde-fous rendent la facture tenable**, et aucun n'est décoratif.
 L'audio est gardé sur disque sous l'**empreinte du texte**, pas sous
 l'identifiant du message : une narration écoutée par quatre joueurs n'est
-payée qu'une fois. Le catalogue Gemini est **volontairement court** (quatre
-voix sur la trentaine disponible), parce que le chemin du cache porte le
-timbre : quatre joueurs sur quatre voix, c'est quatre fois la facture pour le
-même texte. Enfin `VOIX_PLAFOND_CARACTERES` borne le **mois**, tous joueurs
-confondus ; atteint, le serveur se tait et le navigateur reprend la main. La
-voix est la seule dépense du jeu qui ne passe pas par `CostGuard`.
+payée qu'une fois. Le catalogue OpenAI est **volontairement court** (quatre
+voix sur la dizaine disponible, sous les mêmes identifiants que l'ancien
+catalogue : une préférence enregistrée hier désigne encore une voix du même
+caractère), parce que le chemin du cache porte le timbre : quatre joueurs sur
+quatre voix, c'est quatre fois la facture pour le même texte. Enfin
+`VOIX_PLAFOND_CARACTERES` borne le **mois**, tous joueurs confondus ;
+atteint, le serveur se tait et le navigateur reprend la main. La voix est la
+seule dépense du jeu qui ne passe pas par `CostGuard`.
 
 Les caractères ne sont comptés **qu'après** une synthèse réussie, sinon une
-panne du service finirait par fermer la voix pour tous. Et **jamais de
-Gemini en test** : une clé restée dans un `.env` de développement ne doit pas
-pouvoir faire payer une suite de tests.
+panne du service finirait par fermer la voix pour tous. Et **jamais de voix
+facturée en test** : une clé restée dans un `.env` de développement ne doit
+pas pouvoir faire payer une suite de tests.
 
 **Le navigateur doit savoir qui parle** (`voixMoteur`) : une voix locale ne
 fait sortir aucun mot du récit de la machine, une voix distante si. Le

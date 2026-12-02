@@ -10,8 +10,9 @@ use App\Models\Message;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
 use App\Services\Ai\Contracts\SpeechProvider;
-use App\Services\Ai\Gemini\GeminiSpeechProvider;
+use App\Services\Ai\OpenAi\OpenAiSpeechProvider;
 use App\Services\Ai\Piper\PiperSpeechProvider;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Storage;
  *
  * Elle existe parce que la voix locale LIT le texte quand il faudrait le
  * JOUER : meme ton pour le decor et pour la replique du garde. Mais elle se
- * paie au caractere, ce que le projet refusait jusqu'ici, et c'est la seule
+ * paie a l'usage, ce que le projet refusait jusqu'ici, et c'est la seule
  * depense du jeu qui ne passe pas par `CostGuard`. Ce que ce fichier
  * surveille, c'est donc moins le son que la facture.
  */
@@ -32,17 +33,17 @@ beforeEach(function (): void {
     Cache::flush();
 
     config([
-        'jdr.voix.moteur' => 'gemini',
+        'jdr.voix.moteur' => 'openai',
         'jdr.voix.disque' => 'local',
         'jdr.voix.plafond_caracteres' => 1000000,
-        'jdr.voix.gemini.defaut' => 'conteur',
-        'jdr.voix.gemini.modele' => 'gemini-3.8-flash-tts',
-        'jdr.voix.gemini.style_recit' => 'Conteur grave et pose.',
-        'jdr.voix.gemini.style_dialogue' => 'Replique incarnee.',
-        'services.gemini.key' => 'cle-de-test',
+        'jdr.voix.openai.defaut' => 'conteur',
+        'jdr.voix.openai.modele' => 'gpt-4o-mini-tts',
+        'jdr.voix.openai.style_recit' => 'Conteur grave et pose.',
+        'jdr.voix.openai.style_dialogue' => 'Replique incarnee.',
+        'services.openai.key' => 'cle-de-test',
     ]);
 
-    $this->app->singleton(SpeechProvider::class, fn () => new GeminiSpeechProvider);
+    $this->app->singleton(SpeechProvider::class, fn () => new OpenAiSpeechProvider);
 
     $this->joueur = User::factory()->create(['name' => 'Elwen']);
 
@@ -60,9 +61,10 @@ function narrationDuMj(Campaign $partie, string $contenu): Message
     ]);
 }
 
-function reponseAudio(): array
+/** La reponse d'OpenAI EST l'audio : pas d'enveloppe JSON, pas de base64. */
+function reponseAudio(): PromiseInterface
 {
-    return ['output_audio' => ['data' => base64_encode(AUDIO_FEINT)]];
+    return Http::response(AUDIO_FEINT, 200, ['Content-Type' => 'audio/wav']);
 }
 
 /*
@@ -71,40 +73,39 @@ function reponseAudio(): array
 |--------------------------------------------------------------------------
 */
 
-it('dirige le recit et la replique differemment, en un seul appel', function (): void {
-    Http::fake(['*' => Http::response(reponseAudio())]);
+it('part en un seul appel, texte entier et direction de jeu comprise', function (): void {
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
 
-    $message = narrationDuMj(
-        $this->partie,
-        'L’aubergiste pose la chope. « Ne montez pas ce soir. » Il se détourne.'
-    );
+    $texte = 'L’aubergiste pose la chope. « Ne montez pas ce soir. » Il se détourne.';
+    $message = narrationDuMj($this->partie, $texte);
 
     $this->actingAs($this->joueur)
         ->get(route('parties.voix', [$this->partie, $message]))
         ->assertOk()
         ->assertHeader('Content-Type', 'audio/wav');
 
-    Http::assertSent(function ($requete): bool {
-        $parties = $requete->data()['input'][0]['content'];
+    Http::assertSent(function ($requete) use ($texte): bool {
+        $donnees = $requete->data();
 
-        expect($parties)->toHaveCount(3)
-            ->and($parties[0]['text'])->toBe('L’aubergiste pose la chope.')
-            ->and($parties[0]['annotations'][0]['style'])->toBe('Conteur grave et pose.')
-            ->and($parties[1]['text'])->toBe('Ne montez pas ce soir.')
-            ->and($parties[1]['annotations'][0]['style'])->toBe('Replique incarnee.')
-            ->and($parties[2]['annotations'][0]['style'])->toBe('Conteur grave et pose.');
+        // Le texte part ENTIER, guillemets compris : c'est la consigne qui
+        // dit au moteur d'incarner ce qui est entre guillemets. Decouper en
+        // un appel par segment donnerait des morceaux a recoller et autant
+        // d'appels factures.
+        expect($donnees['model'])->toBe('gpt-4o-mini-tts')
+            ->and($donnees['input'])->toBe($texte)
+            ->and($donnees['response_format'])->toBe('wav')
+            ->and($donnees['instructions'])->toContain('Conteur grave et pose.')
+            ->and($donnees['instructions'])->toContain('guillemets')
+            ->and($donnees['instructions'])->toContain('Replique incarnee.');
 
         return true;
     });
 
-    // Un seul appel : decouper le texte en autant de requetes donnerait des
-    // morceaux a recoller, des silences aux jointures, et autant d'allers-
-    // retours factures.
     Http::assertSentCount(1);
 });
 
-it('ne demande pas le catalogue avant de parler', function (): void {
-    Http::fake(['*' => Http::response(reponseAudio())]);
+it('sert le timbre choisi sans demander de catalogue', function (): void {
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
 
     $message = narrationDuMj($this->partie, 'Un texte precis.');
 
@@ -115,18 +116,18 @@ it('ne demande pas le catalogue avant de parler', function (): void {
     // Le catalogue est fige dans le code : contrairement au service local,
     // verifier une preference ne coute pas un aller-retour.
     Http::assertSentCount(1);
-    Http::assertSent(fn ($requete) => $requete->data()['generation_config']['speech_config'][0]['voice'] === 'Leda');
+    Http::assertSent(fn ($requete) => $requete->data()['voice'] === 'nova');
 });
 
 it('fait parler la voix par defaut quand la preference est inconnue', function (): void {
-    Http::fake(['*' => Http::response(reponseAudio())]);
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
 
-    $service = new GeminiSpeechProvider;
+    $service = new OpenAiSpeechProvider;
 
     // Une preference perimee ne doit pas rendre la table muette.
     expect($service->synthetiser('Bonsoir.', 'timbre-disparu'))->toBe(AUDIO_FEINT);
 
-    Http::assertSent(fn ($requete) => $requete->data()['generation_config']['speech_config'][0]['voice'] === 'Charon');
+    Http::assertSent(fn ($requete) => $requete->data()['voice'] === 'onyx');
 });
 
 /*
@@ -136,7 +137,7 @@ it('fait parler la voix par defaut quand la preference est inconnue', function (
 */
 
 it('ne paie qu une fois une narration ecoutee par plusieurs joueurs', function (): void {
-    Http::fake(['*' => Http::response(reponseAudio())]);
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
 
     $tiers = User::factory()->create();
     $this->partie->members()->attach($tiers->id, ['role' => CampaignRole::Joueur->value]);
@@ -153,7 +154,7 @@ it('ne paie qu une fois une narration ecoutee par plusieurs joueurs', function (
 });
 
 it('se tait plutot que de depasser le plafond du mois', function (): void {
-    Http::fake(['*' => Http::response(reponseAudio())]);
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
 
     config(['jdr.voix.plafond_caracteres' => 20]);
     Cache::put('voix.caracteres.'.now()->format('Y-m'), 15);
@@ -170,7 +171,7 @@ it('se tait plutot que de depasser le plafond du mois', function (): void {
 });
 
 it('compte les caracteres reellement synthetises', function (): void {
-    Http::fake(['*' => Http::response(reponseAudio())]);
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
 
     $message = narrationDuMj($this->partie, 'Douze mots.');
 
@@ -183,7 +184,7 @@ it('compte les caracteres reellement synthetises', function (): void {
 });
 
 it('n entame pas le plafond quand l appel a echoue', function (): void {
-    Http::fake(['*' => Http::response(['error' => 'quota'], 429)]);
+    Http::fake(['api.openai.com/*' => Http::response(['error' => 'quota'], 429)]);
 
     $message = narrationDuMj($this->partie, 'Douze mots.');
 
@@ -197,11 +198,13 @@ it('n entame pas le plafond quand l appel a echoue', function (): void {
 });
 
 it('refuse un texte demesure sans meme appeler', function (): void {
-    Http::fake(['*' => Http::response(reponseAudio())]);
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
 
-    $service = new GeminiSpeechProvider;
+    $service = new OpenAiSpeechProvider;
 
-    expect($service->synthetiser(str_repeat('a', 5001)))->toBeNull();
+    // 4096 : la limite du point de terminaison, et au-dela ce n'est plus
+    // une narration.
+    expect($service->synthetiser(str_repeat('a', 4097)))->toBeNull();
 
     Http::assertNothingSent();
 });
@@ -213,10 +216,10 @@ it('refuse un texte demesure sans meme appeler', function (): void {
 */
 
 it('se tait sans cle, sans rien envoyer', function (): void {
-    config(['services.gemini.key' => '']);
+    config(['services.openai.key' => '']);
     Http::fake();
 
-    $service = new GeminiSpeechProvider;
+    $service = new OpenAiSpeechProvider;
 
     expect($service->estActif())->toBeFalse()
         ->and($service->synthetiser('Bonsoir.'))->toBeNull();
@@ -225,7 +228,7 @@ it('se tait sans cle, sans rien envoyer', function (): void {
 });
 
 it('retombe sur la voix locale quand la cle manque', function (): void {
-    config(['services.gemini.key' => '', 'jdr.voix.url' => 'http://tts:5000']);
+    config(['services.openai.key' => '', 'jdr.voix.url' => 'http://tts:5000']);
 
     (new AppServiceProvider($this->app))->register();
     $this->app->forgetInstance(SpeechProvider::class);
@@ -251,21 +254,8 @@ it('ne choisit jamais la voix facturee pendant les tests', function (): void {
 |--------------------------------------------------------------------------
 */
 
-it('retrouve l audio range au fond des etapes de l interaction', function (): void {
-    // Le son arrive tantot sous `output_audio`, tantot au fond des etapes :
-    // on accepte les deux plutot que de rendre la table muette sur un
-    // detail de forme.
-    Http::fake(['*' => Http::response([
-        'steps' => [['content' => [['type' => 'audio', 'data' => base64_encode(AUDIO_FEINT)]]]],
-    ])]);
-
-    $service = new GeminiSpeechProvider;
-
-    expect($service->synthetiser('Bonsoir.'))->toBe(AUDIO_FEINT);
-});
-
-it('se tait sur une reponse sans audio, sans rien ecrire sur disque', function (): void {
-    Http::fake(['*' => Http::response(['steps' => []])]);
+it('se tait sur une reponse vide, sans rien ecrire sur disque', function (): void {
+    Http::fake(['api.openai.com/*' => Http::response('', 200)]);
 
     $message = narrationDuMj($this->partie, 'Bonsoir.');
 
@@ -290,11 +280,11 @@ it('annonce a la salle quelle voix parle, et laquelle', function (): void {
             // Le panneau de reglages ne peut pas promettre la meme chose
             // d'une voix locale et d'une voix distante : il doit savoir
             // laquelle parle.
-            ->where('partie.voixMoteur', 'gemini')
+            ->where('partie.voixMoteur', 'openai')
             ->where('partie.voixNom', 'conteur')
             ->where('partie.voixCatalogue.0.id', 'conteur')
             ->where('partie.voixCatalogue.0.libelle', 'Conteur (voix masculine, grave)')
-            // Quatre voix, pas trente : chaque timbre ecoute est une
+            // Quatre voix, pas onze : chaque timbre ecoute est une
             // synthese de plus a payer pour le MEME texte.
             ->has('partie.voixCatalogue', 4));
 });

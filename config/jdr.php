@@ -152,7 +152,7 @@ return [
     |
     */
     'voix' => [
-        // Qui parle. `gemini` ne prend la main que si sa cle existe :
+        // Qui parle. `openai` ne prend la main que si sa cle existe :
         // sinon le conteneur local reste le repli gratuit, et le navigateur
         // le repli du repli. Aucune de ces marches ne casse l'application.
         'moteur' => env('VOIX_MOTEUR', 'piper'),
@@ -179,11 +179,14 @@ return [
         // reprend la main. A zero, aucun plafond.
         'plafond_caracteres' => (int) env('VOIX_PLAFOND_CARACTERES', 1000000),
 
-        'gemini' => [
-            'modele' => env('VOIX_GEMINI_MODELE', 'gemini-3.8-flash-tts'),
+        'openai' => [
+            // Le seul modele du catalogue qui accepte une direction de jeu
+            // (`instructions`) : c'est elle qui separe une narration jouee
+            // d'une narration recitee.
+            'modele' => env('VOIX_OPENAI_MODELE', 'gpt-4o-mini-tts'),
 
             // La voix servie a qui n'a rien choisi.
-            'defaut' => env('VOIX_GEMINI_DEFAUT', 'conteur'),
+            'defaut' => env('VOIX_OPENAI_DEFAUT', 'conteur'),
 
             // La direction de jeu. C'est elle, bien plus que le timbre, qui
             // separe une narration recitee d'une narration jouee : le meme

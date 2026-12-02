@@ -17,7 +17,7 @@ interface SpeechProvider
     public function estActif(): bool;
 
     /**
-     * Qui parle : `piper`, `gemini`, ou rien quand le serveur se tait.
+     * Qui parle : `piper`, `openai`, ou rien quand le serveur se tait.
      *
      * L'interface doit pouvoir le DIRE au joueur. Une voix locale ne fait
      * sortir aucun mot du recit de la machine, une voix distante si : le

@@ -21,9 +21,15 @@ const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
  *
  * Le texte du récit sort alors de la machine, et chaque timbre écouté est
  * une synthèse facturée de plus : le panneau le dit, plutôt que de laisser
- * croire à la gratuité de la voix locale.
+ * croire à la gratuité de la voix locale. Tout moteur serveur qui n'est pas
+ * le conteneur local est distant : la promesse ne dépend pas du nom du
+ * fournisseur.
  */
-const distante = computed(() => voix?.moteur.value === 'gemini');
+const distante = computed(
+    () =>
+        !!voix?.moteur.value &&
+        !['piper', 'navigateur', ''].includes(voix.moteur.value),
+);
 </script>
 
 <template>
