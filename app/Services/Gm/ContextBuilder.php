@@ -18,6 +18,7 @@ use App\Models\Turn;
 use App\Services\Ai\PromptBlock;
 use App\Services\Ai\PromptContext;
 use App\Services\Ai\TokenEstimator;
+use App\Systemes\Registre;
 use RuntimeException;
 
 /**
@@ -46,6 +47,8 @@ class ContextBuilder
     public function __construct(
         private readonly TokenEstimator $estimateur,
         private readonly ToolRegistry $outils,
+        private readonly AcquisDuGroupe $acquis,
+        private readonly Registre $systemes,
     ) {}
 
     /**
@@ -111,12 +114,39 @@ class ContextBuilder
      */
     public function blocSystemePublic(Campaign $campagne): string
     {
-        $regles = $campagne->ruleset;
+        return $this->prefixeCommun($campagne);
+    }
 
-        $morceaux = [$regles->core_prompt];
+    /**
+     * Ce que l'ouverture de scene et les tours ont EN COMMUN, mot pour mot.
+     *
+     * Ce n'est pas une commodite : le cache se pose sur un PREFIXE, et deux
+     * textes qui divergent d'un caractere ne partagent plus rien. Les ecrire
+     * deux fois, comme c'etait le cas, c'etait accepter qu'ils derivent sans
+     * que rien ne le signale, et perdre le cache de l'ouverture de scene.
+     */
+    private function prefixeCommun(Campaign $campagne): string
+    {
+        $morceaux = [$campagne->ruleset->core_prompt];
 
         if (filled($campagne->world_prompt)) {
             $morceaux[] = "## Univers et ton de cette partie\n\n".trim($campagne->world_prompt);
+        }
+
+        // Ce que la table possede deja : aptitudes et sorts, en entier.
+        //
+        // ICI, dans le bloc le plus STABLE du prompt, et pas dans la
+        // memoire : ce que le groupe possede ne change qu'a une montee de
+        // niveau ou a un repos long, quand les resumes changent a chaque
+        // compactage. Le ranger plus bas ferait sauter le cache chaque fois
+        // que l'un des deux bouge.
+        //
+        // Oui, une montee de niveau fait donc sauter le prefixe entier. Une
+        // fois, entre deux seances, et `ai_calls.prompt_version` le montre.
+        $acquis = $this->acquis->bloc($campagne);
+
+        if ($acquis !== '') {
+            $morceaux[] = $acquis;
         }
 
         return implode("\n\n", $morceaux);
@@ -124,19 +154,9 @@ class ContextBuilder
 
     private function blocSysteme(Campaign $campagne): string
     {
-        $regles = $campagne->ruleset;
-
-        $morceaux = [
-            $regles->core_prompt,
-        ];
-
-        if (filled($campagne->world_prompt)) {
-            $morceaux[] = "## Univers et ton de cette partie\n\n".trim($campagne->world_prompt);
-        }
-
-        $morceaux[] = $this->consignesDeFormat($campagne);
-
-        return implode("\n\n", $morceaux);
+        // Le prefixe commun, puis les consignes de format : celles-ci ne
+        // valent que pour un tour, et l'ouverture de scene a les siennes.
+        return $this->prefixeCommun($campagne)."\n\n".$this->consignesDeFormat($campagne);
     }
 
     /**
@@ -609,14 +629,17 @@ class ContextBuilder
 
     /**
      * Repli quand `compact_line` n'a pas encore ete calculee.
+     *
+     * Elle etait ecrite ici, en PV, XP et pieces d'argent : sur une fiche
+     * d'un autre jeu, le MJ lisait « 0 pa » et aucune classe d'armure. Le
+     * jeu sait ce qu'il faut montrer, et c'est le meme code qui ecrit la
+     * ligne definitive.
      */
     private function ligneCompacte(Character $pj): string
     {
-        $pv = $pj->pvActuels().'/'.$pj->pvMax();
-        $xp = (int) data_get($pj->sheet, 'xp', 0);
-        $argent = (int) data_get($pj->sheet, 'argent_pa', 0);
-
-        return "{$pj->name}, PV {$pv} · XP {$xp} · {$argent} pa";
+        return $this->systemes
+            ->pourLaPartie($pj->campaign)
+            ->ligneDEtat($pj->name, (array) $pj->sheet);
     }
 
     /**
