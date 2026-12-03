@@ -103,7 +103,9 @@ class CharacterForm
                     ]),
 
                 Section::make('Caractéristiques')
-                    ->description('Entre 1 et 20, bonus de peuple compris.')
+                    // « bonus compris », sans nommer le peuple ni la race :
+                    // cette phrase s'affiche pour les DEUX jeux.
+                    ->description('Entre 1 et 20, bonus compris.')
                     ->columns(3)
                     // Les caracteristiques dependent du JEU, et une fiche
                     // appartient a une partie : le formulaire les demande au

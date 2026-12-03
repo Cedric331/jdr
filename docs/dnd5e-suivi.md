@@ -83,6 +83,12 @@ Un `git clean` effacerait le travail. Voir les questions en fin de fichier.
 
 ## Lot 0 : les trois bugs qui empêchent de jouer
 
+**3 décembre, tour complet joué en local avec la vraie clé** (0,85 $, neuf
+appels) : les trois chemins passent en réel, navigateur compris. Le relevé
+détaillé et les tâches restantes sont dans `docs/a-faire.md` ; ce qui suit
+reste le signalement d'origine, en attente du message exact côté production.
+
+
 Indépendant de tout le reste, et dans du code qu'aucune phase ne touche.
 
 - [ ] **0.1** Erreur 500 sur la lecture de voix pour un joueur invité.
