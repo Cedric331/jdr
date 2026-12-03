@@ -5,9 +5,11 @@ declare(strict_types=1);
 use App\Enums\AiUsage;
 use App\Enums\CampaignRole;
 use App\Enums\SceneStatus;
+use App\Enums\TurnStatus;
 use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Character;
+use App\Models\DiceRoll;
 use App\Models\Ruleset;
 use App\Models\Scene;
 use App\Models\Turn;
@@ -217,4 +219,90 @@ it('propose le combat et la date dans la sortie du MJ', function (): void {
     expect($schema)->toHaveKey('combat')
         ->and($schema)->toHaveKey('temps')
         ->and($schema['combat']['properties'])->toHaveKeys(['termine', 'ordre', 'adversaires']);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Les des, rappeles la ou l'oubli se produit
+|--------------------------------------------------------------------------
+|
+| « Tous les jets sont faits avec un script et affiches » (section 1).
+| L'obligation est deja dans la definition de l'outil et dans le bloc
+| systeme, tous deux en cache, donc lue une fois puis relue de loin. Sur
+| une vraie partie, plusieurs rounds ont ete resolus sans un seul jet :
+| attaques et degats decides dans la prose. Le rappel vit donc dans le
+| bloc du tour courant, a quelques lignes de l'action.
+*/
+it('rappelle l obligation de lancer les des pendant un combat', function (): void {
+    $this->partie->forceFill([
+        'combat' => ['ordre' => ['Elwen', 'Troll'], 'adversaires' => []],
+    ])->save();
+
+    $blocs = app(ContextBuilder::class)->construire($this->tour->fresh())->blocs;
+
+    $tourCourant = collect($blocs)->firstWhere('nom', 'tour_courant');
+    $systeme = collect($blocs)->firstWhere('nom', 'systeme');
+
+    expect($tourCourant->contenu)
+        ->toContain('COMBAT EN COURS')
+        ->toContain('lancer_des')
+        // Un jet secret se lance quand meme : la section 16 le masque,
+        // elle ne dispense pas de le lancer.
+        ->toContain('cache')
+        // Jamais dans le prefixe : il ferait sauter le cache a chaque tour.
+        ->and($systeme->contenu)->not->toContain('COMBAT EN COURS')
+        ->and($tourCourant->cachable)->toBeFalse();
+});
+
+/** Hors combat, pas un token : on se bat quelques tours par seance. */
+it('ne rappelle rien hors combat', function (): void {
+    $blocs = app(ContextBuilder::class)->construire($this->tour)->blocs;
+
+    expect(collect($blocs)->firstWhere('nom', 'tour_courant')->contenu)
+        ->not->toContain('COMBAT EN COURS');
+});
+
+/**
+ * Un rappel permanent finit par se lire comme du decor : celui-ci ne
+ * s'ajoute qu'apres un round reellement resolu sans jet.
+ */
+it('signale au MJ un round precedent resolu sans aucun jet', function (): void {
+    $this->partie->forceFill([
+        'combat' => ['ordre' => ['Elwen', 'Troll'], 'adversaires' => []],
+    ])->save();
+
+    Turn::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'scene_id' => $this->tour->scene_id,
+        'number' => $this->tour->number - 1,
+        'status' => TurnStatus::Resolu,
+    ]);
+
+    $contenu = collect(app(ContextBuilder::class)->construire($this->tour->fresh())->blocs)
+        ->firstWhere('nom', 'tour_courant')->contenu;
+
+    expect($contenu)->toContain('sans AUCUN jet');
+});
+
+it('ne signale rien quand le round precedent a lance des des', function (): void {
+    $this->partie->forceFill([
+        'combat' => ['ordre' => ['Elwen', 'Troll'], 'adversaires' => []],
+    ])->save();
+
+    $precedent = Turn::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'scene_id' => $this->tour->scene_id,
+        'number' => $this->tour->number - 1,
+        'status' => TurnStatus::Resolu,
+    ]);
+
+    DiceRoll::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'turn_id' => $precedent->id,
+    ]);
+
+    $contenu = collect(app(ContextBuilder::class)->construire($this->tour->fresh())->blocs)
+        ->firstWhere('nom', 'tour_courant')->contenu;
+
+    expect($contenu)->not->toContain('sans AUCUN jet');
 });

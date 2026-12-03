@@ -489,6 +489,28 @@ class ContextBuilder
     }
 
     /**
+     * Le round precedent s'est-il resolu sans un seul jet ?
+     *
+     * En combat, un round comporte toujours au moins une attaque : zero jet
+     * sur un tour entier veut dire que les coups ont ete decides dans la
+     * prose. C'est arrive sur une vraie partie, et rien ne l'avait releve.
+     *
+     * Le signal est volontairement grossier, parce que se tromper ne coute
+     * qu'une phrase de rappel en trop : un round ou tout le monde se
+     * deplace et se desengage existe, il est rare, et le rappel y reste
+     * vrai. L'inverse, laisser passer un round invente, ne se rattrape pas.
+     */
+    private function combatSansJetAuTourPrecedent(Campaign $campagne): bool
+    {
+        $precedent = $campagne->turns()
+            ->where('status', TurnStatus::Resolu)
+            ->latest('id')
+            ->first();
+
+        return $precedent !== null && $precedent->diceRolls()->doesntExist();
+    }
+
+    /**
      * La date et le combat, rendus au MJ tels que le serveur les tient.
      *
      * C'est la contrepartie de les lui avoir pris : il ne les retient plus,
@@ -516,6 +538,35 @@ class ContextBuilder
         $combat = $campagne->combatEnCours();
 
         if ($combat !== null) {
+            // Le rappel des des, ICI et pas ailleurs.
+            //
+            // L'obligation est deja dite dans la definition de l'outil et
+            // dans le bloc systeme, tous deux en cache : elle y est lue une
+            // fois, puis relue de loin. Un combat se resout coup par coup,
+            // et c'est la que l'oubli se produit, mesure sur une vraie
+            // partie : plusieurs rounds resolus sans un seul jet, attaques
+            // et degats decides dans la prose. Le rappel vit donc dans le
+            // bloc du tour courant, a quelques lignes de l'action, et ne
+            // coute ses quelques dizaines de tokens que pendant un combat.
+            $lignes[] = 'COMBAT EN COURS. Chaque attaque, chaque jet de degats '
+                .'et chaque coup porte par un adversaire passe par `lancer_des`, '
+                .'sans exception : « tous les jets sont faits avec un script et '
+                .'affiches ». Tu ne decides jamais toi-meme si un coup touche '
+                .'ni ce qu\'il enleve. Un jet que les joueurs ne doivent pas '
+                .'voir se lance `cache`, il ne se saute pas.';
+
+            // Et quand c'est deja arrive, on le lui DIT.
+            //
+            // Un rappel permanent finit par se lire comme du decor. Celui-ci
+            // ne s'ajoute qu'au tour qui suit un round resolu sans un seul
+            // jet, ou la regle a donc ete enfreinte pour de bon ; les regles
+            // lui demandent alors de le reconnaitre et de corriger.
+            if ($this->combatSansJetAuTourPrecedent($campagne)) {
+                $lignes[] = 'Le round precedent a ete resolu sans AUCUN jet. '
+                    .'Reconnais-le franchement a la table et reprends depuis '
+                    .'ce tour, chaque jet passe par l\'outil.';
+            }
+
             $ordre = implode(' > ', (array) ($combat['ordre'] ?? []));
 
             if ($ordre !== '') {
