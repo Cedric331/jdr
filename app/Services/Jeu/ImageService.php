@@ -42,11 +42,7 @@ class ImageService
         ?User $demandeur = null,
         ?Character $personnage = null,
     ): ?Image {
-        if (! $this->fournisseur->estActif($campagne)) {
-            return null;
-        }
-
-        if ($this->quotaAtteint($campagne) || $this->budgetAtteint($campagne)) {
+        if ($this->refus($campagne) !== null) {
             return null;
         }
 
@@ -64,6 +60,39 @@ class ImageService
         GenererImageJob::dispatch($image->id);
 
         return $image;
+    }
+
+    /**
+     * Ce qui s'oppose a une illustration, ou null si rien.
+     *
+     * Quatre verrous, et le joueur devait deviner lequel avait parle : le
+     * message les enumerait tous les quatre a chaque refus, ce qui revient
+     * a n'en nommer aucun. Un plafond atteint s'attend ; un interrupteur
+     * eteint se rallume ; les deux ne se corrigent pas au meme endroit, ni
+     * par la meme personne.
+     */
+    public function refus(Campaign $campagne): ?string
+    {
+        if (! $this->fournisseur->estActif($campagne)) {
+            // L'interrupteur de la partie appartient a l'hote, le global a
+            // l'administration : dire lequel, c'est dire a qui s'adresser.
+            return $campagne->imagesActivees()
+                ? 'Les illustrations sont coupées pour tout le site, ou la clé du service manque.'
+                : "Les illustrations sont coupées pour cette partie : l'hôte peut les rallumer dans le panneau « Partie ».";
+        }
+
+        if ($this->quotaAtteint($campagne)) {
+            $quota = (int) $campagne->reglage('images_quota_seance', config('jdr.images.quota_seance', 5));
+
+            return "Quota d'illustrations atteint pour cette séance ({$quota}). "
+                .'Il repart à la prochaine séance.';
+        }
+
+        if ($this->budgetAtteint($campagne)) {
+            return 'Budget des illustrations épuisé pour cette séance.';
+        }
+
+        return null;
     }
 
     public function quotaAtteint(Campaign $campagne): bool

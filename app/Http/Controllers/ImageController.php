@@ -32,6 +32,14 @@ class ImageController extends Controller
             'description' => ['nullable', 'string', 'max:500'],
         ]);
 
+        // Demande AVANT d'appeler : le service refuserait de la meme facon,
+        // mais sans dire lequel des quatre verrous a parle.
+        $refus = $this->images->refus($partie);
+
+        if ($refus !== null) {
+            return back()->with('erreur', $refus);
+        }
+
         $image = $this->images->demander(
             campagne: $partie,
             prompt: $donnees['description'] ?? $this->derniereNarration($partie),
@@ -40,11 +48,7 @@ class ImageController extends Controller
         );
 
         if ($image === null) {
-            return back()->with(
-                'erreur',
-                'Illustration impossible : module eteint, quota de seance atteint, '
-                .'ou budget images epuise.',
-            );
+            return back()->with('erreur', "L'illustration n'a pas pu être demandée.");
         }
 
         return back()->with('succes', 'Illustration demandee. Elle arrivera sans interrompre la partie.');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Events;
 
+use App\Enums\ImageStatus;
 use App\Models\Image;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PresenceChannel;
@@ -42,6 +43,10 @@ class ImageReady implements ShouldBroadcast
         return [
             'image' => [
                 'id' => $this->image->id,
+                // Une illustration ratee se dit. Sans ce drapeau, la table
+                // attend une image qui ne viendra jamais, et personne ne
+                // sait s'il faut patienter ou recommencer.
+                'echouee' => $this->image->status === ImageStatus::Echouee,
                 'tourId' => $this->image->turn_id,
                 'url' => $this->image->path === null
                     ? null

@@ -43,8 +43,12 @@ class GenererImageJob implements ShouldQueue
 
         $campagne = $image->campaign;
 
+        // Un echec se DIT. Marquee ratee en silence, l'illustration
+        // laissait la table attendre une image qui ne viendrait jamais :
+        // le joueur venait de lire « elle arrivera sans interrompre la
+        // partie », et rien n'etait venu la dementir.
         if (! $fournisseur->estActif($campagne)) {
-            $image->update(['status' => ImageStatus::Echouee]);
+            $this->echouer($image);
 
             return;
         }
@@ -52,7 +56,7 @@ class GenererImageJob implements ShouldQueue
         $chemin = $fournisseur->generer($campagne, $image->prompt);
 
         if ($chemin === null) {
-            $image->update(['status' => ImageStatus::Echouee]);
+            $this->echouer($image);
 
             return;
         }
@@ -85,5 +89,19 @@ class GenererImageJob implements ShouldQueue
         ]);
 
         ImageReady::dispatch($image);
+    }
+
+    /**
+     * Marque l'illustration ratee, et le fait savoir a la table.
+     *
+     * La raison technique reste dans les journaux, ou le fournisseur l'a
+     * deja ecrite : a la table, elle n'apprendrait rien. Ce qu'elle a
+     * besoin de savoir tient en un mot, qu'il n'y a plus rien a attendre.
+     */
+    private function echouer(Image $image): void
+    {
+        $image->update(['status' => ImageStatus::Echouee]);
+
+        ImageReady::dispatch($image->fresh());
     }
 }

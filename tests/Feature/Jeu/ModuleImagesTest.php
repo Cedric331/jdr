@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Enums\ImageStatus;
+use App\Events\ImageReady;
+use App\Jobs\GenererImageJob;
 use App\Models\Campaign;
+use App\Models\Image;
 use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Ai\Null\NullImageProvider;
+use App\Services\Ai\Pricing\CostCalculator;
+use App\Services\Jeu\ImageService;
 
 /**
  * Le module images est POSE mais ETEINT.
@@ -83,3 +89,71 @@ function schemaCloturerTour(Campaign $partie): array
 
     return ['type' => 'object', 'properties' => $proprietes];
 }
+
+/*
+|--------------------------------------------------------------------------
+| Un refus NOMME le verrou, et un echec se dit
+|--------------------------------------------------------------------------
+|
+| Quatre verrous s'opposent a une illustration, et le message les
+| enumerait tous les quatre a chaque refus, ce qui revient a n'en nommer
+| aucun. Un plafond atteint s'attend ; un interrupteur eteint se rallume ;
+| les deux ne se corrigent pas au meme endroit, ni par la meme personne.
+*/
+it('dit lequel des verrous refuse l illustration', function (): void {
+    $service = app(ImageService::class);
+
+    // Module eteint pour la partie : c'est a l'hote de le rallumer.
+    $partie = Campaign::factory()->create();
+
+    expect($service->refus($partie))->toContain('cette partie');
+
+    // Allume partout, mais le quota de la seance est epuise.
+    interrupteurGlobal('images_enabled', true);
+
+    $pleine = Campaign::factory()->create([
+        'settings' => [
+            ...Campaign::REGLAGES_PAR_DEFAUT,
+            'images_enabled' => true,
+            'images_quota_seance' => 0,
+        ],
+    ]);
+
+    app()->bind(ImageProvider::class, fn () => new class extends NullImageProvider
+    {
+        public function estActif(Campaign $campagne): bool
+        {
+            return true;
+        }
+    });
+
+    expect(app(ImageService::class)->refus($pleine))
+        ->toContain('Quota');
+});
+
+/**
+ * Le joueur vient de lire « elle arrivera sans interrompre la partie ».
+ * Marquee ratee en silence, l'illustration le laissait attendre une image
+ * qui ne viendrait jamais.
+ */
+it('previent la table quand une illustration echoue', function (): void {
+    Event::fake([ImageReady::class]);
+
+    $partie = Campaign::factory()->create();
+
+    $image = Image::factory()->create([
+        'campaign_id' => $partie->id,
+        'status' => ImageStatus::EnAttente,
+    ]);
+
+    // Le fournisseur inerte refuse : c'est le chemin d'echec le plus court.
+    app(GenererImageJob::class, ['imageId' => $image->id])
+        ->handle(app(ImageProvider::class), app(CostCalculator::class));
+
+    expect($image->fresh()->status)->toBe(ImageStatus::Echouee);
+
+    Event::assertDispatched(
+        ImageReady::class,
+        fn (ImageReady $e): bool => $e->broadcastWith()['image']['echouee'] === true,
+    );
+});

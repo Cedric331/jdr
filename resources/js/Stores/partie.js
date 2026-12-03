@@ -30,6 +30,10 @@ export const usePartieStore = defineStore('partie', {
 
         jets: [],
         images: [],
+
+        // Une illustration ratée : la seule dépense du jeu dont l'échec
+        // n'avait aucun porteur, et qui laissait donc la table attendre.
+        incidentImage: null,
         fiches: {},
 
         // Ce que le serveur tient à la place du MJ. `combat` est nul la
@@ -209,11 +213,26 @@ export const usePartieStore = defineStore('partie', {
         },
 
         ajouterImage(image) {
+            // Une illustration ratée ne s'affiche pas, mais elle se dit :
+            // le joueur vient de lire qu'elle arriverait, et sans ce mot
+            // il attendrait indéfiniment une image qui ne viendra pas.
+            if (image?.echouee) {
+                this.incidentImage =
+                    "L'illustration n'a pas pu être produite. La partie continue.";
+
+                return;
+            }
+
             if (!image?.url || this.images.some((i) => i.id === image.id)) {
                 return;
             }
 
+            this.incidentImage = null;
             this.images.push(image);
+        },
+
+        oublierIncidentImage() {
+            this.incidentImage = null;
         },
 
         majFiche(personnage) {
