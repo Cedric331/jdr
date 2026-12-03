@@ -1,0 +1,447 @@
+<script setup>
+/**
+ * La création d'un personnage de D&D 5e.
+ *
+ * Race, classe, historique et alignement, puis les six jets de 4d6 dont on
+ * retire le moindre. Les vingt-quatre dés sont montrés, écartés compris :
+ * un « 14 » sorti de 4d6 ne se vérifie pas sans voir les quatre dés, et les
+ * règles du projet imposent d'afficher le dé.
+ *
+ * Rien ici n'a de sens dans un autre jeu : c'est pour cela que cet écran
+ * appartient au jeu et non à la page, qui n'en garde que le cadre.
+ */
+import { computed, ref } from 'vue';
+import { router, useForm } from '@inertiajs/vue3';
+import IndicateurAttente from '@/Components/Jeu/IndicateurAttente.vue';
+import InputError from '@/Components/InputError.vue';
+import InputLabel from '@/Components/InputLabel.vue';
+import PrimaryButton from '@/Components/PrimaryButton.vue';
+import SecondaryButton from '@/Components/SecondaryButton.vue';
+import TextInput from '@/Components/TextInput.vue';
+
+const props = defineProps({
+    partie: Object,
+    personnage: Object,
+    retouchesRestantes: Number,
+    choix: Object,
+    enAttente: Array,
+});
+
+const etat = computed(() => props.personnage?.etat ?? null);
+const fiche = computed(() => props.personnage?.fiche ?? null);
+const echanges = computed(() => props.personnage?.echanges ?? []);
+const tirage = computed(() => props.personnage?.tirage ?? null);
+
+const reponses = props.personnage?.reponses ?? {};
+
+const form = useForm({
+    race: reponses.race ?? '',
+    sous_race: reponses.sous_race ?? '',
+    classe: reponses.classe ?? '',
+    historique: reponses.historique ?? '',
+    alignement: reponses.alignement ?? '',
+    nom: reponses.nom ?? '',
+    motivation: reponses.motivation ?? '',
+    ambiance: reponses.ambiance ?? '',
+    description: reponses.description ?? '',
+});
+
+/** Les sous-races de la race choisie, et elles seules : un haut-elfe nain
+    n'existe pas, et le proposer serait inviter à se faire refuser. */
+const sousRaces = computed(() => {
+    const race = props.choix?.races?.find(
+        (r) => r.nom.toLowerCase() === form.race.trim().toLowerCase(),
+    );
+
+    return race?.sous_races ?? [];
+});
+
+const bonusDeLaRace = computed(
+    () =>
+        props.choix?.races?.find(
+            (r) => r.nom.toLowerCase() === form.race.trim().toLowerCase(),
+        )?.bonus ?? null,
+);
+
+const classeChoisie = computed(() =>
+    props.choix?.classes?.find(
+        (c) => c.nom.toLowerCase() === form.classe.trim().toLowerCase(),
+    ),
+);
+
+const precisions = ref('');
+
+const envoyer = () =>
+    form.post(route('parties.personnage.store', props.partie.slug), {
+        preserveScroll: true,
+    });
+
+const retoucher = () =>
+    router.post(
+        route('parties.personnage.retoucher', props.partie.slug),
+        { precisions: precisions.value },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                precisions.value = '';
+            },
+        },
+    );
+
+const rejoindre = () => router.get(route('parties.show', props.partie.slug));
+</script>
+
+<template>
+    <IndicateurAttente
+        v-if="etat === 'echec' && personnage?.erreur"
+        titre="Création du personnage"
+        :erreur="personnage.erreur"
+    >
+        <template #actions>
+            <p class="text-xs text-rose-800 dark:text-rose-300">
+                Vos dés sont conservés : renvoyer le formulaire rejoue
+                l’interprétation sur les mêmes valeurs, il n’y a rien à retirer.
+            </p>
+        </template>
+    </IndicateurAttente>
+
+    <IndicateurAttente
+        v-else-if="etat === 'en_attente'"
+        titre="Le maître du jeu écrit votre fiche"
+        texte="Quelques secondes. Vos dés sont déjà tirés."
+    />
+
+    <!-- La fiche rendue, et le dialogue avec le MJ. -->
+    <div
+        v-if="fiche"
+        class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+    >
+        <h3 class="titre-ouvrage text-xl">{{ personnage.nom }}</h3>
+        <p class="mt-0.5 text-stone-500 dark:text-stone-400">
+            {{ fiche.race
+            }}<template v-if="fiche.sous_race">
+                ({{ fiche.sous_race }})</template
+            >
+            · {{ fiche.classe }} niveau {{ fiche.niveau ?? 1 }}
+            <span v-if="fiche.alignement"> · {{ fiche.alignement }}</span>
+        </p>
+
+        <div
+            class="mt-4 grid gap-x-6 gap-y-1"
+            style="grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr))"
+        >
+            <div
+                v-for="(valeur, carac) in fiche.caracteristiques ?? {}"
+                :key="carac"
+                class="flex items-baseline justify-between gap-2"
+            >
+                <!-- Le nom accentué vient du serveur, qui le tient du
+                     document : la page n'en garde pas de copie. -->
+                <span class="text-stone-600 dark:text-stone-400">
+                    {{ fiche.deduit?.libelles?.[carac] ?? carac }}
+                </span>
+                <span class="tabular-nums">
+                    {{ valeur }}
+                    <span
+                        v-if="fiche.deduit?.modificateurs?.[carac] != null"
+                        class="text-stone-500 dark:text-stone-400"
+                    >
+                        ({{ fiche.deduit.modificateurs[carac] >= 0 ? '+' : ''
+                        }}{{ fiche.deduit.modificateurs[carac] }})
+                    </span>
+                </span>
+            </div>
+        </div>
+
+        <div class="mt-4 flex flex-wrap gap-x-6 gap-y-1">
+            <span>
+                Points de vie
+                <strong class="tabular-nums">
+                    {{ fiche.pv?.actuels }} / {{ fiche.pv?.max }}
+                </strong>
+            </span>
+            <span>
+                Classe d’armure
+                <strong class="tabular-nums">{{ fiche.ca }}</strong>
+            </span>
+            <span v-if="fiche.argent_po != null">
+                Argent
+                <strong class="tabular-nums">{{ fiche.argent_po }} po</strong>
+            </span>
+        </div>
+
+        <p v-if="fiche.resume" class="mt-4 text-stone-700 dark:text-stone-300">
+            {{ fiche.resume }}
+        </p>
+    </div>
+
+    <!-- Le tirage, montré en entier : les règles imposent d'afficher le dé,
+         et celui-ci décide de toute la campagne. -->
+    <div
+        v-if="tirage?.jets?.length"
+        class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+    >
+        <h3 class="mention flex items-baseline justify-between gap-2">
+            <span>Vos dés ({{ tirage.expression }})</span>
+            <span
+                v-if="tirage.bonusRace"
+                class="text-stone-500 dark:text-stone-400"
+            >
+                bonus de race {{ tirage.bonusRace }}
+            </span>
+        </h3>
+        <ul class="mt-2 space-y-1">
+            <li
+                v-for="(jet, i) in tirage.jets"
+                :key="i"
+                class="flex items-baseline gap-3 tabular-nums"
+            >
+                <span class="w-8 text-right font-semibold">{{
+                    jet.total
+                }}</span>
+                <span class="text-stone-600 dark:text-stone-400">
+                    {{ jet.gardes.join(' + ') }}
+                </span>
+                <span
+                    v-if="jet.ecarte != null"
+                    class="text-stone-400 line-through dark:text-stone-500"
+                >
+                    {{ jet.ecarte }}
+                </span>
+            </li>
+        </ul>
+        <p class="mt-2 text-xs text-stone-500 dark:text-stone-400">
+            Lancés une seule fois par le serveur. Une retouche rejoue
+            l’interprétation sur ces mêmes valeurs.
+        </p>
+    </div>
+
+    <!-- Le va-et-vient avec le MJ. -->
+    <div
+        v-if="echanges.length"
+        class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+    >
+        <h3 class="mention">Le maître du jeu</h3>
+        <ul class="mt-2 space-y-3">
+            <li v-for="(echange, i) in echanges" :key="i">
+                <p class="text-xs uppercase tracking-wide text-stone-400">
+                    {{ echange.de === 'mj' ? 'Maître du jeu' : 'Vous' }}
+                </p>
+                <p class="text-stone-700 dark:text-stone-300">
+                    {{ echange.texte }}
+                </p>
+            </li>
+        </ul>
+    </div>
+
+    <!-- Les questions, tant qu'il n'y a pas de fiche prête. -->
+    <form
+        v-if="etat !== 'prete'"
+        class="space-y-5 rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+        @submit.prevent="envoyer"
+    >
+        <div>
+            <h3 class="titre-ouvrage text-lg">Qui voulez-vous incarner ?</h3>
+            <p class="mt-1 text-stone-600 dark:text-stone-400">
+                La race et la classe sont les seules réponses à effet chiffré :
+                elles décident de vos bonus, de votre dé de vie et de vos
+                sauvegardes. Le reste nourrit le récit.
+            </p>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+                <InputLabel for="race" value="Race" />
+                <select
+                    id="race"
+                    v-model="form.race"
+                    class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                >
+                    <option value="">Choisissez…</option>
+                    <option
+                        v-for="r in choix.races"
+                        :key="r.nom"
+                        :value="r.nom"
+                    >
+                        {{ r.nom
+                        }}<template v-if="r.bonus"> — {{ r.bonus }}</template>
+                    </option>
+                </select>
+                <p
+                    v-if="bonusDeLaRace"
+                    class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                >
+                    Ajouté par le serveur à vos valeurs tirées :
+                    {{ bonusDeLaRace }}.
+                </p>
+                <InputError class="mt-2" :message="form.errors.race" />
+            </div>
+
+            <div>
+                <InputLabel for="classe" value="Classe" />
+                <select
+                    id="classe"
+                    v-model="form.classe"
+                    class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                >
+                    <option value="">Choisissez…</option>
+                    <option
+                        v-for="c in choix.classes"
+                        :key="c.nom"
+                        :value="c.nom"
+                    >
+                        {{ c.nom }} — {{ c.de_de_vie }}
+                    </option>
+                </select>
+                <p
+                    v-if="classeChoisie"
+                    class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                >
+                    Dé de vie {{ classeChoisie.de_de_vie }}, sauvegardes
+                    maîtrisées : {{ classeChoisie.sauvegardes.join(', ') }}.
+                </p>
+                <InputError class="mt-2" :message="form.errors.classe" />
+            </div>
+
+            <div v-if="sousRaces.length">
+                <InputLabel for="sous_race" value="Sous-race" />
+                <select
+                    id="sous_race"
+                    v-model="form.sous_race"
+                    class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                >
+                    <option value="">Aucune</option>
+                    <option v-for="s in sousRaces" :key="s" :value="s">
+                        {{ s }}
+                    </option>
+                </select>
+                <InputError class="mt-2" :message="form.errors.sous_race" />
+            </div>
+
+            <div>
+                <InputLabel for="alignement" value="Alignement" />
+                <select
+                    id="alignement"
+                    v-model="form.alignement"
+                    class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                >
+                    <option value="">Le MJ tranchera</option>
+                    <option v-for="a in choix.alignements" :key="a" :value="a">
+                        {{ a }}
+                    </option>
+                </select>
+            </div>
+
+            <div>
+                <InputLabel for="historique" value="Historique" />
+                <TextInput
+                    id="historique"
+                    v-model="form.historique"
+                    type="text"
+                    class="mt-1 block w-full"
+                    placeholder="soldat, érudit, criminel…"
+                />
+            </div>
+
+            <div>
+                <InputLabel for="nom" value="Nom (facultatif)" />
+                <TextInput
+                    id="nom"
+                    v-model="form.nom"
+                    type="text"
+                    class="mt-1 block w-full"
+                    placeholder="le MJ en trouvera un"
+                />
+            </div>
+
+            <div>
+                <InputLabel for="motivation" value="Ce qui le pousse" />
+                <TextInput
+                    id="motivation"
+                    v-model="form.motivation"
+                    type="text"
+                    class="mt-1 block w-full"
+                />
+            </div>
+
+            <div>
+                <InputLabel for="ambiance" value="Ambiance souhaitée" />
+                <TextInput
+                    id="ambiance"
+                    v-model="form.ambiance"
+                    type="text"
+                    class="mt-1 block w-full"
+                />
+            </div>
+        </div>
+
+        <div>
+            <InputLabel for="description" value="En quelques lignes" />
+            <textarea
+                id="description"
+                v-model="form.description"
+                rows="4"
+                class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                placeholder="Ce que vous voyez de lui : son allure, son passé, sa manière."
+            ></textarea>
+            <InputError class="mt-2" :message="form.errors.description" />
+        </div>
+
+        <!-- Annoncé AVANT : le joueur doit savoir qu'il n'y a pas de relance. -->
+        <p
+            class="rounded border border-parchemin-200 bg-parchemin-50 px-3 py-2 text-stone-600 dark:border-encre-700 dark:bg-encre-950 dark:text-stone-400"
+        >
+            {{ choix.tirage?.explication }}
+        </p>
+
+        <div class="flex justify-end">
+            <PrimaryButton :disabled="form.processing || etat === 'en_attente'">
+                {{
+                    tirage?.jets?.length
+                        ? 'Relancer la fiche'
+                        : 'Lancer les dés'
+                }}
+            </PrimaryButton>
+        </div>
+    </form>
+
+    <!-- La retouche : mêmes dés, autre interprétation. -->
+    <div
+        v-if="etat === 'prete' && retouchesRestantes > 0"
+        class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+    >
+        <h3 class="mention">Quelque chose à corriger ?</h3>
+        <p class="mt-1 text-stone-600 dark:text-stone-400">
+            Répondez au maître du jeu : il reprendra la fiche sur les mêmes dés,
+            qui ne changeront pas. {{ retouchesRestantes }} échange(s)
+            restant(s), chacun coûte un appel.
+        </p>
+        <TextInput
+            v-model="precisions"
+            type="text"
+            class="mt-3 block w-full"
+            placeholder="Plutôt un archer qu'un bretteur, et un nom nain."
+        />
+        <div class="mt-3">
+            <SecondaryButton :disabled="!precisions.trim()" @click="retoucher">
+                Envoyer au maître du jeu
+            </SecondaryButton>
+        </div>
+    </div>
+
+    <div v-if="etat === 'prete'" class="flex justify-end">
+        <PrimaryButton @click="rejoindre">
+            Ce personnage me va, rejoindre la table
+        </PrimaryButton>
+    </div>
+
+    <p
+        v-if="enAttente?.length"
+        class="text-sm text-stone-500 dark:text-stone-400"
+    >
+        En attente de fiche :
+        <span class="text-stone-700 dark:text-stone-300">{{
+            enAttente.join(', ')
+        }}</span>
+    </p>
+</template>

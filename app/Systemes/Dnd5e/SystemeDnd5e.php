@@ -1,0 +1,455 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Systemes\Dnd5e;
+
+use App\Enums\CharacterStatus;
+use App\Systemes\Contrat\SystemeDeJeu;
+
+/**
+ * Donjons & Dragons 5e, SRD 5.1, en francais.
+ *
+ * Cette classe ne REDIT aucune regle : elle les rassemble. Tout ce qui
+ * chiffre vit dans ses voisines, et chacune a une raison d'exister a part.
+ *
+ * `FicheDnd5e` porte la GRAMMAIRE du jeu : la formule du modificateur, le
+ * bonus de maitrise, les paliers, les quinze etats, les races et les
+ * classes. Ces tables sont recopiees du pack, et un test les y confronte,
+ * exactement comme le glossaire de la Terre du Milieu confronte ses
+ * citations au document.
+ *
+ * `NormaliseurDnd5e` impose a l'IA ce que le serveur sait verifier,
+ * `CreationDnd5e` tire les des et refuse ce qui n'existe pas, `TourDnd5e`
+ * compte ce que le MJ declare, et `GlossaireDnd5e` ne cite que le document.
+ *
+ * LA DIFFERENCE A NE PAS TRANSPOSER de l'autre jeu : en Terre du Milieu,
+ * 0 PV TUE. Ici, 0 PV rend INCONSCIENT, et la mort vient de trois
+ * sauvegardes ratees ou de six niveaux d'epuisement.
+ */
+class SystemeDnd5e implements SystemeDeJeu
+{
+    public function __construct(
+        private readonly NormaliseurDnd5e $normaliseur,
+        private readonly CreationDnd5e $creation,
+        private readonly TourDnd5e $tour,
+    ) {}
+
+    public function cle(): string
+    {
+        return 'dnd5e';
+    }
+
+    public function nom(): string
+    {
+        return 'Donjons & Dragons 5e';
+    }
+
+    /*
+    |---------------------------------------------------------------------
+    | Phase C : creation du personnage (lots C1 et C2)
+    |---------------------------------------------------------------------
+    */
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function questionsDeCreation(): array
+    {
+        return $this->creation->questions();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function reglesDeCreation(): array
+    {
+        return $this->creation->regles();
+    }
+
+    /**
+     * @param  array<string, mixed>  $reponses
+     * @return array{champ: string, message: string}|null
+     */
+    public function refusDeCreation(array $reponses): ?array
+    {
+        return $this->creation->refus($reponses);
+    }
+
+    /**
+     * @param  array<string, mixed>  $reponses
+     * @return array<string, mixed>
+     */
+    public function tirageDeDepart(array $reponses): array
+    {
+        return $this->creation->tirer($reponses);
+    }
+
+    /**
+     * @param  array<string, mixed>  $tirage
+     * @param  array<string, mixed>  $reponses
+     * @return array<string, mixed>
+     */
+    public function tirageRejoue(array $tirage, array $reponses): array
+    {
+        return $this->creation->rejouer($tirage, $reponses);
+    }
+
+    /**
+     * @param  array<string, mixed>  $tirage
+     * @param  array<string, mixed>  $reponses
+     * @return array<string, mixed>
+     */
+    public function tirageAffiche(array $tirage, array $reponses): array
+    {
+        return $this->creation->tirageAffiche($tirage, $reponses);
+    }
+
+    /**
+     * @param  array<string, mixed>  $reponses
+     * @return array<string, mixed>
+     */
+    public function nettoyerLesReponses(array $reponses): array
+    {
+        return $this->creation->nettoyer($reponses);
+    }
+
+    /*
+    |---------------------------------------------------------------------
+    | Phase C : la fiche (lot C1)
+    |---------------------------------------------------------------------
+    */
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function schemaDeFiche(): array
+    {
+        return FicheDnd5e::schemaPourLIa();
+    }
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $tirage
+     * @param  array<string, mixed>  $reponses
+     * @return array{0: array<string, mixed>, 1: array<int, string>}
+     */
+    public function normaliser(array $fiche, array $tirage, array $reponses): array
+    {
+        return $this->normaliseur->normaliser($fiche, $tirage, $reponses);
+    }
+
+    /**
+     * Ce que la fiche permet de CALCULER : modificateurs, sauvegardes,
+     * competences, perception passive. Jamais ecrit en base, sinon chaque
+     * point de caracteristique gagne ferait diverger la copie de sa source.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @return array<string, mixed>
+     */
+    public function ficheEnrichie(array $fiche): array
+    {
+        return [...$fiche, 'deduit' => FicheDnd5e::deduit($fiche)];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function glossaire(): array
+    {
+        return GlossaireDnd5e::pourLaFiche();
+    }
+
+    public function prochainPalier(int $niveau): int
+    {
+        // Au niveau 20 il n'y a plus de palier suivant : on rend le dernier
+        // plutot que null, pour que l'ecran affiche une barre pleine au lieu
+        // d'un vide.
+        return FicheDnd5e::PALIERS_XP[min(FicheDnd5e::NIVEAU_MAX, max(1, $niveau) + 1)];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function caracteristiques(): array
+    {
+        return FicheDnd5e::CARACTERISTIQUES;
+    }
+
+    /*
+    |---------------------------------------------------------------------
+    | Phase C : le tour (lots C4 et C6)
+    |---------------------------------------------------------------------
+    */
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     */
+    public function ligneDEtat(string $nom, array $fiche): string
+    {
+        return $this->tour->ligneDEtat($nom, $fiche);
+    }
+
+    /**
+     * Les conventions de des de D&D, et elles sont ecrites DES MAINTENANT.
+     *
+     * Elles ne dependent d'aucun moteur : ce sont celles du document, et
+     * elles different de la Terre du Milieu sur les trois points. Une
+     * difficulte annoncee a 30 dans une partie de D&D serait impossible a
+     * atteindre, et le MJ l'annonce AVANT le jet : personne ne verrait
+     * l'erreur, elle serait simplement jouee.
+     *
+     * @return array{expression: string, difficulte: string, critiques: string}
+     */
+    public function conventionsDeDes(): array
+    {
+        return [
+            'expression' => 'Par exemple « 1d20+5 », « 1d8+3 », « 8d6 ». '
+                .'AVANTAGE : « 2d20kh1+5 » (on garde le plus haut). '
+                .'DESAVANTAGE : « 2d20kl1+5 » (on garde le plus bas). '
+                .'Caracteristiques a la creation : « 4d6dl1 » (on retire le '
+                .'moindre). Le modificateur comprend le bonus de '
+                .'caracteristique et, si la maitrise s\'applique, le bonus '
+                .'de maitrise.',
+            'difficulte' => 'Degre de difficulte (DD) : 5 tres facile, '
+                .'10 facile, 15 moyen, 20 difficile, 25 tres difficile, '
+                .'30 quasi impossible. Pour une attaque, la difficulte est '
+                .'la CA de la cible. A omettre pour un jet de degats ou de '
+                .'soins.',
+            'critiques' => 'Un 20 naturel touche toujours et double les des '
+                .'de degats ; un 1 naturel rate toujours. Avec avantage ou '
+                .'desavantage, c\'est le de GARDE qui decide.',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     */
+    public function presentation(array $fiche): string
+    {
+        $race = trim((string) ($fiche['race'] ?? ''));
+        $sousRace = trim((string) ($fiche['sous_race'] ?? ''));
+
+        return trim(sprintf(
+            '%s%s %s niveau %d',
+            $race,
+            $sousRace === '' ? '' : " ({$sousRace})",
+            (string) ($fiche['classe'] ?? ''),
+            max(1, (int) ($fiche['niveau'] ?? 1)),
+        ));
+    }
+
+    /**
+     * L'alignement tient lieu de RANG : D&D n'a pas de statut social, et
+     * c'est ce qui situe un personnage pour qui lira la Chronique. L'epoque
+     * n'existe pas non plus dans ce document, et rien ne sert de l'inventer.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @return array{people: ?string, era: ?string, rank: ?string}
+     */
+    public function identiteDeChronique(array $fiche): array
+    {
+        $race = trim((string) ($fiche['race'] ?? ''));
+        $classe = trim((string) ($fiche['classe'] ?? ''));
+
+        return [
+            'people' => $race === '' ? null : $race,
+            'era' => null,
+            'rank' => $classe === '' ? ($fiche['alignement'] ?? null) : $classe,
+        ];
+    }
+
+    /**
+     * Ce que le MJ doit savoir pour composer une fiche de D&D.
+     *
+     * Les memes principes que l'autre jeu, et des mots entierement
+     * differents : une race et une classe, pas un peuple et un role ; des
+     * pieces d'or, pas des pieces d'argent ; un de de vie, pas une
+     * Endurance.
+     */
+    public function consignesDeCreation(): string
+    {
+        return <<<'TXT'
+        ### Les valeurs sont deja tirees
+
+        Le serveur a lance six fois 4d6 en retirant le plus faible de chaque
+        jet. Ces six nombres te sont donnes. Tu les REPARTIS entre les six
+        caracteristiques selon le concept du joueur, la plus forte valeur sur
+        ce qui definit le personnage, mais tu n'en changes aucun, tu n'en
+        ajoutes aucun, tu n'en retires aucun. Il n'existe pas de relance.
+
+        N'applique pas toi-meme le bonus de race : le serveur s'en charge
+        apres ta repartition. Donne les six valeurs brutes, telles qu'elles
+        ont ete tirees.
+
+        Ne calcule ni les points de vie, ni la classe d'armure, ni les
+        modificateurs, ni le bonus de maitrise, ni le degre de difficulte
+        des sorts : ils decoulent des caracteristiques et du niveau, et le
+        serveur les etablit.
+
+        ### Ce que tu decides, toi
+
+        Le nom, l'historique, l'alignement s'il n'a pas ete choisi, les
+        maitrises de competences accordees par la classe et l'historique, les
+        aptitudes de niveau 1, les sorts si la classe en lance, et
+        l'equipement de depart de la classe.
+
+        Donne le `de_de_vie` de la classe (6, 8, 10 ou 12) : le serveur en
+        deduit les points de vie. Si le personnage porte une armure, decris-la
+        dans `armure` avec sa CA de base et son plafond de Dexterite, et le
+        serveur calcule la classe d'armure.
+
+        Pour les maitrises de sauvegarde, donne les deux caracteristiques de
+        la classe, en minuscules et sans accent : « force », « dexterite »,
+        « constitution », « intelligence », « sagesse », « charisme ». Meme
+        regle pour les competences : « athletisme », « discretion »,
+        « tromperie ».
+
+        Pour chaque aptitude, donne son NOM et son ADRESSE dans les regles
+        (par exemple « Aptitude de classe/barbarian-rage »), jamais son
+        texte : le serveur sait aller le chercher, et le recopier ferait
+        payer deux fois la meme chose.
+
+        ### Ce que le joueur a repondu
+
+        Il a repondu a la race, a la sous-race, a la classe, et peut-etre a
+        l'historique, a l'alignement et a sa motivation. CES REPONSES
+        S'IMPOSENT. Tu les completes, tu ne les contredis pas : un joueur qui
+        a demande un Nain guerrier ne doit pas recevoir un Halfelin roublard.
+
+        La race et la classe ont deja ete verifiees contre le document : tu
+        n'as pas a les refuser. Le bonus de race est deja fige, et le serveur
+        l'appliquera.
+
+        S'il n'a pas donne de nom, propose-en un adapte a sa race.
+
+        ### Quand une reponse ne tient pas
+
+        Ce que le joueur a laisse vide, tu le tranches. S'il a demande un
+        historique ou un detail que ce document ne couvre pas, tu tranches au
+        plus proche, puis tu le DIS dans `message_au_joueur`, en proposant une
+        alternative. Il pourra te repondre et tu reprendras la fiche.
+        TXT;
+    }
+
+    /**
+     * @param  array<string, mixed>  $tirage
+     * @param  array<string, mixed>  $reponses
+     */
+    public function briefDeCreation(array $tirage, array $reponses): string
+    {
+        $libelles = [
+            'race' => 'Race',
+            'sous_race' => 'Sous-race',
+            'classe' => 'Classe',
+            'historique' => 'Historique',
+            'alignement' => 'Alignement',
+            'nom' => 'Nom voulu',
+            'motivation' => 'Motivation',
+            'ambiance' => 'Ambiance souhaitee',
+            'description' => 'En quelques mots',
+            'precisions' => 'Precisions demandees apres relecture',
+        ];
+
+        $lignes = [];
+
+        foreach ($libelles as $champ => $libelle) {
+            $valeur = trim((string) ($reponses[$champ] ?? ''));
+
+            if ($valeur !== '') {
+                $lignes[] = $libelle.' : '.$valeur;
+            }
+        }
+
+        if ($lignes !== [] && ! isset($reponses['nom'])) {
+            $lignes[] = 'Nom voulu : aucun, propose-en un adapte a sa race.';
+        }
+
+        // L'en-tete est rendu MEME sans reponse structuree : les six jets
+        // sont ce que l'IA ne doit en aucun cas inventer.
+        $valeurs = implode(', ', array_map('intval', (array) data_get($tirage, 'valeurs', [])));
+
+        $entete = 'Valeurs tirees par le serveur (4d6 dont on retire le moindre), '
+            ."a repartir sans les modifier : {$valeurs}";
+
+        $classe = (array) data_get($tirage, 'classe', []);
+
+        if (($classe['de'] ?? null) !== null) {
+            $sauvegardes = implode(', ', (array) ($classe['sauvegardes'] ?? []));
+            $entete .= "\nDe de vie de la classe : d{$classe['de']}"
+                .($sauvegardes === '' ? '' : " · sauvegardes maitrisees : {$sauvegardes}");
+        }
+
+        $bonus = CreationDnd5e::bonusLisible((array) data_get($tirage, 'bonus_race', []));
+
+        if ($bonus !== null) {
+            $entete .= "\nBonus de race, deja fige, applique par le serveur : {$bonus}";
+        }
+
+        return $lignes === [] ? $entete : $entete."\n\n".implode("\n", $lignes);
+    }
+
+    /**
+     * Ce que ce personnage possede deja : ses aptitudes et ses sorts.
+     *
+     * Les sorts MINEURS entrent comme les autres : ils se lancent a volonte,
+     * donc plus souvent que tout le reste, et seraient la premiere chose
+     * consultee a chaque round.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @return array<int, string>
+     */
+    public function acquisAConsulter(array $fiche): array
+    {
+        $adresses = [];
+
+        foreach ((array) data_get($fiche, 'aptitudes', []) as $aptitude) {
+            $source = trim((string) (is_array($aptitude) ? ($aptitude['source'] ?? '') : ''));
+
+            if ($source !== '') {
+                $adresses[] = $source;
+            }
+        }
+
+        foreach (['mineurs', 'prepares'] as $rubrique) {
+            foreach ((array) data_get($fiche, "sorts.{$rubrique}", []) as $sort) {
+                $nom = trim((string) $sort);
+
+                if ($nom !== '') {
+                    // Le MJ ecrit « Boule de feu » ; l'adresse se devine a
+                    // partir du nom, et le moteur retombe sur la recherche
+                    // par nom quand la cle ne tombe pas juste.
+                    $adresses[] = 'Sort/'.$nom;
+                }
+            }
+        }
+
+        return array_values(array_unique($adresses));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function champsDeCloture(): array
+    {
+        return $this->tour->champsDeCloture();
+    }
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $declare
+     * @return array{0: array<string, mixed>, 1: array<int, string>}
+     */
+    public function appliquerAuPersonnage(array $fiche, array $declare): array
+    {
+        return $this->tour->appliquer($fiche, $declare);
+    }
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     */
+    public function destinImpose(array $fiche, CharacterStatus $declare): ?CharacterStatus
+    {
+        return $this->tour->destinImpose($fiche, $declare);
+    }
+}
