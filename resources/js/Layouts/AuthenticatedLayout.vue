@@ -7,6 +7,18 @@ import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+/**
+ * La largeur du gabarit, barre de navigation comprise.
+ *
+ * Une page plus large que son bandeau de titre donne un contenu qui
+ * déborde de son propre en-tête : la chrome suit donc la page, au lieu de
+ * rester seule à sa largeur d'origine. Les pages qui ne disent rien
+ * gardent la colonne de lecture habituelle.
+ */
+defineProps({
+    largeur: { type: String, default: 'max-w-7xl' },
+});
+
 const menuOuvert = ref(false);
 
 const page = usePage();
@@ -27,7 +39,7 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
                 class="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-laiton-400/60 to-transparent dark:via-laiton-600/60"
                 aria-hidden="true"
             ></span>
-            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div class="mx-auto px-4 sm:px-6 lg:px-8" :class="largeur">
                 <div class="flex h-16 justify-between">
                     <div class="flex">
                         <!-- La meme marque qu'a l'entree du site : un de,
@@ -204,7 +216,7 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
             v-if="$slots.header"
             class="border-b border-parchemin-200 dark:border-encre-700"
         >
-            <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+            <div class="mx-auto px-4 py-6 sm:px-6 lg:px-8" :class="largeur">
                 <slot name="header" />
             </div>
         </header>
@@ -214,7 +226,8 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
              plupart ne le faisaient pas. -->
         <div
             v-if="succes || erreur"
-            class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8"
+            class="mx-auto px-4 pt-4 sm:px-6 lg:px-8"
+            :class="largeur"
         >
             <p
                 class="feuille animate-apparait border-l-[3px] px-4 py-3 text-sm"

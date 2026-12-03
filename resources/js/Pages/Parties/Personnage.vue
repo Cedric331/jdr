@@ -1,7 +1,8 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
-import { creationDuSysteme, largeurDeCreation } from '@/Systemes/registre';
+import { computed } from 'vue';
+import { creationDuSysteme, gabaritDeCreation } from '@/Systemes/registre';
 
 const props = defineProps({
     partie: Object,
@@ -19,13 +20,16 @@ const props = defineProps({
  * appartient au jeu, et deux jeux ne posent pas les mêmes questions.
  */
 const creationDuJeu = creationDuSysteme(props.partie.systeme);
-const largeur = largeurDeCreation(props.partie.systeme);
+
+const gabarit = computed(() =>
+    gabaritDeCreation(props.partie.systeme, props.personnage?.etat !== 'prete'),
+);
 </script>
 
 <template>
     <Head title="Votre personnage" />
 
-    <AuthenticatedLayout>
+    <AuthenticatedLayout :largeur="gabarit.page">
         <template #header>
             <div class="flex items-baseline justify-between">
                 <h2
@@ -45,7 +49,7 @@ const largeur = largeurDeCreation(props.partie.systeme);
         <div class="py-8">
             <div
                 class="mx-auto space-y-6 px-4 sm:px-6 lg:px-8"
-                :class="largeur"
+                :class="gabarit.contenu"
             >
                 <component
                     :is="creationDuJeu"

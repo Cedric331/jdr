@@ -13,6 +13,11 @@ export default {
         './storage/framework/views/*.php',
         './resources/views/**/*.blade.php',
         './resources/js/**/*.vue',
+        // Les .js aussi : le registre des systemes y choisit des largeurs
+        // de page. Sans cette ligne, une classe qui n'existe nulle part
+        // dans un .vue n'est jamais generee, et la page s'affiche sans
+        // elle, en silence, uniquement apres compilation.
+        './resources/js/**/*.js',
     ],
 
     theme: {

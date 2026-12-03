@@ -42,12 +42,21 @@ export function creationDuSysteme(systeme) {
 }
 
 /**
- * La largeur de page que réclame l'écran de création du jeu.
+ * La largeur que réclame l'écran de création du jeu.
  *
- * D&D présente ses douze classes dans une colonne à part du formulaire :
- * il lui faut la place de deux colonnes. Les autres jeux gardent la
- * colonne de lecture habituelle.
+ * D&D présente ses douze classes à côté du formulaire : deux colonnes
+ * côte à côte ne tiennent pas dans une colonne de lecture. Le gabarit
+ * s'élargit avec le contenu, barre de navigation comprise, sinon la page
+ * déborderait de son propre bandeau de titre.
+ *
+ * Et seulement tant que le questionnaire est ouvert : la fiche rendue se
+ * lit, elle ne se remplit pas, et une page restée large la laisserait
+ * seule au milieu du vide.
+ *
+ * Les autres jeux gardent le gabarit habituel et leur colonne de lecture.
  */
-export function largeurDeCreation(systeme) {
-    return systeme === 'dnd5e' ? 'max-w-7xl' : 'max-w-3xl';
+export function gabaritDeCreation(systeme, questionnaireOuvert) {
+    return systeme === 'dnd5e' && questionnaireOuvert
+        ? { page: 'max-w-[100rem]', contenu: 'max-w-[100rem]' }
+        : { page: 'max-w-7xl', contenu: 'max-w-3xl' };
 }

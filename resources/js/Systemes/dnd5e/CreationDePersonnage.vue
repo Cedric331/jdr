@@ -124,7 +124,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
 <template>
     <IndicateurAttente
         v-if="etat === 'echec' && personnage?.erreur"
-        class="mx-auto w-full max-w-3xl"
+        class="mx-auto w-full max-w-3xl 2xl:mx-0"
         titre="Création du personnage"
         :erreur="personnage.erreur"
     >
@@ -138,7 +138,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
 
     <IndicateurAttente
         v-else-if="etat === 'en_attente'"
-        class="mx-auto w-full max-w-3xl"
+        class="mx-auto w-full max-w-3xl 2xl:mx-0"
         titre="Le maître du jeu écrit votre fiche"
         texte="Quelques secondes. Vos dés sont déjà tirés."
     />
@@ -146,7 +146,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
     <!-- La fiche rendue, et le dialogue avec le MJ. -->
     <div
         v-if="fiche"
-        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:mx-0"
     >
         <h3 class="titre-ouvrage text-xl">{{ personnage.nom }}</h3>
         <p class="mt-0.5 text-stone-500 dark:text-stone-400">
@@ -211,7 +211,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
          et celui-ci décide de toute la campagne. -->
     <div
         v-if="tirage?.jets?.length"
-        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:mx-0"
     >
         <h3 class="mention flex items-baseline justify-between gap-2">
             <span>Vos dés ({{ tirage.expression }})</span>
@@ -251,7 +251,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
     <!-- Le va-et-vient avec le MJ. -->
     <div
         v-if="echanges.length"
-        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:mx-0"
     >
         <h3 class="mention">Le maître du jeu</h3>
         <ul class="mt-2 space-y-3">
@@ -274,7 +274,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
          à lire les douze avant de s'engager. -->
     <form
         v-if="etat !== 'prete'"
-        class="grid items-start gap-6 xl:grid-cols-[minmax(0,48rem)_minmax(0,1fr)]"
+        class="grid items-start gap-6 2xl:grid-cols-[minmax(0,48rem)_minmax(0,1fr)]"
         @submit.prevent="envoyer"
     >
         <div
@@ -285,14 +285,16 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                     Qui voulez-vous incarner ?
                 </h3>
                 <p class="mt-1 text-stone-600 dark:text-stone-400">
-                    La race et la classe, à choisir dans le volet d'à côté, sont
-                    les seules réponses à effet chiffré. Le reste nourrit le
-                    récit du MJ : tout ce qui est facultatif peut rester vide,
-                    il tranchera.
+                    La race et la classe sont les seules réponses à effet
+                    chiffré : elles décident de vos bonus, de votre dé de vie et
+                    de vos sauvegardes. Le reste nourrit le récit du MJ, et tout
+                    ce qui est facultatif peut rester vide : il tranchera.
                 </p>
             </div>
 
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div
+                class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-2"
+            >
                 <div>
                     <InputLabel for="race" value="Race" />
                     <select
@@ -474,7 +476,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
              c'est SA liste qui défile, pas la page : les douze classes
              obligeaient sinon à descendre loin sous le bouton d'envoi. -->
         <section
-            class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 xl:sticky xl:top-8"
+            class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:sticky 2xl:top-8"
         >
             <h3 class="titre-ouvrage text-lg">Choisissez votre classe</h3>
             <p class="mt-1 text-stone-600 dark:text-stone-400">
@@ -488,7 +490,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                  portable fait défiler, au lieu d'une hauteur fixe qui
                  couperait les deux cas. -->
             <div
-                class="mt-4 grid gap-2 overflow-y-auto sm:grid-cols-2 xl:max-h-[calc(100vh-16rem)] xl:pr-1"
+                class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:max-h-[calc(100vh-16rem)] 2xl:grid-cols-2 2xl:overflow-y-auto 2xl:pr-1"
             >
                 <button
                     v-for="c in choix.classes"
@@ -534,7 +536,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
         </section>
 
         <!-- Le pied commun aux deux colonnes : l'engagement, annoncé avant. -->
-        <div class="space-y-3 xl:col-span-2">
+        <div class="space-y-3 2xl:col-span-2">
             <p
                 class="rounded border border-parchemin-200 bg-parchemin-50 px-3 py-2 text-stone-600 dark:border-encre-700 dark:bg-encre-950 dark:text-stone-400"
             >
@@ -558,7 +560,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
     <!-- La retouche : mêmes dés, autre interprétation. -->
     <div
         v-if="etat === 'prete' && retouchesRestantes > 0"
-        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:mx-0"
     >
         <h3 class="mention">Quelque chose à corriger ?</h3>
         <p class="mt-1 text-stone-600 dark:text-stone-400">
@@ -581,7 +583,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
 
     <div
         v-if="etat === 'prete'"
-        class="mx-auto flex w-full max-w-3xl justify-end"
+        class="mx-auto flex w-full max-w-3xl justify-end 2xl:mx-0"
     >
         <PrimaryButton @click="rejoindre">
             Ce personnage me va, rejoindre la table
@@ -590,7 +592,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
 
     <p
         v-if="enAttente?.length"
-        class="mx-auto w-full max-w-3xl text-sm text-stone-500 dark:text-stone-400"
+        class="mx-auto w-full max-w-3xl text-sm text-stone-500 dark:text-stone-400 2xl:mx-0"
     >
         En attente de fiche :
         <span class="text-stone-700 dark:text-stone-300">{{
