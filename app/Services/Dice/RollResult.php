@@ -13,7 +13,7 @@ namespace App\Services\Dice;
 final readonly class RollResult
 {
     /**
-     * @param  array<int, array{des: int, resultats: array<int, int>}>  $lancers
+     * @param  array<int, array{des: int, resultats: array<int, int>, retires?: array<int, int>}>  $lancers
      */
     public function __construct(
         public string $expression,
@@ -68,11 +68,31 @@ final readonly class RollResult
         ];
     }
 
+    /**
+     * Les des ECARTES par une selection, a plat.
+     *
+     * Ils sont montres avec les autres : un « 14 » sorti de 4d6 dont on
+     * retire le moindre ne se verifie pas sans voir les quatre des, et les
+     * regles imposent d'afficher le de.
+     *
+     * @return array<int, int>
+     */
+    public function desEcartes(): array
+    {
+        $ecartes = array_filter(array_column($this->lancers, 'retires'));
+
+        return $ecartes === [] ? [] : array_merge(...$ecartes);
+    }
+
     public function enTexte(): string
     {
         $des = implode(' + ', $this->des());
 
         $texte = "{$this->expression} : [{$des}]";
+
+        if (($ecartes = $this->desEcartes()) !== []) {
+            $texte .= ' (écartés : '.implode(', ', $ecartes).')';
+        }
 
         if ($this->modificateur !== 0) {
             $texte .= sprintf(' %+d', $this->modificateur);
