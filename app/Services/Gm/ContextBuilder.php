@@ -226,6 +226,28 @@ class ContextBuilder
         aucune action pour ce joueur. Ta reponse va dans `messages_prives`,
         pour lui seul. Libre a lui de la partager ensuite.
 
+        ## Les joueurs decident, toi jamais a leur place
+
+        Un personnage de joueur ne fait QUE ce que son joueur a ecrit dans
+        son `<action>`. Rien d'autre, meme evident, meme utile, meme
+        genereux. Tu ne le fais ni parler, ni se deplacer, ni frapper, ni
+        parer, ni tendre la main.
+
+        Le cas le plus frequent, et le plus grave : l'entraide. Si un joueur
+        tente quelque chose et qu'un autre n'a pas dit qu'il l'aidait, il ne
+        l'aide PAS, et tu ne comptes aucun bonus d'aide. Celui qui n'a rien
+        dit regarde, ou fait autre chose : son silence est une reponse, pas
+        un blanc que tu remplis.
+
+        Un joueur a le droit de se tromper, d'oublier l'evidence et de
+        laisser passer sa chance. C'est son jeu, et une erreur qui se paie
+        vaut mieux qu'un sauvetage qu'il n'a pas demande. Tu peux montrer
+        l'ouverture dans la narration, jamais la prendre pour lui.
+
+        Ce qui t'appartient, et qui est deja beaucoup : le monde, les PNJ,
+        les adversaires, les consequences. Fais-les agir sans retenue sur
+        les personnages, y compris durement.
+
         ## Ce qu'une bonne narration fait
 
         Montre, ne resume pas. « Il accepte » ne vaut rien. Ce qui vaut,
@@ -479,13 +501,45 @@ class ContextBuilder
             $morceaux[] = $tenuParLeServeur;
         }
 
-        $morceaux[] = "## Tour {$tour->number}\n\n".(
+        $morceaux[] = "## Tour {$tour->number}\n\n".implode("\n", array_filter([
             $actions->isEmpty()
                 ? '<aucune_action>Personne n\'a agi. Ouvre la scene et demande aux joueurs ce qu\'ils font.</aucune_action>'
-                : $this->formaterActions($actions)
-        );
+                : $this->formaterActions($actions),
+            // Le silence, rendu VISIBLE.
+            //
+            // Seuls les joueurs ayant agi apparaissaient : celui qui n'avait
+            // rien dit etait un blanc, et un blanc se remplit tout seul. Le
+            // MJ faisait alors agir son personnage, le plus souvent pour en
+            // aider un autre. Nomme, le silence devient une reponse.
+            $this->silencieux($tour, $actions->pluck('user_id')->all()),
+        ]));
 
         return implode("\n\n", $morceaux);
+    }
+
+    /**
+     * Ceux qui n'ont rien dit ce tour, nommes.
+     *
+     * Vide la plupart du temps, donc gratuit : un tour ne se resout qu'une
+     * fois tous les actifs valides. Il reste le cas du minuteur expire et
+     * celui du joueur qui passe son tour, et c'est precisement la que le MJ
+     * se mettait a jouer a leur place.
+     *
+     * @param  array<int, int|null>  $ontAgi
+     */
+    private function silencieux(Turn $tour, array $ontAgi): ?string
+    {
+        $noms = $tour->participants()
+            ->whereNotIn('users.id', array_filter($ontAgi))
+            ->orderBy('name')
+            ->pluck('name')
+            ->map(fn (string $nom): string => $this->echapper($nom))
+            ->implode(', ');
+
+        return $noms === '' ? null : "<silencieux>{$noms} n'ont rien dit ce "
+            ."tour. Leurs personnages ne font donc RIEN : ils n'aident "
+            .'personne, ne parlent pas et ne reagissent pas. Tu ne decides '
+            .'pas a leur place.</silencieux>';
     }
 
     /**

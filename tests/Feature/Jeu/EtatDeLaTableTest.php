@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\AiUsage;
 use App\Enums\CampaignRole;
 use App\Enums\SceneStatus;
+use App\Enums\TurnParticipationStatus;
 use App\Enums\TurnStatus;
 use App\Models\AiModel;
 use App\Models\Campaign;
@@ -305,4 +306,55 @@ it('ne signale rien quand le round precedent a lance des des', function (): void
         ->firstWhere('nom', 'tour_courant')->contenu;
 
     expect($contenu)->not->toContain('sans AUCUN jet');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Le silence d'un joueur est une reponse
+|--------------------------------------------------------------------------
+|
+| Seuls les joueurs ayant agi apparaissaient dans le tour : celui qui
+| n'avait rien dit etait un blanc, et un blanc se remplit tout seul. Le MJ
+| faisait alors agir son personnage, le plus souvent pour en aider un
+| autre, alors que son joueur n'avait rien demande.
+*/
+it('nomme les joueurs qui n ont rien dit', function (): void {
+    $muet = User::factory()->create(['name' => 'Taciturne']);
+    $this->partie->members()->attach($muet->id, [
+        'role' => CampaignRole::Joueur->value,
+    ]);
+    $this->tour->participants()->attach($muet->id, [
+        'status' => TurnParticipationStatus::EnAttente->value,
+    ]);
+
+    $contenu = collect(app(ContextBuilder::class)->construire($this->tour->fresh())->blocs)
+        ->firstWhere('nom', 'tour_courant')->contenu;
+
+    expect($contenu)
+        ->toContain('<silencieux>')
+        ->toContain('Taciturne')
+        ->toContain('ne font donc RIEN');
+});
+
+/** Tous ont parle : pas une ligne, donc pas un token. */
+it('ne nomme personne quand toute la table a agi', function (): void {
+    $contenu = collect(app(ContextBuilder::class)->construire($this->tour)->blocs)
+        ->firstWhere('nom', 'tour_courant')->contenu;
+
+    expect($contenu)->not->toContain('<silencieux>');
+});
+
+/**
+ * La consigne, elle, est permanente : elle vit dans le bloc systeme, donc
+ * en cache, et ne coute son plein tarif qu'une fois.
+ */
+it('interdit au MJ de jouer a la place des joueurs', function (): void {
+    $systeme = collect(app(ContextBuilder::class)->construire($this->tour)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    expect($systeme->contenu)
+        ->toContain('Les joueurs decident')
+        // Le cas le plus frequent, et celui qui a ete constate en partie.
+        ->toContain('aucun bonus d\'aide')
+        ->and($systeme->cachable)->toBeTrue();
 });
