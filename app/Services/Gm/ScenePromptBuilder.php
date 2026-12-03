@@ -12,6 +12,7 @@ use App\Models\Character;
 use App\Services\Ai\PromptBlock;
 use App\Services\Ai\PromptContext;
 use App\Services\Ai\TokenEstimator;
+use App\Systemes\Registre;
 use RuntimeException;
 
 /**
@@ -41,6 +42,7 @@ class ScenePromptBuilder
     public function __construct(
         private readonly TokenEstimator $estimateur,
         private readonly ContextBuilder $contextes,
+        private readonly Registre $systemes,
     ) {}
 
     public function construire(Campaign $campagne): PromptContext
@@ -167,21 +169,24 @@ class ScenePromptBuilder
 
     private function blocDemande(Campaign $campagne): string
     {
+        $jeu = $this->systemes->pourLaPartie($campagne);
+
         $personnages = $campagne->characters()
             ->where('kind', CharacterKind::Pj)
             ->where('sheet_status', SheetStatus::Prete)
             ->orderBy('name')
             ->get()
-            ->map(function (Character $pj): string {
+            ->map(function (Character $pj) use ($jeu): string {
                 $fiche = $pj->sheet;
                 $resume = trim((string) ($fiche['resume'] ?? ''));
 
+                // La presentation vient du JEU : ecrite ici, elle parlait
+                // de peuple et d'origine, et sortait vide sur une fiche de
+                // D&D. Le MJ ouvrait alors sa scene sur des inconnus.
                 return sprintf(
-                    '- %s, %s %s de %s.%s',
+                    '- %s, %s.%s',
                     $pj->name,
-                    (string) ($fiche['peuple'] ?? ''),
-                    (string) ($fiche['role'] ?? ''),
-                    (string) ($fiche['origine'] ?? 'nulle part'),
+                    $jeu->presentation($fiche),
                     $resume !== '' ? ' '.$resume : '',
                 );
             })

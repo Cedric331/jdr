@@ -12,6 +12,7 @@ use App\Models\Character;
 use App\Services\Ai\PromptBlock;
 use App\Services\Ai\PromptContext;
 use App\Services\Ai\TokenEstimator;
+use App\Systemes\Registre;
 use RuntimeException;
 
 /**
@@ -36,6 +37,7 @@ class ConclusionPromptBuilder
     public function __construct(
         private readonly TokenEstimator $estimateur,
         private readonly ContextBuilder $contextes,
+        private readonly Registre $systemes,
     ) {}
 
     public function construire(Campaign $campagne, string $motif): PromptContext
@@ -164,18 +166,20 @@ class ConclusionPromptBuilder
     {
         $memoire = $this->contextes->blocMemoirePublic($campagne);
 
+        $jeu = $this->systemes->pourLaPartie($campagne);
+
         $personnages = $campagne->characters()
             ->where('kind', CharacterKind::Pj)
             ->where('sheet_status', SheetStatus::Prete)
             ->orderBy('name')
             ->get()
+            // La presentation vient du JEU : ecrite ici, elle parlait de
+            // peuple et de role, et laissait un personnage de D&D sans nom
+            // de race ni de classe dans son propre epilogue.
             ->map(fn (Character $pj) => sprintf(
-                '- %s, %s %s. Niveau %d, %d XP. %s',
+                '- %s, %s. %s',
                 $pj->name,
-                (string) data_get($pj->sheet, 'peuple', ''),
-                (string) data_get($pj->sheet, 'role', 'aventurier'),
-                (int) data_get($pj->sheet, 'niveau', 1),
-                (int) data_get($pj->sheet, 'xp', 0),
+                $jeu->presentation((array) $pj->sheet),
                 $pj->status->value === 'vivant'
                     ? 'Vivant.'
                     : 'Statut : '.$pj->status->value.'.',
