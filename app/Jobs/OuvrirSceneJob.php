@@ -176,6 +176,18 @@ class OuvrirSceneJob implements ShouldQueue
                 'opening_claimed_at' => null,
             ])->save();
 
+            // La table se ferme : un lien distribue pendant la mise en
+            // place ne peut plus admettre personne (la policy et
+            // l'acceptation le refusent toutes les deux). Le REVOQUER rend
+            // cet etat lisible : sans cela, l'administration l'affichait
+            // « Valide » et l'hote croyait son lien encore bon, c'est le
+            // signalement 0.2. Revoque ICI et pas au lancement : si
+            // l'ouverture echoue, la partie reste en brouillon et ses liens
+            // doivent continuer de servir.
+            $campagne->invitations()
+                ->whereNull('revoked_at')
+                ->update(['revoked_at' => now()]);
+
             MessagePosted::dispatch(Message::create([
                 'campaign_id' => $campagne->id,
                 'turn_id' => null,

@@ -2,13 +2,23 @@
 
 declare(strict_types=1);
 
+use App\Enums\AiUsage;
 use App\Enums\CampaignRole;
 use App\Enums\CampaignStatus;
+use App\Enums\SheetStatus;
 use App\Jobs\OuvrirSceneJob;
+use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Character;
 use App\Models\Ruleset;
 use App\Models\User;
+use App\Services\Ai\Contracts\NarrationProvider;
+use App\Services\Ai\Fake\FakeNarrationProvider;
+use App\Services\Gm\CostGuard;
+use App\Services\Gm\ScenePromptBuilder;
+use App\Services\Gm\TurnOutcomeApplier;
+use App\Services\Invitations\InvitationService;
+use App\Services\Jeu\TurnService;
 use App\Services\Rules\RulesImporter;
 use Illuminate\Support\Facades\Queue;
 
@@ -330,4 +340,55 @@ it('marque l ouverture en cours des le lancement', function (): void {
     $this->actingAs($this->hote)
         ->get(route('parties.show', $partie))
         ->assertInertia(fn ($page) => $page->where('partie.ouvertureEnCours', true));
+});
+
+/**
+ * La table se ferme au lever de rideau, et ses liens avec elle.
+ *
+ * Un lien distribue pendant la mise en place ne peut plus admettre personne
+ * une fois la partie lancee : la policy et l'acceptation le refusent toutes
+ * les deux. Le laisser « Valide » en base faisait croire a l'hote que son
+ * lien servait encore, et c'est exactement le signalement du lot 0.2 : il
+ * l'avait reposte, et l'invite s'est fait refuser sans que personne
+ * comprenne pourquoi.
+ */
+it('revoque les liens d invitation quand la scene s ouvre', function (): void {
+    $mj = new FakeNarrationProvider;
+    $mj->repondra(narration: 'La scene s ouvre.', cloture: [
+        'narration' => 'La scene s ouvre.', 'titre_scene' => 'Ouverture',
+    ]);
+    app()->instance(NarrationProvider::class, $mj);
+
+    AiModel::factory()
+        ->pour(AiUsage::Narration)
+        ->defautPour(AiUsage::Narration)
+        ->avecPrix(3, 15)
+        ->create(['model_id' => 'modele-lancement', 'min_cacheable_tokens' => 10]);
+
+    $hote = User::factory()->create();
+    $partie = Campaign::factory()->create([
+        'owner_id' => $hote->id,
+        'status' => CampaignStatus::Brouillon,
+    ]);
+    $partie->members()->attach($hote->id, ['role' => CampaignRole::Hote->value, 'active' => true]);
+
+    Character::factory()->create([
+        'campaign_id' => $partie->id,
+        'user_id' => $hote->id,
+        'sheet_status' => SheetStatus::Prete,
+    ]);
+
+    $invitation = app(InvitationService::class)->pourUnePartie($partie, $hote);
+
+    (new OuvrirSceneJob($partie->id))->handle(
+        app(ScenePromptBuilder::class),
+        app(CostGuard::class),
+        $mj,
+        app(TurnOutcomeApplier::class),
+        app(TurnService::class),
+    );
+
+    expect($partie->fresh()->status)->toBe(CampaignStatus::EnCours)
+        ->and($invitation->fresh()->revoked_at)->not->toBeNull()
+        ->and($invitation->fresh()->estValide())->toBeFalse();
 });

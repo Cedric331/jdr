@@ -238,7 +238,8 @@ const copier = async () => {
                         class="font-medium text-stone-800 dark:text-stone-200"
                         >ferme la table</strong
                     >
-                    : plus aucune invitation ensuite.
+                    : plus aucune invitation ensuite, et les liens déjà envoyés
+                    cessent de fonctionner.
                 </p>
 
                 <div class="mt-3 flex flex-wrap items-center gap-2">
