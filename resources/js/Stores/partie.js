@@ -154,7 +154,21 @@ export const usePartieStore = defineStore('partie', {
                 return;
             }
 
-            this.messages.push(message);
+            // Le récit du MJ arrive en segments et SANS son texte entier :
+            // l'envoyer deux fois faisait dépasser la taille maximale d'un
+            // message Reverb, qui le refusait alors tout entier, et la
+            // table ne voyait rien arriver. On le recolle ici, une fois,
+            // pour que plus rien en aval n'ait à savoir d'où il vient.
+            this.messages.push(
+                message.contenu == null && message.segments?.length
+                    ? {
+                          ...message,
+                          contenu: message.segments
+                              .map((part) => part.texte)
+                              .join(''),
+                      }
+                    : message,
+            );
         },
 
         /**

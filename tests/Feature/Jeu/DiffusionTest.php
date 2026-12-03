@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\AuthorType;
 use App\Enums\CampaignRole;
 use App\Enums\MessageChannel;
 use App\Events\MessagePosted;
@@ -183,4 +184,68 @@ it('autorise un joueur sur son propre canal prive', function (): void {
             'channel_name' => "private-campaign.{$this->partie->id}.user.{$this->joueur->id}",
         ])
         ->assertOk();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Le texte ne part qu'UNE fois
+|--------------------------------------------------------------------------
+|
+| Le recit du MJ partait en entier ET decoupe en segments, donc deux
+| fois. Reverb borne la taille d'un message ; une narration longue la
+| depassait et le serveur la REFUSAIT, sans que rien ne le dise : la
+| table ne voyait simplement rien arriver.
+|
+| Ce qui rend l'economie sans risque, c'est l'invariant de
+| `DecoupageNarration::marquer()` : concatener les segments redonne le
+| texte exact. Il est teste ailleurs ; ici on verifie que la charge
+| diffusee s'y fie vraiment.
+*/
+it('ne diffuse pas deux fois le texte du MJ', function (): void {
+    $recit = 'Le pont de pierre enjambe la rivière. '
+        .'« Avancez, dit le passeur, la nuit ne nous attendra pas. » '
+        .'Le vent se lève sur les eaux noires.';
+
+    $message = Message::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'author_type' => AuthorType::Mj,
+        'channel' => MessageChannel::Public,
+        'content' => $recit,
+    ]);
+
+    $charge = (new MessagePosted($message))->broadcastWith()['message'];
+
+    expect($charge['contenu'])->toBeNull()
+        ->and($charge['segments'])->not->toBeEmpty()
+        // Rien n'est perdu : le texte se recolle a l'identique.
+        ->and(implode('', array_column($charge['segments'], 'texte')))->toBe($recit);
+});
+
+/**
+ * Une action de joueur n'est pas decoupee : rien n'y tient le role du
+ * dialogue. Elle doit donc continuer de porter son texte.
+ */
+it('garde le texte entier quand il n y a pas de segments', function (): void {
+    $message = Message::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'author_type' => AuthorType::Joueur,
+        'user_id' => $this->joueur->id,
+        'channel' => MessageChannel::Public,
+        'content' => "J'avance sur le pont.",
+    ]);
+
+    $charge = (new MessagePosted($message))->broadcastWith()['message'];
+
+    expect($charge['segments'])->toBeNull()
+        ->and($charge['contenu'])->toBe("J'avance sur le pont.");
+});
+
+/**
+ * La borne de Reverb doit tenir une narration entiere. Le defaut de
+ * Pusher, 10 000 octets, etait atteint par un recit de 3 800 caracteres :
+ * le JSON echappe chaque accent en six octets.
+ */
+it('autorise un message assez grand pour une narration', function (): void {
+    expect(config('reverb.apps.apps.0.max_message_size'))
+        ->toBeGreaterThanOrEqual(32_000);
 });

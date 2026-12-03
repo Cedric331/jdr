@@ -86,7 +86,14 @@ return [
                 'ping_interval' => env('REVERB_APP_PING_INTERVAL', 60),
                 'activity_timeout' => env('REVERB_APP_ACTIVITY_TIMEOUT', 30),
                 'max_connections' => env('REVERB_APP_MAX_CONNECTIONS'),
-                'max_message_size' => env('REVERB_APP_MAX_MESSAGE_SIZE', 10_000),
+                // Le defaut de 10 000 octets vient du service hebergé de
+                // Pusher ; ici le serveur est le notre, et c'est une
+                // narration entiere qui passe par la. Mesure : un recit de
+                // 3 800 caracteres pesait deja 9 463 octets, parce que le
+                // JSON echappe chaque accent en six octets et que le texte
+                // partait en double. Au-dela, Reverb refusait le message et
+                // la table ne voyait RIEN arriver, en silence.
+                'max_message_size' => env('REVERB_APP_MAX_MESSAGE_SIZE', 64_000),
                 'max_channels_per_connection' => env('REVERB_APP_MAX_CHANNELS_PER_CONNECTION', 1000),
                 'accept_client_events_from' => env('REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM', 'members'),
                 'rate_limiting' => [
