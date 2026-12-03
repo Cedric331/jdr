@@ -468,9 +468,13 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
             </div>
         </div>
 
-        <!-- La galerie des classes : toutes visibles, toutes comparables. -->
+        <!-- La galerie des classes : toutes visibles, toutes comparables.
+
+             Le volet reste en vue pendant qu'on remplit le formulaire, et
+             c'est SA liste qui défile, pas la page : les douze classes
+             obligeaient sinon à descendre loin sous le bouton d'envoi. -->
         <section
-            class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+            class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 xl:sticky xl:top-8"
         >
             <h3 class="titre-ouvrage text-lg">Choisissez votre classe</h3>
             <p class="mt-1 text-stone-600 dark:text-stone-400">
@@ -479,7 +483,13 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
             </p>
             <InputError class="mt-2" :message="form.errors.classe" />
 
-            <div class="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+            <!-- Deux colonnes : six rangées plutôt que douze. La hauteur
+                 suit l'écran, donc un grand écran les montre toutes et un
+                 portable fait défiler, au lieu d'une hauteur fixe qui
+                 couperait les deux cas. -->
+            <div
+                class="mt-4 grid gap-2 overflow-y-auto sm:grid-cols-2 xl:max-h-[calc(100vh-16rem)] xl:pr-1"
+            >
                 <button
                     v-for="c in choix.classes"
                     :key="c.nom"
@@ -499,22 +509,22 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                     >
                         {{ icone(c.nom) }}
                     </span>
+                    <!-- Empilé, et non en vis-à-vis : sur une carte deux
+                         fois moins large, un nom et ses chiffres sur la
+                         même ligne se chevauchent dès « Ensorceleur ». -->
                     <span class="min-w-0 flex-1">
-                        <span class="flex items-baseline justify-between gap-2">
-                            <span
-                                class="font-semibold text-stone-800 dark:text-stone-200"
-                            >
-                                {{ c.nom }}
-                            </span>
-                            <span
-                                class="shrink-0 text-xs tabular-nums text-stone-500 dark:text-stone-400"
-                            >
-                                {{ c.de_de_vie }} ·
-                                {{ c.sauvegardes.join(' ') }}
-                            </span>
+                        <span
+                            class="block font-semibold text-stone-800 dark:text-stone-200"
+                        >
+                            {{ c.nom }}
                         </span>
                         <span
-                            class="mt-0.5 block text-xs leading-snug text-stone-600 dark:text-stone-400"
+                            class="block text-xs tabular-nums text-stone-500 dark:text-stone-400"
+                        >
+                            {{ c.de_de_vie }} · {{ c.sauvegardes.join(' ') }}
+                        </span>
+                        <span
+                            class="mt-1 block text-xs leading-snug text-stone-600 dark:text-stone-400"
                         >
                             {{ c.description }}
                         </span>
