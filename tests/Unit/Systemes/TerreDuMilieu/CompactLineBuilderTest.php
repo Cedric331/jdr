@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Services\Gm\CompactLineBuilder;
+use App\Systemes\TerreDuMilieu\CompactLineBuilder;
 
 /**
  * La ligne d'etat part a CHAQUE tour, dans le seul bloc jamais mis en

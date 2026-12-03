@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Services\Rules\SheetGlossaire;
+use App\Systemes\TerreDuMilieu\SheetGlossaire;
 
 /**
  * Les infobulles de la fiche ne doivent RIEN inventer.

@@ -2,7 +2,6 @@
 import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import BasculeTheme from '@/Components/BasculeTheme.vue';
-import CharacterSheet from '@/Components/Jeu/CharacterSheet.vue';
 import PremierePartie from '@/Components/Jeu/PremierePartie.vue';
 import ReglagesPartie from '@/Components/Jeu/ReglagesPartie.vue';
 import ReglagesVoix from '@/Components/Jeu/ReglagesVoix.vue';
@@ -19,6 +18,7 @@ import ReglagesAffichage from '@/Components/Jeu/ReglagesAffichage.vue';
 import StoryFeed from '@/Components/Jeu/StoryFeed.vue';
 import TurnBanner from '@/Components/Jeu/TurnBanner.vue';
 import TurnComposer from '@/Components/Jeu/TurnComposer.vue';
+import { ficheDuSysteme } from '@/Systemes/registre';
 import { usePartieStore } from '@/Stores/partie';
 import { useAlertesDeTour } from '@/Composables/useAlertesDeTour';
 import { useLectureVocale } from '@/Composables/useLectureVocale';
@@ -60,6 +60,15 @@ const props = defineProps({
 
 const page = usePage();
 const store = usePartieStore();
+
+/**
+ * La fiche du JEU de cette table.
+ *
+ * Résolue une fois, au chargement de la salle : le jeu d'une partie ne
+ * change pas en cours de séance, il est figé par la version de règles
+ * qu'elle épingle.
+ */
+const ficheDuJeu = ficheDuSysteme(props.partie.systeme);
 
 const etatInitial = () => ({
     partieId: props.partie.id,
@@ -707,7 +716,8 @@ const copier = async () => {
                 </div>
 
                 <div class="defilement-discret min-h-0 flex-1 overflow-y-auto">
-                    <CharacterSheet
+                    <component
+                        :is="ficheDuJeu"
                         v-if="ongletActif === 'fiche'"
                         :compagnons="compagnons"
                         :fiche="maFiche"

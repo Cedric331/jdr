@@ -11,7 +11,7 @@ use App\Jobs\CreerFicheJob;
 use App\Models\Campaign;
 use App\Models\Character;
 use App\Models\User;
-use App\Services\Rules\SheetSchema;
+use App\Systemes\Registre;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -33,7 +33,7 @@ class CharacterService
     public const RETOUCHES_MAX = 3;
 
     public function __construct(
-        private readonly SheetSchema $schema,
+        private readonly Registre $systemes,
     ) {}
 
     /**
@@ -46,10 +46,9 @@ class CharacterService
      */
     public function demander(Campaign $campagne, User $joueur, array $reponses): Character
     {
-        $reponses = $this->nettoyer($reponses);
-        $role = (string) ($reponses['role'] ?? '');
+        $reponses = $this->systemes->pourLaPartie($campagne)->nettoyerLesReponses($reponses);
 
-        $personnage = DB::transaction(function () use ($campagne, $joueur, $reponses, $role): Character {
+        $personnage = DB::transaction(function () use ($campagne, $joueur, $reponses): Character {
             $existant = $campagne->characters()
                 ->where('user_id', $joueur->id)
                 ->where('kind', CharacterKind::Pj)
@@ -73,9 +72,11 @@ class CharacterService
             // Le tirage n'a lieu qu'a la PREMIERE demande. Si une generation
             // a echoue, on relance l'appel sur les memes des, mais la fortune
             // suit le role repondu AUJOURD'HUI : son multiplicateur en vient.
+            $systeme = $this->systemes->pourLaPartie($campagne);
+
             $tirage = $existant?->creation_roll !== null
-                ? $this->schema->tirageAvecRole($existant->creation_roll, $role)
-                : $this->schema->tirageDeDepart($role);
+                ? $systeme->tirageRejoue($existant->creation_roll, $reponses)
+                : $systeme->tirageDeDepart($reponses);
 
             $attributs = [
                 'sheet_status' => SheetStatus::EnAttente,
@@ -153,50 +154,6 @@ class CharacterService
         CreerFicheJob::dispatch($personnage->id);
 
         return $personnage;
-    }
-
-    /**
-     * Ne garde que les champs attendus, et coupe ce qui est trop long.
-     *
-     * Ces reponses partent dans le prompt : un champ laisse libre et sans
-     * borne serait le moyen le plus simple d'alourdir un appel.
-     *
-     * @param  array<string, mixed>  $reponses
-     * @return array<string, string|array<int, string>>
-     */
-    private function nettoyer(array $reponses): array
-    {
-        $propres = [];
-
-        foreach ([...SheetSchema::CHAMPS_DE_CREATION, 'description'] as $champ) {
-            // Les talents sont une LISTE, pas une reponse libre : les passer
-            // par le meme moule les reduirait a « Array ».
-            if ($champ === 'talents') {
-                $talents = array_values(array_filter(
-                    array_map(
-                        static fn (mixed $t): string => mb_substr(trim((string) $t), 0, 60),
-                        (array) ($reponses['talents'] ?? []),
-                    ),
-                    static fn (string $t): bool => $t !== '',
-                ));
-
-                if ($talents !== []) {
-                    $propres['talents'] = array_slice(
-                        $talents, 0, SheetSchema::TALENTS_A_LA_CREATION,
-                    );
-                }
-
-                continue;
-            }
-
-            $valeur = trim((string) ($reponses[$champ] ?? ''));
-
-            if ($valeur !== '') {
-                $propres[$champ] = mb_substr($valeur, 0, $champ === 'description' ? 1500 : 120);
-            }
-        }
-
-        return $propres;
     }
 
     /**

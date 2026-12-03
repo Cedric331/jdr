@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services\Rules;
+namespace App\Systemes\TerreDuMilieu;
 
 use App\Services\Dice\DiceRoller;
 

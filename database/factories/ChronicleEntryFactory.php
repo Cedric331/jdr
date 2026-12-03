@@ -20,6 +20,9 @@ class ChronicleEntryFactory extends Factory
         return [
             'character_id' => null,
             'campaign_id' => null,
+            // La Chronique est cloisonnee par jeu : une entree sans systeme
+            // n'apparaitrait dans aucune partie.
+            'systeme' => 'terre-du-milieu',
             'name' => fake()->firstName(),
             'people' => 'Homme',
             'era' => 'Troisième Âge',
@@ -33,5 +36,10 @@ class ChronicleEntryFactory extends Factory
     public function publiee(): static
     {
         return $this->state(fn () => ['published' => true]);
+    }
+
+    public function pourLeSysteme(string $systeme): static
+    {
+        return $this->state(fn () => ['systeme' => $systeme]);
     }
 }

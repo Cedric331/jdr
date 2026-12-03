@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Services\Dice\DiceRoller;
-use App\Services\Rules\SheetSchema;
+use App\Systemes\TerreDuMilieu\SheetSchema;
 
 /**
  * Le schema est la derniere barriere entre ce que l'IA propose et ce qui

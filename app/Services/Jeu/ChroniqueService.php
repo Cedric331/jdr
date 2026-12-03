@@ -43,15 +43,21 @@ class ChroniqueService
     /**
      * Le bloc a coller dans le `world_prompt` d'une partie qui commence.
      *
+     * CLOISONNE PAR JEU. Ce bloc dit au MJ que ces faits sont ETABLIS :
+     * recopier la chute d'un Dunadan dans une campagne de Faerun ne serait
+     * pas un detail d'ambiance, ce serait lui donner pour acquis un passe
+     * qui n'existe pas dans ce monde.
+     *
      * Vide s'il n'y a rien de publie : une premiere partie ne doit pas
      * trainer un titre de section sans contenu.
      */
-    public function extraitPourNouvellePartie(): string
+    public function extraitPourNouvellePartie(string $systeme): string
     {
         $lignes = [];
         $tokens = 0;
 
         $entrees = ChronicleEntry::query()
+            ->where('systeme', $systeme)
             ->publiee()
             // Les plus recentes d'abord : si le budget est atteint, ce sont
             // les plus anciennes qu'on laisse tomber, pas l'inverse.

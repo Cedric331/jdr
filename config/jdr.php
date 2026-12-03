@@ -1,6 +1,8 @@
 <?php
 
 declare(strict_types=1);
+use App\Systemes\Dnd5e\SystemeDnd5e;
+use App\Systemes\TerreDuMilieu\SystemeTerreDuMilieu;
 
 /**
  * Reglages globaux du jeu et garde-fous de cout.
@@ -214,5 +216,31 @@ return [
     |---------------------------------------------------------------------
     */
     'ruleset_par_defaut' => env('JDR_RULESET', 'terre-du-milieu'),
+
+    /*
+    |---------------------------------------------------------------------
+    | Les jeux installes
+    |---------------------------------------------------------------------
+    |
+    | Le moteur sait resoudre un tour de table ; ce qu'est un personnage et
+    | ce qui arrive quand on lance un de appartient a l'un de ces systemes.
+    | Une version de regles designe le sien (`rulesets.systeme`), et une
+    | partie en herite en epinglant sa version.
+    |
+    | Une cle absente d'ici est REFUSEE a l'import : une version importee
+    | sous un moteur qui n'existe pas est injouable, et le decouvrir au
+    | moment ou la table s'assied coute une soiree.
+    |
+    */
+    'systeme_par_defaut' => env('JDR_SYSTEME', 'terre-du-milieu'),
+
+    'systemes' => [
+        'terre-du-milieu' => SystemeTerreDuMilieu::class,
+
+        // Les regles sont en base et consultables ; le moteur arrive en
+        // phase C. Tant qu'aucune version n'est PUBLIEE, le jeu n'est
+        // propose a personne et aucune table ne peut s'y asseoir.
+        'dnd5e' => SystemeDnd5e::class,
+    ],
 
 ];

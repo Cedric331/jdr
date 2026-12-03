@@ -4,17 +4,18 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
+import { computed } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 
 const props = defineProps({
-    systemes: Array,
+    jeux: Array,
     defauts: Object,
     modeles: Array,
 });
 
 const form = useForm({
     title: '',
-    ruleset_id: props.systemes[0]?.id ?? null,
+    systeme: props.jeux[0]?.cle ?? null,
     world_prompt: '',
     settings: {
         longueur_narration: props.defauts.longueur_narration,
@@ -32,6 +33,13 @@ const form = useForm({
 });
 
 const submit = () => form.post(route('parties.store'));
+
+// La version que la partie va épingler. L'hôte choisit un JEU, pas un
+// numéro, mais il doit voir sur quoi il s'engage : une partie ne change
+// plus de version ensuite sans qu'il le décide.
+const reglesChoisies = computed(
+    () => props.jeux.find((j) => j.cle === form.systeme)?.regles ?? null,
+);
 </script>
 
 <template>
@@ -65,30 +73,34 @@ const submit = () => form.post(route('parties.store'));
                     </div>
 
                     <div>
-                        <InputLabel for="ruleset" value="Système de règles" />
+                        <InputLabel for="jeu" value="Jeu" />
                         <select
-                            id="ruleset"
-                            v-model="form.ruleset_id"
+                            id="jeu"
+                            v-model="form.systeme"
                             class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                         >
                             <option
-                                v-for="systeme in systemes"
-                                :key="systeme.id"
-                                :value="systeme.id"
+                                v-for="jeu in jeux"
+                                :key="jeu.cle"
+                                :value="jeu.cle"
                             >
-                                {{ systeme.nom }}
+                                {{ jeu.nom }}
                             </option>
                         </select>
                         <p
                             class="mt-1 text-xs text-stone-500 dark:text-stone-400"
                         >
+                            <template v-if="reglesChoisies">
+                                Règles épinglées :
+                                <strong>{{ reglesChoisies }}</strong>.
+                            </template>
                             La partie reste accrochée à cette version. Une
                             évolution des règles ne la touchera pas : vous
                             déciderez de monter, entre deux séances.
                         </p>
                         <InputError
                             class="mt-2"
-                            :message="form.errors.ruleset_id"
+                            :message="form.errors.systeme"
                         />
                     </div>
 

@@ -27,6 +27,7 @@ use App\Services\Ai\NarrationResult;
 use App\Services\Gm\ConclusionPromptBuilder;
 use App\Services\Gm\CostGuard;
 use App\Services\Gm\TamponDeNarration;
+use App\Systemes\Registre;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -282,10 +283,20 @@ class ConclurePartieJob implements ShouldQueue
                 ['character_id' => $pj->id],
                 [
                     'campaign_id' => $campagne->id,
+                    // Fige a l'ECRITURE : la Chronique est cloisonnee par
+                    // jeu, et relire le systeme par la partie au moment de
+                    // la lecture ferait changer le passe d'une campagne
+                    // terminee si sa version de regles bougeait apres coup.
+                    'systeme' => app(Registre::class)->pourLaPartie($campagne)->cle(),
                     'name' => $pj->name,
-                    'people' => data_get($pj->sheet, 'peuple'),
-                    'era' => data_get($pj->sheet, 'epoque'),
-                    'rank' => data_get($pj->sheet, 'statut'),
+                    // Peuple, epoque et rang portent des noms differents
+                    // d'un jeu a l'autre : les lire en dur laissait ces
+                    // colonnes VIDES pour tout jeu qui n'est pas celui de
+                    // Tolkien, et la Chronique est justement ce qui doit
+                    // faire reconnaitre un personnage d'une partie a
+                    // l'autre.
+                    ...app(Registre::class)->pourLaPartie($campagne)
+                        ->identiteDeChronique((array) $pj->sheet),
                     'acts' => trim((string) ($ecrit['faits'] ?? '')) ?: $this->faitsParDefaut($pj, $campagne),
                     'world_changes' => trim((string) ($ecrit['changements_du_monde'] ?? '')) ?: null,
                     'fate' => $this->sort($pj, $ecrit),

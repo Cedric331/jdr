@@ -12,10 +12,9 @@ use App\Services\Ai\Contracts\NarrationProvider;
 use App\Services\Ai\Fake\FakeNarrationProvider;
 use App\Services\Ai\NarrationInterrompue;
 use App\Services\Ai\NarrationResult;
-use App\Services\Gm\CompactLineBuilder;
 use App\Services\Gm\CostGuard;
 use App\Services\Gm\SheetPromptBuilder;
-use App\Services\Rules\SheetSchema;
+use App\Systemes\Registre;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -49,8 +48,7 @@ class CreerFicheJob implements ShouldQueue
         SheetPromptBuilder $prompts,
         CostGuard $garde,
         NarrationProvider $narrateur,
-        SheetSchema $schema,
-        CompactLineBuilder $lignes,
+        Registre $systemes,
     ): void {
         $personnage = Character::with('campaign.ruleset')->find($this->characterId);
 
@@ -85,7 +83,7 @@ class CreerFicheJob implements ShouldQueue
                 return;
             }
 
-            $this->appliquer($personnage, $resultat->cloture, $schema, $lignes);
+            $this->appliquer($personnage, $resultat->cloture, $systemes);
         } catch (Throwable $e) {
             if ($decision !== null) {
                 $garde->enregistrerErreur(
@@ -109,7 +107,7 @@ class CreerFicheJob implements ShouldQueue
     /**
      * Range ce que l'IA a rendu, puis le remet d'accord avec les regles.
      *
-     * Rien de ce qui vient de l'IA n'est ecrit tel quel : SheetSchema impose
+     * Rien de ce qui vient de l'IA n'est ecrit tel quel : le jeu impose
      * les valeurs tirees, applique les bonus de peuple, recalcule les PV, la
      * Defense et la fortune. Une fiche genereuse est corrigee, pas refusee.
      *
@@ -118,9 +116,9 @@ class CreerFicheJob implements ShouldQueue
     private function appliquer(
         Character $personnage,
         array $rendu,
-        SheetSchema $schema,
-        CompactLineBuilder $lignes,
+        Registre $systemes,
     ): void {
+        $systeme = $systemes->pourLaPartie($personnage->campaign);
         $brut = $this->nettoyer($rendu);
 
         // Le peuple choisi par le joueur fait foi : c'est lui qui decide des
@@ -149,10 +147,10 @@ class CreerFicheJob implements ShouldQueue
             $brut['talents'] = $talentsVoulus;
         }
 
-        [$fiche, $corrections] = $schema->normaliser(
+        [$fiche, $corrections] = $systeme->normaliser(
             fiche: $brut,
-            valeursTirees: $personnage->valeursTirees(),
-            fortune: (int) data_get($personnage->creation_roll, 'fortune', 0),
+            tirage: (array) $personnage->creation_roll,
+            reponses: (array) $personnage->creation_answers,
         );
 
         if ($corrections !== []) {
@@ -176,7 +174,9 @@ class CreerFicheJob implements ShouldQueue
             ],
             'name' => $nom !== '' ? $nom : $personnage->name,
             'sheet' => $fiche,
-            'compact_line' => $lignes->construire($nom !== '' ? $nom : $personnage->name, $fiche),
+            'compact_line' => $systeme->ligneDEtat(
+                $nom !== '' ? $nom : $personnage->name, $fiche,
+            ),
             'appearance' => trim((string) ($rendu['appearance'] ?? '')) ?: null,
             'sheet_status' => SheetStatus::Prete,
             'creation_attempts' => $personnage->creation_attempts + 1,

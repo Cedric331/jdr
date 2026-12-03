@@ -1,0 +1,742 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Systemes\TerreDuMilieu;
+
+use App\Enums\CharacterStatus;
+use App\Systemes\Contrat\SystemeDeJeu;
+
+/**
+ * Le jeu d'origine : la Terre du Milieu, telle que `docs/regles.md` la fixe.
+ *
+ * Cette classe ne REDIT aucune regle : elle les rassemble. Tout ce qui
+ * chiffre vit dans ses voisines, `SheetSchema`, `SheetGlossaire` et
+ * `CompactLineBuilder`, testees pour elles-memes depuis le debut. Les
+ * laisser entieres pendant le demenagement evitait la seule erreur qui
+ * comptait vraiment : recopier une regle en la deplacant.
+ *
+ * Ce qui vit desormais ICI et nulle part ailleurs, ce sont les regles qui
+ * etaient DISPERSEES dans le moteur : les champs que ce jeu ajoute a
+ * `cloturer_tour`, ce que le serveur en fait, et les destins qu'une fiche
+ * impose quoi qu'ait declare le MJ. Rien ne disait qu'elles etaient propres
+ * a un jeu, et un second systeme en aurait herite sans que personne le
+ * veuille.
+ */
+class SystemeTerreDuMilieu implements SystemeDeJeu
+{
+    public function __construct(
+        private readonly SheetSchema $schema,
+        private readonly CompactLineBuilder $ligne,
+    ) {}
+
+    public function cle(): string
+    {
+        return 'terre-du-milieu';
+    }
+
+    public function nom(): string
+    {
+        return 'Terre du Milieu';
+    }
+
+    /*
+    |---------------------------------------------------------------------
+    | Creation du personnage
+    |---------------------------------------------------------------------
+    */
+
+    /**
+     * Les sept questions de la section 2.1, avec leurs choix proposes.
+     *
+     * Le joueur peut toujours repondre autre chose : les regles disent
+     * « choix proposes, reponse libre possible ». La liste oriente, elle
+     * n'enferme pas.
+     *
+     * @return array<string, mixed>
+     */
+    public function questionsDeCreation(): array
+    {
+        return [
+            'peuples' => array_map(
+                fn (string $p): array => [
+                    'nom' => $p,
+                    'bonus' => $this->schema->bonusLisible($p),
+                ],
+                SheetSchema::PEUPLES,
+            ),
+            'lieux' => SheetSchema::LIEUX,
+            'epoques' => SheetSchema::EPOQUES,
+            'ambiances' => SheetSchema::AMBIANCES,
+            // Groupes par multiplicateur : le role decide de la fortune de
+            // depart, le joueur doit le voir en choisissant.
+            'roles' => $this->schema->rolesParFortune(),
+            // Les talents sont une liste d'EXEMPLES par domaine (section
+            // 18) : le joueur en choisit deux. Les afficher en clair lui
+            // evite de deviner ce que le document autorise.
+            'talents' => SheetSchema::TALENTS_PAR_DOMAINE,
+            // Les bornes d'age de chaque peuple (section 2). Sans elles, le
+            // joueur propose un age au hasard et se le fait refuser, ce qui
+            // est exactement ce qu'il faut eviter.
+            'ages' => array_map(
+                static fn (array $t, string $cle): array => [
+                    'peuple' => $cle,
+                    'majorite' => $t['majorite'],
+                    'max' => $t['max'],
+                    'venerable' => $t['venerable'],
+                ],
+                SheetSchema::AGES_PAR_PEUPLE,
+                array_keys(SheetSchema::AGES_PAR_PEUPLE),
+            ),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function reglesDeCreation(): array
+    {
+        return [
+            // Le peuple et le role sont les deux seules reponses qui ont un
+            // effet CHIFFRE : bonus de caracteristiques et fortune de
+            // depart. Le reste nourrit le recit.
+            'peuple' => ['required', 'string', 'max:60'],
+            'role' => ['required', 'string', 'max:60'],
+            'origine' => ['nullable', 'string', 'max:120'],
+            'epoque' => ['nullable', 'string', 'max:120'],
+            'lieu_depart' => ['nullable', 'string', 'max:120'],
+            'motivation' => ['nullable', 'string', 'max:120'],
+            'ambiance' => ['nullable', 'string', 'max:120'],
+            'nom' => ['nullable', 'string', 'max:60'],
+            // L'age modifie les caracteristiques et la facon dont les
+            // autres traitent le personnage (section 2) : c'est le
+            // troisieme choix a effet chiffre, apres le peuple et le role.
+            'age' => ['required', 'integer', 'min:1', 'max:10000'],
+            // Deux talents a la creation (section 18), +3 aux jets ou ils
+            // s'appliquent.
+            'talents' => ['required', 'array', 'size:'.SheetSchema::TALENTS_A_LA_CREATION],
+            'talents.*' => ['required', 'string', 'max:60'],
+            'description' => ['nullable', 'string', 'max:1500'],
+        ];
+    }
+
+    /**
+     * « Un age au-dela du maximum de son peuple, ou en dessous de la
+     * majorite, est refuse : le MJ l'explique en une phrase et demande un
+     * autre age. » Le refuser avant l'appel evite de payer une fiche qui
+     * sera rejetee.
+     *
+     * @param  array<string, mixed>  $reponses
+     * @return array{champ: string, message: string}|null
+     */
+    public function refusDeCreation(array $reponses): ?array
+    {
+        $refus = $this->schema->refusDAge(
+            (string) ($reponses['peuple'] ?? ''),
+            (int) ($reponses['age'] ?? 0),
+        );
+
+        return $refus === null ? null : ['champ' => 'age', 'message' => $refus];
+    }
+
+    /**
+     * @param  array<string, mixed>  $reponses
+     * @return array<string, mixed>
+     */
+    public function tirageDeDepart(array $reponses): array
+    {
+        return $this->schema->tirageDeDepart((string) ($reponses['role'] ?? ''));
+    }
+
+    /**
+     * Les memes six d20, mais la fortune suit le role repondu AUJOURD'HUI :
+     * son multiplicateur en vient.
+     *
+     * @param  array<string, mixed>  $tirage
+     * @param  array<string, mixed>  $reponses
+     * @return array<string, mixed>
+     */
+    public function tirageRejoue(array $tirage, array $reponses): array
+    {
+        return $this->schema->tirageAvecRole($tirage, (string) ($reponses['role'] ?? ''));
+    }
+
+    /**
+     * @param  array<string, mixed>  $tirage
+     * @param  array<string, mixed>  $reponses
+     * @return array<string, mixed>
+     */
+    public function tirageAffiche(array $tirage, array $reponses): array
+    {
+        return [
+            'valeurs' => array_map('intval', (array) data_get($tirage, 'valeurs', [])),
+            'fortune' => (int) data_get($tirage, 'fortune', 0),
+            'fortuneBrute' => (int) data_get($tirage, 'jets.fortune_brute', 0),
+            'multiplicateur' => (float) data_get($tirage, 'jets.multiplicateur', 1),
+            // Le bonus du peuple retenu, pour que le joueur retrouve d'ou
+            // viennent les points ajoutes a ses valeurs tirees.
+            'bonusPeuple' => $this->schema->bonusLisible(
+                (string) ($reponses['peuple'] ?? ''),
+            ),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $reponses
+     * @return array<string, mixed>
+     */
+    public function nettoyerLesReponses(array $reponses): array
+    {
+        $propres = [];
+
+        foreach ([...SheetSchema::CHAMPS_DE_CREATION, 'description'] as $champ) {
+            // Les talents sont une LISTE, pas une reponse libre : les passer
+            // par le meme moule les reduirait a « Array ».
+            if ($champ === 'talents') {
+                $talents = array_values(array_filter(
+                    array_map(
+                        static fn (mixed $t): string => mb_substr(trim((string) $t), 0, 60),
+                        (array) ($reponses['talents'] ?? []),
+                    ),
+                    static fn (string $t): bool => $t !== '',
+                ));
+
+                if ($talents !== []) {
+                    $propres['talents'] = array_slice(
+                        $talents, 0, SheetSchema::TALENTS_A_LA_CREATION,
+                    );
+                }
+
+                continue;
+            }
+
+            $valeur = trim((string) ($reponses[$champ] ?? ''));
+
+            if ($valeur !== '') {
+                $propres[$champ] = mb_substr($valeur, 0, $champ === 'description' ? 1500 : 120);
+            }
+        }
+
+        return $propres;
+    }
+
+    /*
+    |---------------------------------------------------------------------
+    | La fiche
+    |---------------------------------------------------------------------
+    */
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function schemaDeFiche(): array
+    {
+        return $this->schema->schemaPourLIa();
+    }
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $tirage
+     * @param  array<string, mixed>  $reponses
+     * @return array{0: array<string, mixed>, 1: array<int, string>}
+     */
+    public function normaliser(array $fiche, array $tirage, array $reponses): array
+    {
+        return $this->schema->normaliser(
+            $fiche,
+            // Les six valeurs telles que le serveur les a sorties : elles ne
+            // changent jamais, et c'est sur elles que la repartition rendue
+            // par l'IA est verifiee.
+            array_map('intval', (array) data_get($tirage, 'valeurs', [])),
+            (int) data_get($tirage, 'fortune', 0),
+        );
+    }
+
+    /**
+     * La charge n'est JAMAIS ecrite en base : un total stocke deviendrait
+     * faux au premier objet ramasse. Elle se deduit a chaque lecture.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @return array<string, mixed>
+     */
+    public function ficheEnrichie(array $fiche): array
+    {
+        return [...$fiche, 'charge' => SheetSchema::charge($fiche)];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function glossaire(): array
+    {
+        return SheetGlossaire::pourLaFiche();
+    }
+
+    public function prochainPalier(int $niveau): int
+    {
+        return SheetGlossaire::prochainPalier($niveau);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function caracteristiques(): array
+    {
+        return SheetSchema::CARACTERISTIQUES;
+    }
+
+    /*
+    |---------------------------------------------------------------------
+    | Le tour
+    |---------------------------------------------------------------------
+    */
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     */
+    public function ligneDEtat(string $nom, array $fiche): string
+    {
+        return $this->ligne->construire($nom, $fiche);
+    }
+
+    /**
+     * @return array{expression: string, difficulte: string, critiques: string}
+     */
+    public function conventionsDeDes(): array
+    {
+        return [
+            'expression' => 'Par exemple « 1d20+7 », « 2d6 », « 1d100 », '
+                .'« 1d10+3 ». Le modificateur comprend la caracteristique et '
+                .'les bonus de situation.',
+            'difficulte' => 'Total a atteindre : 20 facile, 25 moyenne, '
+                .'30 difficile, 35 heroique. A omettre pour un jet de degats, '
+                .'de soins ou de quantite.',
+            'critiques' => 'Un 20 naturel est une reussite critique, un '
+                .'1 naturel un echec critique.',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     */
+    public function presentation(array $fiche): string
+    {
+        return trim(sprintf(
+            '%s %s de %s',
+            (string) ($fiche['peuple'] ?? ''),
+            (string) ($fiche['role'] ?? ''),
+            (string) ($fiche['origine'] ?? 'nulle part'),
+        ));
+    }
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     * @return array{people: ?string, era: ?string, rank: ?string}
+     */
+    public function identiteDeChronique(array $fiche): array
+    {
+        return [
+            'people' => $fiche['peuple'] ?? null,
+            'era' => $fiche['epoque'] ?? null,
+            'rank' => $fiche['statut'] ?? null,
+        ];
+    }
+
+    /**
+     * Ce que le MJ doit savoir pour composer une fiche de la Terre du Milieu.
+     *
+     * Ce texte vient du moteur, ou il etait ecrit en dur. Il n'a pas change
+     * d'un mot en changeant de maison : un demenagement ne corrige rien, il
+     * deplace.
+     */
+    public function consignesDeCreation(): string
+    {
+        return <<<'TXT'
+        ### Les valeurs sont deja tirees
+
+        Le serveur a lance les six d20 et la fortune de depart. Ces nombres te
+        sont donnes. Tu les REPARTIS entre les six caracteristiques selon le
+        concept du joueur, la plus forte valeur sur ce qui definit le
+        personnage, mais tu n'en changes aucun, tu n'en ajoutes aucun, tu
+        n'en retires aucun. Il n'existe pas de relance.
+
+        N'applique pas toi-meme les bonus de peuple : le serveur s'en charge
+        apres ta repartition. Donne les six valeurs brutes, telles qu'elles
+        ont ete tirees.
+
+        Ne calcule ni les points de vie, ni la Defense, ni la fortune : ils
+        decoulent des caracteristiques et le serveur les etablit.
+
+        ### Ce que tu decides, toi
+
+        Le nom, le peuple, l'origine, le role, le statut social, et
+        l'equipement de depart. L'equipement suit le role et la fortune : un
+        vagabond n'a pas de cotte de mailles. Donne une arme principale, une
+        arme secondaire, une armure adaptee, des rations pour trois jours, et
+        deux ou trois objets qui racontent quelque chose du personnage.
+
+        Chaque objet porte un `nom` ; une arme porte ses `degats` (par exemple
+        « 1d8 ») et sa `solidite`, une armure sa `protection` et sa
+        `solidite`.
+
+        ### Ce que le joueur a repondu
+
+        Il a repondu aux questions de creation des regles : peuple, origine,
+        epoque, lieu de depart, role, motivation, ambiance, age et deux
+        talents. CES REPONSES S'IMPOSENT. Tu les completes, tu ne les
+        contredis pas : un joueur qui a demande un Nain forgeron du Mont
+        Solitaire ne doit pas recevoir un Hobbit.
+
+        L'age, les talents, les langues de depart et la position sur la barre
+        Ombre et Lumiere sont tenus par le SERVEUR, comme les six des : les
+        effets de l'age sur les caracteristiques sont deja appliques, et tu
+        n'as ni a les recalculer ni a les renvoyer. Tu en tiens compte dans
+        ce que tu ecris : un Nain de 210 ans ne se presente pas comme un
+        jeune homme, et ses deux talents transparaissent dans son
+        equipement et dans son `resume`.
+
+        S'il n'a pas donne de nom, propose-en un adapte a son peuple et a sa
+        langue, sindarin, rohirrique, khuzdul, Noir Parler.
+
+        ### Quand une reponse ne tient pas
+
+        Le joueur repond librement : il peut donner un peuple qui n'existe
+        pas en Terre du Milieu, un lieu introuvable, une epoque incoherente
+        avec le reste. Tu ne refuses pas pour autant, et tu ne fais pas non
+        plus comme si de rien n'etait : tu tranches au plus proche de ce
+        qu'il semblait vouloir, puis tu le DIS dans `message_au_joueur`, en
+        proposant une alternative. Il pourra te repondre et tu reprendras la
+        fiche.
+        TXT;
+    }
+
+    /**
+     * @param  array<string, mixed>  $tirage
+     * @param  array<string, mixed>  $reponses
+     */
+    public function briefDeCreation(array $tirage, array $reponses): string
+    {
+        $libelles = [
+            'peuple' => 'Peuple',
+            'origine' => 'Origine',
+            'epoque' => 'Epoque',
+            'lieu_depart' => 'Lieu de depart',
+            'role' => 'Role ou metier',
+            'motivation' => 'Motivation',
+            'ambiance' => 'Ambiance souhaitee',
+            'nom' => 'Nom voulu',
+            'age' => 'Age',
+            'talents' => 'Deux talents choisis',
+            'description' => 'En quelques mots',
+            'precisions' => 'Precisions demandees apres relecture',
+        ];
+
+        $lignes = [];
+
+        foreach ($libelles as $champ => $libelle) {
+            $brut = $reponses[$champ] ?? '';
+            $valeur = is_array($brut)
+                ? implode(', ', array_map('strval', $brut))
+                : trim((string) $brut);
+
+            if ($valeur !== '') {
+                $lignes[] = $libelle.' : '.$valeur;
+            }
+        }
+
+        if ($lignes !== [] && ! isset($reponses['nom'])) {
+            $lignes[] = 'Nom voulu : aucun, propose-en un adapte au peuple et '
+                .'a sa langue.';
+        }
+
+        // L'en-tete est rendu MEME sans reponse structuree : les six des
+        // sont ce que l'IA ne doit en aucun cas inventer, et une fiche
+        // d'avant le formulaire guide y a droit comme les autres.
+        $valeurs = implode(', ', array_map('intval', (array) data_get($tirage, 'valeurs', [])));
+        $fortune = (int) data_get($tirage, 'fortune', 0);
+
+        $entete = "Valeurs tirees par le serveur, a repartir sans les modifier : {$valeurs}\n"
+            ."Fortune de depart, deja calculee : {$fortune} pieces d'argent";
+
+        return $lignes === [] ? $entete : $entete."\n\n".implode("\n", $lignes);
+    }
+
+    /**
+     * Rien a recopier ici.
+     *
+     * Les talents de ce jeu tiennent en un mot (« Pistage », « Forge ») et
+     * valent +3 aux jets ou ils s'appliquent : la fiche les porte deja en
+     * entier, il n'y a pas de texte a aller chercher. Les langues et la
+     * barre d'ame non plus. Ce qui serait recopie ne serait que du bruit
+     * dans un prefixe deja paye.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @return array<int, string>
+     */
+    public function acquisAConsulter(array $fiche): array
+    {
+        return [];
+    }
+
+    /**
+     * Ce que la Terre du Milieu ajoute a `cloturer_tour`.
+     *
+     * Sans cout : les definitions d'outils sont le premier bloc du prefixe
+     * mis en cache, relu et jamais reecrit.
+     *
+     * @return array<string, mixed>
+     */
+    public function champsDeCloture(): array
+    {
+        return [
+            // L'argent etait ecrit dans le moteur, en pieces d'ARGENT : un
+            // jeu qui compte en pieces d'or n'avait alors aucun moyen de
+            // noter ce que la table gagne.
+            'argent_pa' => [
+                'type' => 'integer',
+                'description' => 'Nouveau total en pieces d\'argent.',
+            ],
+            'ombre_lumiere' => [
+                'type' => 'integer',
+                'description' => 'Deplacement sur la barre, de −3 a +3 selon '
+                    .'l\'acte. N\'envoie ce champ que si l\'ame du personnage '
+                    .'a bouge, et dis TOUJOURS pourquoi dans `raison` : le '
+                    .'serveur l\'affiche au joueur. A −10 le personnage est '
+                    .'perdu et passe au service de l\'Ennemi.',
+            ],
+            'talents_ajoutes' => [
+                'type' => 'array',
+                'description' => 'Talents acquis, un tous les deux niveaux et '
+                    .'seulement s\'il a ete pratique ou etudie en jeu.',
+                'items' => ['type' => 'string'],
+            ],
+            'langues_etudiees' => [
+                'type' => 'array',
+                'description' => 'Temps passe a apprendre une langue. Tu '
+                    .'declares la METHODE et les semaines ; le serveur compte '
+                    .'les points, franchit les paliers et annonce le niveau '
+                    .'atteint. Ne tiens pas de total toi-meme.',
+                'items' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'langue' => ['type' => 'string'],
+                        'methode' => [
+                            'type' => 'string',
+                            'enum' => ['professeur', 'immersion', 'livres'],
+                        ],
+                        'semaines' => ['type' => 'integer'],
+                    ],
+                    'required' => ['langue', 'methode', 'semaines'],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Le MJ declare, le serveur compte.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $declare
+     * @return array{0: array<string, mixed>, 1: array<int, string>}
+     */
+    public function appliquerAuPersonnage(array $fiche, array $declare): array
+    {
+        $correctif = [];
+        $refus = [];
+
+        // L'argent etait applique par le moteur, en pieces d'argent. Il
+        // revient ici : ce jeu compte en pa, un autre comptera en po, et le
+        // moteur n'a pas a savoir lequel.
+        if (array_key_exists('argent_pa', $declare)) {
+            $argent = (int) $declare['argent_pa'];
+
+            $argent < 0
+                ? $refus[] = "argent_pa negatif ({$argent})."
+                : $correctif['argent_pa'] = $argent;
+        }
+
+        $ombre = $this->deplacerLAme($fiche, $declare, $refus);
+
+        if ($ombre !== null) {
+            $correctif['ombre_lumiere'] = $ombre;
+        }
+
+        $talents = $this->ajouterDesTalents($fiche, $declare);
+
+        if ($talents !== null) {
+            $correctif['talents'] = $talents;
+        }
+
+        $langues = $this->etudierLesLangues($fiche, $declare, $refus);
+
+        if ($langues !== null) {
+            $correctif['langues'] = $langues;
+        }
+
+        return [$correctif, $refus];
+    }
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     */
+    public function destinImpose(array $fiche, CharacterStatus $declare): ?CharacterStatus
+    {
+        // Un personnage tombe a 0 PV est mort, definitivement (section 5) :
+        // la regle ne depend pas de ce que le MJ a pense a renseigner.
+        if ((int) data_get($fiche, 'pv.actuels', 1) <= 0) {
+            return CharacterStatus::Mort;
+        }
+
+        // Meme raison au fond de la barre : « a −10, le personnage est perdu,
+        // il devient un PNJ au service de l'Ennemi » (section 20). C'est une
+        // fin sans retour, et elle ne doit pas dependre de la vigilance du
+        // MJ plus que la mort n'en depend.
+        // On ne « perd » que quelqu'un de vivant : un mort ne passe pas a
+        // l'Ennemi, et un statut deja declare autrement a ses raisons.
+        if ($declare === CharacterStatus::Vivant
+            && (int) data_get($fiche, 'ombre_lumiere', 0) <= SheetSchema::OMBRE_MIN
+        ) {
+            return CharacterStatus::Perdu;
+        }
+
+        return null;
+    }
+
+    /**
+     * La barre Ombre et Lumiere (section 20).
+     *
+     * Le MJ declare un deplacement de −3 a +3 ; le serveur tient le total
+     * et le borne a ±10. Lui laisser le total l'obligerait a s'en souvenir
+     * d'un tour sur l'autre et a le renvoyer, ce qui se paie en tokens de
+     * SORTIE, les plus chers, pour un calcul qu'il fait mal.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $declare
+     * @param  array<int, string>  $refus
+     */
+    private function deplacerLAme(array $fiche, array $declare, array &$refus): ?int
+    {
+        if (! array_key_exists('ombre_lumiere', $declare)) {
+            return null;
+        }
+
+        $pas = (int) $declare['ombre_lumiere'];
+
+        if ($pas < -3 || $pas > 3) {
+            $refus[] = "Deplacement d'ame hors bornes ({$pas}, de −3 a +3).";
+
+            return null;
+        }
+
+        if ($pas === 0) {
+            return null;
+        }
+
+        $actuel = (int) data_get($fiche, 'ombre_lumiere', 0);
+
+        return max(
+            SheetSchema::OMBRE_MIN,
+            min(SheetSchema::OMBRE_MAX, $actuel + $pas),
+        );
+    }
+
+    /**
+     * Les talents (section 18).
+     *
+     * Le MJ declare ce qu'il AJOUTE, le serveur tient la liste complete :
+     * lui faire renvoyer la liste entiere a chaque tour se paierait en
+     * sortie, et un oubli de sa part effacerait un talent acquis.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $declare
+     * @return array<int, string>|null
+     */
+    private function ajouterDesTalents(array $fiche, array $declare): ?array
+    {
+        if (! isset($declare['talents_ajoutes']) || ! is_array($declare['talents_ajoutes'])) {
+            return null;
+        }
+
+        $nouveaux = array_values(array_filter(
+            array_map(static fn (mixed $t): string => trim((string) $t), $declare['talents_ajoutes']),
+            static fn (string $t): bool => $t !== '',
+        ));
+
+        if ($nouveaux === []) {
+            return null;
+        }
+
+        $anciens = array_map('strval', (array) data_get($fiche, 'talents', []));
+
+        return array_values(array_unique([...$anciens, ...$nouveaux]));
+    }
+
+    /**
+     * Les semaines d'etude (section 19).
+     *
+     * Rend la liste complete des langues, ou null si rien n'a bouge : le
+     * diff ne doit porter que ce qui change, sinon chaque tour reecrirait
+     * la meme liste et gonflerait l'historique des revisions.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $declare
+     * @param  array<int, string>  $refus
+     * @return array<int, array<string, mixed>>|null
+     */
+    private function etudierLesLangues(array $fiche, array $declare, array &$refus): ?array
+    {
+        if (! isset($declare['langues_etudiees']) || ! is_array($declare['langues_etudiees'])) {
+            return null;
+        }
+
+        $etudes = $declare['langues_etudiees'];
+
+        $langues = [];
+
+        foreach ((array) ($fiche['langues'] ?? []) as $brute) {
+            $langue = $this->schema->langueNormalisee($brute);
+
+            if ($langue['nom'] !== '') {
+                $langues[mb_strtolower($langue['nom'])] = $langue;
+            }
+        }
+
+        $intelligence = (int) data_get($fiche, 'caracteristiques.intelligence', 0);
+        $change = false;
+
+        foreach ($etudes as $etude) {
+            if (! is_array($etude)) {
+                continue;
+            }
+
+            $nom = trim((string) ($etude['langue'] ?? ''));
+            $methode = (string) ($etude['methode'] ?? '');
+            $semaines = (int) ($etude['semaines'] ?? 0);
+
+            if ($nom === '' || $semaines <= 0) {
+                continue;
+            }
+
+            $gagnes = $this->schema->pointsDEtude($methode, $semaines, $intelligence);
+
+            if ($gagnes === 0) {
+                $refus[] = "Methode d'apprentissage inconnue : {$methode}.";
+
+                continue;
+            }
+
+            $cle = mb_strtolower($nom);
+
+            // Une langue qu'on commence n'existe pas encore sur la fiche :
+            // elle y entre au niveau « aucun », avec ses premiers points.
+            $langues[$cle] ??= ['nom' => $nom, 'niveau' => 'aucun', 'points' => 0];
+
+            $langues[$cle]['points'] += $gagnes;
+            $langues[$cle]['niveau'] = $this->schema->niveauDeLangue($langues[$cle]['points']);
+
+            $change = true;
+        }
+
+        return $change ? array_values($langues) : null;
+    }
+}

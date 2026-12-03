@@ -23,10 +23,14 @@ use App\Services\Ai\OpenAi\OpenAiImageProvider;
 use App\Services\Ai\OpenAi\OpenAiSpeechProvider;
 use App\Services\Ai\Piper\PiperSpeechProvider;
 use App\Services\Gm\ToolRegistry;
+use App\Services\Gm\Tools\ConsulterEntree;
 use App\Services\Gm\Tools\ConsulterFiche;
 use App\Services\Gm\Tools\ConsulterRegle;
 use App\Services\Gm\Tools\LancerDes;
+use App\Services\Gm\Tools\ListerLesEntrees;
 use App\Services\Gm\Tools\RechercherJournal;
+use App\Systemes\Contrat\SystemeDeJeu;
+use App\Systemes\Registre;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -122,12 +126,31 @@ class AppServiceProvider extends ServiceProvider
         // a etre stable : ToolRegistry les trie lui-meme avant de les
         // envoyer, pour que le prefixe du prompt ne bouge pas d'un appel a
         // l'autre.
+        // Les jeux installes. Le registre est un singleton : une
+        // implementation porte des tables de regles constantes, et la
+        // reconstruire a chaque ligne d'etat serait du travail refait pour
+        // chaque personnage, a chaque tour.
+        $this->app->singleton(Registre::class, function ($app) {
+            $registre = new Registre($app);
+
+            /** @var array<string, class-string<SystemeDeJeu>> $systemes */
+            $systemes = (array) config('jdr.systemes', []);
+
+            foreach ($systemes as $cle => $classe) {
+                $registre->enregistrer((string) $cle, $classe);
+            }
+
+            return $registre;
+        });
+
         $this->app->singleton(ToolRegistry::class, fn ($app) => new ToolRegistry([
             $app->make(ConsulterFiche::class),
             $app->make(ConsulterRegle::class),
+            $app->make(ConsulterEntree::class),
+            $app->make(ListerLesEntrees::class),
             $app->make(RechercherJournal::class),
             $app->make(LancerDes::class),
-        ]));
+        ], $app->make(Registre::class)));
     }
 
     public function boot(): void

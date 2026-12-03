@@ -8,6 +8,7 @@ use App\Enums\JournalType;
 use App\Models\Campaign;
 use App\Models\Turn;
 use App\Services\Gm\Tools\OutilDeLecture;
+use App\Systemes\Registre;
 use RuntimeException;
 
 /**
@@ -27,6 +28,7 @@ class ToolRegistry
      */
     public function __construct(
         private readonly iterable $outils,
+        private readonly Registre $systemes,
     ) {}
 
     /**
@@ -43,7 +45,7 @@ class ToolRegistry
         $definitions = [];
 
         foreach ($this->outils as $outil) {
-            $definitions[$outil->nom()] = $outil->definition();
+            $definitions[$outil->nom()] = $outil->definition($campagne);
         }
 
         ksort($definitions);
@@ -141,7 +143,6 @@ class ToolRegistry
                         'personnage' => ['type' => 'string'],
                         'pv' => ['type' => 'integer', 'description' => 'Nouveaux PV actuels.'],
                         'xp' => ['type' => 'integer', 'description' => 'Nouveau total d\'XP.'],
-                        'argent_pa' => ['type' => 'integer', 'description' => 'Nouveau total en pieces d\'argent.'],
                         'inventaire_ajoute' => ['type' => 'array', 'items' => ['type' => 'object']],
                         'inventaire_retire' => ['type' => 'array', 'items' => ['type' => 'string']],
                         'etats' => ['type' => 'array', 'items' => ['type' => 'string']],
@@ -151,39 +152,12 @@ class ToolRegistry
                             'enum' => ['vivant', 'mort', 'disparu', 'exile'],
                             'description' => 'La mort est definitive : pas de resurrection.',
                         ],
-                        'ombre_lumiere' => [
-                            'type' => 'integer',
-                            'description' => 'Deplacement sur la barre, de −3 a +3 selon '
-                                .'l\'acte. N\'envoie ce champ que si l\'ame du personnage '
-                                .'a bouge, et dis TOUJOURS pourquoi dans `raison` : le '
-                                .'serveur l\'affiche au joueur. A −10 le personnage est '
-                                .'perdu et passe au service de l\'Ennemi.',
-                        ],
-                        'talents_ajoutes' => [
-                            'type' => 'array',
-                            'description' => 'Talents acquis, un tous les deux niveaux et '
-                                .'seulement s\'il a ete pratique ou etudie en jeu.',
-                            'items' => ['type' => 'string'],
-                        ],
-                        'langues_etudiees' => [
-                            'type' => 'array',
-                            'description' => 'Temps passe a apprendre une langue. Tu '
-                                .'declares la METHODE et les semaines ; le serveur compte '
-                                .'les points, franchit les paliers et annonce le niveau '
-                                .'atteint. Ne tiens pas de total toi-meme.',
-                            'items' => [
-                                'type' => 'object',
-                                'properties' => [
-                                    'langue' => ['type' => 'string'],
-                                    'methode' => [
-                                        'type' => 'string',
-                                        'enum' => ['professeur', 'immersion', 'livres'],
-                                    ],
-                                    'semaines' => ['type' => 'integer'],
-                                ],
-                                'required' => ['langue', 'methode', 'semaines'],
-                            ],
-                        ],
+                        // Ce que CE jeu ajoute. Les champs propres a un
+                        // systeme ne sont pas ecrits ici : le moteur ne sait
+                        // pas ce qu'est une barre d'ame ni un emplacement de
+                        // sort, et un second jeu heriterait en silence des
+                        // champs du premier.
+                        ...$this->systemes->pourLaPartie($campagne)->champsDeCloture(),
                         'raison' => ['type' => 'string'],
                     ],
                     'required' => ['personnage'],

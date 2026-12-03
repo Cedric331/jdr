@@ -18,6 +18,7 @@ class RulesetFactory extends Factory
     {
         return [
             'slug' => 'terre-du-milieu',
+            'systeme' => 'terre-du-milieu',
 
             // Un systeme de regles est identifie par (slug, version). Deux
             // parties creees dans le meme test doivent donc pointer sur deux

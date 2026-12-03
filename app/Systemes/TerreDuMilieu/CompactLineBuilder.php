@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services\Gm;
-
-use App\Services\Rules\SheetSchema;
+namespace App\Systemes\TerreDuMilieu;
 
 /**
  * Construit la ligne d'etat d'un personnage.

@@ -20,8 +20,9 @@ use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\CharacterService;
 use App\Services\Jeu\ChroniqueService;
 use App\Services\Jeu\TurnService;
-use App\Services\Rules\SheetGlossaire;
 use App\Services\Voix\VoixDeLaPartie;
+use App\Systemes\Contrat\SystemeDeJeu;
+use App\Systemes\Registre;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -36,6 +37,7 @@ class CampaignController extends Controller
         private readonly CampaignService $parties,
         private readonly TurnService $tours,
         private readonly CharacterService $personnages,
+        private readonly Registre $systemes,
     ) {}
 
     public function index(): Response
@@ -73,19 +75,24 @@ class CampaignController extends Controller
         $this->authorize('create', Campaign::class);
 
         return Inertia::render('Parties/Creer', [
-            'systemes' => Ruleset::query()
-                ->publiee()
-                ->orderBy('slug')
-                ->orderByDesc('version')
-                ->get()
-                ->groupBy('slug')
-                // Une seule entree par systeme : sa derniere version publiee.
-                ->map(fn ($versions) => $versions->first())
-                ->values()
-                ->map(fn (Ruleset $r) => [
-                    'id' => $r->id,
-                    'nom' => $r->nomComplet(),
-                ]),
+            // Les JEUX installes, pas les versions : l'hote choisit « Terre
+            // du Milieu », pas « terre-du-milieu v3 ». Le numero de version
+            // est une affaire d'import, et la partie epingle la derniere
+            // publiee toute seule.
+            //
+            // Un jeu sans aucune version publiee n'est pas propose : le
+            // choisir echouerait a la creation, et l'hote n'aurait aucun
+            // moyen de comprendre pourquoi.
+            'jeux' => collect($this->systemes->tous())
+                ->map(fn (SystemeDeJeu $s): ?array => ($regles = Ruleset::derniereVersionDuSysteme($s->cle())) === null
+                    ? null
+                    : [
+                        'cle' => $s->cle(),
+                        'nom' => $s->nom(),
+                        'regles' => $regles->nomComplet(),
+                    ])
+                ->filter()
+                ->values(),
             'defauts' => Campaign::REGLAGES_PAR_DEFAUT,
             // Le choix du modele vient du registre, pas d'une liste en dur :
             // activer ou retirer un modele est un geste d'administration.
@@ -108,6 +115,9 @@ class CampaignController extends Controller
 
         $donnees = $request->validate([
             'title' => ['required', 'string', 'max:120'],
+            // Le jeu, ou une version precise pour rejouer une ancienne
+            // edition. La version nommee l'emporte.
+            'systeme' => ['nullable', 'string', 'max:64'],
             'ruleset_id' => ['nullable', 'integer', 'exists:rulesets,id'],
             'world_prompt' => ['nullable', 'string', 'max:4000'],
             'settings.longueur_narration' => ['nullable', 'in:court,moyen,long'],
@@ -145,6 +155,11 @@ class CampaignController extends Controller
             ->where('sheet_status', SheetStatus::Prete)
             ->first();
 
+        // Le jeu de cette table, lu sur la version de regles qu'elle
+        // epingle : c'est lui qui dit ce que chaque ligne de la fiche veut
+        // dire, et ou mene le prochain palier.
+        $systemeDeJeu = $this->systemes->pourLaPartie($partie);
+
         return Inertia::render('Parties/Salle', [
             'partie' => [
                 'id' => $partie->id,
@@ -152,6 +167,11 @@ class CampaignController extends Controller
                 'titre' => $partie->title,
                 'statut' => $partie->status->value,
                 'regles' => $partie->ruleset->nomComplet(),
+                // Quel JEU se joue ici. Le navigateur s'en sert pour
+                // resoudre la fiche et l'ecran de creation : la Terre du
+                // Milieu montre une barre d'Ombre et des emplacements de
+                // sac, D&D montrera une CA et des emplacements de sorts.
+                'systeme' => $systemeDeJeu->cle(),
                 'estHote' => $utilisateur->estHoteDe($partie),
                 'minuteur' => (int) $partie->reglage('minuteur_secondes'),
                 // L'heure du serveur, pour que le compte a rebours du tour
@@ -327,10 +347,10 @@ class CampaignController extends Controller
             // Ce que chaque ligne de la fiche veut dire, en mots des REGLES.
             // Statique, donc jamais recalcule, et jamais redige : chaque
             // phrase est une citation verifiee par un test.
-            'glossaire' => SheetGlossaire::pourLaFiche(),
+            'glossaire' => $systemeDeJeu->glossaire(),
             'prochainPalierXp' => $maFiche === null
                 ? null
-                : SheetGlossaire::prochainPalier(
+                : $systemeDeJeu->prochainPalier(
                     (int) data_get($maFiche->ficheAffichee(), 'niveau', 1),
                 ),
 

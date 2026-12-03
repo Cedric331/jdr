@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services\Rules;
+namespace App\Systemes\TerreDuMilieu;
 
 /**
  * Ce que chaque ligne de la fiche veut dire, en mots des REGLES.

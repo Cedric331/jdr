@@ -8,8 +8,9 @@ use App\Enums\CharacterStatus;
 use App\Events\CharacterUpdated;
 use App\Filament\Resources\Characters\CharacterResource;
 use App\Models\Character;
-use App\Services\Gm\CompactLineBuilder;
+use App\Systemes\Registre;
 use Filament\Actions\DeleteAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 
 /**
@@ -36,6 +37,30 @@ class EditCharacter extends EditRecord
     }
 
     /**
+     * Ce que le formulaire a saisi, POSE sur la fiche existante.
+     *
+     * Recursif sur les tableaux associatifs (`pv`, `caracteristiques`), et
+     * remplacant sur les LISTES : un inventaire ramene de cinq objets a
+     * trois doit en compter trois, pas cinq dont deux fantomes.
+     *
+     * @param  array<string, mixed>  $existante
+     * @param  array<string, mixed>  $saisie
+     * @return array<string, mixed>
+     */
+    private function fusionner(array $existante, array $saisie): array
+    {
+        foreach ($saisie as $cle => $valeur) {
+            $existante[$cle] = is_array($valeur)
+                && is_array($existante[$cle] ?? null)
+                && ! array_is_list($valeur)
+                    ? $this->fusionner($existante[$cle], $valeur)
+                    : $valeur;
+        }
+
+        return $existante;
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
@@ -49,32 +74,57 @@ class EditCharacter extends EditRecord
             'status' => $personnage->status->value,
         ];
 
-        $fiche = $data['sheet'] ?? [];
+        // Le formulaire ne porte QUE les champs qu'il affiche : tout ce
+        // qu'il ignore manquerait de `$data` et serait efface a
+        // l'enregistrement. Invisible en Terre du Milieu, dont le
+        // formulaire couvre toute la fiche ; destructeur partout ailleurs,
+        // ou le de de vie, les maitrises, les sorts et les aptitudes
+        // disparaissaient en silence a la premiere correction de nom.
+        $fiche = $this->fusionner($personnage->sheet, $data['sheet'] ?? []);
 
         // Les valeurs derivees ne se saisissent pas : elles decoulent des
-        // caracteristiques. Les recalculer ici evite qu'une fiche corrigee
-        // annonce une Defense qui ne correspond a rien.
-        $endurance = (int) data_get($fiche, 'caracteristiques.endurance', 0);
-        $dexterite = (int) data_get($fiche, 'caracteristiques.dexterite', 0);
+        // caracteristiques. Mais LESQUELLES, et COMMENT, depend du jeu : ce
+        // code recalculait « 10 + Endurance » et « 12 + Dexterite », deux
+        // formules de la Terre du Milieu. Sur une fiche de D&D, qui n'a pas
+        // d'Endurance, il ramenait les points de vie maximum a dix et TUAIT
+        // le personnage au passage. On repasse donc par la normalisation du
+        // systeme, la meme qui valide ce que rend l'IA.
+        $systeme = app(Registre::class)->pourLaPartie($personnage->campaign);
 
-        $pvMax = 10 + $endurance;
-        $fiche['pv'] = [
-            'actuels' => max(0, min($pvMax, (int) data_get($fiche, 'pv.actuels', $pvMax))),
-            'max' => $pvMax,
-        ];
+        [$fiche, $corrections] = $systeme->normaliser(
+            $fiche,
+            (array) $personnage->creation_roll,
+            (array) $personnage->creation_answers,
+        );
 
-        $fiche['defense'] = 12 + $dexterite + $this->bonusDeBouclier($fiche);
-
-        // La mort est definitive (regles, section 5) : a 0 PV, le statut
-        // suit, quoi qu'on ait coche.
-        if ($fiche['pv']['actuels'] <= 0) {
-            $data['status'] = CharacterStatus::Mort->value;
+        // Une correction silencieuse dans l'administration serait pire
+        // qu'ailleurs : celui qui corrige une fiche doit savoir ce que le
+        // serveur a refait derriere lui.
+        if ($corrections !== []) {
+            Notification::make()
+                ->title('Fiche ajustée par les règles du jeu')
+                ->body(implode(' ', $corrections))
+                ->warning()
+                ->send();
         }
+
+        // Et le destin que la fiche impose, quoi qu'on ait coche : a zero
+        // point de vie, la Terre du Milieu tue et D&D rend inconscient. La
+        // regle vient du jeu, elle n'est pas ecrite ici.
+        // Filament rend parfois l'enum, parfois sa valeur : les deux
+        // arrivent ici selon que le champ a ete touche ou non.
+        $declare = $data['status'] ?? $personnage->status;
+        $statut = $declare instanceof CharacterStatus
+            ? $declare
+            : CharacterStatus::from((string) $declare);
+
+        $data['status'] = ($systeme->destinImpose($fiche, $statut) ?? $statut)->value;
 
         $data['sheet'] = $fiche;
         $data['version'] = $personnage->version + 1;
-        $data['compact_line'] = app(CompactLineBuilder::class)
-            ->construire((string) ($data['name'] ?? $personnage->name), $fiche);
+        $data['compact_line'] = app(Registre::class)
+            ->pourLaPartie($personnage->campaign)
+            ->ligneDEtat((string) ($data['name'] ?? $personnage->name), $fiche);
 
         return $data;
     }
@@ -99,21 +149,5 @@ class EditCharacter extends EditRecord
 
         // Les joueurs voient la correction sans recharger.
         CharacterUpdated::dispatch($personnage);
-    }
-
-    /**
-     * @param  array<string, mixed>  $fiche
-     */
-    private function bonusDeBouclier(array $fiche): int
-    {
-        foreach ((array) ($fiche['inventaire'] ?? []) as $objet) {
-            $nom = mb_strtolower((string) (is_array($objet) ? ($objet['nom'] ?? '') : $objet));
-
-            if (str_contains($nom, 'bouclier')) {
-                return 2;
-            }
-        }
-
-        return 0;
     }
 }

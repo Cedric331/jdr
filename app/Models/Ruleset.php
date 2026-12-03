@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property string $slug
+ * @property string $systeme
  * @property int $version
  * @property string $label
  * @property string $core_prompt
@@ -34,7 +35,7 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $updated_at
  */
 #[Fillable([
-    'slug', 'version', 'label', 'core_prompt', 'core_prompt_tokens',
+    'slug', 'systeme', 'version', 'label', 'core_prompt', 'core_prompt_tokens',
     'source_path', 'source_hash', 'parent_id', 'published_at',
 ])]
 class Ruleset extends Model
@@ -82,6 +83,24 @@ class Ruleset extends Model
             ->where('slug', $slug)
             ->publiee()
             ->orderByDesc('version')
+            ->first();
+    }
+
+    /**
+     * Derniere version publiee d'un SYSTEME de jeu.
+     *
+     * Par date de publication, et non par numero de version : celui-ci
+     * compte a l'interieur d'une lignee (`slug`), et rien n'interdit demain
+     * deux lignees servies par le meme moteur, une campagne maison batie
+     * sur D&D par exemple. Comparer leurs numeros n'aurait aucun sens.
+     */
+    public static function derniereVersionDuSysteme(string $systeme): ?self
+    {
+        return self::query()
+            ->where('systeme', $systeme)
+            ->publiee()
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
             ->first();
     }
 

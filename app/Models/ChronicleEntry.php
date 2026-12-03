@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property ?int $character_id
  * @property ?int $campaign_id
+ * @property string $systeme
  * @property string $name
  * @property ?string $people
  * @property ?string $era
@@ -37,7 +38,7 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $updated_at
  */
 #[Fillable([
-    'character_id', 'campaign_id', 'name', 'people', 'era', 'rank', 'acts',
+    'character_id', 'campaign_id', 'systeme', 'name', 'people', 'era', 'rank', 'acts',
     'fate', 'world_changes', 'published',
 ])]
 class ChronicleEntry extends Model

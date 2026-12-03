@@ -7,7 +7,7 @@ namespace App\Services\Jeu;
 use App\Enums\CharacterStatus;
 use App\Events\CharacterUpdated;
 use App\Models\CharacterRevision;
-use App\Services\Gm\CompactLineBuilder;
+use App\Systemes\Registre;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -25,7 +25,7 @@ use RuntimeException;
 class SheetRollback
 {
     public function __construct(
-        private readonly CompactLineBuilder $lignes,
+        private readonly Registre $systemes,
     ) {}
 
     public function annuler(CharacterRevision $revision): void
@@ -90,7 +90,9 @@ class SheetRollback
                 'sheet' => $fiche,
                 'status' => $statut,
                 'version' => $personnage->version + 1,
-                'compact_line' => $this->lignes->construire($personnage->name, $fiche),
+                'compact_line' => $this->systemes
+                    ->pourLaPartie($personnage->campaign)
+                    ->ligneDEtat($personnage->name, $fiche),
             ])->save();
 
             $personnage->revisions()->create([

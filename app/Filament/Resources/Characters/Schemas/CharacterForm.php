@@ -7,7 +7,8 @@ namespace App\Filament\Resources\Characters\Schemas;
 use App\Enums\CharacterKind;
 use App\Enums\CharacterStatus;
 use App\Enums\SheetStatus;
-use App\Services\Rules\SheetSchema;
+use App\Models\Character;
+use App\Systemes\Registre;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -28,6 +29,48 @@ use Filament\Schemas\Schema;
  */
 class CharacterForm
 {
+    /**
+     * Les caracteristiques du jeu auquel cette fiche appartient.
+     *
+     * Un personnage sans partie chargee n'existe qu'a la creation depuis
+     * l'administration : on retombe alors sur le systeme par defaut, le
+     * temps que la partie soit choisie.
+     *
+     * @return array<int, string>
+     */
+    private static function caracteristiques(?Character $personnage): array
+    {
+        return app(Registre::class)->pour(self::systeme($personnage))->caracteristiques();
+    }
+
+    /**
+     * Le jeu auquel appartient cette fiche.
+     *
+     * Un personnage sans partie chargee n'existe qu'a la creation depuis
+     * l'administration : on retombe alors sur le systeme par defaut, le
+     * temps que la partie soit choisie.
+     */
+    private static function systeme(?Character $personnage): string
+    {
+        return $personnage?->campaign?->ruleset?->systeme
+            ?? (string) config('jdr.systeme_par_defaut', 'terre-du-milieu');
+    }
+
+    /**
+     * Un champ propre a la Terre du Milieu.
+     *
+     * Les presenter sur une fiche de D&D ne les casserait pas, mais ce
+     * serait pire : l'administrateur verrait « Peuple » et « Défense »
+     * vides sur un nain guerrier, et croirait a une fiche incomplete. Ce
+     * que le jeu n'a pas, le formulaire ne le demande pas.
+     */
+    private static function propreALaTerreDuMilieu(mixed $champ): mixed
+    {
+        return $champ->visible(
+            fn (?Character $record): bool => self::systeme($record) === 'terre-du-milieu',
+        );
+    }
+
     public static function configure(Schema $schema): Schema
     {
         return $schema
@@ -53,23 +96,27 @@ class CharacterForm
                             ->options(CharacterKind::class)
                             ->default(CharacterKind::Pj)
                             ->required(),
-                        TextInput::make('sheet.peuple')->label('Peuple'),
-                        TextInput::make('sheet.origine')->label('Origine'),
-                        TextInput::make('sheet.role')->label('Rôle'),
-                        TextInput::make('sheet.statut')->label('Statut social'),
+                        self::propreALaTerreDuMilieu(TextInput::make('sheet.peuple')->label('Peuple')),
+                        self::propreALaTerreDuMilieu(TextInput::make('sheet.origine')->label('Origine')),
+                        self::propreALaTerreDuMilieu(TextInput::make('sheet.role')->label('Rôle')),
+                        self::propreALaTerreDuMilieu(TextInput::make('sheet.statut')->label('Statut social')),
                     ]),
 
                 Section::make('Caractéristiques')
                     ->description('Entre 1 et 20, bonus de peuple compris.')
                     ->columns(3)
-                    ->schema(array_map(
+                    // Les caracteristiques dependent du JEU, et une fiche
+                    // appartient a une partie : le formulaire les demande au
+                    // systeme de cette partie plutot que de les ecrire ici,
+                    // ou un second jeu afficherait les six de Tolkien.
+                    ->schema(fn (?Character $record): array => array_map(
                         fn (string $carac) => TextInput::make("sheet.caracteristiques.{$carac}")
                             ->label(ucfirst($carac))
                             ->numeric()
                             ->minValue(1)
                             ->maxValue(20)
                             ->required(),
-                        SheetSchema::CARACTERISTIQUES,
+                        self::caracteristiques($record),
                     )),
 
                 Section::make('État')
@@ -80,25 +127,35 @@ class CharacterForm
                             ->numeric()
                             ->minValue(0)
                             ->required()
-                            ->helperText('À 0, le personnage est mort, définitivement.'),
+                            // Ce qui arrive a zero depend du jeu : la Terre
+                            // du Milieu tue, D&D rend inconscient. Le
+                            // serveur tranche a l'enregistrement.
+                            ->helperText('Ce qui arrive à 0 dépend du jeu.'),
                         TextInput::make('sheet.pv.max')
                             ->label('PV maximum')
                             ->numeric()
                             ->disabled()
                             ->dehydrated()
-                            ->helperText('10 + Endurance.'),
-                        TextInput::make('sheet.defense')
-                            ->label('Défense')
-                            ->numeric()
-                            ->disabled()
-                            ->dehydrated()
-                            ->helperText('12 + Dextérité + bouclier.'),
+                            // La formule depend du jeu : le serveur la
+                            // recalcule a l'enregistrement, et l'annoncer
+                            // ici risquerait de dire celle d'un autre.
+                            ->helperText('Recalculé par les règles du jeu.'),
+                        self::propreALaTerreDuMilieu(
+                            TextInput::make('sheet.defense')
+                                ->label('Défense')
+                                ->numeric()
+                                ->disabled()
+                                ->dehydrated()
+                                ->helperText('12 + Dextérité + bouclier.')
+                        ),
                         TextInput::make('sheet.niveau')->label('Niveau')->numeric()->minValue(1),
                         TextInput::make('sheet.xp')->label('XP')->numeric()->minValue(0),
-                        TextInput::make('sheet.argent_pa')
-                            ->label('Argent (pa)')
-                            ->numeric()
-                            ->minValue(0),
+                        self::propreALaTerreDuMilieu(
+                            TextInput::make('sheet.argent_pa')
+                                ->label('Argent (pa)')
+                                ->numeric()
+                                ->minValue(0)
+                        ),
                         Select::make('status')
                             ->label('Statut')
                             ->options(CharacterStatus::class)

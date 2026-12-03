@@ -22,7 +22,8 @@ class ImporterReglesCommand extends Command
     protected $signature = 'regles:importer
         {regles=docs/regles.md : Markdown des regles detaillees}
         {--core-prompt= : Markdown des regles condensees (defaut : database/data/core-prompt-<slug>.md)}
-        {--slug=terre-du-milieu : Identifiant du systeme de regles}
+        {--slug=terre-du-milieu : Identifiant de la lignee de regles}
+        {--systeme= : Moteur de jeu (defaut : celui de la version precedente)}
         {--label=Terre du Milieu : Nom affiche}
         {--brouillon : Creer la version sans la publier}';
 
@@ -31,6 +32,7 @@ class ImporterReglesCommand extends Command
     public function handle(RulesImporter $importeur): int
     {
         $slug = (string) $this->option('slug');
+        $systeme = (string) $this->option('systeme') ?: null;
 
         $cheminCorePrompt = (string) ($this->option('core-prompt')
             ?: "database/data/core-prompt-{$slug}.md");
@@ -45,6 +47,7 @@ class ImporterReglesCommand extends Command
                 cheminRegles: (string) $this->argument('regles'),
                 cheminCorePrompt: $cheminCorePrompt,
                 slug: $slug,
+                systeme: $systeme,
                 label: (string) $this->option('label'),
                 publier: ! $this->option('brouillon'),
             );

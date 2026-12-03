@@ -7,6 +7,7 @@ namespace App\Services\Rules;
 use App\Models\RuleSection;
 use App\Models\Ruleset;
 use App\Services\Ai\TokenEstimator;
+use App\Systemes\Registre;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -28,6 +29,7 @@ class RulesImporter
 {
     public function __construct(
         private readonly TokenEstimator $estimateur,
+        private readonly Registre $systemes,
     ) {}
 
     /**
@@ -42,6 +44,7 @@ class RulesImporter
         string $slug = 'terre-du-milieu',
         string $label = 'Terre du Milieu',
         bool $publier = true,
+        ?string $systeme = null,
     ): Ruleset {
         return $this->importerDepuisContenu(
             regles: $this->lire($cheminRegles),
@@ -50,6 +53,7 @@ class RulesImporter
             label: $label,
             publier: $publier,
             source: $cheminRegles,
+            systeme: $systeme,
         );
     }
 
@@ -73,6 +77,7 @@ class RulesImporter
         string $label = 'Terre du Milieu',
         bool $publier = true,
         ?string $source = null,
+        ?string $systeme = null,
     ): Ruleset {
         $sections = $this->decouper($regles);
 
@@ -99,11 +104,25 @@ class RulesImporter
 
         $cheminRegles = $source ?? 'televerse';
 
+        // Le moteur se HERITE de la version precedente quand on ne le dit
+        // pas. Une lignee ne change pas de jeu entre deux imports : si cela
+        // devait arriver un jour, il faudrait le demander explicitement.
+        $systeme = $systeme ?? $precedente?->systeme ?? 'terre-du-milieu';
+
+        // Un systeme inconnu est refuse ICI, et pas a l'ouverture de la
+        // premiere seance : une version importee sous un moteur qui n'existe
+        // pas est injouable, et le decouvrir au moment ou la table s'assied
+        // coute une soiree.
+        if (! $this->systemes->connait($systeme)) {
+            throw new RuntimeException("Systeme de jeu inconnu : « {$systeme} ».");
+        }
+
         return DB::transaction(function () use (
-            $sections, $corePrompt, $cheminRegles, $slug, $label, $publier, $precedente
+            $sections, $corePrompt, $cheminRegles, $slug, $label, $publier, $precedente, $systeme
         ): Ruleset {
             $ruleset = Ruleset::create([
                 'slug' => $slug,
+                'systeme' => $systeme,
                 'version' => ($precedente?->version ?? 0) + 1,
                 'label' => $label,
                 'core_prompt' => $corePrompt,
@@ -117,6 +136,13 @@ class RulesImporter
             foreach ($sections as $ordre => $section) {
                 RuleSection::create([
                     'ruleset_id' => $ruleset->id,
+                    // Un document decoupe par titres donne des CHAPITRES :
+                    // c'est leur categorie, et leur slug fait l'adresse. Un
+                    // pack de jeu, lui, donne des sorts et des monstres, et
+                    // passe par `PackImporter`.
+                    'categorie' => 'Règle',
+                    'cle' => $section['slug'],
+                    'nom_fr' => $section['title'],
                     'slug' => $section['slug'],
                     'title' => $section['title'],
                     'content' => $section['content'],

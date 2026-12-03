@@ -26,7 +26,7 @@ use App\Models\Message;
 use App\Models\Turn;
 use App\Models\User;
 use App\Services\Jeu\ImageService;
-use App\Services\Rules\SheetSchema;
+use App\Systemes\Registre;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -63,12 +63,11 @@ class TurnOutcomeApplier
     private array $perdusDuTour = [];
 
     public function __construct(
-        private readonly CompactLineBuilder $lignesCompactes,
         private readonly ImageService $images,
-        // Les regles chiffrees vivent la-bas, pas ici : paliers de langue,
-        // bornes de l'ame, effets de l'age. Les recopier ferait deux
-        // verites.
-        private readonly SheetSchema $schema,
+        // Le jeu de cette table. Les regles chiffrees vivent la-bas, pas
+        // ici : paliers de langue, bornes de l'ame, destins sans retour. Le
+        // MJ declare, le systeme compte, et les recopier ferait deux verites.
+        private readonly Registre $systemes,
     ) {}
 
     /**
@@ -344,69 +343,6 @@ class TurnOutcomeApplier
     | Messages prives
     |---------------------------------------------------------------------
     */
-
-    /**
-     * Les semaines d'etude d'un personnage (regles, section 19).
-     *
-     * Rend la liste complete des langues, ou null si rien n'a bouge : le
-     * diff ne doit porter que ce qui change, sinon chaque tour reecrirait
-     * la meme liste et gonflerait l'historique des revisions.
-     *
-     * @param  array<string, mixed>  $fiche
-     * @param  array<int, mixed>  $etudes
-     * @param  array<int, string>  $refus
-     * @return array<int, array<string, mixed>>|null
-     */
-    private function etudierLesLangues(array $fiche, array $etudes, array &$refus): ?array
-    {
-        $langues = [];
-
-        foreach ((array) ($fiche['langues'] ?? []) as $brute) {
-            $langue = $this->schema->langueNormalisee($brute);
-
-            if ($langue['nom'] !== '') {
-                $langues[mb_strtolower($langue['nom'])] = $langue;
-            }
-        }
-
-        $intelligence = (int) data_get($fiche, 'caracteristiques.intelligence', 0);
-        $change = false;
-
-        foreach ($etudes as $etude) {
-            if (! is_array($etude)) {
-                continue;
-            }
-
-            $nom = trim((string) ($etude['langue'] ?? ''));
-            $methode = (string) ($etude['methode'] ?? '');
-            $semaines = (int) ($etude['semaines'] ?? 0);
-
-            if ($nom === '' || $semaines <= 0) {
-                continue;
-            }
-
-            $gagnes = $this->schema->pointsDEtude($methode, $semaines, $intelligence);
-
-            if ($gagnes === 0) {
-                $refus[] = "Methode d'apprentissage inconnue : {$methode}.";
-
-                continue;
-            }
-
-            $cle = mb_strtolower($nom);
-
-            // Une langue qu'on commence n'existe pas encore sur la fiche :
-            // elle y entre au niveau « aucun », avec ses premiers points.
-            $langues[$cle] ??= ['nom' => $nom, 'niveau' => 'aucun', 'points' => 0];
-
-            $langues[$cle]['points'] += $gagnes;
-            $langues[$cle]['niveau'] = $this->schema->niveauDeLangue($langues[$cle]['points']);
-
-            $change = true;
-        }
-
-        return $change ? array_values($langues) : null;
-    }
 
     /**
      * Les jauges secretes des menaces (regles, section 16).
@@ -855,7 +791,10 @@ class TurnOutcomeApplier
             }
         }
 
-        foreach (['xp', 'argent_pa'] as $champ) {
+        // `xp` seul : l'argent n'a pas la meme monnaie d'un jeu a l'autre,
+        // et il est compte par le systeme, avec le reste de ce qui lui est
+        // propre.
+        foreach (['xp'] as $champ) {
             if (! array_key_exists($champ, $modification)) {
                 continue;
             }
@@ -871,51 +810,16 @@ class TurnOutcomeApplier
             $diff[$champ] = $valeur;
         }
 
-        // La barre d'ame bouge par DEPLACEMENT, pas par valeur absolue : le
-        // MJ raconte un acte (« il a epargne le garde »), il ne tient pas un
-        // compteur. Lui faire renvoyer un total l'obligerait a se souvenir
-        // du precedent, et une erreur figerait l'ame du personnage.
-        if (array_key_exists('ombre_lumiere', $modification)) {
-            $pas = (int) $modification['ombre_lumiere'];
+        // Ce que CE jeu compte a la place du MJ : la barre d'ame, les
+        // talents, les points de langue. Le moteur ne sait pas ce que ces
+        // mots veulent dire, et c'est voulu : un second jeu n'a ni barre ni
+        // talents, mais des emplacements de sorts et des etats.
+        [$propres, $refusDuSysteme] = $this->systemes
+            ->pourLaPartie($personnage->campaign)
+            ->appliquerAuPersonnage($fiche, $modification);
 
-            if ($pas < -3 || $pas > 3) {
-                $refus[] = "Deplacement d'ame hors bornes ({$pas}, de −3 a +3).";
-            } elseif ($pas !== 0) {
-                $actuel = (int) data_get($fiche, 'ombre_lumiere', 0);
-
-                $diff['ombre_lumiere'] = max(
-                    SheetSchema::OMBRE_MIN,
-                    min(SheetSchema::OMBRE_MAX, $actuel + $pas),
-                );
-            }
-        }
-
-        // Un talent s'ajoute, il ne remplace pas : le MJ n'a pas a relister
-        // ceux que le personnage avait deja, et un oubli les effacerait.
-        if (isset($modification['talents_ajoutes']) && is_array($modification['talents_ajoutes'])) {
-            $nouveaux = array_values(array_filter(
-                array_map(static fn (mixed $t): string => trim((string) $t), $modification['talents_ajoutes']),
-                static fn (string $t): bool => $t !== '',
-            ));
-
-            if ($nouveaux !== []) {
-                $anciens = array_map('strval', (array) data_get($fiche, 'talents', []));
-                $diff['talents'] = array_values(array_unique([...$anciens, ...$nouveaux]));
-            }
-        }
-
-        // Une semaine d'etude, pas un total. Le MJ raconte (« il a passe
-        // trois semaines avec un maitre rohirrique »), le serveur compte les
-        // points, franchit les paliers et constate le niveau atteint.
-        if (isset($modification['langues_etudiees']) && is_array($modification['langues_etudiees'])) {
-            $apres = $this->etudierLesLangues(
-                $fiche, $modification['langues_etudiees'], $refus,
-            );
-
-            if ($apres !== null) {
-                $diff['langues'] = $apres;
-            }
-        }
+        $diff = [...$diff, ...$propres];
+        $refus = [...$refus, ...$refusDuSysteme];
 
         if (isset($modification['statut'])) {
             $statut = CharacterStatus::tryFrom((string) $modification['statut']);
@@ -966,6 +870,7 @@ class TurnOutcomeApplier
     {
         $fiche = $personnage->sheet;
         $statut = $personnage->status;
+        $systeme = $this->systemes->pourLaPartie($personnage->campaign);
 
         // L'etat d'avant, releve AVANT toute modification : c'est ce qui
         // rend la revision annulable plutot que simplement consultable.
@@ -985,21 +890,10 @@ class TurnOutcomeApplier
             };
         }
 
-        // Un personnage tombe a 0 PV est mort, definitivement : la regle ne
-        // depend pas de ce que le MJ a pense a renseigner.
-        if ((int) data_get($fiche, 'pv.actuels', 1) <= 0) {
-            $statut = CharacterStatus::Mort;
-        }
-
-        // Meme raison au fond de la barre : « a −10, le personnage est perdu,
-        // il devient un PNJ au service de l'Ennemi » (section 20). C'est une
-        // fin sans retour, et elle ne doit pas dependre de la vigilance du
-        // MJ plus que la mort n'en depend.
-        if ((int) data_get($fiche, 'ombre_lumiere', 0) <= SheetSchema::OMBRE_MIN
-            && $statut === CharacterStatus::Vivant
-        ) {
-            $statut = CharacterStatus::Perdu;
-        }
+        // Certaines fins ne dependent pas de la vigilance du MJ : 0 PV tue,
+        // le fond de la barre d'Ombre fait passer a l'Ennemi. Lesquelles, et
+        // a quelles conditions, c'est au jeu de le dire.
+        $statut = $systeme->destinImpose($fiche, $statut) ?? $statut;
 
         $devientMort = $statut === CharacterStatus::Mort
             && $personnage->status !== CharacterStatus::Mort;
@@ -1015,7 +909,7 @@ class TurnOutcomeApplier
             'sheet' => $fiche,
             'status' => $statut,
             'version' => $personnage->version + 1,
-            'compact_line' => $this->lignesCompactes->construire($personnage->name, $fiche),
+            'compact_line' => $systeme->ligneDEtat($personnage->name, $fiche),
         ])->save();
 
         $personnage->revisions()->create([
@@ -1094,16 +988,22 @@ class TurnOutcomeApplier
         ChronicleEntry::create([
             'character_id' => $personnage->id,
             'campaign_id' => $personnage->campaign_id,
+            // Fige a l'ECRITURE : relire le jeu par la partie au moment de
+            // la lecture ferait changer le passe d'une campagne terminee si
+            // sa version de regles bougeait apres coup.
+            'systeme' => $this->systemes->pourLaPartie($personnage->campaign)->cle(),
             'name' => $personnage->name,
-            'people' => data_get($fiche, 'peuple'),
-            'era' => data_get($fiche, 'epoque'),
-            'rank' => data_get($fiche, 'statut'),
+            // Memes raisons qu'a l'epilogue : ces trois rubriques n'ont pas
+            // les memes noms d'un jeu a l'autre.
+            ...$this->systemes->pourLaPartie($personnage->campaign)
+                ->identiteDeChronique($fiche),
+            // La presentation vient du jeu : ecrite ici, elle annoncait le
+            // « role » d'un personnage, et rendait « aventurier » pour tout
+            // jeu qui n'a pas ce mot-la.
             'acts' => sprintf(
-                '%s, %s. Niveau %d, %d XP. %s au cours de « %s ».',
+                '%s, %s. %s au cours de « %s ».',
                 $personnage->name,
-                data_get($fiche, 'role', 'aventurier'),
-                (int) data_get($fiche, 'niveau', 1),
-                (int) data_get($fiche, 'xp', 0),
+                $this->systemes->pourLaPartie($personnage->campaign)->presentation($fiche),
                 $destin === ChronicleFate::Perdu ? 'Perdu dans l\'Ombre' : 'Mort',
                 $personnage->campaign->title,
             ),

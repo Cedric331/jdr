@@ -7,7 +7,7 @@ namespace App\Models;
 use App\Enums\CharacterKind;
 use App\Enums\CharacterStatus;
 use App\Enums\SheetStatus;
-use App\Services\Rules\SheetSchema;
+use App\Systemes\Registre;
 use Database\Factories\CharacterFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -150,9 +150,9 @@ class Character extends Model
     /**
      * La fiche telle que le joueur la voit.
      *
-     * La charge portee y est ajoutee a l'affichage, jamais en base : elle
-     * se deduit de la Force et de l'inventaire, et un compte fige
-     * deviendrait faux au premier objet ramasse.
+     * Ce que le jeu en DEDUIT y est ajoute a l'affichage, jamais en base :
+     * la charge portee se calcule depuis la Force et l'inventaire, et un
+     * compte fige deviendrait faux au premier objet ramasse.
      *
      * @return array<string, mixed>|null
      */
@@ -164,7 +164,11 @@ class Character extends Model
             return null;
         }
 
-        return [...$fiche, 'charge' => SheetSchema::charge($fiche)];
+        // `app()` et pas une dependance injectee : un modele Eloquent est
+        // construit par Eloquent, jamais par le conteneur.
+        return app(Registre::class)
+            ->pourLaPartie($this->campaign)
+            ->ficheEnrichie($fiche);
     }
 
     /**

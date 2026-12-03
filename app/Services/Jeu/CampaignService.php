@@ -39,15 +39,7 @@ class CampaignService
      */
     public function creer(User $hote, array $donnees): Campaign
     {
-        $ruleset = isset($donnees['ruleset_id'])
-            ? Ruleset::query()->whereKey($donnees['ruleset_id'])->whereNotNull('published_at')->first()
-            : Ruleset::derniereVersion((string) config('jdr.ruleset_par_defaut'));
-
-        if ($ruleset === null) {
-            throw new RuntimeException(
-                'Aucun systeme de regles publie. Lancez `php artisan regles:importer`.'
-            );
-        }
+        $ruleset = $this->reglesPour($donnees);
 
         return DB::transaction(function () use ($hote, $donnees, $ruleset): Campaign {
             $campagne = Campaign::create([
@@ -56,7 +48,7 @@ class CampaignService
                 'ruleset_id' => $ruleset->id,
                 'owner_id' => $hote->id,
                 'status' => CampaignStatus::Brouillon,
-                'world_prompt' => $this->univers($donnees['world_prompt'] ?? null),
+                'world_prompt' => $this->univers($donnees['world_prompt'] ?? null, $ruleset->systeme),
                 'settings' => $this->reglages($donnees),
             ]);
 
@@ -67,6 +59,50 @@ class CampaignService
 
             return $campagne->refresh();
         });
+    }
+
+    /**
+     * La version de regles qu'epingle une partie qui naît.
+     *
+     * Trois chemins, du plus precis au plus general. Une version nommee
+     * l'emporte : c'est le seul moyen de rejouer une ancienne edition. Sinon
+     * on prend la derniere publiee du JEU demande, et a defaut celle du jeu
+     * par defaut.
+     *
+     * Le jeu, et pas la lignee : l'hote choisit « D&D 5e », pas
+     * « dnd5e-srd v4 ». Le numero de version est une affaire d'import, pas
+     * une question a poser a quelqu'un qui veut jouer ce soir.
+     *
+     * @param  array<string, mixed>  $donnees
+     */
+    private function reglesPour(array $donnees): Ruleset
+    {
+        if (isset($donnees['ruleset_id'])) {
+            $version = Ruleset::query()
+                ->whereKey($donnees['ruleset_id'])
+                ->whereNotNull('published_at')
+                ->first();
+
+            if ($version === null) {
+                throw new RuntimeException(
+                    'Cette version de regles n\'existe pas ou n\'est pas publiee.'
+                );
+            }
+
+            return $version;
+        }
+
+        $systeme = (string) ($donnees['systeme'] ?? config('jdr.systeme_par_defaut', 'terre-du-milieu'));
+        $version = Ruleset::derniereVersionDuSysteme($systeme);
+
+        if ($version === null) {
+            throw new RuntimeException(
+                "Aucune version de regles publiee pour « {$systeme} ». "
+                .'Importez-en une depuis l\'administration.'
+            );
+        }
+
+        return $version;
     }
 
     /**
@@ -191,11 +227,12 @@ class CampaignService
      * commencee ne doit pas voir son passe changer parce qu'une autre table
      * a fini la sienne entre deux seances.
      */
-    private function univers(?string $voulu): ?string
+    private function univers(?string $voulu, string $systeme): ?string
     {
         $morceaux = array_filter([
             trim((string) $voulu),
-            $this->chronique->extraitPourNouvellePartie(),
+            // La Chronique du jeu de CETTE partie, et d'aucun autre.
+            $this->chronique->extraitPourNouvellePartie($systeme),
         ]);
 
         return $morceaux === [] ? null : implode("\n\n", $morceaux);

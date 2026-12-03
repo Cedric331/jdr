@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import Compagnons from '@/Components/Jeu/Compagnons.vue';
 
 import Infobulle from '@/Components/Jeu/Infobulle.vue';
+import Barre from '@/Components/Jeu/Barre.vue';
 
 const props = defineProps({
     /** Compagnons, troupes et montures de la partie (section 21). */
@@ -86,9 +87,9 @@ const paliergDAme = computed(() => {
     return 'Ombre';
 });
 
-// La barre va de −10 à +10 : on la ramène sur 0 à 100 %.
-const largeurDAme = computed(() =>
-    ombre.value === null ? '0%' : `${((ombre.value + 10) / 20) * 100}%`,
+// La barre va de −10 à +10 : on la ramène sur 0 à 100.
+const ameSurCent = computed(() =>
+    ombre.value === null ? 0 : ((ombre.value + 10) / 20) * 100,
 );
 
 const CARACS = [
@@ -262,17 +263,13 @@ const gloseObjet = (objet) => {
                     {{ pv.actuels }} / {{ pv.max }}
                 </span>
             </div>
-            <div
-                class="mt-1 h-2 overflow-hidden rounded-full bg-stone-200 dark:bg-encre-700"
-                role="img"
-                :aria-label="`${pv.actuels} points de vie sur ${pv.max}`"
-            >
-                <div
-                    class="h-full rounded-full transition-all"
-                    :class="gravementBlesse ? 'bg-red-600' : 'bg-emerald-600'"
-                    :style="{ width: pourcentage(pv.actuels, pv.max) + '%' }"
-                ></div>
-            </div>
+            <Barre
+                class="mt-1"
+                hauteur="h-2"
+                :pourcentage="pourcentage(pv.actuels, pv.max)"
+                :couleur="gravementBlesse ? 'bg-red-600' : 'bg-emerald-600'"
+                :libelle="`${pv.actuels} points de vie sur ${pv.max}`"
+            />
             <p
                 v-if="gravementBlesse"
                 class="mt-1 text-red-700 dark:text-red-300"
@@ -310,28 +307,19 @@ const gloseObjet = (objet) => {
             <!-- La charge décide d'un −3 à tous les jets : elle se voit
                  d'un coup d'œil, comme les points de vie, et pas au prix
                  d'une soustraction mentale. -->
-            <div
+            <Barre
                 v-if="sheet.charge"
-                class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-stone-200 dark:bg-encre-700"
-                role="img"
-                :aria-label="`${sheet.charge.occupes} emplacements occupés sur ${sheet.charge.max}`"
-            >
-                <div
-                    class="h-full rounded-full transition-all"
-                    :class="
-                        sheet.charge.surcharge
-                            ? 'bg-amber-600'
-                            : 'bg-stone-400 dark:bg-stone-500'
-                    "
-                    :style="{
-                        width:
-                            pourcentage(
-                                sheet.charge.occupes,
-                                sheet.charge.max,
-                            ) + '%',
-                    }"
-                ></div>
-            </div>
+                class="mt-1.5"
+                :pourcentage="
+                    pourcentage(sheet.charge.occupes, sheet.charge.max)
+                "
+                :couleur="
+                    sheet.charge.surcharge
+                        ? 'bg-amber-600'
+                        : 'bg-stone-400 dark:bg-stone-500'
+                "
+                :libelle="`${sheet.charge.occupes} emplacements occupés sur ${sheet.charge.max}`"
+            />
 
             <p
                 v-if="sheet.charge?.surcharge"
@@ -503,19 +491,15 @@ const gloseObjet = (objet) => {
                     {{ ombre > 0 ? '+' : '' }}{{ ombre }} · {{ paliergDAme }}
                 </span>
             </h4>
-            <div
-                class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-parchemin-200 dark:bg-encre-700"
-            >
-                <div
-                    class="h-full rounded-full transition-all"
-                    :class="
-                        ombre < 0
-                            ? 'bg-cire-500'
-                            : 'bg-amber-400 dark:bg-amber-500'
-                    "
-                    :style="{ width: largeurDAme }"
-                ></div>
-            </div>
+            <Barre
+                class="mt-1.5 w-full"
+                fond="bg-parchemin-200 dark:bg-encre-700"
+                :pourcentage="ameSurCent"
+                :couleur="
+                    ombre < 0 ? 'bg-cire-500' : 'bg-amber-400 dark:bg-amber-500'
+                "
+                :libelle="`Ombre et Lumière : ${ombre} sur une échelle de −10 à +10`"
+            />
         </section>
 
         <section

@@ -8,7 +8,7 @@ use App\Enums\CharacterKind;
 use App\Models\Campaign;
 use App\Models\Character;
 use App\Services\Jeu\CharacterService;
-use App\Services\Rules\SheetSchema;
+use App\Systemes\Registre;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,7 +27,7 @@ class CharacterController extends Controller
 {
     public function __construct(
         private readonly CharacterService $personnages,
-        private readonly SheetSchema $schema,
+        private readonly Registre $systemes,
     ) {}
 
     public function show(Campaign $partie): Response
@@ -36,51 +36,26 @@ class CharacterController extends Controller
 
         $personnage = $this->sien($partie);
 
+        $systeme = $this->systemes->pourLaPartie($partie);
+
         return Inertia::render('Parties/Personnage', [
             'partie' => [
                 'slug' => $partie->slug,
                 'titre' => $partie->title,
                 'univers' => $partie->world_prompt,
                 'estHote' => Auth::user()->estHoteDe($partie),
+                // Le jeu decide des questions posees et de la fiche rendue :
+                // le navigateur resout le bon ecran avec cette cle.
+                'systeme' => $systeme->cle(),
             ],
             'personnage' => $personnage === null ? null : $this->presenter($personnage),
             'retouchesRestantes' => $personnage === null
                 ? CharacterService::RETOUCHES_MAX
                 : max(0, CharacterService::RETOUCHES_MAX - $personnage->creation_attempts),
-            // Les sept questions des regles (section 2.1), avec leurs choix
-            // proposes. Le joueur peut toujours repondre autre chose : les
-            // regles disent « choix proposes, reponse libre possible ».
-            'choix' => [
-                'peuples' => collect(SheetSchema::PEUPLES)
-                    ->map(fn (string $p) => [
-                        'nom' => $p,
-                        'bonus' => $this->schema->bonusLisible($p),
-                    ])
-                    ->all(),
-                'lieux' => SheetSchema::LIEUX,
-                'epoques' => SheetSchema::EPOQUES,
-                'ambiances' => SheetSchema::AMBIANCES,
-                // Groupes par multiplicateur : le role decide de la fortune
-                // de depart, le joueur doit le voir en choisissant.
-                'roles' => $this->schema->rolesParFortune(),
-                // Les talents sont une liste d'EXEMPLES par domaine
-                // (section 18) : le joueur en choisit deux, coherents avec
-                // son peuple, son origine et son role. Les afficher en
-                // clair lui evite de deviner ce que le document autorise.
-                'talents' => SheetSchema::TALENTS_PAR_DOMAINE,
-                // Les bornes d'age de chaque peuple (section 2). Sans
-                // elles, le joueur propose un age au hasard et se le fait
-                // refuser, ce qui est exactement ce qu'il faut eviter.
-                'ages' => collect(SheetSchema::AGES_PAR_PEUPLE)
-                    ->map(fn (array $t, string $cle) => [
-                        'peuple' => $cle,
-                        'majorite' => $t['majorite'],
-                        'max' => $t['max'],
-                        'venerable' => $t['venerable'],
-                    ])
-                    ->values()
-                    ->all(),
-            ],
+            // Les questions posees au joueur, et les choix proposes. Elles
+            // viennent du JEU : la Terre du Milieu demande un peuple et une
+            // epoque, D&D demandera une race et une classe.
+            'choix' => $systeme->questionsDeCreation(),
             'enAttente' => $this->personnages->enAttenteDeFiche($partie),
         ]);
     }
@@ -89,37 +64,26 @@ class CharacterController extends Controller
     {
         $this->authorize('create', [Character::class, $partie]);
 
-        $donnees = $request->validate([
-            // Le peuple et le role sont les deux seules reponses qui ont un
-            // effet CHIFFRE : bonus de caracteristiques et fortune de
-            // depart. Le reste nourrit le recit.
-            'peuple' => ['required', 'string', 'max:60'],
-            'role' => ['required', 'string', 'max:60'],
-            'origine' => ['nullable', 'string', 'max:120'],
-            'epoque' => ['nullable', 'string', 'max:120'],
-            'lieu_depart' => ['nullable', 'string', 'max:120'],
-            'motivation' => ['nullable', 'string', 'max:120'],
-            'ambiance' => ['nullable', 'string', 'max:120'],
-            'nom' => ['nullable', 'string', 'max:60'],
-            // L'age modifie les caracteristiques et la facon dont les
-            // autres traitent le personnage (section 2) : c'est le
-            // troisieme choix a effet chiffre, apres le peuple et le role.
-            'age' => ['required', 'integer', 'min:1', 'max:10000'],
-            // Deux talents a la creation (section 18), +3 aux jets ou ils
-            // s'appliquent.
-            'talents' => ['required', 'array', 'size:'.SheetSchema::TALENTS_A_LA_CREATION],
-            'talents.*' => ['required', 'string', 'max:60'],
-            'description' => ['nullable', 'string', 'max:1500'],
-        ]);
+        $systeme = $this->systemes->pourLaPartie($partie);
 
-        // « Un age au-dela du maximum de son peuple, ou en dessous de la
-        // majorite, est refuse : le MJ l'explique en une phrase et demande
-        // un autre age. » Le refuser ici evite de depenser un appel pour
-        // une fiche qui sera rejetee.
-        $refus = $this->schema->refusDAge($donnees['peuple'], (int) $donnees['age']);
+        $donnees = $request->validate($systeme->reglesDeCreation());
+
+        // Un refus de regle se dit AVANT l'appel : un age hors des bornes
+        // de son peuple ferait payer une fiche qui sera rejetee.
+        //
+        // La PHRASE vient du jeu, pas d'ici : « le MJ l'explique en une
+        // phrase et demande un autre age » (section 2), et un refus muet
+        // laisserait le joueur devant un formulaire qui ne veut pas de lui
+        // sans lui dire pourquoi.
+        // Le CHAMP vient du jeu : attache en dur a « age », le message
+        // n'apparaissait nulle part sur un formulaire de D&D, qui n'a pas
+        // ce champ. Le joueur voyait son envoi refuse sans explication.
+        $refus = $systeme->refusDeCreation($donnees);
 
         if ($refus !== null) {
-            return back()->withErrors(['age' => $refus])->withInput();
+            return back()
+                ->withErrors([$refus['champ'] => $refus['message']])
+                ->withInput();
         }
 
         try {
@@ -197,6 +161,13 @@ class CharacterController extends Controller
      */
     private function presenter(Character $personnage): array
     {
+        $tirage = $this->systemes
+            ->pourLaPartie($personnage->campaign)
+            ->tirageAffiche(
+                (array) $personnage->creation_roll,
+                (array) $personnage->creation_answers,
+            );
+
         return [
             'id' => $personnage->id,
             'nom' => $personnage->name,
@@ -212,19 +183,14 @@ class CharacterController extends Controller
             // Le va-et-vient avec le MJ : ses explications, et les
             // corrections demandees par le joueur.
             'echanges' => $personnage->echangesDeCreation(),
-            // Montrees au joueur : les regles veulent que tout jet soit
-            // affiche avec son detail, y compris celui-la.
-            'tirage' => [
-                'valeurs' => $personnage->valeursTirees(),
-                'fortune' => (int) data_get($personnage->creation_roll, 'fortune', 0),
-                'fortuneBrute' => (int) data_get($personnage->creation_roll, 'jets.fortune_brute', 0),
-                'multiplicateur' => (float) data_get($personnage->creation_roll, 'jets.multiplicateur', 1),
-            ],
-            // Le bonus du peuple retenu, pour que le joueur retrouve d'ou
-            // viennent les points ajoutes a ses valeurs tirees.
-            'bonusPeuple' => $this->schema->bonusLisible(
-                (string) data_get($personnage->creation_answers, 'peuple', ''),
-            ),
+            // Montre au joueur : les regles veulent que tout jet soit
+            // affiche avec son detail, y compris celui-la. Ce qu'il y a a
+            // montrer depend du jeu.
+            'tirage' => $tirage,
+            // Hors du tirage, parce que ce n'est pas un jet : c'est ce que
+            // le peuple retenu ajoute aux valeurs sorties, et le joueur doit
+            // retrouver d'ou viennent les points de sa fiche.
+            'bonusPeuple' => $tirage['bonusPeuple'] ?? null,
         ];
     }
 }
