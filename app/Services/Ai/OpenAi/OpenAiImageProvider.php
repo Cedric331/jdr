@@ -40,16 +40,23 @@ class OpenAiImageProvider implements ImageProvider
             return null;
         }
 
+        $modele = (string) ($options['model'] ?? config('jdr.images.modele', 'gpt-image-1'));
+
+        $charge = array_filter([
+            'model' => $modele,
+            'prompt' => $prompt,
+            'n' => 1,
+            'size' => $options['size'] ?? config('jdr.images.taille', '1024x1024'),
+            'quality' => $this->qualite(
+                $modele,
+                (string) ($options['quality'] ?? config('jdr.images.qualite', 'low')),
+            ),
+        ], static fn (mixed $v): bool => $v !== null);
+
         $reponse = Http::withToken((string) $this->cle())
             ->timeout(self::TIMEOUT)
             ->acceptJson()
-            ->post(self::ENDPOINT, [
-                'model' => $options['model'] ?? config('jdr.images.modele', 'gpt-image-1'),
-                'prompt' => $prompt,
-                'n' => 1,
-                'size' => $options['size'] ?? config('jdr.images.taille', '1024x1024'),
-                'quality' => $options['quality'] ?? config('jdr.images.qualite', 'low'),
-            ]);
+            ->post(self::ENDPOINT, $charge);
 
         if ($reponse->failed()) {
             // Une image ratee n'interrompt rien : la narration est deja
@@ -64,6 +71,31 @@ class OpenAiImageProvider implements ImageProvider
         }
 
         return $this->stocker($campagne, $reponse->json('data.0') ?? []);
+    }
+
+    /**
+     * Le mot pour « qualite » change d'un modele a l'autre.
+     *
+     * `gpt-image-1` veut low, medium, high ou auto ; les `dall-e-3`
+     * veulent standard ou hd ; `dall-e-2` n'en veut aucun et refuse la
+     * requete si on lui en envoie un. Changer de modele dans le `.env`
+     * suffisait donc a tomber sur une 400 au mot suivant, alors qu'on
+     * venait d'en corriger une.
+     *
+     * Le reglage reste celui de la configuration : il est traduit, pas
+     * ignore, et une illustration demandee basse le reste.
+     */
+    private function qualite(string $modele, string $voulue): ?string
+    {
+        if (str_starts_with($modele, 'dall-e-2')) {
+            return null;
+        }
+
+        if (! str_starts_with($modele, 'dall-e-')) {
+            return $voulue;
+        }
+
+        return in_array($voulue, ['high', 'hd', 'auto'], true) ? 'hd' : 'standard';
     }
 
     /**

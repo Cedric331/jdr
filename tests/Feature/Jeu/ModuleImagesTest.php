@@ -9,8 +9,11 @@ use App\Models\Campaign;
 use App\Models\Image;
 use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Ai\Null\NullImageProvider;
+use App\Services\Ai\OpenAi\OpenAiImageProvider;
 use App\Services\Ai\Pricing\CostCalculator;
 use App\Services\Jeu\ImageService;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 
 /**
  * Le module images est POSE mais ETEINT.
@@ -157,3 +160,44 @@ it('previent la table quand une illustration echoue', function (): void {
         fn (ImageReady $e): bool => $e->broadcastWith()['image']['echouee'] === true,
     );
 });
+
+/*
+|--------------------------------------------------------------------------
+| Le mot pour « qualite » suit le modele
+|--------------------------------------------------------------------------
+|
+| `gpt-image-1` veut low, medium, high ou auto ; les `dall-e-3` veulent
+| standard ou hd ; `dall-e-2` n'en veut aucun. Changer de modele dans le
+| `.env` suffisait a tomber sur une 400 au mot suivant, alors qu'on venait
+| d'en corriger une.
+*/
+it('traduit la qualite pour le modele demande', function (
+    string $modele,
+    string $voulue,
+    ?string $attendue,
+): void {
+    interrupteurGlobal('images_enabled', true);
+    config(['services.openai.key' => 'cle-de-test', 'jdr.images.modele' => $modele]);
+    config(['jdr.images.qualite' => $voulue]);
+
+    Http::fake([
+        'api.openai.com/*' => Http::response(['data' => [[]]]),
+    ]);
+
+    $partie = Campaign::factory()->create([
+        'settings' => [...Campaign::REGLAGES_PAR_DEFAUT, 'images_enabled' => true],
+    ]);
+
+    (new OpenAiImageProvider)->generer($partie, 'un pont');
+
+    Http::assertSent(
+        function (Request $requete) use ($attendue): bool {
+            return ($requete->data()['quality'] ?? null) === $attendue;
+        },
+    );
+})->with([
+    'gpt-image-1 garde son mot' => ['gpt-image-1', 'low', 'low'],
+    'dall-e-3 veut standard' => ['dall-e-3', 'low', 'standard'],
+    'dall-e-3 monte en hd' => ['dall-e-3', 'high', 'hd'],
+    'dall-e-2 n en veut aucun' => ['dall-e-2', 'low', null],
+]);
