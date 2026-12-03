@@ -46,21 +46,20 @@ const form = useForm({
     description: reponses.description ?? '',
 });
 
+const raceChoisie = computed(() =>
+    props.choix?.races?.find(
+        (r) => r.nom.toLowerCase() === form.race.trim().toLowerCase(),
+    ),
+);
+
 /** Les sous-races de la race choisie, et elles seules : un haut-elfe nain
     n'existe pas, et le proposer serait inviter à se faire refuser. */
-const sousRaces = computed(() => {
-    const race = props.choix?.races?.find(
-        (r) => r.nom.toLowerCase() === form.race.trim().toLowerCase(),
-    );
+const sousRaces = computed(() => raceChoisie.value?.sous_races ?? []);
 
-    return race?.sous_races ?? [];
-});
-
-const bonusDeLaRace = computed(
-    () =>
-        props.choix?.races?.find(
-            (r) => r.nom.toLowerCase() === form.race.trim().toLowerCase(),
-        )?.bonus ?? null,
+const sousRaceChoisie = computed(() =>
+    sousRaces.value.find(
+        (s) => s.nom.toLowerCase() === form.sous_race.trim().toLowerCase(),
+    ),
 );
 
 const classeChoisie = computed(() =>
@@ -74,6 +73,31 @@ const classeChoisie = computed(() =>
 const alignementChoisi = computed(() =>
     props.choix?.alignements?.find((a) => a.nom === form.alignement),
 );
+
+/**
+ * Un repère visuel par classe, rien de plus : aucune image à télécharger,
+ * la création doit s'ouvrir sans Internet côté navigateur, comme la salle.
+ */
+const ICONES = {
+    barbare: '🪓',
+    barde: '🎻',
+    clerc: '✨',
+    druide: '🌿',
+    guerrier: '⚔️',
+    moine: '👊',
+    paladin: '🛡️',
+    rodeur: '🏹',
+    roublard: '🗡️',
+    ensorceleur: '🔮',
+    occultiste: '👁️',
+    magicien: '📖',
+};
+
+const icone = (nom) => ICONES[nom.toLowerCase()] ?? '🎲';
+
+const choisirClasse = (nom) => {
+    form.classe = nom;
+};
 
 const precisions = ref('');
 
@@ -100,6 +124,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
 <template>
     <IndicateurAttente
         v-if="etat === 'echec' && personnage?.erreur"
+        class="mx-auto w-full max-w-3xl"
         titre="Création du personnage"
         :erreur="personnage.erreur"
     >
@@ -113,6 +138,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
 
     <IndicateurAttente
         v-else-if="etat === 'en_attente'"
+        class="mx-auto w-full max-w-3xl"
         titre="Le maître du jeu écrit votre fiche"
         texte="Quelques secondes. Vos dés sont déjà tirés."
     />
@@ -120,7 +146,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
     <!-- La fiche rendue, et le dialogue avec le MJ. -->
     <div
         v-if="fiche"
-        class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
     >
         <h3 class="titre-ouvrage text-xl">{{ personnage.nom }}</h3>
         <p class="mt-0.5 text-stone-500 dark:text-stone-400">
@@ -185,7 +211,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
          et celui-ci décide de toute la campagne. -->
     <div
         v-if="tirage?.jets?.length"
-        class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
     >
         <h3 class="mention flex items-baseline justify-between gap-2">
             <span>Vos dés ({{ tirage.expression }})</span>
@@ -225,7 +251,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
     <!-- Le va-et-vient avec le MJ. -->
     <div
         v-if="echanges.length"
-        class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
     >
         <h3 class="mention">Le maître du jeu</h3>
         <ul class="mt-2 space-y-3">
@@ -240,209 +266,289 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
         </ul>
     </div>
 
-    <!-- Les questions, tant qu'il n'y a pas de fiche prête. -->
+    <!-- Les questions, tant qu'il n'y a pas de fiche prête.
+
+         Deux colonnes : à gauche qui l'on incarne, à droite la classe. La
+         classe est le choix qui pèse le plus lourd et le moins connu des
+         nouveaux joueurs : un menu déroulant la cachait, la galerie invite
+         à lire les douze avant de s'engager. -->
     <form
         v-if="etat !== 'prete'"
-        class="space-y-5 rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+        class="grid items-start gap-6 xl:grid-cols-[minmax(0,48rem)_minmax(0,1fr)]"
         @submit.prevent="envoyer"
     >
-        <div>
-            <h3 class="titre-ouvrage text-lg">Qui voulez-vous incarner ?</h3>
-            <p class="mt-1 text-stone-600 dark:text-stone-400">
-                La race et la classe sont les seules réponses à effet chiffré :
-                elles décident de vos bonus, de votre dé de vie et de vos
-                sauvegardes. Le reste nourrit le récit.
-            </p>
-        </div>
-
-        <div class="grid gap-4 sm:grid-cols-2">
-            <div>
-                <InputLabel for="race" value="Race" />
-                <select
-                    id="race"
-                    v-model="form.race"
-                    class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
-                >
-                    <option value="">Choisissez…</option>
-                    <option
-                        v-for="r in choix.races"
-                        :key="r.nom"
-                        :value="r.nom"
-                    >
-                        {{ r.nom
-                        }}<template v-if="r.bonus"> — {{ r.bonus }}</template>
-                    </option>
-                </select>
-                <p
-                    v-if="bonusDeLaRace"
-                    class="mt-1 text-xs text-stone-500 dark:text-stone-400"
-                >
-                    Ajouté par le serveur à vos valeurs tirées :
-                    {{ bonusDeLaRace }}.
-                </p>
-                <InputError class="mt-2" :message="form.errors.race" />
-            </div>
-
-            <div>
-                <InputLabel for="classe" value="Classe" />
-                <select
-                    id="classe"
-                    v-model="form.classe"
-                    class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
-                >
-                    <option value="">Choisissez…</option>
-                    <option
-                        v-for="c in choix.classes"
-                        :key="c.nom"
-                        :value="c.nom"
-                    >
-                        {{ c.nom }} — {{ c.de_de_vie }}
-                    </option>
-                </select>
-                <p
-                    v-if="classeChoisie"
-                    class="mt-1 text-xs text-stone-500 dark:text-stone-400"
-                >
-                    <template v-if="classeChoisie.description">
-                        {{ classeChoisie.description }}
-                    </template>
-                    Dé de vie {{ classeChoisie.de_de_vie }}, sauvegardes
-                    maîtrisées : {{ classeChoisie.sauvegardes.join(', ') }}.
-                </p>
-                <InputError class="mt-2" :message="form.errors.classe" />
-            </div>
-
-            <div v-if="sousRaces.length">
-                <InputLabel for="sous_race" value="Sous-race" />
-                <select
-                    id="sous_race"
-                    v-model="form.sous_race"
-                    class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
-                >
-                    <option value="">Aucune</option>
-                    <option v-for="s in sousRaces" :key="s" :value="s">
-                        {{ s }}
-                    </option>
-                </select>
-                <InputError class="mt-2" :message="form.errors.sous_race" />
-            </div>
-
-            <div>
-                <InputLabel for="alignement" value="Alignement" />
-                <select
-                    id="alignement"
-                    v-model="form.alignement"
-                    class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
-                >
-                    <option value="">Le MJ tranchera</option>
-                    <option
-                        v-for="a in choix.alignements"
-                        :key="a.nom"
-                        :value="a.nom"
-                    >
-                        {{ a.nom }}
-                    </option>
-                </select>
-                <!-- Dire AVANT le choix que l'alignement n'est pas un bonus :
-                     il guide le MJ et la conduite du personnage, rien d'autre. -->
-                <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
-                    <template v-if="alignementChoisi?.description">
-                        {{ alignementChoisi.description }}
-                    </template>
-                    <template v-else>
-                        Ni bonus ni malus : l'alignement guide la conduite du
-                        personnage, et la façon dont le MJ fait réagir le monde.
-                    </template>
-                </p>
-            </div>
-
-            <div>
-                <InputLabel for="historique" value="Historique" />
-                <TextInput
-                    id="historique"
-                    v-model="form.historique"
-                    type="text"
-                    class="mt-1 block w-full"
-                    placeholder="soldat, érudit, criminel…"
-                />
-            </div>
-
-            <div>
-                <InputLabel for="nom" value="Nom (facultatif)" />
-                <TextInput
-                    id="nom"
-                    v-model="form.nom"
-                    type="text"
-                    class="mt-1 block w-full"
-                    placeholder="le MJ en trouvera un"
-                />
-            </div>
-
-            <div>
-                <InputLabel for="motivation" value="Ce qui le pousse" />
-                <TextInput
-                    id="motivation"
-                    v-model="form.motivation"
-                    type="text"
-                    class="mt-1 block w-full"
-                />
-            </div>
-
-            <div>
-                <InputLabel for="ambiance" value="Ambiance souhaitée" />
-                <!-- En choix fermés : la réponse part au MJ et teinte la
-                     campagne, une liste dit ce que le jeu sait honorer. -->
-                <select
-                    id="ambiance"
-                    v-model="form.ambiance"
-                    class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
-                >
-                    <option value="">Le MJ tranchera</option>
-                    <option
-                        v-for="ambiance in choix.ambiances"
-                        :key="ambiance"
-                        :value="ambiance"
-                    >
-                        {{ ambiance }}
-                    </option>
-                </select>
-            </div>
-        </div>
-
-        <div>
-            <InputLabel for="description" value="En quelques lignes" />
-            <textarea
-                id="description"
-                v-model="form.description"
-                rows="4"
-                class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
-                placeholder="Ce que vous voyez de lui : son allure, son passé, sa manière."
-            ></textarea>
-            <InputError class="mt-2" :message="form.errors.description" />
-        </div>
-
-        <!-- Annoncé AVANT : le joueur doit savoir qu'il n'y a pas de relance. -->
-        <p
-            class="rounded border border-parchemin-200 bg-parchemin-50 px-3 py-2 text-stone-600 dark:border-encre-700 dark:bg-encre-950 dark:text-stone-400"
+        <div
+            class="space-y-5 rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
         >
-            {{ choix.tirage?.explication }}
-        </p>
+            <div>
+                <h3 class="titre-ouvrage text-lg">
+                    Qui voulez-vous incarner ?
+                </h3>
+                <p class="mt-1 text-stone-600 dark:text-stone-400">
+                    La race et la classe, à choisir dans le volet d'à côté, sont
+                    les seules réponses à effet chiffré. Le reste nourrit le
+                    récit du MJ : tout ce qui est facultatif peut rester vide,
+                    il tranchera.
+                </p>
+            </div>
 
-        <div class="flex justify-end">
-            <PrimaryButton :disabled="form.processing || etat === 'en_attente'">
-                {{
-                    tirage?.jets?.length
-                        ? 'Relancer la fiche'
-                        : 'Lancer les dés'
-                }}
-            </PrimaryButton>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <InputLabel for="race" value="Race" />
+                    <select
+                        id="race"
+                        v-model="form.race"
+                        class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                    >
+                        <option value="">Choisissez…</option>
+                        <option
+                            v-for="r in choix.races"
+                            :key="r.nom"
+                            :value="r.nom"
+                        >
+                            {{ r.nom
+                            }}<template v-if="r.bonus">
+                                — {{ r.bonus }}</template
+                            >
+                        </option>
+                    </select>
+                    <p
+                        v-if="raceChoisie"
+                        class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                    >
+                        <template v-if="raceChoisie.description">
+                            {{ raceChoisie.description }}
+                        </template>
+                        Ajouté par le serveur à vos valeurs tirées :
+                        {{ raceChoisie.bonus }}.
+                    </p>
+                    <InputError class="mt-2" :message="form.errors.race" />
+                </div>
+
+                <div v-if="sousRaces.length">
+                    <InputLabel for="sous_race" value="Sous-race" />
+                    <select
+                        id="sous_race"
+                        v-model="form.sous_race"
+                        class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                    >
+                        <option value="">Aucune</option>
+                        <option
+                            v-for="s in sousRaces"
+                            :key="s.nom"
+                            :value="s.nom"
+                        >
+                            {{ s.nom
+                            }}<template v-if="s.bonus">
+                                — {{ s.bonus }}</template
+                            >
+                        </option>
+                    </select>
+                    <p
+                        v-if="sousRaceChoisie?.bonus"
+                        class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                    >
+                        S'ajoute au bonus de la race :
+                        {{ sousRaceChoisie.bonus }}.
+                    </p>
+                    <InputError class="mt-2" :message="form.errors.sous_race" />
+                </div>
+
+                <div>
+                    <InputLabel for="alignement" value="Alignement" />
+                    <select
+                        id="alignement"
+                        v-model="form.alignement"
+                        class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                    >
+                        <option value="">Le MJ tranchera</option>
+                        <option
+                            v-for="a in choix.alignements"
+                            :key="a.nom"
+                            :value="a.nom"
+                        >
+                            {{ a.nom }}
+                        </option>
+                    </select>
+                    <!-- Dire AVANT le choix que l'alignement n'est pas un bonus :
+                         il guide le MJ et la conduite du personnage, rien d'autre. -->
+                    <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                        <template v-if="alignementChoisi?.description">
+                            {{ alignementChoisi.description }}
+                        </template>
+                        <template v-else>
+                            Ni bonus ni malus : l'alignement guide la conduite
+                            du personnage, et la façon dont le MJ fait réagir le
+                            monde.
+                        </template>
+                    </p>
+                </div>
+
+                <div>
+                    <InputLabel
+                        for="historique"
+                        value="Historique (facultatif)"
+                    />
+                    <TextInput
+                        id="historique"
+                        v-model="form.historique"
+                        type="text"
+                        class="mt-1 block w-full"
+                        placeholder="soldat, érudit, criminel…"
+                    />
+                    <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                        Son métier d'avant l'aventure : il teinte les
+                        compétences et l'équipement de départ.
+                    </p>
+                </div>
+
+                <div>
+                    <InputLabel for="nom" value="Nom (facultatif)" />
+                    <TextInput
+                        id="nom"
+                        v-model="form.nom"
+                        type="text"
+                        class="mt-1 block w-full"
+                        placeholder="le MJ en trouvera un"
+                    />
+                </div>
+
+                <div>
+                    <InputLabel
+                        for="motivation"
+                        value="Ce qui le pousse (facultatif)"
+                    />
+                    <TextInput
+                        id="motivation"
+                        v-model="form.motivation"
+                        type="text"
+                        class="mt-1 block w-full"
+                        placeholder="venger son clan, payer une dette…"
+                    />
+                </div>
+
+                <div>
+                    <InputLabel for="ambiance" value="Ambiance souhaitée" />
+                    <!-- En choix fermés : la réponse part au MJ et teinte la
+                         campagne, une liste dit ce que le jeu sait honorer. -->
+                    <select
+                        id="ambiance"
+                        v-model="form.ambiance"
+                        class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                    >
+                        <option value="">Le MJ tranchera</option>
+                        <option
+                            v-for="ambiance in choix.ambiances"
+                            :key="ambiance"
+                            :value="ambiance"
+                        >
+                            {{ ambiance }}
+                        </option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <InputLabel
+                    for="description"
+                    value="En quelques lignes (facultatif)"
+                />
+                <textarea
+                    id="description"
+                    v-model="form.description"
+                    rows="4"
+                    class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                    placeholder="Ce que vous voyez de lui : son allure, son passé, sa manière."
+                ></textarea>
+                <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                    C'est la matière dont le MJ fait votre fiche : plus vous en
+                    dites, plus le personnage vous ressemblera.
+                </p>
+                <InputError class="mt-2" :message="form.errors.description" />
+            </div>
+        </div>
+
+        <!-- La galerie des classes : toutes visibles, toutes comparables. -->
+        <section
+            class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+        >
+            <h3 class="titre-ouvrage text-lg">Choisissez votre classe</h3>
+            <p class="mt-1 text-stone-600 dark:text-stone-400">
+                Le choix qui pèse le plus : il décide de votre dé de vie, de vos
+                sauvegardes et de votre place dans le groupe.
+            </p>
+            <InputError class="mt-2" :message="form.errors.classe" />
+
+            <div class="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+                <button
+                    v-for="c in choix.classes"
+                    :key="c.nom"
+                    type="button"
+                    :aria-pressed="form.classe === c.nom"
+                    class="flex items-start gap-3 rounded-lg border p-3 text-left transition"
+                    :class="
+                        form.classe === c.nom
+                            ? 'border-amber-500 bg-parchemin-50 shadow-sm dark:border-amber-500 dark:bg-encre-800'
+                            : 'border-parchemin-200 hover:border-amber-300 hover:bg-parchemin-50/60 dark:border-encre-700 dark:hover:border-amber-700 dark:hover:bg-encre-800/60'
+                    "
+                    @click="choisirClasse(c.nom)"
+                >
+                    <span
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-parchemin-100 text-lg dark:bg-encre-800"
+                        aria-hidden="true"
+                    >
+                        {{ icone(c.nom) }}
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="flex items-baseline justify-between gap-2">
+                            <span
+                                class="font-semibold text-stone-800 dark:text-stone-200"
+                            >
+                                {{ c.nom }}
+                            </span>
+                            <span
+                                class="shrink-0 text-xs tabular-nums text-stone-500 dark:text-stone-400"
+                            >
+                                {{ c.de_de_vie }} ·
+                                {{ c.sauvegardes.join(' ') }}
+                            </span>
+                        </span>
+                        <span
+                            class="mt-0.5 block text-xs leading-snug text-stone-600 dark:text-stone-400"
+                        >
+                            {{ c.description }}
+                        </span>
+                    </span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Le pied commun aux deux colonnes : l'engagement, annoncé avant. -->
+        <div class="space-y-3 xl:col-span-2">
+            <p
+                class="rounded border border-parchemin-200 bg-parchemin-50 px-3 py-2 text-stone-600 dark:border-encre-700 dark:bg-encre-950 dark:text-stone-400"
+            >
+                {{ choix.tirage?.explication }}
+            </p>
+
+            <div class="flex justify-end">
+                <PrimaryButton
+                    :disabled="form.processing || etat === 'en_attente'"
+                >
+                    {{
+                        tirage?.jets?.length
+                            ? 'Relancer la fiche'
+                            : 'Lancer les dés'
+                    }}
+                </PrimaryButton>
+            </div>
         </div>
     </form>
 
     <!-- La retouche : mêmes dés, autre interprétation. -->
     <div
         v-if="etat === 'prete' && retouchesRestantes > 0"
-        class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
     >
         <h3 class="mention">Quelque chose à corriger ?</h3>
         <p class="mt-1 text-stone-600 dark:text-stone-400">
@@ -463,7 +569,10 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
         </div>
     </div>
 
-    <div v-if="etat === 'prete'" class="flex justify-end">
+    <div
+        v-if="etat === 'prete'"
+        class="mx-auto flex w-full max-w-3xl justify-end"
+    >
         <PrimaryButton @click="rejoindre">
             Ce personnage me va, rejoindre la table
         </PrimaryButton>
@@ -471,7 +580,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
 
     <p
         v-if="enAttente?.length"
-        class="text-sm text-stone-500 dark:text-stone-400"
+        class="mx-auto w-full max-w-3xl text-sm text-stone-500 dark:text-stone-400"
     >
         En attente de fiche :
         <span class="text-stone-700 dark:text-stone-300">{{

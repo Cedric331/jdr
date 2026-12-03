@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
-import { creationDuSysteme } from '@/Systemes/registre';
+import { creationDuSysteme, largeurDeCreation } from '@/Systemes/registre';
 
 const props = defineProps({
     partie: Object,
@@ -19,6 +19,7 @@ const props = defineProps({
  * appartient au jeu, et deux jeux ne posent pas les mêmes questions.
  */
 const creationDuJeu = creationDuSysteme(props.partie.systeme);
+const largeur = largeurDeCreation(props.partie.systeme);
 </script>
 
 <template>
@@ -42,7 +43,10 @@ const creationDuJeu = creationDuSysteme(props.partie.systeme);
         </template>
 
         <div class="py-8">
-            <div class="mx-auto max-w-3xl space-y-6 px-4 sm:px-6 lg:px-8">
+            <div
+                class="mx-auto space-y-6 px-4 sm:px-6 lg:px-8"
+                :class="largeur"
+            >
                 <component
                     :is="creationDuJeu"
                     :partie="partie"

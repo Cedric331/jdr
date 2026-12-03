@@ -39,6 +39,25 @@ class CreationDnd5e
     ];
 
     /**
+     * Ce que chaque race implique en jeu, en une phrase.
+     *
+     * Le bonus chiffre est deja affiche a cote du nom ; la phrase dit le
+     * reste, ce que les chiffres ne montrent pas : vision dans le noir,
+     * resistances, chance du halfelin. Aides au choix, pas des regles.
+     */
+    public const DESCRIPTIONS_RACES = [
+        'nain' => 'Robuste, taillé pour la mine et la guerre : voit dans le noir, résiste au poison.',
+        'elfe' => 'Gracieux, sens aiguisés, ne dort qu\'à moitié : voit dans le noir, résiste au charme.',
+        'halfelin' => 'Petit, discret et chanceux : relance les 1 au dé. Brave malgré sa taille.',
+        'humain' => 'Le polyvalent : +1 partout, à l\'aise dans toutes les classes.',
+        'drakeide' => 'Descendant des dragons : un souffle élémentaire, et de la prestance.',
+        'gnome' => 'Petit, vif, curieux de tout : rusé face à la magie, voit dans le noir.',
+        'demi-elfe' => 'Entre deux mondes : charismatique, doué en tout ce qu\'il choisit, résiste au charme.',
+        'demi-orc' => 'Puissant et tenace : reste debout là où un autre tombe, critiques dévastateurs.',
+        'tieffelin' => 'Sang infernal : résiste au feu, un peu de magie innée. Inquiétant, fascinant.',
+    ];
+
+    /**
      * Ce que chaque classe implique en jeu, en une phrase.
      *
      * Le joueur choisit sa classe pour toute la campagne, souvent sans
@@ -114,17 +133,28 @@ class CreationDnd5e
     {
         return [
             'races' => array_map(
-                static fn (string $nom, array $r): array => [
-                    'nom' => ucfirst($nom),
-                    'bonus' => self::bonusLisible($r['bonus']),
-                    'sous_races' => array_map(
-                        static fn (string $s): string => ucfirst($s),
-                        array_keys(array_filter(
-                            FicheDnd5e::SOUS_RACES,
-                            static fn (array $sr): bool => $sr['race'] === $nom,
-                        )),
-                    ),
-                ],
+                static function (string $nom, array $r): array {
+                    $sousRaces = array_filter(
+                        FicheDnd5e::SOUS_RACES,
+                        static fn (array $sr): bool => $sr['race'] === $nom,
+                    );
+
+                    return [
+                        'nom' => ucfirst($nom),
+                        'bonus' => self::bonusLisible($r['bonus']),
+                        'description' => self::DESCRIPTIONS_RACES[$nom],
+                        // Le bonus d'une sous-race s'AJOUTE a celui de la
+                        // race : le joueur doit voir ce que son choix pese.
+                        'sous_races' => array_map(
+                            static fn (string $s, array $sr): array => [
+                                'nom' => ucfirst($s),
+                                'bonus' => self::bonusLisible($sr['bonus']),
+                            ],
+                            array_keys($sousRaces),
+                            array_values($sousRaces),
+                        ),
+                    ];
+                },
                 array_keys(FicheDnd5e::RACES),
                 FicheDnd5e::RACES,
             ),

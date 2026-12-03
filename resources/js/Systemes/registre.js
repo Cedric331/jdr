@@ -40,3 +40,14 @@ export function ficheDuSysteme(systeme) {
 export function creationDuSysteme(systeme) {
     return resoudre(systeme, 'CreationDePersonnage');
 }
+
+/**
+ * La largeur de page que réclame l'écran de création du jeu.
+ *
+ * D&D présente ses douze classes dans une colonne à part du formulaire :
+ * il lui faut la place de deux colonnes. Les autres jeux gardent la
+ * colonne de lecture habituelle.
+ */
+export function largeurDeCreation(systeme) {
+    return systeme === 'dnd5e' ? 'max-w-7xl' : 'max-w-3xl';
+}

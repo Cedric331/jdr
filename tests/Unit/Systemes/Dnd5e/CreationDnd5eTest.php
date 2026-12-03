@@ -166,8 +166,12 @@ it('propose les races, les classes et leurs effets chiffres', function (): void 
 
     $nain = collect($questions['races'])->firstWhere('nom', 'Nain');
 
+    // La sous-race porte son bonus : il s'AJOUTE a celui de la race, et le
+    // joueur doit voir ce que son choix pese avant de s'engager.
     expect($nain['bonus'])->toBe('+2 CON')
-        ->and($nain['sous_races'])->toBe(['Nain des collines']);
+        ->and($nain['sous_races'])->toBe([
+            ['nom' => 'Nain des collines', 'bonus' => '+1 SAG'],
+        ]);
 
     $guerrier = collect($questions['classes'])->firstWhere('nom', 'Guerrier');
 
@@ -182,6 +186,10 @@ it('propose les races, les classes et leurs effets chiffres', function (): void 
  */
 it('decrit chaque classe et chaque alignement avant le choix', function (): void {
     $questions = $this->creation->questions();
+
+    foreach ($questions['races'] as $race) {
+        expect($race['description'])->toBeString()->not->toBe('');
+    }
 
     foreach ($questions['classes'] as $classe) {
         expect($classe['description'])->toBeString()->not->toBe('');
