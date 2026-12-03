@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Services\Dice\DiceRoller;
 use App\Systemes\Dnd5e\CreationDnd5e;
 use App\Systemes\Dnd5e\NormaliseurDnd5e;
+use App\Systemes\Dnd5e\NoticesDnd5e;
 use App\Systemes\Dnd5e\SystemeDnd5e;
 use App\Systemes\Dnd5e\TourDnd5e;
 use App\Systemes\TerreDuMilieu\CompactLineBuilder;
@@ -21,7 +22,12 @@ use App\Systemes\TerreDuMilieu\SystemeTerreDuMilieu;
  * qu'un 1d20+1.
  */
 beforeEach(function (): void {
-    $this->dnd = new SystemeDnd5e(new NormaliseurDnd5e, new CreationDnd5e(new DiceRoller), new TourDnd5e);
+    $this->dnd = new SystemeDnd5e(
+        new NormaliseurDnd5e,
+        new CreationDnd5e(new DiceRoller),
+        new TourDnd5e,
+        new NoticesDnd5e,
+    );
     $this->tdm = new SystemeTerreDuMilieu(new SheetSchema(new DiceRoller), new CompactLineBuilder);
 });
 

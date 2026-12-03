@@ -185,6 +185,23 @@ interface SystemeDeJeu
     public function glossaire(): array;
 
     /**
+     * Ce que disent les entrees du pack pour CETTE fiche.
+     *
+     * Le glossaire porte les termes du jeu, identiques pour toutes les
+     * tables ; ceci depend du personnage : ses aptitudes, ses sorts, son
+     * sac. Rangees sous le texte exact que l'ecran affiche, pour qu'il n'ait
+     * qu'a lire une table.
+     *
+     * Un jeu dont les regles tiennent dans un seul document n'en a pas
+     * besoin et rend un tableau vide : ses objets portent deja la note du
+     * MJ, et ses termes sont au glossaire.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @return array<string, array{titre: string, texte: string, section: string}>
+     */
+    public function noticesDeFiche(array $fiche, int $rulesetId): array;
+
+    /**
      * Le palier d'experience du niveau suivant.
      *
      * C'est la seule valeur de la fiche qui se CALCULE au lieu de se citer :

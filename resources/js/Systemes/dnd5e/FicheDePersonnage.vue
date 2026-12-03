@@ -25,6 +25,14 @@ const props = defineProps({
      * pack, vérifiées par un test, et à part ce qui se calcule.
      */
     glossaire: { type: Object, default: () => ({}) },
+
+    /**
+     * Ce que disent les entrées du pack pour CETTE fiche : à quoi sert
+     * une aptitude, un sort, un objet ramassé en chemin. Rangées par le
+     * serveur sous le texte exact qu'on affiche, donc rien à normaliser
+     * ici : le faire ouvrirait la porte à ce que les deux divergent.
+     */
+    notices: { type: Object, default: () => ({}) },
     prochainPalierXp: { type: Number, default: null },
 });
 
@@ -32,6 +40,9 @@ const sheet = computed(() => props.fiche?.sheet ?? {});
 const deduit = computed(() => sheet.value.deduit ?? {});
 
 const glose = (cle) => props.glossaire?.[cle] ?? null;
+
+/** La notice d'une ligne, ou rien : une fiche doit s'afficher sans elles. */
+const notice = (texte) => props.notices?.[texte] ?? null;
 
 const pv = computed(
     () => sheet.value.pv ?? { actuels: 0, max: 0, temporaires: 0 },
@@ -105,6 +116,24 @@ const emplacements = computed(() =>
         .map(([rang, etat]) => ({ rang: Number(rang), ...etat }))
         .filter((e) => e.max > 0)
         .sort((a, b) => a.rang - b.rang),
+);
+
+/**
+ * Les sorts connus, mineurs d'abord.
+ *
+ * La fiche les portait sans jamais les montrer : un lanceur voyait ses
+ * emplacements fondre sans pouvoir relire ce qu'il savait lancer.
+ */
+const sorts = computed(() =>
+    [
+        { cle: 'mineurs', titre: 'Sorts mineurs' },
+        { cle: 'prepares', titre: 'Sorts préparés' },
+    ]
+        .map((rangee) => ({
+            ...rangee,
+            noms: (sheet.value.sorts?.[rangee.cle] ?? []).filter(Boolean),
+        }))
+        .filter((rangee) => rangee.noms.length > 0),
 );
 
 const desDeVie = computed(() => sheet.value.des_de_vie ?? null);
@@ -249,7 +278,15 @@ const sacVide = computed(() => groupes.value.length === 0);
                     :key="etat"
                     class="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
                 >
-                    {{ etat }}
+                    <Infobulle
+                        v-if="notice(etat)"
+                        :titre="notice(etat).titre"
+                        :texte="notice(etat).texte"
+                        :source="notice(etat).section"
+                    >
+                        {{ etat }}
+                    </Infobulle>
+                    <template v-else>{{ etat }}</template>
                 </li>
                 <li
                     v-if="(sheet.epuisement ?? 0) > 0"
@@ -298,9 +335,14 @@ const sacVide = computed(() => groupes.value.length === 0);
                             <!-- La note vient du MJ : c'est la seule
                                  description d'objet que la fiche porte. -->
                             <Infobulle
-                                v-if="objet.note"
+                                v-if="objet.note || notice(objet.nom)"
                                 :titre="objet.nom"
-                                :texte="objet.note"
+                                :texte="objet.note ?? notice(objet.nom).texte"
+                                :source="
+                                    objet.note
+                                        ? null
+                                        : notice(objet.nom).section
+                                "
                                 class="text-stone-700 dark:text-stone-300"
                             >
                                 {{ objet.nom }}
@@ -335,7 +377,9 @@ const sacVide = computed(() => groupes.value.length === 0);
 
         <!-- La magie, quand il y en a. Les emplacements se consultent à
              chaque sort lancé : ils viennent avant les compétences. -->
-        <section v-if="emplacements.length || sheet.concentration">
+        <section
+            v-if="emplacements.length || sorts.length || sheet.concentration"
+        >
             <h4 class="mention flex items-baseline justify-between gap-2">
                 <span>Magie</span>
                 <span
@@ -353,6 +397,32 @@ const sacVide = computed(() => groupes.value.length === 0);
             >
                 Concentré sur <em>{{ sheet.concentration.sort }}</em>
             </p>
+
+            <div v-for="rangee in sorts" :key="rangee.cle" class="mt-1.5">
+                <h5
+                    class="text-[11px] uppercase tracking-wide text-stone-400 dark:text-stone-500"
+                >
+                    {{ rangee.titre }}
+                </h5>
+                <ul class="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
+                    <li
+                        v-for="nom in rangee.noms"
+                        :key="nom"
+                        class="text-stone-700 after:text-stone-300 after:content-['·'] last:after:content-[''] dark:text-stone-300 dark:after:text-stone-600"
+                    >
+                        <Infobulle
+                            v-if="notice(nom)"
+                            :titre="notice(nom).titre"
+                            :texte="notice(nom).texte"
+                            :source="notice(nom).section"
+                            class="mr-2"
+                        >
+                            {{ nom }}
+                        </Infobulle>
+                        <span v-else class="mr-2">{{ nom }}</span>
+                    </li>
+                </ul>
+            </div>
 
             <ul class="mt-1.5 space-y-1">
                 <li
@@ -405,7 +475,15 @@ const sacVide = computed(() => groupes.value.length === 0);
                             >●</span
                         >
                         <span v-else class="opacity-0">○</span>
-                        {{ c.libelle }}
+                        <Infobulle
+                            v-if="notice(c.libelle)"
+                            :titre="notice(c.libelle).titre"
+                            :texte="notice(c.libelle).texte"
+                            :source="notice(c.libelle).section"
+                        >
+                            {{ c.libelle }}
+                        </Infobulle>
+                        <template v-else>{{ c.libelle }}</template>
                     </span>
                     <span class="tabular-nums">{{ signe(c.valeur) }}</span>
                 </div>
@@ -497,7 +575,17 @@ const sacVide = computed(() => groupes.value.length === 0);
         <section v-if="aptitudes.length">
             <h4 class="mention">Aptitudes</h4>
             <ul class="mt-1 space-y-0.5">
-                <li v-for="a in aptitudes" :key="a.nom">{{ a.nom }}</li>
+                <li v-for="a in aptitudes" :key="a.nom">
+                    <Infobulle
+                        v-if="notice(a.nom)"
+                        :titre="notice(a.nom).titre"
+                        :texte="notice(a.nom).texte"
+                        :source="notice(a.nom).section"
+                    >
+                        {{ a.nom }}
+                    </Infobulle>
+                    <template v-else>{{ a.nom }}</template>
+                </li>
             </ul>
         </section>
 

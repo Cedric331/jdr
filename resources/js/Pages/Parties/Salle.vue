@@ -38,6 +38,7 @@ const props = defineProps({
     journal: { type: Array, default: () => [] },
     notes: { type: String, default: '' },
     glossaire: { type: Object, default: () => ({}) },
+    notices: { type: Object, default: () => ({}) },
     prochainPalierXp: { type: Number, default: null },
     jets: { type: Array, default: () => [] },
     images: { type: Array, default: () => [] },
@@ -726,6 +727,7 @@ const copier = async () => {
                         :fiche="maFiche"
                         :lien-creation="partie.lienPersonnage"
                         :glossaire="glossaire"
+                        :notices="notices"
                         :prochain-palier-xp="prochainPalierXp"
                     />
 

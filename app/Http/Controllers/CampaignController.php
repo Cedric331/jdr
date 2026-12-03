@@ -352,6 +352,14 @@ class CampaignController extends Controller
             // Statique, donc jamais recalcule, et jamais redige : chaque
             // phrase est une citation verifiee par un test.
             'glossaire' => $systemeDeJeu->glossaire(),
+
+            // Ce que disent les entrees du pack pour CETTE fiche : a quoi
+            // sert une aptitude, un sort, un objet trouve en chemin. Rien
+            // sans fiche : il n'y aurait rien a decrire.
+            'notices' => $maFiche === null ? [] : $systemeDeJeu->noticesDeFiche(
+                $maFiche->ficheAffichee(),
+                (int) $partie->ruleset_id,
+            ),
             'prochainPalierXp' => $maFiche === null
                 ? null
                 : $systemeDeJeu->prochainPalier(

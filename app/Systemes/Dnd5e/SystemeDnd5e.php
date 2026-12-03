@@ -33,6 +33,7 @@ class SystemeDnd5e implements SystemeDeJeu
         private readonly NormaliseurDnd5e $normaliseur,
         private readonly CreationDnd5e $creation,
         private readonly TourDnd5e $tour,
+        private readonly NoticesDnd5e $notices,
     ) {}
 
     public function cle(): string
@@ -164,6 +165,15 @@ class SystemeDnd5e implements SystemeDeJeu
     public function glossaire(): array
     {
         return GlossaireDnd5e::pourLaFiche();
+    }
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     * @return array<string, array{titre: string, texte: string, section: string}>
+     */
+    public function noticesDeFiche(array $fiche, int $rulesetId): array
+    {
+        return $this->notices->pour($fiche, $rulesetId);
     }
 
     public function prochainPalier(int $niveau): int

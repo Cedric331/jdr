@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, watch } from 'vue';
 import { creationDuSysteme, gabaritDeCreation } from '@/Systemes/registre';
 
 const props = defineProps({
@@ -24,6 +24,58 @@ const creationDuJeu = creationDuSysteme(props.partie.systeme);
 const gabarit = computed(() =>
     gabaritDeCreation(props.partie.systeme, props.personnage?.etat !== 'prete'),
 );
+
+/**
+ * La fiche s'écrit dans un job : la page ne l'apprend pas toute seule.
+ *
+ * Elle restait donc sur « le maître du jeu écrit votre fiche » jusqu'à ce
+ * que le joueur pense à recharger, alors que sa fiche était prête depuis
+ * une minute. On redemande la page tant qu'on attend.
+ *
+ * Par requête et non par WebSocket, délibérément : une clé Reverb absente
+ * du build ne casse rien, elle rend juste `window.Echo` indéfini, et c'est
+ * l'écran où cette panne-là ne se verrait pas. Une requête toutes les
+ * trois secondes, le temps d'écrire une fiche, ne se compare à rien.
+ */
+const ATTENTE_MS = 3000;
+
+/** Le job expire à 180 s : au-delà, plus personne n'écrit cette fiche. */
+const ESSAIS_MAX = 80;
+
+let minuterie = null;
+let essais = 0;
+
+const cesserDAttendre = () => {
+    if (minuterie !== null) {
+        clearInterval(minuterie);
+        minuterie = null;
+    }
+};
+
+const attendreLaFiche = () => {
+    if (minuterie !== null) return;
+
+    essais = 0;
+    minuterie = setInterval(() => {
+        if ((essais += 1) > ESSAIS_MAX) {
+            cesserDAttendre();
+
+            return;
+        }
+
+        // Sans `preserveState` : garder l'état empêcherait justement la
+        // page de changer, or c'est ce changement qu'on attend.
+        router.reload({ preserveScroll: true });
+    }, ATTENTE_MS);
+};
+
+watch(
+    () => props.personnage?.etat,
+    (etat) => (etat === 'en_attente' ? attendreLaFiche() : cesserDAttendre()),
+    { immediate: true },
+);
+
+onBeforeUnmount(cesserDAttendre);
 </script>
 
 <template>

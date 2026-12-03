@@ -273,6 +273,18 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
     /**
      * @return array<string, mixed>
      */
+    /**
+     * Aucune : les regles de ce jeu tiennent dans un seul document, ses
+     * termes sont au glossaire, et ses objets portent la note du MJ.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @return array<string, array{titre: string, texte: string, section: string}>
+     */
+    public function noticesDeFiche(array $fiche, int $rulesetId): array
+    {
+        return [];
+    }
+
     public function glossaire(): array
     {
         return SheetGlossaire::pourLaFiche();
