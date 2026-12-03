@@ -8,6 +8,7 @@ use App\Events\DiceRolled;
 use App\Models\Campaign;
 use App\Models\Turn;
 use App\Services\Dice\DiceRoller;
+use App\Systemes\Registre;
 use InvalidArgumentException;
 
 /**
@@ -24,6 +25,7 @@ class LancerDes implements OutilDeLecture
 {
     public function __construct(
         private readonly DiceRoller $des,
+        private readonly Registre $systemes,
     ) {}
 
     public function nom(): string
@@ -31,28 +33,31 @@ class LancerDes implements OutilDeLecture
         return 'lancer_des';
     }
 
-    public function definition(): array
+    public function definition(Campaign $campagne): array
     {
+        // Les echelles et la forme des expressions viennent du JEU : la
+        // Terre du Milieu compte 20 facile et 35 heroique, D&D 10 facile et
+        // 25 tres difficile. Les ecrire ici ferait annoncer au MJ des
+        // difficultes d'un autre jeu, et il les annonce AVANT le jet :
+        // l'erreur serait invisible et jouee.
+        $conventions = $this->systemes->pourLaPartie($campagne)->conventionsDeDes();
+
         return [
             'name' => $this->nom(),
             'description' => 'Lance les des. Tu ne lances JAMAIS toi-meme : tu passes '
                 .'par cet outil, qui calcule le jet cote serveur et l\'affiche aux '
-                .'joueurs. Annonce la difficulte AVANT le jet. Un 20 naturel est une '
-                .'reussite critique, un 1 naturel un echec critique.',
+                .'joueurs. Annonce la difficulte AVANT le jet. '
+                .$conventions['critiques'],
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
                     'expression' => [
                         'type' => 'string',
-                        'description' => 'Par exemple « 1d20+7 », « 2d6 », « 1d100 », '
-                            .'« 1d10+3 ». Le modificateur comprend la caracteristique '
-                            .'et les bonus de situation.',
+                        'description' => $conventions['expression'],
                     ],
                     'difficulte' => [
                         'type' => 'integer',
-                        'description' => 'Total a atteindre : 20 facile, 25 moyenne, '
-                            .'30 difficile, 35 heroique. A omettre pour un jet de '
-                            .'degats, de soins ou de quantite.',
+                        'description' => $conventions['difficulte'],
                     ],
                     'personnage' => [
                         'type' => 'string',

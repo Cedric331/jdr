@@ -26,9 +26,14 @@ interface OutilDeLecture
      * Elle occupe le premier bloc du prompt, donc le cache : sa taille est
      * payee une fois, pas a chaque tour. Mais elle reste comptee.
      *
+     * Elle recoit la partie parce qu'elle DEPEND du jeu : les echelles de
+     * difficulte d'un outil de des ne sont pas les memes a la Terre du
+     * Milieu et a D&D, et un outil qui les ecrirait en dur ferait annoncer
+     * au MJ des difficultes d'un autre jeu.
+     *
      * @return array<string, mixed>
      */
-    public function definition(): array;
+    public function definition(Campaign $campagne): array;
 
     /**
      * @param  array<string, mixed>  $entree

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Rulesets\Tables;
 
 use App\Models\Ruleset;
+use App\Systemes\Registre;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
@@ -30,15 +31,30 @@ class RulesetsTable
             ->defaultSort('id', 'desc')
             ->columns([
                 TextColumn::make('label')
-                    ->label('Système')
+                    ->label('Règles')
                     ->searchable()
                     ->description(fn (Ruleset $record) => $record->slug),
+                // Le MOTEUR, et pas seulement la lignee : deux lignees
+                // peuvent etre servies par le meme jeu, et c'est lui qui
+                // decide de ce qu'une partie epinglee sait faire.
+                TextColumn::make('systeme')
+                    ->label('Jeu')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state) => app(Registre::class)->connait($state)
+                        ? app(Registre::class)->pour($state)->nom()
+                        : $state)
+                    ->color(fn (string $state) => app(Registre::class)->connait($state)
+                        ? 'success'
+                        // Un moteur absent rend la version INJOUABLE : il
+                        // faut que ca se voie d'un coup d'oeil.
+                        : 'danger')
+                    ->sortable(),
                 TextColumn::make('version')
                     ->label('Version')
                     ->formatStateUsing(fn ($state) => "v{$state}")
                     ->sortable(),
                 TextColumn::make('sections_count')
-                    ->label('Sections')
+                    ->label('Entrées')
                     ->counts('sections'),
                 TextColumn::make('core_prompt_tokens')
                     ->label('Prompt condensé')

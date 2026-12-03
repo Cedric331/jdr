@@ -26,7 +26,7 @@ class RechercherJournal implements OutilDeLecture
         return 'rechercher_journal';
     }
 
-    public function definition(): array
+    public function definition(Campaign $campagne): array
     {
         return [
             'name' => $this->nom(),

@@ -22,6 +22,11 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property int $ruleset_id
+ * @property string $categorie
+ * @property string $cle
+ * @property string $nom_fr
+ * @property ?string $nom_en
+ * @property ?array<string, mixed> $donnees
  * @property string $slug
  * @property string $title
  * @property string $content
@@ -32,13 +37,18 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $updated_at
  */
 #[Fillable([
-    'ruleset_id', 'slug', 'title', 'content', 'token_count', 'order',
-    'content_hash',
+    'ruleset_id', 'categorie', 'cle', 'nom_fr', 'nom_en', 'slug', 'title',
+    'content', 'donnees', 'token_count', 'order', 'content_hash',
 ])]
 class RuleSection extends Model
 {
     /** @use HasFactory<RuleSectionFactory> */
     use HasFactory;
+
+    protected function casts(): array
+    {
+        return ['donnees' => 'array'];
+    }
 
     /** @return BelongsTo<Ruleset, $this> */
     public function ruleset(): BelongsTo
@@ -61,5 +71,59 @@ class RuleSection extends Model
         }
 
         $query->whereFullText(['title', 'content'], $terme, ['mode' => 'boolean']);
+    }
+
+    /**
+     * Une entree par son adresse : sa categorie et sa cle.
+     *
+     * C'est le chemin NORMAL vers une entree, et la recherche FULLTEXT n'est
+     * plus que le secours. Avec 1 538 entrees, le booleen de MySQL en
+     * francais, sans lemmatisation, rend « Boule de feu » pour qui cherche
+     * « boules de feu » une fois sur deux ; une cle, jamais.
+     *
+     * @param  Builder<RuleSection>  $query
+     * @param  array<int, string>  $cles
+     */
+    public function scopeAdressees(Builder $query, int $rulesetId, array $cles): void
+    {
+        $query->where('ruleset_id', $rulesetId)->where(
+            function (Builder $q) use ($cles): void {
+                foreach ($cles as $adresse) {
+                    [$categorie, $cle] = self::decouperAdresse($adresse);
+
+                    $cle === null
+                        ? $q->orWhere('cle', $categorie)
+                        : $q->orWhere(fn (Builder $w) => $w
+                            ->where('categorie', $categorie)
+                            ->where('cle', $cle));
+                }
+            }
+        );
+    }
+
+    /**
+     * « Sort/fireball » rend la categorie et la cle ; « fireball » seul rend
+     * la cle, car une cle est deja unique dans la quasi-totalite des cas et
+     * obliger le MJ a retenir la categorie lui ferait rater des entrees.
+     *
+     * @return array{0: string, 1: ?string}
+     */
+    public static function decouperAdresse(string $adresse): array
+    {
+        $adresse = trim($adresse);
+
+        if (! str_contains($adresse, '/')) {
+            return [$adresse, null];
+        }
+
+        [$categorie, $cle] = explode('/', $adresse, 2);
+
+        return [trim($categorie), trim($cle)];
+    }
+
+    /** L'adresse complete de cette entree, telle que le MJ la redemandera. */
+    public function adresse(): string
+    {
+        return $this->categorie.'/'.$this->cle;
     }
 }

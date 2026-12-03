@@ -1,0 +1,4 @@
+[
+  {"index": "longbow", "name": "Arc long", "weight": 1, "range": {"normal": 150, "long": 600}},
+  {"index": "dagger", "name": "Dague", "weight": 0.5}
+]

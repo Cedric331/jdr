@@ -1,0 +1,4 @@
+[
+  {"index": "fireball", "name": "Boule de feu", "level": 3, "range": "45 mètres"},
+  {"index": "light", "name": "Lumière", "level": 0}
+]

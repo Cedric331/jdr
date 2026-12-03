@@ -22,12 +22,20 @@ class ConsulterRegle implements OutilDeLecture
 {
     private const MAX_SECTIONS = 2;
 
+    /**
+     * Garde-fou : une recherche FULLTEXT peut tomber sur deux chapitres de
+     * regles de trois mille tokens chacun, la ou une entree adressee en
+     * coute six cents. C'est precisement pourquoi cet outil n'est plus que
+     * le secours.
+     */
+    private const MAX_TOKENS = 8000;
+
     public function nom(): string
     {
         return 'consulter_regle';
     }
 
-    public function definition(): array
+    public function definition(Campaign $campagne): array
     {
         return [
             'name' => $this->nom(),
@@ -58,25 +66,41 @@ class ConsulterRegle implements OutilDeLecture
             ->where('ruleset_id', $campagne->ruleset_id)
             ->recherche($sujet)
             ->limit(self::MAX_SECTIONS)
-            ->get(['slug', 'title', 'content']);
+            ->get(['slug', 'title', 'content', 'token_count']);
 
         if ($sections->isEmpty()) {
+            // Rendre la liste des titres a l'echec etait une bonne idee a
+            // vingt-trois sections. A mille cinq cents, c'est une avalanche
+            // payee plein tarif pour une recherche qui a deja echoue : on
+            // rend la CARTE des categories, et de quoi la parcourir.
             return [
                 'trouve' => false,
                 'message' => "Aucune section ne correspond a « {$sujet} ».",
-                'sections_disponibles' => RuleSection::query()
+                'categories' => RuleSection::query()
                     ->where('ruleset_id', $campagne->ruleset_id)
-                    ->orderBy('order')
-                    ->pluck('title'),
+                    ->selectRaw('categorie, count(*) as entrees')
+                    ->groupBy('categorie')
+                    ->orderByDesc('entrees')
+                    ->pluck('entrees', 'categorie'),
+                'conseil' => 'Emploie `lister` pour parcourir une categorie, '
+                    .'puis `consulter_entree` avec les adresses trouvees.',
             ];
         }
 
+        $tokens = 0;
+
+        $retenues = $sections->filter(function (RuleSection $s) use (&$tokens): bool {
+            $tokens += $s->token_count;
+
+            return $tokens <= self::MAX_TOKENS || $tokens === $s->token_count;
+        });
+
         return [
             'trouve' => true,
-            'sections' => $sections->map(fn (RuleSection $s) => [
+            'sections' => $retenues->map(fn (RuleSection $s) => [
                 'titre' => $s->title,
                 'contenu' => $s->content,
-            ]),
+            ])->values(),
         ];
     }
 }

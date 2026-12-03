@@ -6,8 +6,11 @@ namespace App\Filament\Resources\Rulesets\Pages;
 
 use App\Filament\Resources\Rulesets\RulesetResource;
 use App\Models\Ruleset;
+use App\Services\Rules\PackImporter;
 use App\Services\Rules\RulesImporter;
 use App\Services\Rules\RulesLibrary;
+use App\Systemes\Contrat\SystemeDeJeu;
+use App\Systemes\Registre;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
@@ -26,8 +29,127 @@ class ListRulesets extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            $this->importerUnPack(),
             $this->importer(),
         ];
+    }
+
+    /**
+     * Televerser un PACK complet, en archive.
+     *
+     * Un document decoupe par titres suffit pour vingt-trois sections ; il ne
+     * suffit plus pour mille cinq cents entrees reparties en sept cents
+     * fichiers, avec leurs donnees calculables a cote. Et on ne televerse pas
+     * mille fiches une par une.
+     *
+     * Tout entre EN UNE FOIS, dans une seule transaction. Si chaque fichier
+     * s'importait pour son compte, une partie epinglee verrait les races
+     * d'une version et les sorts d'une autre, sans que rien ne le signale.
+     */
+    private function importerUnPack(): Action
+    {
+        return Action::make('importer_pack')
+            ->label('Importer un pack')
+            ->icon('heroicon-m-archive-box-arrow-down')
+            ->color('gray')
+            ->modalHeading('Nouvelle version depuis un pack')
+            ->modalDescription(
+                'Une archive ZIP portant un index.json, les fiches Markdown que '
+                .'le MJ lit, et 08_donnees_json/fr-FR que le serveur calcule. '
+                .'Tout entre ensemble ou rien n\'entre. Aucun appel à l\'API.'
+            )
+            ->modalSubmitActionLabel('Importer le pack')
+            ->schema([
+                FileUpload::make('archive')
+                    ->label('Pack de règles (ZIP)')
+                    ->acceptedFileTypes(['application/zip', 'application/x-zip-compressed'])
+                    ->required()
+                    ->storeFiles(false),
+
+                Select::make('systeme')
+                    ->label('Jeu')
+                    ->options(fn () => collect(app(Registre::class)->tous())
+                        ->map(fn (SystemeDeJeu $s) => $s->nom())
+                        ->all())
+                    ->required()
+                    ->helperText(
+                        'Le moteur qui arbitrera les parties bâties sur ces '
+                        .'règles. Un jeu absent de cette liste n\'est pas '
+                        .'installé : importer sous son nom donnerait une '
+                        .'version injouable.'
+                    ),
+
+                TextInput::make('slug')
+                    ->label('Identifiant de la lignée')
+                    ->placeholder('dnd5e-srd')
+                    ->required()
+                    ->rule('alpha_dash')
+                    ->helperText(
+                        'Réimporter sous le même identifiant crée la version '
+                        .'suivante. Les parties en cours gardent la leur.'
+                    ),
+
+                TextInput::make('label')
+                    ->label('Nom affiché')
+                    ->placeholder('Donjons & Dragons 5e')
+                    ->required(),
+
+                Toggle::make('publier')
+                    ->label('Publier immédiatement')
+                    ->default(false)
+                    ->helperText(
+                        'Une version non publiée n\'est proposée à aucune '
+                        .'partie : le temps de la relire, ou d\'attendre que '
+                        .'son moteur soit prêt.'
+                    ),
+            ])
+            ->action(fn (array $data) => $this->executerImportDuPack($data));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function executerImportDuPack(array $data): void
+    {
+        /** @var UploadedFile $archive */
+        $archive = $data['archive'];
+
+        try {
+            $ruleset = app(PackImporter::class)->importerArchive(
+                archive: (string) $archive->getRealPath(),
+                slug: (string) $data['slug'],
+                label: (string) $data['label'],
+                systeme: (string) $data['systeme'],
+                publier: (bool) ($data['publier'] ?? false),
+            );
+        } catch (Throwable $e) {
+            Notification::make()
+                ->title('Import refusé')
+                ->body($e->getMessage())
+                ->danger()
+                ->persistent()
+                ->send();
+
+            return;
+        }
+
+        $entrees = $ruleset->sections();
+
+        Notification::make()
+            ->title("{$ruleset->nomComplet()} créée")
+            ->body(sprintf(
+                '%s entrées, %s tokens en moyenne par entrée, prompt condensé '
+                .'à %s tokens. %s',
+                number_format($entrees->count(), 0, ',', ' '),
+                round((float) $entrees->avg('token_count')),
+                number_format($ruleset->core_prompt_tokens, 0, ',', ' '),
+                $ruleset->published_at === null
+                    ? 'Non publiée : aucune partie ne la verra pour l\'instant.'
+                    : 'Les parties en cours gardent leur version.',
+            ))
+            ->success()
+            ->persistent()
+            ->send();
     }
 
     /**

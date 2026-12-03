@@ -18,6 +18,7 @@ use App\Services\Dice\DiceRoller;
 use App\Services\Gm\ContextBuilder;
 use App\Services\Gm\Tools\LancerDes;
 use App\Services\Gm\TurnOutcomeApplier;
+use App\Systemes\Registre;
 use Illuminate\Support\Facades\Event;
 
 /**
@@ -62,7 +63,7 @@ beforeEach(function (): void {
         'user_id' => $this->joueur->id,
     ]);
 
-    $this->outil = new LancerDes(new DiceRoller);
+    $this->outil = new LancerDes(new DiceRoller, app(Registre::class));
 });
 
 it('ne diffuse pas un jet cache a la table', function (): void {

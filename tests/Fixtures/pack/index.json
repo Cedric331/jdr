@@ -1,0 +1,9 @@
+[
+  {"categorie": "Règle", "nom_fr": "L’ordre du combat", "nom_en": "The Order of Combat", "fichier": "01_regles/03_l-ordre-du-combat.md", "info": "Combat"},
+  {"categorie": "Sort", "nom_fr": "Boule de feu", "nom_en": "Fireball", "fichier": "03_sorts/fireball.md", "info": "Niveau 3"},
+  {"categorie": "Sort", "nom_fr": "Lumière", "nom_en": "Light", "fichier": "03_sorts/light.md", "info": "Sort mineur"},
+  {"categorie": "Arme", "nom_fr": "Arc long", "nom_en": "Longbow", "fichier": "04_equipement/armes.md", "info": "De guerre à distance"},
+  {"categorie": "Arme", "nom_fr": "Dague", "nom_en": "Dagger", "fichier": "04_equipement/armes.md", "info": "Courante"},
+  {"categorie": "État", "nom_fr": "À terre", "nom_en": "Prone", "fichier": "01_regles/06_etats.md", "info": ""},
+  {"categorie": "État", "nom_fr": "Aveuglé", "nom_en": "Blinded", "fichier": "01_regles/06_etats.md", "info": ""}
+]
