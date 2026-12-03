@@ -44,28 +44,28 @@ restent en base locale : elles servent de matière de démonstration.
 - [ ] **0.1 voix en 500** : non reproduit en local (vérifié navigateur :
       200, WAV). Piste restante : `.env` prod incomplet ci-dessus. À
       re-tester après nettoyage, avec le message exact si ça persiste.
-- [ ] **0.2 invitation** : ce n'est pas un bug, c'est la règle « une partie
-      lancée ne se rejoint plus » qui parle à l'invité au lieu de l'hôte.
-      Tâche UX : prévenir l'HÔTE au moment où il fabrique un lien sur une
-      partie qui n'est plus en brouillon. Fichiers :
-      `app/Http/Controllers/InvitationController.php` (store),
-      `resources/js/Components/Jeu/MiseEnPlace.vue` ou le panneau Partie.
+- [x] **0.2 invitation** *(traité le 3 décembre)* : la policy limitait déjà
+      la fabrication au brouillon ; ce qui mentait, c'étaient les liens déjà
+      distribués, affichés « Valides » après le lancement alors qu'ils ne
+      pouvaient plus admettre personne. L'ouverture de la scène les
+      **révoque** désormais (`OuvrirSceneJob`), la mise en place le dit
+      (« les liens déjà envoyés cessent de fonctionner »), et c'est testé.
 - [ ] **0.3 création de compte admin** : rien dans les journaux, deux
       comptes sains, le chemin passe en test et en navigateur. Il faut le
       message exact observé pour avancer.
 
 ### 3. Affûter le MJ D&D (prompt, pas code)
-- [ ] Sur le tour d'essai, le MJ a lancé la Discrétion en armure lourde en
-      `1d20+0` : ni le **désavantage** (`2d20kl1`) ni le modificateur exact
-      (+1). Les conventions le disent déjà ; envisager de l'appuyer dans
-      `database/data/core-prompt-dnd5e-srd.md` (« en armure lourde, la
-      Discrétion est à désavantage : 2d20kl1 »). Observation d'un seul
-      tour : à confirmer sur une vraie séance avant de gonfler le prompt.
-- [ ] Amélioration possible (plus tard) : laisser `lancer_des` accepter
-      `competence`/`sauvegarde` et le **serveur** composerait modificateur
-      et avantage depuis la fiche. Fichiers :
-      `app/Services/Gm/Tools/LancerDes.php`, contrat `SystemeDeJeu`.
-      C'est la suite logique de « le MJ raconte, le serveur compte ».
+- [x] *(traité le 3 décembre, par le code et non par le prompt)* :
+      `lancer_des` **compose désormais les jets depuis la fiche**. Le MJ
+      nomme la compétence, la sauvegarde ou la caractéristique, le serveur
+      lit la fiche : maîtrise et expertise chez D&D, valeur + talent + malus
+      de blessure grave et de surcharge en Terre du Milieu, avantage et
+      désavantage posés par le serveur. Le détail du calcul est affiché aux
+      joueurs avec le jet (« Discrétion +4 : DEX +2, maîtrise +2,
+      désavantage »), parce qu'un modificateur sorti du serveur se vérifie
+      comme un dé. Une compétence inventée ou un nom de personnage mal
+      orthographié sont REFUSÉS au lieu de retomber sur un dé nu.
+      À observer en vraie séance : que le MJ emprunte bien ce chemin.
 
 ### 4. À observer sur une vraie séance (critères non mesurables en test)
 - [ ] B4 : « aucune recherche à l'aveugle » du MJ D&D sur une séance

@@ -40,21 +40,31 @@ class LancerDes implements OutilDeLecture
         // 25 tres difficile. Les ecrire ici ferait annoncer au MJ des
         // difficultes d'un autre jeu, et il les annonce AVANT le jet :
         // l'erreur serait invisible et jouee.
-        $conventions = $this->systemes->pourLaPartie($campagne)->conventionsDeDes();
+        $systeme = $this->systemes->pourLaPartie($campagne);
+        $conventions = $systeme->conventionsDeDes();
 
         return [
             'name' => $this->nom(),
             'description' => 'Lance les des. Tu ne lances JAMAIS toi-meme : tu passes '
                 .'par cet outil, qui calcule le jet cote serveur et l\'affiche aux '
-                .'joueurs. Annonce la difficulte AVANT le jet. '
+                .'joueurs. Annonce la difficulte AVANT le jet. Pour le jet d\'un '
+                .'PERSONNAGE, prefere nommer sa competence ou sa caracteristique '
+                .'plutot que d\'ecrire une expression : le serveur compose le jet '
+                .'depuis la fiche, et ses modificateurs font foi. '
                 .$conventions['critiques'],
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
                     'expression' => [
                         'type' => 'string',
-                        'description' => $conventions['expression'],
+                        'description' => $conventions['expression']
+                            .' Inutile pour le jet d\'un personnage : nomme plutot '
+                            .'ce qu\'il tente, et le serveur compose.',
                     ],
+                    // Ce que CE jeu sait composer : une competence et un
+                    // avantage chez D&D, une caracteristique et un talent en
+                    // Terre du Milieu. Dans le prefixe en cache, sans cout.
+                    ...$systeme->champsDeJet(),
                     'difficulte' => [
                         'type' => 'integer',
                         'description' => $conventions['difficulte'],
@@ -79,34 +89,88 @@ class LancerDes implements OutilDeLecture
                             .'tard. Un jet sans effet visible peut rester secret.',
                     ],
                 ],
-                'required' => ['expression'],
+                // Rien n'est requis : une expression brute OU une demande
+                // composee (personnage + competence) sont deux chemins
+                // valables, et l'outil explique s'il ne recoit ni l'un ni
+                // l'autre.
+                'required' => [],
             ],
         ];
     }
 
     public function executer(array $entree, Campaign $campagne, ?Turn $tour = null): array
     {
-        $expression = (string) ($entree['expression'] ?? '');
+        $systeme = $this->systemes->pourLaPartie($campagne);
 
-        try {
-            $jet = $this->des->lancer(
-                expression: $expression,
-                difficulte: isset($entree['difficulte']) ? (int) $entree['difficulte'] : null,
-                raison: $entree['raison'] ?? null,
-            );
-        } catch (InvalidArgumentException $e) {
-            return [
-                'erreur' => $e->getMessage(),
-                'exemples' => ['1d20+7', '2d6', '1d100', '1d10+3'],
-            ];
-        }
-
+        // Le personnage se resout d'abord : c'est sur SA fiche que le
+        // serveur compose un jet, et un nom mal orthographie doit se dire
+        // au MJ plutot que de retomber en silence sur un de nu.
         $personnage = isset($entree['personnage'])
             ? $campagne->characters()
                 ->whereRaw('LOWER(name) = ?', [mb_strtolower((string) $entree['personnage'])])
                 ->first()
             : null;
 
+        $expression = trim((string) ($entree['expression'] ?? ''));
+        $detail = null;
+
+        $demandeComposition = array_intersect_key($entree, $systeme->champsDeJet()) !== [];
+
+        if ($demandeComposition && $personnage === null) {
+            return [
+                'erreur' => isset($entree['personnage'])
+                    ? 'Personnage introuvable : « '.$entree['personnage'].' ». Le jet '
+                        .'se compose depuis sa fiche, verifie le nom.'
+                    : 'Une competence ou une caracteristique se lance pour un '
+                        .'PERSONNAGE : donne son nom dans `personnage`.',
+            ];
+        }
+
+        if ($demandeComposition) {
+            $compose = $systeme->composerUnJet((array) $personnage->sheet, $entree);
+
+            if (isset($compose['erreur'])) {
+                return ['erreur' => $compose['erreur']];
+            }
+
+            if ($compose !== null) {
+                // La composition du serveur l'emporte sur une expression que
+                // le MJ aurait donnee en plus : ses modificateurs font foi,
+                // c'est toute la raison de ce chemin.
+                $expression = $compose['expression'];
+                $detail = $compose['detail'];
+            }
+        }
+
+        if ($expression === '') {
+            return [
+                'erreur' => 'Donne une expression de des, ou nomme ce que le '
+                    .'personnage tente (competence, caracteristique...).',
+            ];
+        }
+
+        // Le detail du calcul rejoint la raison : les joueurs verifient un
+        // modificateur sorti du serveur comme ils verifient un de.
+        $raison = trim((string) ($entree['raison'] ?? ''));
+
+        if ($detail !== null) {
+            $raison = $raison === '' ? $detail : $raison.' — '.$detail;
+        }
+
+        try {
+            $jet = $this->des->lancer(
+                expression: $expression,
+                difficulte: isset($entree['difficulte']) ? (int) $entree['difficulte'] : null,
+                raison: $raison === '' ? null : $raison,
+            );
+        } catch (InvalidArgumentException $e) {
+            return [
+                'erreur' => $e->getMessage(),
+                'exemples' => ['1d20+7', '2d6', '2d20kh1+5', '1d100'],
+            ];
+        }
+
+        $cache = (bool) ($entree['cache'] ?? false);
         $cache = (bool) ($entree['cache'] ?? false);
 
         $enregistre = $campagne->diceRolls()->create([

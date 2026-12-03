@@ -209,6 +209,41 @@ interface SystemeDeJeu
     public function ligneDEtat(string $nom, array $fiche): string;
 
     /**
+     * Les champs que ce jeu ajoute a l'outil `lancer_des`.
+     *
+     * Au format JSON Schema, fusionnes dans la definition de l'outil, donc
+     * dans le prefixe mis en cache : sans cout par tour.
+     *
+     * Ils existent pour une raison mesuree en partie reelle : laisser le MJ
+     * composer "1d20+X" lui laisse l'arithmetique, et il la fait mal. Sur
+     * un tour observe, une Discretion a +1 est partie a +0, sans le
+     * desavantage de l'armure. Avec ces champs, il nomme la competence et
+     * le serveur compose le jet depuis la fiche.
+     *
+     * @return array<string, mixed>
+     */
+    public function champsDeJet(): array;
+
+    /**
+     * Compose un jet depuis la fiche, quand la demande s'y prete.
+     *
+     * Rend null quand la demande ne reclame aucune composition (le MJ a
+     * donne une expression brute : degats, jet du monde, PNJ). Rend
+     * `['erreur' => ...]` quand elle reclame l'impossible, une competence
+     * qui n'existe pas par exemple : lancer un de quand meme cacherait la
+     * faute sous un resultat plausible.
+     *
+     * Sinon rend l'expression ET le detail du calcul : le detail est montre
+     * aux joueurs avec le jet, parce qu'un modificateur sorti du serveur
+     * doit pouvoir etre verifie comme un de.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $demande
+     * @return array{expression: string, detail: string}|array{erreur: string}|null
+     */
+    public function composerUnJet(array $fiche, array $demande): ?array;
+
+    /**
      * Ce que le MJ doit savoir pour DEMANDER un jet dans ce jeu.
      *
      * Les echelles de difficulte, la forme des expressions et ce qui fait

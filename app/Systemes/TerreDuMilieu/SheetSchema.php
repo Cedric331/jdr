@@ -219,6 +219,9 @@ class SheetSchema
     /** Nombre de talents choisis a la creation (regles, section 18). */
     public const TALENTS_A_LA_CREATION = 2;
 
+    /** Un talent vaut +3 aux jets ou il s'applique (section 18). */
+    public const BONUS_DE_TALENT = 3;
+
     /**
      * Langues connues au depart, au niveau Maitrise (regles, section 19).
      *

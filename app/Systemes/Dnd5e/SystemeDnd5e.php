@@ -191,6 +191,135 @@ class SystemeDnd5e implements SystemeDeJeu
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    public function champsDeJet(): array
+    {
+        return [
+            'competence' => [
+                'type' => 'string',
+                'description' => 'Pour le test d\'un PERSONNAGE : le nom de la '
+                    .'competence, en minuscules sans accent (athletisme, discretion, '
+                    .'perception, tromperie...). Donne aussi `personnage`, et NE '
+                    .'calcule PAS le modificateur : le serveur le lit sur la fiche, '
+                    .'maitrise et expertise comprises.',
+            ],
+            'sauvegarde' => [
+                'type' => 'string',
+                'description' => 'Pour un jet de sauvegarde : la caracteristique, en '
+                    .'minuscules sans accent (force, dexterite, constitution, '
+                    .'intelligence, sagesse, charisme). Avec `personnage`.',
+            ],
+            'caracteristique' => [
+                'type' => 'string',
+                'description' => 'Pour un test de caracteristique brut, sans '
+                    .'competence. Avec `personnage`.',
+            ],
+            'avantage' => [
+                'type' => 'string',
+                'enum' => ['avantage', 'desavantage'],
+                'description' => 'Le serveur lance 2d20 et garde le bon de. A poser '
+                    .'des que la situation le donne : Discretion en armure '
+                    .'intermediaire bruyante ou lourde, attaque sur une cible a '
+                    .'terre, aide d\'un allie...',
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $demande
+     * @return array{expression: string, detail: string}|array{erreur: string}|null
+     */
+    public function composerUnJet(array $fiche, array $demande): ?array
+    {
+        $competence = FicheDnd5e::normaliserLeNom((string) ($demande['competence'] ?? ''));
+        $sauvegarde = FicheDnd5e::normaliserLeNom((string) ($demande['sauvegarde'] ?? ''));
+        $caracteristique = FicheDnd5e::normaliserLeNom((string) ($demande['caracteristique'] ?? ''));
+
+        if ($competence === '' && $sauvegarde === '' && $caracteristique === '') {
+            return null;
+        }
+
+        $deduit = FicheDnd5e::deduit($fiche);
+
+        if ($competence !== '') {
+            if (! isset(FicheDnd5e::COMPETENCES[$competence])) {
+                return ['erreur' => "Competence inconnue : « {$competence} ». Celles du "
+                    .'document : '.implode(', ', array_keys(FicheDnd5e::COMPETENCES)).'.'];
+            }
+
+            $modificateur = (int) $deduit['competences'][$competence];
+            $detail = $this->detailDeCompetence($fiche, $deduit, $competence, $modificateur);
+        } elseif ($sauvegarde !== '') {
+            if (! in_array($sauvegarde, FicheDnd5e::CARACTERISTIQUES, true)) {
+                return ['erreur' => "Sauvegarde inconnue : « {$sauvegarde} ». Les six : "
+                    .implode(', ', FicheDnd5e::CARACTERISTIQUES).'.'];
+            }
+
+            $modificateur = (int) $deduit['sauvegardes'][$sauvegarde];
+            $maitrisee = in_array($sauvegarde, array_map('strval', (array) data_get($fiche, 'maitrises.sauvegardes', [])), true);
+            $detail = sprintf(
+                'sauvegarde de %s %+d%s',
+                FicheDnd5e::LIBELLES[$sauvegarde],
+                $modificateur,
+                $maitrisee ? ' (maitrisee)' : '',
+            );
+        } else {
+            if (! in_array($caracteristique, FicheDnd5e::CARACTERISTIQUES, true)) {
+                return ['erreur' => "Caracteristique inconnue : « {$caracteristique} »."];
+            }
+
+            $modificateur = (int) $deduit['modificateurs'][$caracteristique];
+            $detail = sprintf('test de %s %+d', FicheDnd5e::LIBELLES[$caracteristique], $modificateur);
+        }
+
+        $des = match ((string) ($demande['avantage'] ?? '')) {
+            'avantage' => '2d20kh1',
+            'desavantage' => '2d20kl1',
+            default => '1d20',
+        };
+
+        if (($demande['avantage'] ?? '') !== '') {
+            $detail .= ', '.$demande['avantage'];
+        }
+
+        return [
+            'expression' => $modificateur === 0 ? $des : $des.sprintf('%+d', $modificateur),
+            'detail' => $detail,
+        ];
+    }
+
+    /**
+     * D'ou vient ce modificateur : le joueur doit pouvoir le verifier
+     * comme il verifie un de.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $deduit
+     */
+    private function detailDeCompetence(array $fiche, array $deduit, string $competence, int $modificateur): string
+    {
+        $carac = FicheDnd5e::COMPETENCES[$competence];
+        $morceaux = [sprintf('%s %+d', FicheDnd5e::ABREVIATIONS[$carac], (int) $deduit['modificateurs'][$carac])];
+
+        $maitrisees = array_map('strval', (array) data_get($fiche, 'maitrises.competences', []));
+        $expertises = array_map('strval', (array) data_get($fiche, 'maitrises.expertises', []));
+
+        if (in_array($competence, $expertises, true)) {
+            $morceaux[] = sprintf('expertise %+d', 2 * (int) $deduit['bonus_maitrise']);
+        } elseif (in_array($competence, $maitrisees, true)) {
+            $morceaux[] = sprintf('maitrise %+d', (int) $deduit['bonus_maitrise']);
+        }
+
+        return sprintf(
+            '%s %+d : %s',
+            FicheDnd5e::LIBELLES[$competence],
+            $modificateur,
+            implode(', ', $morceaux),
+        );
+    }
+
+    /**
      * Les conventions de des de D&D, et elles sont ecrites DES MAINTENANT.
      *
      * Elles ne dependent d'aucun moteur : ce sont celles du document, et

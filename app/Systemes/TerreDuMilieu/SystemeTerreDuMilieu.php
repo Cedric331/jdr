@@ -300,6 +300,93 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    public function champsDeJet(): array
+    {
+        return [
+            'caracteristique' => [
+                'type' => 'string',
+                'description' => 'Pour le jet d\'un PERSONNAGE : la caracteristique '
+                    .'(force, endurance, dexterite, intelligence, perception, '
+                    .'charisme), avec `personnage`. Le serveur ajoute la valeur de '
+                    .'la fiche, le talent, et les malus de blessure grave et de '
+                    .'surcharge : NE les calcule PAS toi-meme.',
+            ],
+            'talent' => [
+                'type' => 'string',
+                'description' => 'Le talent de la fiche qui s\'applique au jet, '
+                    .'s\'il y en a un : il vaut +3.',
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $demande
+     * @return array{expression: string, detail: string}|array{erreur: string}|null
+     */
+    public function composerUnJet(array $fiche, array $demande): ?array
+    {
+        $caracteristique = mb_strtolower(trim((string) ($demande['caracteristique'] ?? '')));
+        $talent = trim((string) ($demande['talent'] ?? ''));
+
+        if ($caracteristique === '' && $talent === '') {
+            return null;
+        }
+
+        if (! in_array($caracteristique, SheetSchema::CARACTERISTIQUES, true)) {
+            return ['erreur' => $caracteristique === ''
+                ? 'Un talent ne se lance pas seul : donne aussi la caracteristique.'
+                : "Caracteristique inconnue : « {$caracteristique} ». Les six : "
+                    .implode(', ', SheetSchema::CARACTERISTIQUES).'.'];
+        }
+
+        $valeur = (int) data_get($fiche, "caracteristiques.{$caracteristique}", 0);
+        $morceaux = [sprintf('%s %+d', ucfirst($caracteristique), $valeur)];
+        $modificateur = $valeur;
+
+        if ($talent !== '') {
+            $connus = array_map(
+                static fn (mixed $t): string => mb_strtolower(trim((string) $t)),
+                (array) data_get($fiche, 'talents', []),
+            );
+
+            // Un talent qui n'est pas sur la fiche ne donne rien, et le dire
+            // vaut mieux que l'ignorer : le MJ corrigera, ou le joueur verra
+            // qu'on a tente de le bonifier a tort.
+            if (! in_array(mb_strtolower($talent), $connus, true)) {
+                return ['erreur' => "Le talent « {$talent} » n'est pas sur la fiche. "
+                    .'Ses talents : '.(implode(', ', array_map('strval', (array) data_get($fiche, 'talents', []))) ?: 'aucun').'.'];
+            }
+
+            $modificateur += SheetSchema::BONUS_DE_TALENT;
+            $morceaux[] = sprintf('talent %s %+d', $talent, SheetSchema::BONUS_DE_TALENT);
+        }
+
+        // Les deux malus que le MJ oublie, et que les regles imposent : la
+        // blessure grave (section 5) et la surcharge (section 7) valent
+        // chacune -3 a TOUS les jets. C'est precisement pour eux que la
+        // composition existe.
+        $pvMax = (int) data_get($fiche, 'pv.max', 0);
+
+        if ($pvMax > 0 && (int) data_get($fiche, 'pv.actuels', $pvMax) <= intdiv($pvMax, 4)) {
+            $modificateur -= 3;
+            $morceaux[] = 'blesse -3';
+        }
+
+        if (SheetSchema::charge($fiche)['surcharge']) {
+            $modificateur -= 3;
+            $morceaux[] = 'surcharge -3';
+        }
+
+        return [
+            'expression' => $modificateur === 0 ? '1d20' : '1d20'.sprintf('%+d', $modificateur),
+            'detail' => sprintf('%+d : %s', $modificateur, implode(', ', $morceaux)),
+        ];
+    }
+
+    /**
      * @return array{expression: string, difficulte: string, critiques: string}
      */
     public function conventionsDeDes(): array
