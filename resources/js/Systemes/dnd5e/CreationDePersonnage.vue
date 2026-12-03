@@ -69,6 +69,12 @@ const classeChoisie = computed(() =>
     ),
 );
 
+/** Ce que l'alignement choisi implique en jeu : le joueur doit le savoir
+    avant de s'engager, pas le découvrir au premier dilemme. */
+const alignementChoisi = computed(() =>
+    props.choix?.alignements?.find((a) => a.nom === form.alignement),
+);
+
 const precisions = ref('');
 
 const envoyer = () =>
@@ -297,6 +303,9 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                     v-if="classeChoisie"
                     class="mt-1 text-xs text-stone-500 dark:text-stone-400"
                 >
+                    <template v-if="classeChoisie.description">
+                        {{ classeChoisie.description }}
+                    </template>
                     Dé de vie {{ classeChoisie.de_de_vie }}, sauvegardes
                     maîtrisées : {{ classeChoisie.sauvegardes.join(', ') }}.
                 </p>
@@ -326,10 +335,25 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                     class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                 >
                     <option value="">Le MJ tranchera</option>
-                    <option v-for="a in choix.alignements" :key="a" :value="a">
-                        {{ a }}
+                    <option
+                        v-for="a in choix.alignements"
+                        :key="a.nom"
+                        :value="a.nom"
+                    >
+                        {{ a.nom }}
                     </option>
                 </select>
+                <!-- Dire AVANT le choix que l'alignement n'est pas un bonus :
+                     il guide le MJ et la conduite du personnage, rien d'autre. -->
+                <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                    <template v-if="alignementChoisi?.description">
+                        {{ alignementChoisi.description }}
+                    </template>
+                    <template v-else>
+                        Ni bonus ni malus : l'alignement guide la conduite du
+                        personnage, et la façon dont le MJ fait réagir le monde.
+                    </template>
+                </p>
             </div>
 
             <div>
@@ -366,12 +390,22 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
 
             <div>
                 <InputLabel for="ambiance" value="Ambiance souhaitée" />
-                <TextInput
+                <!-- En choix fermés : la réponse part au MJ et teinte la
+                     campagne, une liste dit ce que le jeu sait honorer. -->
+                <select
                     id="ambiance"
                     v-model="form.ambiance"
-                    type="text"
-                    class="mt-1 block w-full"
-                />
+                    class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                >
+                    <option value="">Le MJ tranchera</option>
+                    <option
+                        v-for="ambiance in choix.ambiances"
+                        :key="ambiance"
+                        :value="ambiance"
+                    >
+                        {{ ambiance }}
+                    </option>
+                </select>
             </div>
         </div>
 

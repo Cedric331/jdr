@@ -175,6 +175,26 @@ it('propose les races, les classes et leurs effets chiffres', function (): void 
         ->and($guerrier['sauvegardes'])->toBe(['FOR', 'CON']);
 });
 
+/**
+ * Un nom seul ne dit ni ce qu'on y fait ni la place qu'on tient dans le
+ * groupe : chaque classe et chaque alignement portent leur aide au choix,
+ * et l'ambiance se choisit dans une liste fermee, puisqu'elle part au MJ.
+ */
+it('decrit chaque classe et chaque alignement avant le choix', function (): void {
+    $questions = $this->creation->questions();
+
+    foreach ($questions['classes'] as $classe) {
+        expect($classe['description'])->toBeString()->not->toBe('');
+    }
+
+    foreach ($questions['alignements'] as $alignement) {
+        expect($alignement['nom'])->toBeString()
+            ->and($alignement['description'])->toBeString()->not->toBe('');
+    }
+
+    expect($questions['ambiances'])->not->toBeEmpty();
+});
+
 /** Le tirage est annonce AVANT : le joueur doit savoir qu'il n'y a pas de relance. */
 it('annonce la methode de tirage avant de lancer', function (): void {
     expect($this->creation->questions()['tirage'])

@@ -38,6 +38,65 @@ class CreationDnd5e
         'ambiance' => 120,
     ];
 
+    /**
+     * Ce que chaque classe implique en jeu, en une phrase.
+     *
+     * Le joueur choisit sa classe pour toute la campagne, souvent sans
+     * connaitre le jeu : un nom seul (« occultiste ») ne dit ni ce qu'on y
+     * fait ni la place qu'on tient dans le groupe. Ce sont des aides au
+     * choix, pas des regles : les regles, elles, vivent dans le pack.
+     */
+    public const DESCRIPTIONS_CLASSES = [
+        'barbare' => 'Guerrier porté par la rage : encaisse énormément et frappe fort. Attaquant de première ligne.',
+        'barde' => 'Musicien touche-à-tout : sa magie inspire les alliés et embrouille les ennemis. Soutien, à l\'aise partout où l\'on parle.',
+        'clerc' => 'Serviteur d\'un dieu : soigne, protège, repousse les morts-vivants. Le soutien le plus solide, capable de tenir la mêlée.',
+        'druide' => 'Gardien de la nature : se change en bête et commande aux éléments. Polyvalent, entre magie et mêlée.',
+        'guerrier' => 'Maître des armes et des armures : simple, solide, efficace. Attaquant de première ligne, le plus direct à jouer.',
+        'moine' => 'Combattant à mains nues, rapide et mobile : enchaîne les coups, esquive beaucoup. Attaquant agile mais peu protégé.',
+        'paladin' => 'Chevalier lié par un serment : frappe fort et soigne un peu. Première ligne charismatique, entre guerrier et clerc.',
+        'rodeur' => 'Chasseur des terres sauvages : arc, pistage, un peu de magie. Attaquant à distance et éclaireur du groupe.',
+        'roublard' => 'Discret et précis : crochète, espionne, frappe là où ça fait mal. Gros dégâts sournois, hors de la mêlée.',
+        'ensorceleur' => 'Magie innée, dans le sang : moins de sorts que le magicien, mais il les plie à sa volonté. Attaquant magique.',
+        'occultiste' => 'A pactisé avec une entité : peu de sorts mais vite rechargés, et des pouvoirs étranges. Attaquant magique endurant.',
+        'magicien' => 'Érudit des arcanes : le plus grand choix de sorts du jeu. Très puissant, très fragile, à protéger.',
+    ];
+
+    /**
+     * Ce que chaque alignement implique en jeu, en une phrase.
+     *
+     * L'alignement n'a aucun effet chiffre : il guide la maniere dont le MJ
+     * joue le monde face au personnage, et rappelle au joueur sa ligne de
+     * conduite. Dire cela AVANT le choix evite le malentendu classique, un
+     * joueur qui croit choisir un bonus quand il choisit un caractere.
+     */
+    public const DESCRIPTIONS_ALIGNEMENTS = [
+        'Loyal Bon' => 'Fait le bien dans le respect des règles et de la parole donnée. Le chevalier : fiable, parfois rigide.',
+        'Neutre Bon' => 'Fait le bien, avec ou sans les règles. Le bienveillant sans dogme.',
+        'Chaotique Bon' => 'Fait le bien à sa manière, au mépris des lois. Le hors-la-loi au grand cœur.',
+        'Loyal Neutre' => 'L\'ordre et la parole avant tout, pour le meilleur comme pour le pire. Le juge.',
+        'Neutre' => 'L\'équilibre, ou simplement ses propres affaires. Ni héros, ni vilain.',
+        'Chaotique Neutre' => 'Sa liberté avant tout : imprévisible, sans être malveillant.',
+        'Loyal Mauvais' => 'Prend ce qu\'il veut par les règles : méthodique, sans pitié. Le tyran.',
+        'Neutre Mauvais' => 'Son intérêt, sans scrupule ni loyauté.',
+        'Chaotique Mauvais' => 'Violence et caprice. Difficile à tenir en groupe : parlez-en à la table avant.',
+    ];
+
+    /**
+     * Les ambiances proposees, en choix fermes.
+     *
+     * La reponse part au MJ avec le reste du brief : elle teinte la fiche
+     * et la campagne. Un champ libre invitait des reponses que personne ne
+     * sait honorer ; une liste dit ce que le jeu sait faire.
+     */
+    public const AMBIANCES = [
+        'Héroïque et épique',
+        'Donjons et exploration',
+        'Intrigue et enquête',
+        'Sombre et horrifique',
+        'Guerre et batailles',
+        'Légère et humoristique',
+    ];
+
     public function __construct(
         private readonly DiceRoller $des,
     ) {}
@@ -77,11 +136,21 @@ class CreationDnd5e
                         static fn (string $s): string => FicheDnd5e::ABREVIATIONS[$s],
                         $c['sauvegardes'],
                     ),
+                    'description' => self::DESCRIPTIONS_CLASSES[$nom],
                 ],
                 array_keys(FicheDnd5e::CLASSES),
                 FicheDnd5e::CLASSES,
             ),
-            'alignements' => FicheDnd5e::ALIGNEMENTS,
+            // Les noms restent ceux de la fiche, seule source des neuf
+            // alignements ; un test impose que chacun garde sa phrase.
+            'alignements' => array_map(
+                static fn (string $nom): array => [
+                    'nom' => $nom,
+                    'description' => self::DESCRIPTIONS_ALIGNEMENTS[$nom],
+                ],
+                FicheDnd5e::ALIGNEMENTS,
+            ),
+            'ambiances' => self::AMBIANCES,
             // Le tirage est annonce AVANT d'etre fait : le joueur doit
             // savoir a quoi il s'engage, et qu'il n'y aura pas de relance.
             'tirage' => [
