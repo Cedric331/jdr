@@ -40,7 +40,7 @@ class OpenAiImageProvider implements ImageProvider
             return null;
         }
 
-        $modele = (string) ($options['model'] ?? config('jdr.images.modele', 'gpt-image-1'));
+        $modele = (string) ($options['model'] ?? config('jdr.images.modele', 'gpt-image-2'));
 
         $charge = array_filter([
             'model' => $modele,

@@ -134,7 +134,13 @@ return [
 
         // Taille et qualite basses par defaut : une illustration est un
         // agrement, pas le jeu.
-        'modele' => env('IMAGES_MODELE', 'gpt-image-1'),
+        // Le catalogue d'OpenAI se renouvelle, et les modeles retires
+        // repondent « The model does not exist », ce qui se lit comme une
+        // faute de frappe et non comme un modele disparu. Verifier ce que
+        // la cle voit vraiment (GET /v1/models) avant de soupconner le
+        // code : gpt-image-1 et dall-e-3 n'existaient deja plus en
+        // decembre 2026.
+        'modele' => env('IMAGES_MODELE', 'gpt-image-2'),
         'taille' => env('IMAGES_TAILLE', '1024x1024'),
         'qualite' => env('IMAGES_QUALITE', 'low'),
         'disque' => env('IMAGES_DISQUE', 'public'),
