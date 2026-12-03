@@ -1,0 +1,229 @@
+{
+  "_commentaire": "Trous de la traduction francaise livree avec le pack, releves par comparaison avec en/. Chaque entree : fichier -> index -> chemin -> valeur francaise. Le chemin '.name' designe le nom de l'entree.",
+  "5e-SRD-Conditions.json": {
+    "grappled": {
+      ".name": "Agrippé"
+    }
+  },
+  "5e-SRD-Classes.json": {
+    "fighter": {
+      ".name": "Guerrier"
+    },
+    "cleric": {
+      ".spellcasting.info[3].desc[0]": "Vous pouvez lancer un sort de clerc sous forme de rituel si ce sort possède le mot-clé rituel et que vous l'avez préparé."
+    }
+  },
+  "5e-SRD-Skills.json": {
+    "athletics": {
+      ".name": "Athlétisme"
+    }
+  },
+  "5e-SRD-Weapon-Properties.json": {
+    "special": {
+      ".name": "Spéciale"
+    },
+    "reach": {
+      ".name": "Allonge"
+    }
+  },
+  "5e-SRD-Rules.json": {
+    "spellcasting": {
+      ".name": "Lancement de sorts",
+      ".desc": "# Lancement de sorts\n\nLa magie imprègne les mondes de jeu fantastiques et prend souvent la forme d'un sort.\n\nCe chapitre présente les règles de lancement des sorts. Les différentes classes de personnage ont leurs propres façons d'apprendre et de préparer leurs sorts, et les monstres emploient la magie de manière singulière. Quelle qu'en soit la source, un sort obéit aux règles exposées ici.\n"
+    }
+  },
+  "5e-SRD-Spells.json": {
+    "grease": {
+      ".name": "Graisse"
+    },
+    "hellish-rebuke": {
+      ".name": "Châtiment infernal"
+    },
+    "dream": {
+      ".dc.desc": "En cas d'échec au jet de sauvegarde, les échos de la monstruosité fantasmagorique engendrent un cauchemar qui dure aussi longtemps que le sommeil de la cible et l'empêche de tirer le moindre bénéfice de ce repos."
+    },
+    "heat-metal": {
+      ".dc.desc": "Peut choisir de ne pas lâcher l'objet"
+    },
+    "hypnotic-pattern": {
+      ".dc.desc": "En cas d'échec au jet de sauvegarde, la créature est charmée pendant toute la durée du sort."
+    },
+    "slow": {
+      ".dc.desc": "En cas d'échec au jet de sauvegarde, la créature est ralentie."
+    },
+    "sunbeam": {
+      ".dc.desc": "En cas d'échec au jet de sauvegarde, la créature est aveuglée jusqu'à votre prochain tour. En cas de réussite, elle n'est pas aveuglée par ce sort."
+    },
+    "imprisonment": {
+      ".desc[7]": "Le composant particulier de cette version du sort est une grande pierre précieuse transparente, telle qu'un corindon, un diamant ou un rubis."
+    },
+    "true-polymorph": {
+      ".desc[4]": "La nature de sa nouvelle forme limite les actions que la créature peut accomplir : elle ne peut ni parler, ni lancer de sorts, ni entreprendre aucune action nécessitant des mains ou la parole, à moins que sa nouvelle forme n'en soit capable."
+    }
+  },
+  "5e-SRD-Features.json": {
+    "magical-secrets-2": {
+      ".name": "Secrets magiques"
+    },
+    "unarmored-movement-2": {
+      ".name": "Déplacement sans armure"
+    },
+    "spellcasting-ranger": {
+      ".name": "Sorts : Rôdeur"
+    },
+    "spellcasting-wizard": {
+      ".name": "Sorts : Magicien"
+    },
+    "peerless-skill": {
+      ".name": "Talent sans pareil",
+      ".desc[0]": "À partir du niveau 14, lorsque vous effectuez un test de caractéristique, vous pouvez dépenser une utilisation d'Inspiration bardique. Lancez un dé d'Inspiration bardique et ajoutez le résultat obtenu à votre test de caractéristique. Vous pouvez choisir de le faire après avoir lancé le dé du test, mais avant que le MJ ne vous dise si vous réussissez ou échouez."
+    },
+    "eldritch-master": {
+      ".desc[1]": "Une fois que vous avez récupéré des emplacements de sorts grâce à cette aptitude, vous devez terminer un repos long avant de pouvoir le faire à nouveau."
+    },
+    "magical-secrets-3": {
+      ".name": "Secrets magiques"
+    },
+    "circle-of-the-land-forest": {
+      ".name": "Cercle de la Terre : Forêt"
+    }
+  },
+  "5e-SRD-Equipment-Categories.json": {
+    "armor": {
+      ".name": "Armure"
+    },
+    "adventuring-gear": {
+      ".name": "Équipement d'aventurier"
+    },
+    "ammunition": {
+      ".name": "Munitions"
+    },
+    "tools": {
+      ".name": "Outils"
+    },
+    "mounts-and-vehicles": {
+      ".name": "Montures et véhicules"
+    },
+    "simple-weapons": {
+      ".name": "Armes courantes"
+    },
+    "martial-weapons": {
+      ".name": "Armes de guerre"
+    },
+    "melee-weapons": {
+      ".name": "Armes de corps à corps"
+    },
+    "ranged-weapons": {
+      ".name": "Armes à distance"
+    },
+    "simple-melee-weapons": {
+      ".name": "Armes courantes de corps à corps"
+    },
+    "simple-ranged-weapons": {
+      ".name": "Armes courantes à distance"
+    },
+    "martial-melee-weapons": {
+      ".name": "Armes de guerre de corps à corps"
+    },
+    "martial-ranged-weapons": {
+      ".name": "Armes de guerre à distance"
+    },
+    "light-armor": {
+      ".name": "Armure légère"
+    },
+    "medium-armor": {
+      ".name": "Armure intermédiaire"
+    },
+    "heavy-armor": {
+      ".name": "Armure lourde"
+    },
+    "shields": {
+      ".name": "Boucliers"
+    },
+    "standard-gear": {
+      ".name": "Équipement courant"
+    },
+    "kits": {
+      ".name": "Kits"
+    },
+    "equipment-packs": {
+      ".name": "Paquetages"
+    },
+    "artisans-tools": {
+      ".name": "Outils d'artisan"
+    },
+    "gaming-sets": {
+      ".name": "Jeux"
+    },
+    "musical-instruments": {
+      ".name": "Instruments de musique"
+    },
+    "other-tools": {
+      ".name": "Autres outils"
+    },
+    "mounts-and-other-animals": {
+      ".name": "Montures et autres animaux"
+    },
+    "tack-harness-and-drawn-vehicles": {
+      ".name": "Harnachement, bât et véhicules tractés"
+    },
+    "land-vehicles": {
+      ".name": "Véhicules terrestres"
+    },
+    "waterborne-vehicles": {
+      ".name": "Véhicules nautiques"
+    },
+    "arcane-foci": {
+      ".name": "Focaliseurs arcaniques"
+    },
+    "druidic-foci": {
+      ".name": "Focaliseurs druidiques"
+    },
+    "holy-symbols": {
+      ".name": "Symboles sacrés"
+    },
+    "wondrous-items": {
+      ".name": "Objets merveilleux"
+    },
+    "rod": {
+      ".name": "Sceptre"
+    },
+    "potion": {
+      ".name": "Potion"
+    },
+    "ring": {
+      ".name": "Anneau"
+    },
+    "scroll": {
+      ".name": "Parchemin"
+    },
+    "staff": {
+      ".name": "Bâton"
+    },
+    "wand": {
+      ".name": "Baguette"
+    }
+  },
+  "_commentaire2": "Noms canoniques defectueux reperes en auditant ce que la synchronisation des references allait propager. Un canonique fautif se recopie a des centaines d'endroits : il se corrige AVANT la synchronisation.",
+  "5e-SRD-Proficiencies.json": {
+    "medium-armor": {
+      ".name": "Armure intermédiaire"
+    },
+    "maces": {
+      ".name": "Masses d'armes"
+    },
+    "herbalism-kit": {
+      ".name": "Kit d'herboristerie"
+    }
+  },
+  "5e-SRD-Equipment.json": {
+    "padded-armor": {
+      ".name": "Armure matelassée"
+    }
+  },
+  "5e-SRD-Rule-Sections.json": {
+    "what-is-a-spell": {
+      ".name": "Qu’est-ce qu’un sort ?"
+    }
+  }
+}

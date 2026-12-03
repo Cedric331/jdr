@@ -1,0 +1,13 @@
+<!-- Règle SRD 5.1 (FR) — chapitre : Règles d'équipement (monnaie, objets, poisons, harmonisation) — EN : Attunement -->
+
+## Harmonisation
+
+Il est parfois nécessaire qu’une créature forge un lien avec un objet magique pour pouvoir exploiter ses propriétés magiques. Ce lien se nomme harmonisation et certains objets exigent en outre un prérequis. Si le prérequis est une classe, une créature doit appartenir à cette classe pour pouvoir s’harmoniser avec l’objet. (Si la classe est une classe de lanceur de sorts, un monstre remplit la condition s’il possède des emplacements de sort et utilise la liste de sorts de cette classe.) Si le prérequis est d’être un incantateur, toute créature remplit la condition si elle peut lancer au moins un sort en recourant à ses traits ou aptitudes sans utiliser d’objet magique ou d’artifice comparable.
+
+Une créature non harmonisée avec un objet qui nécessite l’harmonisation reçoit uniquement ses avantages non magiques, sauf mention contraire dans sa description. Un bouclier magique avec harmonisation requise, par exemple, fournit les bénéfices d’un bouclier normal à une créature non harmonisée avec lui, mais aucune de ses propriétés magiques.
+
+L’harmonisation avec un objet demande à une créature de consacrer l’intégralité d’un repos court à se concentrer sur l’objet tout en restant en contact physique étroit avec lui (cette opération ne peut pas se dérouler pendant le même repos court consacré à comprendre les propriétés de l’objet). Cette concentration peut prendre la forme d’exercices martiaux (pour une arme), d’une méditation (pour un objet merveilleux) ou de toute autre activité pertinente. Si le repos court est interrompu, la tentative d’harmonisation échoue. Sinon, à la fin du repos court, la créature comprend intuitivement comment on active les propriétés magiques de l’objet et apprend les éventuels mots de commande associés.
+
+Un objet s’harmonise avec une seule créature et une créature ne peut être harmonisée qu’avec trois objets magiques à la fois. Toute tentative d’harmonisation avec un quatrième objet échoue ; la créature doit d’abord mettre fin à son lien avec un autre objet. En outre, une créature ne peut pas s’harmoniser avec plus d’un exemplaire du même objet. Une créature, par exemple, ne peut être harmonisée qu’avec un seul *anneau de protection*.
+
+L’harmonisation entre une créature et un objet prend fin si la créature ne remplit plus les prérequis, si l’objet s’est trouvé à plus de 30 m pendant 24 heures, si la créature meurt ou si une autre créature s’harmonise avec l’objet. Une créature peut en outre mettre fin volontairement à l’harmonisation en passant un autre repos court concentré sur l’objet, sauf dans le cas d’un objet maudit.
