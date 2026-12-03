@@ -20,7 +20,6 @@ const form = useForm({
     settings: {
         longueur_narration: props.defauts.longueur_narration,
         minuteur_secondes: props.defauts.minuteur_secondes,
-        max_tokens: props.defauts.max_tokens,
         budget_seance_usd: props.defauts.budget_seance_usd,
         // Vide = on suit le défaut du registre. L'hôte n'impose un modèle
         // que s'il le choisit explicitement.
@@ -34,12 +33,14 @@ const form = useForm({
 
 const submit = () => form.post(route('parties.store'));
 
+const jeuChoisi = computed(
+    () => props.jeux.find((j) => j.cle === form.systeme) ?? null,
+);
+
 // La version que la partie va épingler. L'hôte choisit un JEU, pas un
 // numéro, mais il doit voir sur quoi il s'engage : une partie ne change
 // plus de version ensuite sans qu'il le décide.
-const reglesChoisies = computed(
-    () => props.jeux.find((j) => j.cle === form.systeme)?.regles ?? null,
-);
+const reglesChoisies = computed(() => jeuChoisi.value?.regles ?? null);
 </script>
 
 <template>
@@ -106,13 +107,28 @@ const reglesChoisies = computed(
 
                     <div>
                         <InputLabel for="monde" value="Univers et ton" />
+                        <!-- L'exemple vient du jeu choisi : un exemple écrit
+                             pour un autre jeu laisserait croire que le champ
+                             ne concerne pas le sien. -->
                         <textarea
                             id="monde"
                             v-model="form.world_prompt"
                             rows="4"
                             class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200 dark:placeholder:text-stone-500"
-                            placeholder="Troisième Âge, environs de Bree. Ton sombre et réaliste, peu de merveilleux."
+                            :placeholder="
+                                jeuChoisi?.exempleUnivers
+                                    ? `Par exemple : ${jeuChoisi.exempleUnivers}`
+                                    : ''
+                            "
                         ></textarea>
+                        <p
+                            class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                        >
+                            Ce texte guide le MJ du premier au dernier tour :
+                            époque, région, ambiance, place du merveilleux.
+                            Vide, le MJ s'en tient à l'univers par défaut du
+                            jeu.
+                        </p>
                         <InputError
                             class="mt-2"
                             :message="form.errors.world_prompt"
@@ -190,30 +206,6 @@ const reglesChoisies = computed(
                                 >
                                     Modifiable à tout moment. Les modèles
                                     disponibles se gèrent dans l'administration.
-                                </p>
-                            </div>
-
-                            <div>
-                                <InputLabel
-                                    for="max_tokens"
-                                    value="Longueur maximale de réponse"
-                                />
-                                <TextInput
-                                    id="max_tokens"
-                                    type="number"
-                                    min="200"
-                                    max="16000"
-                                    v-model="form.settings.max_tokens"
-                                    class="mt-1 block w-full"
-                                />
-                                <p
-                                    class="mt-1 text-xs text-stone-500 dark:text-stone-400"
-                                >
-                                    Un plafond, pas un quota : seul ce que le MJ
-                                    écrit vraiment est facturé. Le baisser
-                                    n'économise rien, cela coupe seulement la
-                                    réponse. La longueur du récit se règle
-                                    au-dessus.
                                 </p>
                             </div>
 

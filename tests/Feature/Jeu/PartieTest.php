@@ -123,6 +123,10 @@ it('ne retient que les reglages connus du formulaire', function (): void {
     $this->actingAs($this->hote)->post(route('parties.store'), [
         'title' => 'Reglages',
         'settings' => [
+            'longueur_narration' => 'court',
+            // `max_tokens` n'est plus un reglage de table : c'est un
+            // garde-fou technique, le baisser coupe la reponse et le tour
+            // est paye pour rien. Poste quand meme, il est ignore.
             'max_tokens' => 1200,
             // Un reglage inconnu ne doit pas se retrouver en base : c'est
             // `settings` qui pilote le cout d'un tour.
@@ -132,7 +136,8 @@ it('ne retient que les reglages connus du formulaire', function (): void {
 
     $partie = Campaign::firstWhere('title', 'Reglages');
 
-    expect($partie->reglage('max_tokens'))->toBe(1200)
+    expect($partie->reglage('longueur_narration'))->toBe('court')
+        ->and($partie->reglage('max_tokens'))->toBe(8000)
         ->and($partie->settings)->not->toHaveKey('modele_secret');
 });
 

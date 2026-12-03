@@ -34,6 +34,15 @@ interface SystemeDeJeu
     /** Le nom montre au joueur quand il choisit son jeu. */
     public function nom(): string;
 
+    /**
+     * Un exemple d'« univers et ton » pour ce jeu.
+     *
+     * Sert d'exemple au champ libre de la creation d'une partie : un
+     * exemple ecrit pour un autre jeu laisserait croire a l'hote que le
+     * champ ne concerne pas le sien.
+     */
+    public function exempleDUnivers(): string;
+
     /*
     |---------------------------------------------------------------------
     | Creation du personnage

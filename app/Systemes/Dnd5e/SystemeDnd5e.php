@@ -45,6 +45,12 @@ class SystemeDnd5e implements SystemeDeJeu
         return 'Donjons & Dragons 5e';
     }
 
+    public function exempleDUnivers(): string
+    {
+        return 'Royaumes Oubliés, Côte des Épées. Héroïque et merveilleux : '
+            .'donjons, magie courante, grands méchants.';
+    }
+
     /*
     |---------------------------------------------------------------------
     | Phase C : creation du personnage (lots C1 et C2)

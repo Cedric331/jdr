@@ -40,6 +40,12 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
         return 'Terre du Milieu';
     }
 
+    public function exempleDUnivers(): string
+    {
+        return 'Troisième Âge, environs de Bree. Ton sombre et réaliste, '
+            .'peu de merveilleux.';
+    }
+
     /*
     |---------------------------------------------------------------------
     | Creation du personnage

@@ -90,6 +90,7 @@ class CampaignController extends Controller
                         'cle' => $s->cle(),
                         'nom' => $s->nom(),
                         'regles' => $regles->nomComplet(),
+                        'exempleUnivers' => $s->exempleDUnivers(),
                     ])
                 ->filter()
                 ->values(),
@@ -121,8 +122,11 @@ class CampaignController extends Controller
             'ruleset_id' => ['nullable', 'integer', 'exists:rulesets,id'],
             'world_prompt' => ['nullable', 'string', 'max:4000'],
             'settings.longueur_narration' => ['nullable', 'in:court,moyen,long'],
+            // Pas de `max_tokens` ici : c'est un garde-fou technique contre
+            // l'emballement, pas un reglage de table. Le baisser n'economise
+            // rien, cela coupe la reponse et le tour est paye pour rien.
+            // Il reste ajustable dans l'administration.
             'settings.minuteur_secondes' => ['nullable', 'integer', 'min:0', 'max:3600'],
-            'settings.max_tokens' => ['nullable', 'integer', 'min:200', 'max:16000'],
             'settings.budget_seance_usd' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'settings.modele_narration' => ['nullable', 'string', 'exists:ai_models,model_id'],
             'settings.images_enabled' => ['nullable', 'boolean'],
