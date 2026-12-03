@@ -108,6 +108,34 @@ const ton = (table, valeur) =>
 const typeChoisi = ref(null);
 
 /**
+ * La recherche, locale elle aussi, et pour la même raison que le filtre :
+ * les entrées sont déjà toutes là. Sur une campagne de plusieurs séances,
+ * retrouver « le forgeron de Bree » en faisant défiler quarante entrées
+ * ne se fait pas en pleine partie.
+ */
+const recherche = ref('');
+
+/**
+ * Sans accents ni majuscules : un joueur qui tape « epee » doit trouver
+ * « Épée ». La décomposition Unicode évite d'entretenir une table.
+ */
+const plat = (texte) =>
+    String(texte ?? '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+
+/** Tout ce qu'une entrée a de lisible : titre, texte, étiquettes, faits. */
+const correspond = (entree, aiguille) =>
+    [
+        entree.title,
+        entree.content,
+        entree.attitude,
+        entree.statut,
+        ...(entree.faits ?? []).flatMap((f) => [f.libelle, f.valeur]),
+    ].some((champ) => plat(champ).includes(aiguille));
+
+/**
  * Les filtres proposés : seulement les types réellement présents.
  *
  * Offrir « Factions » à une table qui n'en a rencontré aucune donnerait un
@@ -129,9 +157,13 @@ const typesPresents = computed(() => {
 
 /** Du plus récent au plus ancien : c'est ce qu'on vient de vivre. */
 const visibles = computed(() => {
-    const filtrees = typeChoisi.value
-        ? props.entrees.filter((e) => e.type === typeChoisi.value)
-        : props.entrees;
+    const aiguille = plat(recherche.value.trim());
+
+    const filtrees = props.entrees.filter(
+        (e) =>
+            (!typeChoisi.value || e.type === typeChoisi.value) &&
+            (aiguille === '' || correspond(e, aiguille)),
+    );
 
     return [...filtrees].reverse();
 });
@@ -152,6 +184,16 @@ const basculer = (type) => {
         </p>
 
         <template v-else>
+            <!-- La recherche. `type="search"` donne la croix d'effacement
+                 du navigateur : pas de bouton à dessiner ni à câbler. -->
+            <input
+                v-model="recherche"
+                type="search"
+                placeholder="Rechercher un nom, un lieu, une quête…"
+                aria-label="Rechercher dans le journal"
+                class="mb-2 w-full rounded border border-parchemin-200 bg-white/60 px-2 py-1 text-sm text-stone-800 placeholder:text-stone-400 focus:border-laiton-400 focus:outline-none dark:border-encre-700 dark:bg-encre-800/60 dark:text-stone-200 dark:placeholder:text-stone-500 dark:focus:border-laiton-600"
+            />
+
             <!-- Le filtre. Un second clic sur le même bouton le relâche :
                  pas de bouton « tout » qui prendrait une place de plus. -->
             <div class="mb-3 flex flex-wrap gap-1">
@@ -172,6 +214,13 @@ const basculer = (type) => {
                     <span class="opacity-60">{{ t.nombre }}</span>
                 </button>
             </div>
+
+            <p
+                v-if="visibles.length === 0"
+                class="text-sm text-stone-500 dark:text-stone-400"
+            >
+                Rien dans le journal ne correspond à cette recherche.
+            </p>
 
             <ul class="space-y-3">
                 <li

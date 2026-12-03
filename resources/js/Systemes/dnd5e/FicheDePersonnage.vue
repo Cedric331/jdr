@@ -110,7 +110,40 @@ const emplacements = computed(() =>
 const desDeVie = computed(() => sheet.value.des_de_vie ?? null);
 const etats = computed(() => sheet.value.etats ?? []);
 const aptitudes = computed(() => sheet.value.aptitudes ?? []);
-const inventaire = computed(() => sheet.value.inventaire ?? []);
+
+/**
+ * L'inventaire, rangé comme un sac l'est vraiment.
+ *
+ * Une liste à plat ne se lit pas en pleine partie, et un sac de D&D est
+ * justement le plus fourni des deux jeux : on y cherche une arme et on
+ * relit trois fois une torche. Même regroupement que l'autre fiche :
+ * armes, protections, puis le reste.
+ *
+ * Les objets sont des objets libres du document : on groupe sur les
+ * champs quand le MJ les a donnés (`degats`, `ca`), et une entrée en
+ * simple texte ou sans détail reste lisible dans le sac.
+ */
+const groupes = computed(() => {
+    const armes = [];
+    const protections = [];
+    const objets = [];
+
+    for (const brut of sheet.value.inventaire ?? []) {
+        const objet = typeof brut === 'string' ? { nom: brut } : (brut ?? {});
+
+        if (objet.degats != null && objet.degats !== '') armes.push(objet);
+        else if (objet.ca != null && objet.ca !== '') protections.push(objet);
+        else objets.push(objet);
+    }
+
+    return [
+        { cle: 'armes', titre: 'Armes', objets: armes },
+        { cle: 'protections', titre: 'Protections', objets: protections },
+        { cle: 'objets', titre: 'Sac', objets: objets },
+    ].filter((groupe) => groupe.objets.length > 0);
+});
+
+const sacVide = computed(() => groupes.value.length === 0);
 </script>
 
 <template>
@@ -225,6 +258,79 @@ const inventaire = computed(() => sheet.value.inventaire ?? []);
                     épuisement {{ sheet.epuisement }}
                 </li>
             </ul>
+        </section>
+
+        <!-- L'ÉQUIPEMENT, juste sous les PV et la CA.
+
+             C'est ce qu'un joueur consulte le plus souvent en jeu : il
+             cherche ce qu'il a sur lui pour décider de son action. Les
+             caractéristiques, elles, ne changent pour ainsi dire jamais. -->
+        <section>
+            <h4 class="mention flex items-baseline justify-between gap-2">
+                <span>Équipement</span>
+                <span
+                    v-if="sheet.argent_po != null"
+                    class="tabular-nums text-stone-500 dark:text-stone-400"
+                >
+                    {{ sheet.argent_po }} po
+                </span>
+            </h4>
+
+            <p v-if="sacVide" class="mt-1 text-stone-500 dark:text-stone-400">
+                Les mains vides.
+            </p>
+
+            <div v-else class="mt-1.5 space-y-3">
+                <div v-for="groupe in groupes" :key="groupe.cle">
+                    <h5
+                        class="text-[11px] uppercase tracking-wide text-stone-400 dark:text-stone-500"
+                    >
+                        {{ groupe.titre }}
+                    </h5>
+                    <ul
+                        class="mt-0.5 divide-y divide-stone-200/70 dark:divide-encre-700/70"
+                    >
+                        <li
+                            v-for="(objet, i) in groupe.objets"
+                            :key="i"
+                            class="flex items-baseline justify-between gap-3 py-1"
+                        >
+                            <!-- La note vient du MJ : c'est la seule
+                                 description d'objet que la fiche porte. -->
+                            <Infobulle
+                                v-if="objet.note"
+                                :titre="objet.nom"
+                                :texte="objet.note"
+                                class="text-stone-700 dark:text-stone-300"
+                            >
+                                {{ objet.nom }}
+                            </Infobulle>
+                            <span
+                                v-else
+                                class="text-stone-700 dark:text-stone-300"
+                            >
+                                {{ objet.nom }}
+                            </span>
+
+                            <!-- Une seule colonne de chiffres, alignée :
+                                 c'est ce qui rend une liste scannable. -->
+                            <span
+                                class="shrink-0 whitespace-nowrap text-xs tabular-nums text-stone-500 dark:text-stone-400"
+                            >
+                                <template v-if="objet.quantite > 1">
+                                    ×{{ objet.quantite }}
+                                </template>
+                                <template v-if="objet.degats">
+                                    {{ objet.degats }}
+                                </template>
+                                <template v-else-if="objet.ca">
+                                    CA {{ objet.ca }}
+                                </template>
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
         </section>
 
         <!-- La magie, quand il y en a. Les emplacements se consultent à
@@ -392,33 +498,6 @@ const inventaire = computed(() => sheet.value.inventaire ?? []);
             <h4 class="mention">Aptitudes</h4>
             <ul class="mt-1 space-y-0.5">
                 <li v-for="a in aptitudes" :key="a.nom">{{ a.nom }}</li>
-            </ul>
-        </section>
-
-        <section v-if="inventaire.length">
-            <h4 class="mention flex items-baseline justify-between gap-2">
-                <span>Équipement</span>
-                <span
-                    v-if="sheet.argent_po != null"
-                    class="tabular-nums text-stone-500 dark:text-stone-400"
-                >
-                    {{ sheet.argent_po }} po
-                </span>
-            </h4>
-            <ul class="mt-1 space-y-0.5">
-                <li
-                    v-for="(objet, i) in inventaire"
-                    :key="i"
-                    class="flex items-baseline justify-between gap-2"
-                >
-                    <span>{{ objet.nom ?? objet }}</span>
-                    <span
-                        v-if="objet.quantite"
-                        class="tabular-nums text-stone-500 dark:text-stone-400"
-                    >
-                        ×{{ objet.quantite }}
-                    </span>
-                </li>
             </ul>
         </section>
 
