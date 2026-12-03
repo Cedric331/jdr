@@ -13,6 +13,9 @@ let surEtatConnexion = null;
  */
 export const usePartieStore = defineStore('partie', {
     state: () => ({
+        // Le dernier récapitulatif arrivé par Reverb, qui prime sur
+        // celui que la page portait à son chargement.
+        recapRecu: null,
         partieId: null,
         canalEcoute: null,
 
@@ -267,6 +270,10 @@ export const usePartieStore = defineStore('partie', {
                 .listen('.image.prete', (e) => this.ajouterImage(e.image))
                 .listen('.fiche.modifiee', (e) => this.majFiche(e.personnage))
                 .listen('.etat.jeu', (e) => this.majEtatDeJeu(e))
+                // Le récap est écrit par un job, bien après la réponse de la
+                // page : sans ce signal, celui qui l'a demandé ne voyait
+                // rien avant de recharger.
+                .listen('.recap.pret', (e) => (this.recapRecu = e.recap))
                 // L'épilogue est écrit. La salle surveille ce drapeau et
                 // redemande la page : c'est le serveur qui décide du reste,
                 // composeur coupé, Chronique à confirmer, bandeau de fin.

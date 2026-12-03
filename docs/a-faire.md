@@ -53,6 +53,12 @@ restent en base locale : elles servent de matière de démonstration.
 - [ ] **0.3 création de compte admin** : rien dans les journaux, deux
       comptes sains, le chemin passe en test et en navigateur. Il faut le
       message exact observé pour avancer.
+- [x] **0.4 récap invisible** *(constaté pendant le tour du 3 décembre,
+      traité le jour même)* : le récapitulatif demandé en pleine partie est
+      écrit par un job, bien après que la page a répondu ; celui qui avait
+      payé l'appel ne voyait rien avant de recharger. Un événement Reverb
+      (`RecapPret`) prévient désormais toute la table à l'atterrissage, et
+      c'est testé.
 
 ### 3. Affûter le MJ D&D (prompt, pas code)
 - [x] *(traité le 3 décembre, par le code et non par le prompt)* :

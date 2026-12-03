@@ -6,6 +6,7 @@ use App\Enums\AiUsage;
 use App\Enums\CampaignRole;
 use App\Enums\CampaignStatus;
 use App\Enums\CharacterStatus;
+use App\Events\RecapPret;
 use App\Jobs\RecapSeanceJob;
 use App\Models\AiCall;
 use App\Models\AiModel;
@@ -324,4 +325,39 @@ it('sert le recapitulatif a la salle', function (): void {
         ->assertInertia(fn ($page) => $page
             ->where('recap.titre', 'Précédemment')
             ->where('recap.texte', 'Précédemment : la compagnie atteignait le gué.'));
+});
+
+/**
+ * Le recap est ecrit par un job, bien apres que la page a repondu : sans un
+ * signal au navigateur, celui qui l'a demande payait un appel puis ne voyait
+ * rien avant de recharger. Constate en partie reelle le 3 decembre.
+ */
+it('previent la table quand le recapitulatif atterrit', function (): void {
+    Event::fake([RecapPret::class]);
+
+    // Sans matiere, le job s'arrete avant d'appeler quoi que ce soit : il
+    // lui faut au moins un tour joue.
+    Message::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'turn_id' => Turn::factory()->resolu()->create([
+            'campaign_id' => $this->partie->id,
+            'scene_id' => $this->scene->id,
+            'number' => 5,
+        ])->id,
+        'user_id' => $this->hote->id,
+        'content' => 'Le souper est sauve.',
+    ]);
+
+    $this->resumeur->repondra('La table a sauve le souper, et les hommes du Sud se sont presentes.');
+
+    (new RecapSeanceJob($this->partie->id, derniersTours: 2))->handle(
+        $this->resumeur,
+        app(TokenEstimator::class),
+        app(CostGuard::class),
+    );
+
+    Event::assertDispatched(RecapPret::class, function ($e) {
+        return data_get($e->broadcastWith(), 'recap.texte') !== ''
+            && data_get($e->broadcastWith(), 'recap.titre') === 'Où en êtes-vous';
+    });
 });

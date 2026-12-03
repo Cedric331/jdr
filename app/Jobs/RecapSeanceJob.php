@@ -6,6 +6,7 @@ namespace App\Jobs;
 
 use App\Enums\AiPurpose;
 use App\Enums\TurnStatus;
+use App\Events\RecapPret;
 use App\Models\Campaign;
 use App\Services\Ai\Contracts\SummaryProvider;
 use App\Services\Ai\TokenEstimator;
@@ -97,6 +98,10 @@ class RecapSeanceJob implements ShouldQueue
                     : 'Où en êtes-vous',
             ],
         ])->save();
+
+        // Sans ce signal, l'hote payait l'appel puis ne voyait rien : le
+        // recap est ecrit par ce job, bien apres que la page a repondu.
+        RecapPret::dispatch($campagne->fresh());
     }
 
     /**

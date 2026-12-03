@@ -594,7 +594,10 @@ const copier = async () => {
 
                 <!-- Le « précédemment... », payé une fois et relu autant
                      qu'on veut. Replié d'un clic. -->
-                <BandeauRecap v-if="recap" :recap="recap" />
+                <BandeauRecap
+                    v-if="store.recapRecu ?? recap"
+                    :recap="store.recapRecu ?? recap"
+                />
 
                 <TurnBanner
                     v-if="!partie.terminee && !partie.enMiseEnPlace"
