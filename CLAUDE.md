@@ -609,6 +609,49 @@ Le texte dicté s'ajoute à la saisie mais **n'est jamais envoyé seul** : le
 joueur relit et valide. L'interface `TranscriptionProvider` est posée, comme
 pour les images, si un service payant devenait nécessaire.
 
+### L'attente de 44 secondes, et ce qu'on peut en faire
+
+Mesuré sur la production, 32 narrations : **44,3 s de latence moyenne,
+95 s au pire, pour 4 043 tokens de sortie** — soit **91 tokens par
+seconde**, c'est-à-dire la vitesse d'écriture du modèle. L'attente est
+donc de la **génération pure** : ni réseau, ni file, ni verrou. Rien à
+gagner sur le transport, il n'y en a pas.
+
+Ce qui change la lecture : la narration que la table lit fait **1 996
+signes, environ 554 tokens**. Les **sept huitièmes de la sortie** ne sont
+donc pas du récit — ce sont la réflexion du modèle et les formulaires
+d'outils, `cloturer_tour` en tête. Ils sont payés au tarif de sortie, le
+plus cher, et attendus à la même vitesse : ils valent environ **38 des 44
+secondes**, et la moitié de la facture d'un tour.
+
+`ai_calls` ne savait dire que le total. Il porte désormais trois compteurs
+en **signes** (`recit_signes`, `reflexion_signes`, `outils_signes`), lus
+sur les blocs de la réponse : l'API ne détaille pas ses tokens par bloc,
+les signes sont la seule mesure exacte, et elle est gratuite. Ils sont
+**nullables**, parce qu'un zéro sur les appels antérieurs se lirait comme
+un tour sans récit.
+
+**La vraie diffusion ne raccourcirait pas le tour d'une seconde.** Elle
+ferait apparaître le texte pendant qu'il s'écrit au lieu de le livrer d'un
+bloc à la fin : un gain d'attente ressentie, réel, mais pas un gain de
+temps.
+
+**Et elle est aujourd'hui incompatible avec `GardeDuSecret`.** Le garde a
+besoin de `messages_prives`, qui arrive dans `cloturer_tour`, donc
+**après** le texte. Diffuser au fil de l'écriture, c'est publier avant de
+pouvoir filtrer, et une narration publique partie à toute la table ne se
+rattrape pas. Entre les deux, **le secret l'emporte** : c'est une décision
+actée. Le jour où on voudra les deux, il faudra que le MJ pose ses
+messages privés par un outil **séparé et antérieur** à la narration, pour
+que le garde puisse filtrer phrase par phrase pendant la diffusion. Cela
+demande un outil de plus, une consigne de plus, et une vérification contre
+l'API vivante : rien à écrire à l'aveugle dans un chemin facturé.
+
+Le seul levier qui raccourcit vraiment un tour reste donc **ce que le MJ
+écrit** : `longueur_narration` pour le récit, et la taille des
+formulaires de clôture pour le reste. Les trois compteurs sont là pour
+dire lequel des deux a grossi.
+
 ### Mesure et plafonds
 
 - Chaque appel est enregistré dans `ai_calls` : tokens d'entrée, écriture et
@@ -1363,9 +1406,9 @@ tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 
 1. Le coût réel d'un tour et le taux de lecture du cache, visibles dans le
    tableau de bord Filament dès les premiers tours.
-2. La diffusion token par token. Elle est aujourd'hui faite par découpage de la
-   réponse reçue : le rendu est le même, le gain de latence pas encore. Le point
-   de bascule est isolé dans `AnthropicNarrationProvider::diffuser()`.
+2. La diffusion token par token, **et elle se heurte au secret**. Voir
+   « L'attente de 44 secondes » plus bas : ce n'est plus une tâche en
+   suspens, c'est un arbitrage tranché.
 3. L'API Batch pour le récapitulatif de séance. Le chemin est demandé en lot
    et le coût est compté plein tarif tant qu'il n'est pas branché : brancher
    demande de déposer la demande puis de relever le résultat plus tard, donc

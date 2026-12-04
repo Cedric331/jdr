@@ -31,7 +31,23 @@ final readonly class NarrationResult
         public ?string $modele = null,
         public ?string $stopReason = null,
         public bool $enLot = false,
+        public int $recitSignes = 0,
+        public int $reflexionSignes = 0,
+        public int $outilsSignes = 0,
     ) {}
+
+    /**
+     * La part de la sortie qui arrive REELLEMENT a la table.
+     *
+     * Le reste, reflexion et formulaires d'outils, est paye au meme tarif
+     * et attendu a la meme vitesse : c'est lui qu'il faut surveiller.
+     */
+    public function partDuRecit(): float
+    {
+        $total = $this->recitSignes + $this->reflexionSignes + $this->outilsSignes;
+
+        return $total > 0 ? $this->recitSignes / $total : 0.0;
+    }
 
     public function tokensEntree(): int
     {

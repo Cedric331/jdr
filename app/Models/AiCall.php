@@ -34,6 +34,9 @@ use Illuminate\Support\Carbon;
  * @property int $cache_write_tokens
  * @property int $cache_read_tokens
  * @property int $output_tokens
+ * @property int|null $recit_signes
+ * @property int|null $reflexion_signes
+ * @property int|null $outils_signes
  * @property int $images
  * @property float $estimated_cost_usd
  * @property float $cost_usd
@@ -48,7 +51,8 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'campaign_id', 'turn_id', 'ruleset_id', 'provider', 'model', 'served_model', 'purpose',
     'prompt_version', 'input_tokens', 'cache_write_tokens',
-    'cache_read_tokens', 'output_tokens', 'images', 'estimated_cost_usd',
+    'cache_read_tokens', 'output_tokens', 'recit_signes', 'reflexion_signes',
+    'outils_signes', 'images', 'estimated_cost_usd',
     'cost_usd', 'latency_ms', 'cache_ttl', 'batched', 'status',
     'error_payload',
 ])]
@@ -67,6 +71,25 @@ class AiCall extends Model
             'estimated_cost_usd' => 'decimal:6',
             'cost_usd' => 'decimal:6',
         ];
+    }
+
+    /**
+     * La part de la sortie qui est arrivee a la table.
+     *
+     * Le reste (reflexion du modele, formulaires d'outils) est paye au meme
+     * tarif de sortie et attendu a la meme vitesse. Nul si l'appel est
+     * anterieur a la mesure : on rend alors null plutot que zero, qui
+     * ferait croire a un tour sans recit.
+     */
+    public function partDuRecit(): ?float
+    {
+        if ($this->recit_signes === null) {
+            return null;
+        }
+
+        $total = $this->recit_signes + (int) $this->reflexion_signes + (int) $this->outils_signes;
+
+        return $total > 0 ? $this->recit_signes / $total : 0.0;
     }
 
     /** @return BelongsTo<Campaign, $this> */

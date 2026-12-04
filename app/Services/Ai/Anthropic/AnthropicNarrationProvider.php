@@ -54,6 +54,7 @@ class AnthropicNarrationProvider implements NarrationProvider
         $appelsOutils = [];
 
         $input = $cacheWrite = $cacheRead = $output = 0;
+        $recitSignes = $reflexionSignes = $outilsSignes = 0;
         $stopReason = null;
         $modeleServi = null;
 
@@ -81,7 +82,19 @@ class AnthropicNarrationProvider implements NarrationProvider
             $stopReason = $reponse->stopReason ?? null;
             $modeleServi = $reponse->model ?? $contexte->modele->model_id;
 
-            [$texte, $demandes] = $this->depouiller($reponse);
+            [$texte, $demandes, $reflexion] = $this->depouiller($reponse);
+
+            // Comptes en SIGNES, et des les blocs recus : c'est la seule
+            // mesure exacte dont on dispose, l'API ne detaillant pas ses
+            // tokens de sortie par bloc.
+            $recitSignes += mb_strlen($texte);
+            $reflexionSignes += $reflexion;
+
+            foreach ($demandes as $demande) {
+                $outilsSignes += mb_strlen(
+                    (string) json_encode($demande['entree'], JSON_UNESCAPED_UNICODE)
+                );
+            }
 
             if ($texte !== '') {
                 $this->diffuser($texte, $surMorceau);
@@ -133,18 +146,27 @@ class AnthropicNarrationProvider implements NarrationProvider
             latenceMs: (int) round((microtime(true) - $debut) * 1000),
             modele: $modeleServi,
             stopReason: $stopReason,
+            recitSignes: $recitSignes,
+            reflexionSignes: $reflexionSignes,
+            outilsSignes: $outilsSignes,
         );
     }
 
     /**
      * Separe le texte des demandes d'outils dans une reponse.
      *
-     * @return array{0: string, 1: array<int, array{id: string, nom: string, entree: array<string, mixed>}>}
+     * Les blocs de REFLEXION sont comptes au passage, et rien de plus :
+     * ils ne sont ni diffuses ni gardes. Mais ils sont factures au tarif de
+     * sortie et attendus a la vitesse de sortie, donc les ignorer laissait
+     * croire que le MJ passait 44 secondes a ecrire deux mille signes.
+     *
+     * @return array{0: string, 1: array<int, array{id: string, nom: string, entree: array<string, mixed>}>, 2: int}
      */
     private function depouiller(mixed $reponse): array
     {
         $texte = '';
         $demandes = [];
+        $reflexion = 0;
 
         foreach ($reponse->content ?? [] as $bloc) {
             $type = $bloc->type ?? null;
@@ -161,10 +183,20 @@ class AnthropicNarrationProvider implements NarrationProvider
                     'nom' => $bloc->name,
                     'entree' => (array) $bloc->input,
                 ];
+
+                continue;
+            }
+
+            // Une reflexion chiffree ne rend pas son texte : on la compte
+            // sur sa signature, faute de mieux, plutot que de l'oublier.
+            if ($type === 'thinking') {
+                $reflexion += mb_strlen((string) ($bloc->thinking ?? ''));
+            } elseif ($type === 'redacted_thinking') {
+                $reflexion += mb_strlen((string) ($bloc->data ?? ''));
             }
         }
 
-        return [trim($texte), $demandes];
+        return [trim($texte), $demandes, $reflexion];
     }
 
     /**

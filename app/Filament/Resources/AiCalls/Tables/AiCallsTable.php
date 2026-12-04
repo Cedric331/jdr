@@ -85,6 +85,30 @@ class AiCallsTable
                     ->label('Sortie')
                     ->numeric()
                     ->sortable(),
+                // Ce que la table a REELLEMENT lu, sur tout ce qui a ete
+                // ecrit. Mesure a l'ouverture : 554 signes de recit pour
+                // 4 043 tokens de sortie, soit un huitieme. Le reste est
+                // paye plein tarif et attendu a la meme vitesse.
+                TextColumn::make('recit_signes')
+                    ->label('Dont récit')
+                    ->state(function (AiCall $record): string {
+                        $part = $record->partDuRecit();
+
+                        return $part === null
+                            ? '—'
+                            : number_format($part * 100, 0, ',', ' ').' %';
+                    })
+                    ->description(fn (AiCall $record): ?string => $record->recit_signes === null
+                        ? null
+                        : "{$record->recit_signes} signes, "
+                            ."réflexion {$record->reflexion_signes}, "
+                            ."outils {$record->outils_signes}")
+                    ->color(fn (AiCall $record) => match (true) {
+                        $record->partDuRecit() === null => 'gray',
+                        $record->partDuRecit() >= 0.3 => 'success',
+                        default => 'warning',
+                    })
+                    ->toggleable(),
                 TextColumn::make('cost_usd')
                     ->label('Coût')
                     ->state(fn (AiCall $record) => number_format((float) $record->cost_usd, 4, ',', ' ').' $')
