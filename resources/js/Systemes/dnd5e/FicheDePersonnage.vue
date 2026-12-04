@@ -184,7 +184,17 @@ const sacVide = computed(() => groupes.value.length === 0);
                 }}<template v-if="sheet.sous_race">
                     ({{ sheet.sous_race }})</template
                 >
-                · {{ sheet.classe }} niveau {{ sheet.niveau ?? 1 }}
+                · {{ sheet.classe }}
+                <!-- Le niveau porte son mode de progression : sans ce mot,
+                     l'absence de barre d'XP se lit comme un oubli
+                     d'affichage, alors que ce jeu monte aux étapes de
+                     l'histoire et ne compte aucune expérience. -->
+                <Infobulle
+                    titre="Montée de niveau"
+                    texte="La progression se fait aux étapes de l'histoire, pas à l'expérience comptée : le maître du jeu fait monter la table quand un chapitre se ferme. Il n'y a donc ni points d'XP ni palier à atteindre."
+                >
+                    niveau {{ sheet.niveau ?? 1 }}
+                </Infobulle>
                 <span v-if="sheet.alignement"> · {{ sheet.alignement }}</span>
             </p>
         </div>

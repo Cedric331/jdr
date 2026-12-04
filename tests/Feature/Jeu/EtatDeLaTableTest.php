@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\Gm\ContextBuilder;
 use App\Services\Gm\ToolRegistry;
 use App\Services\Gm\TurnOutcomeApplier;
+use App\Systemes\Registre;
 
 /**
  * Ce que le SERVEUR tient a la place du MJ.
@@ -357,4 +358,66 @@ it('interdit au MJ de jouer a la place des joueurs', function (): void {
         // Le cas le plus frequent, et celui qui a ete constate en partie.
         ->toContain('aucun bonus d\'aide')
         ->and($systeme->cachable)->toBeTrue();
+});
+
+/*
+|--------------------------------------------------------------------------
+| La montee de niveau, rappelee quand la question se pose
+|--------------------------------------------------------------------------
+|
+| Ce jeu monte aux paliers de l'histoire et ne compte aucune experience,
+| decision actee. Mais rien ne le rappelait au MJ : le champ existait
+| dans sa sortie, il ne s'en servait pas, et une table restait au niveau
+| 1 non par decision mais par oubli.
+*/
+it('demande au MJ de penser au niveau quand une scene vient de s ouvrir', function (): void {
+    // Une table de D&D : c'est ce jeu qui monte aux paliers d'histoire.
+    $partie = Campaign::factory()->create([
+        'ruleset_id' => Ruleset::factory()->create([
+            'slug' => 'dnd5e', 'systeme' => 'dnd5e',
+        ])->id,
+    ]);
+
+    // La deuxieme scene : la premiere n'a encore rien ferme.
+    foreach ([1, 2] as $numero) {
+        $scene = Scene::factory()->create([
+            'campaign_id' => $partie->id,
+            'number' => $numero,
+        ]);
+    }
+
+    $premier = Turn::factory()->create([
+        'campaign_id' => $partie->id,
+        'scene_id' => $scene->id,
+        'number' => 1,
+        'status' => TurnStatus::Ouvert,
+    ]);
+
+    $contenu = collect(app(ContextBuilder::class)->construire($premier)->blocs)
+        ->firstWhere('nom', 'tour_courant')->contenu;
+
+    expect($contenu)
+        ->toContain('<etape>')
+        ->toContain('etape de l\'histoire')
+        // Et surtout : pas de montee sans raison.
+        ->toContain('seulement si oui');
+});
+
+/** Pendant une scene, la question ne se pose pas : pas un token. */
+it('ne redemande rien au fil d une scene deja commencee', function (): void {
+    $contenu = collect(app(ContextBuilder::class)->construire($this->tour)->blocs)
+        ->firstWhere('nom', 'tour_courant')->contenu;
+
+    expect($contenu)->not->toContain('<etape>');
+});
+
+/**
+ * La Terre du Milieu compte l'experience (section 8) : ses paliers
+ * tombent tout seuls, et ce rappel l'en ferait sortir.
+ */
+it('ne rappelle aucune etape au jeu qui compte l experience', function (): void {
+    expect(app(Registre::class)->pour('terre-du-milieu')->rappelDEtape())
+        ->toBeNull()
+        ->and(app(Registre::class)->pour('dnd5e')->rappelDEtape())
+        ->toContain('niveau');
 });

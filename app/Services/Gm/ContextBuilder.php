@@ -512,9 +512,40 @@ class ContextBuilder
             // MJ faisait alors agir son personnage, le plus souvent pour en
             // aider un autre. Nomme, le silence devient une reponse.
             $this->silencieux($tour, $actions->pluck('user_id')->all()),
+            // La question de la montee de niveau, une fois par scene.
+            $this->etapeDeProgression($tour, $campagne),
         ]));
 
         return implode("\n\n", $morceaux);
+    }
+
+    /**
+     * L'etape franchie, quand une scene vient de s'ouvrir.
+     *
+     * Ce jeu monte de niveau aux paliers de l'histoire, pas a l'experience
+     * comptee : decision actee, et c'est l'option du document. Mais rien ne
+     * le rappelait jamais au MJ. Le champ `niveau` existait dans sa sortie,
+     * il pouvait s'en servir, et il ne s'en servait pas : une table restait
+     * au niveau 1 non par decision, mais par oubli.
+     *
+     * Le rappel tombe donc au premier tour d'une scene NOUVELLE, c'est-a-
+     * dire juste apres qu'une autre s'est close : c'est le seul moment ou
+     * la question se pose vraiment. Une fois par scene, jamais pendant, et
+     * pas du tout sur la premiere, ou il n'y a encore rien eu a franchir.
+     */
+    private function etapeDeProgression(Turn $tour, Campaign $campagne): ?string
+    {
+        // Un tour appartient toujours a une scene : la colonne ne se vide
+        // jamais. Plus d'un tour veut dire que la scene est deja entamee.
+        if ($tour->scene->turns()->count() > 1 || $campagne->scenes()->count() < 2) {
+            return null;
+        }
+
+        // Le moteur a decide du MOMENT ; le jeu dit ce que l'etape veut
+        // dire chez lui, et un jeu qui compte l'experience ne dit rien.
+        $rappel = $this->systemes->pourLaPartie($campagne)->rappelDEtape();
+
+        return $rappel === null ? null : "<etape>{$rappel}</etape>";
     }
 
     /**

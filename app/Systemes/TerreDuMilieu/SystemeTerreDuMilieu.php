@@ -285,6 +285,16 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
         return [];
     }
 
+    /**
+     * Rien : ici l'experience se compte (section 8), et les paliers
+     * tombent d'eux-memes. Rappeler une montee « aux grandes etapes »
+     * ferait monter une table en dehors de ses propres regles.
+     */
+    public function rappelDEtape(): ?string
+    {
+        return null;
+    }
+
     public function glossaire(): array
     {
         return SheetGlossaire::pourLaFiche();

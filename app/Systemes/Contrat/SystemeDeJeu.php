@@ -202,6 +202,16 @@ interface SystemeDeJeu
     public function noticesDeFiche(array $fiche, int $rulesetId): array;
 
     /**
+     * Ce qu'il faut rappeler au MJ quand une etape de l'histoire se ferme.
+     *
+     * Le moteur sait QUAND la question se pose, une scene venant de
+     * s'achever ; le jeu sait ce qu'elle veut dire chez lui. Un jeu qui
+     * compte l'experience n'a rien a rappeler : ses paliers tombent tout
+     * seuls, et il rend null.
+     */
+    public function rappelDEtape(): ?string;
+
+    /**
      * Le palier d'experience du niveau suivant.
      *
      * C'est la seule valeur de la fiche qui se CALCULE au lieu de se citer :

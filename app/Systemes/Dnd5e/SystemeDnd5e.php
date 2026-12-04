@@ -168,6 +168,22 @@ class SystemeDnd5e implements SystemeDeJeu
     }
 
     /**
+     * La progression se fait par paliers d'histoire, pas a l'experience
+     * comptee : decision actee, et c'est l'option du document. Encore
+     * faut-il que quelqu'un y pense, et le MJ n'y pensait jamais.
+     */
+    public function rappelDEtape(): ?string
+    {
+        return 'Une scene vient de s\'achever. Demande-toi si elle a conclu '
+            .'une etape de l\'histoire : un objectif atteint, un adversaire '
+            .'majeur abattu, un chapitre ferme. Si oui, et seulement si oui, '
+            .'fais monter la table d\'un niveau par '
+            .'`modifications_personnages.niveau`, en l\'annoncant dans ta '
+            .'narration. Sinon, n\'en fais rien et ne dis rien : ce jeu ne '
+            .'compte aucune experience, c\'est l\'histoire qui fait monter.';
+    }
+
+    /**
      * @param  array<string, mixed>  $fiche
      * @return array<string, array{titre: string, texte: string, section: string}>
      */
