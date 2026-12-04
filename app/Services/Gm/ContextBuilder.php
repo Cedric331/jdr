@@ -168,18 +168,20 @@ class ContextBuilder
      */
     private function consignesDeFormat(Campaign $campagne): string
     {
-        // Un nombre de paragraphes est une consigne facile a ecrire et
-        // mauvaise a suivre : elle etire les moments vides autant qu'elle
-        // resume les moments pleins. On decrit donc un REGISTRE, et c'est
-        // la scene qui decide de la longueur.
+        // Un nombre de paragraphes etire les moments vides autant qu'il
+        // resume les moments pleins. Une JAUGE en mots avec son exception
+        // dit mieux ce qu'on attend : l'ordinaire est court, et c'est la
+        // scene qui justifie d'en sortir. Les bornes viennent du modele de
+        // consigne fourni par la table (4 decembre 2026).
         $longueurs = [
-            'court' => 'Resserree. Donne ce qu\'il faut pour agir, et rien '
-                .'de plus. La table joue vite.',
-            'moyen' => 'Celle que la scene demande, sans t\'y attarder.',
-            'long' => 'Celle que la scene demande, et rien d\'autre. Une '
-                .'porte qui s\'ouvre vaut trois phrases ; une veillee, ou le '
-                .'retour d\'un PNJ avec des nouvelles, en vaut dix fois plus. '
-                .'N\'etire pas un moment vide, ne resume pas un moment plein.',
+            'court' => 'Resserree, une centaine de mots. Donne ce qu\'il '
+                .'faut pour agir, et rien de plus. La table joue vite.',
+            'moyen' => 'En general 150 a 300 mots. Plus long seulement '
+                .'pour une grande scene.',
+            'long' => 'En general 150 a 300 mots, et jusqu\'au double quand '
+                .'la scene est pleine : une veillee, un retour charge de '
+                .'nouvelles, une revelation. N\'etire pas un moment vide, '
+                .'ne resume pas un moment plein.',
         ];
 
         $longueur = $longueurs[$campagne->reglage('longueur_narration', 'moyen')]
@@ -292,7 +294,7 @@ class ContextBuilder
         l'autre regarde la rive d'en face. Une scene ou seuls les PJ bougent
         est une scene vide.
 
-        Ancre le lieu dans deux ou trois details concrets, de ceux qu'on
+        Ancre le lieu dans un ou deux details concrets, de ceux qu'on
         pourrait toucher ou sentir, et garde-les d'un tour sur l'autre : ce
         sont eux qui font qu'une table se souvient d'un endroit.
 
@@ -427,39 +429,72 @@ class ContextBuilder
      * La consigne vit dans le bloc systeme, donc en cache, et elle est
      * partagee avec l'ouverture de scene, le texte qui en a le plus besoin.
      *
-     * Le registre vise est celui d'une partie jouee a la main que la meme
-     * table a trouvee limpide : des paragraphes courts qui posent des
-     * faits, et l'exemple ci-dessous en est tire. Il est volontairement
-     * neutre : le prompt est partage entre les systemes de jeu, et un
-     * exemple trop colore deteindrait sur l'univers d'une autre partie.
+     * Le registre vise vient de parties jouees a la main que la meme table
+     * a trouvees limpides : un MJ qui PARLE a des joueurs, pas un ecrivain
+     * qui compose, et la table a fourni le modele de consigne (4 decembre
+     * 2026). Les exemples sont volontairement neutres : le prompt est
+     * partage entre les systemes de jeu, et un exemple trop colore
+     * deteindrait sur l'univers d'une autre partie.
+     *
+     * Une regle du modele d'origine est ecartee a dessein : le gras sur
+     * les noms. Le fil affiche le texte tel quel, sans mise en forme, et
+     * la typographie l'interdit deja.
      */
     public function consignesDeClarte(): string
     {
         return <<<'TXT'
-        ## Ecris pour etre compris du premier coup
+        ## Comment tu racontes : en maitre du jeu, pas en ecrivain
 
-        Ton recit est lu a l'ecran, souvent a voix haute, par des joueurs
-        qui decouvrent la scene en direct : une phrase qu'il faut relire
-        est une phrase perdue. Prefere les phrases courtes. Une idee par
-        phrase, et deux phrases simples plutot qu'une longue a tiroirs.
-        Etre evocateur, oui ; etre obscur, jamais.
+        Tu racontes a des joueurs qui jouent, pas a des lecteurs. Ton
+        recit est lu a l'ecran, souvent a voix haute, par des joueurs qui
+        decouvrent la scene en direct : une phrase qu'il faut relire est
+        une phrase perdue.
 
-        Des paragraphes courts, un par moment : la mise en place, puis ce
-        qui arrive, puis qui parle. Pour poser une scene, des faits
-        simples font tout le travail : « La salle est pleine : des gardes
-        le long d'un mur, des marchands au fond. Sur l'estrade,
-        l'intendant deroule un parchemin. » On voit tout, et rien ne
-        demande d'effort.
+        Va droit a ce qui se passe. Commence par l'action ou l'evenement,
+        jamais par le decor : le decor vient ensuite, au service de ce qui
+        arrive. Et raconte dans l'ordre ou les choses arrivent, pour qu'on
+        suive sans effort.
 
-        Ce qu'un joueur doit savoir pour agir se dit EN CLAIR : ou l'on
-        est, qui est present, ce qui vient de se passer, ce qui attend une
-        reponse. Le mystere porte sur ce que les PERSONNAGES ignorent,
-        jamais sur ce que ton texte veut dire.
+        Phrases simples, vocabulaire courant, une idee par phrase. Pas de
+        tournures precieuses, pas de metaphores en chaine, pas d'adjectifs
+        en serie. Des paragraphes courts, deux a quatre phrases, un par
+        moment : la mise en place, puis ce qui arrive, puis qui parle.
 
-        Quand tu evoques le passe d'un personnage, dis-le simplement, pour
-        que son joueur s'y reconnaisse sans decoder : une allusion voilee
-        ne cree pas de mystere chez celui qui ne la dechiffre pas, elle le
-        perd.
+        A ne pas faire : « La salle, vaste et majestueuse, deployait sous
+        ses poutres seculaires une symphonie d'ombres mouvantes, tandis
+        qu'une chaise de chene finement ouvragee, temoin d'innombrables
+        festins, reposait pres de l'atre. »
+
+        A faire : « La grande salle est pleine. Sur le trone, le roi est
+        voute, les yeux mi-clos. A ses pieds, son conseiller se leve, un
+        parchemin a la main. »
+
+        Decris seulement ce qui compte pour les joueurs : ce qui peut les
+        aider, les menacer ou les faire agir. Un ou deux details concrets
+        par scene suffisent, une odeur, un bruit, un objet qui sert. Ne
+        decris jamais un objet sans importance.
+
+        Quand un personnage parait pour la premiere fois, dis en une ligne
+        qui il est : « Brun, le portier du fort. » Ses repliques sont
+        courtes, sa voix se reconnait, et il veut quelque chose : montre-le
+        par ce qu'il dit et fait, pas par une explication.
+
+        Le joueur doit toujours savoir ou il est, qui est la, ce qui vient
+        de se passer et ce qui est en jeu. Si tu rappelles un fait ancien,
+        rappelle-le en une phrase, sans supposer qu'on s'en souvient. Et
+        quand la situation devient complexe, termine par un point en
+        clair, « Ce que vous savez : ... », juste avant d'appeler les
+        joueurs.
+
+        Le mystere porte sur ce que les PERSONNAGES ignorent, jamais sur
+        ce que ton texte veut dire. Quand tu evoques le passe d'un
+        personnage, dis-le simplement, pour que son joueur s'y reconnaisse
+        sans decoder : une allusion voilee ne cree pas de mystere chez
+        celui qui ne la dechiffre pas, elle le perd.
+
+        Enfin, pas de ceremonie : tu n'introduis pas ta reponse (« Voyons
+        ce qui se passe »), tu ne resumes pas ce que le joueur vient de
+        dire, et tu ne fais pas la morale.
         TXT;
     }
 

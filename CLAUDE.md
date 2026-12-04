@@ -734,10 +734,13 @@ dire lequel des deux a grossi.
   Seuls les résumés de `MemoryCompactor` restent serrés (500 et 600), parce
   qu'eux sont réinjectés **à chaque tour** : là, c'est bien un quota.
 
-  C'est `longueur_narration` qui règle la longueur réelle, et elle
-  **n'impose plus aucun nombre de paragraphes** : elle décrit un registre, et
-  c'est la scène qui décide. Un nombre étirait les moments vides autant qu'il
-  résumait les moments pleins. Son défaut est **`long`**.
+  C'est `longueur_narration` qui règle la longueur réelle. Elle n'impose
+  aucun nombre de paragraphes, qui étirait les moments vides autant qu'il
+  résumait les moments pleins ; elle donne une **jauge en mots avec son
+  exception** (150 à 300 en général, davantage quand la scène est pleine),
+  reprise du modèle de consigne fourni par la table le 4 décembre 2026 : le
+  MJ raconte en maître du jeu qui parle à des joueurs, pas en écrivain. Son
+  défaut est **`long`**.
 - **Mesuré sur une vraie partie** (15 tours par heure, deux joueurs, un
   paragraphe chacun) : prompt d'entrée 6 500 tokens au début de séance,
   12 000 en fin. La **sortie représente 60 à 80 % du coût d'un tour**, ce qui

@@ -226,7 +226,7 @@ it('exige de l ouverture un texte limpide qui commence au moment present', funct
     expect($systeme->contenu)
         ->toContain('COMMENCE AU MOMENT PRESENT')
         ->toContain('AUCUNE action qu\'un personnage aurait deja faite')
-        ->toContain('Ecris pour etre compris du premier coup');
+        ->toContain('Comment tu racontes : en maitre du jeu, pas en ecrivain');
 });
 
 /**

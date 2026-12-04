@@ -167,19 +167,27 @@ it('ferme le prefixe stable sur le bloc systeme', function (): void {
  * tiroirs, allusions a demi-dites. La consigne de clarte vit dans le bloc
  * systeme, donc dans le prefixe en cache, et chaque tour la relit.
  *
- * Le registre vient d'une partie jouee a la main que la meme table a
- * trouvee limpide : paragraphes courts qui posent des faits, et un tour
- * qui se termine en appelant par son nom chaque personnage attendu.
+ * Le registre vient de parties jouees a la main que la meme table a
+ * trouvees limpides, et dont elle a fourni le modele de consigne : un MJ
+ * qui parle a des joueurs, pas un ecrivain qui compose. Action d'abord,
+ * details utiles seulement, PNJ presentes en une ligne, point en clair
+ * quand c'est complexe, et un tour qui se termine en appelant par son nom
+ * chaque personnage attendu.
  */
-it('demande au MJ d etre compris a la premiere lecture', function (): void {
+it('demande au MJ de raconter en maitre du jeu, pas en ecrivain', function (): void {
     $courant = tourAvec([['texte' => 'Maintenant.']]);
 
     $systeme = collect($this->builder->construire($courant)->blocs)
         ->firstWhere('nom', 'systeme');
 
     expect($systeme->contenu)
-        ->toContain('Ecris pour etre compris du premier coup')
-        ->toContain('jamais sur ce que ton texte veut dire')
+        ->toContain('Comment tu racontes : en maitre du jeu, pas en ecrivain')
+        ->toContain('Commence par l\'action ou l\'evenement')
+        ->toContain('decris jamais un objet sans importance')
+        ->toContain('parait pour la premiere fois, dis en une ligne')
+        ->toContain('Ce que vous savez')
+        ->toContain('ce que ton texte veut dire')
+        ->toContain('150 a 300 mots')
         ->toContain('que fais-tu ?');
 });
 
