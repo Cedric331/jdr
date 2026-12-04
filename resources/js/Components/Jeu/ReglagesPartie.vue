@@ -408,6 +408,45 @@ const enregistrer = () => {
                                 </span>
                             </label>
 
+                            <label
+                                v-if="
+                                    reglages.voixOpenaiDisponible &&
+                                    timbres.length
+                                "
+                                class="mt-3 block"
+                            >
+                                <span
+                                    class="text-sm text-stone-700 dark:text-stone-300"
+                                >
+                                    Timbre imposé à la table
+                                </span>
+                                <select
+                                    v-model="form.voix_imposee"
+                                    class="mt-1 block w-full rounded-md border-parchemin-200 text-sm shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                                >
+                                    <option value="">
+                                        Chaque joueur choisit le sien
+                                    </option>
+                                    <option
+                                        v-for="t in timbres"
+                                        :key="t.id"
+                                        :value="t.id"
+                                    >
+                                        {{ t.libelle }}
+                                    </option>
+                                </select>
+                                <span
+                                    class="mt-1.5 block text-xs leading-relaxed text-stone-500 dark:text-stone-400"
+                                >
+                                    Le seul vrai levier d'économie sur la voix.
+                                    Le son est gardé sous l'empreinte du texte
+                                    <em>et</em> du timbre : deux joueurs sur
+                                    deux voix paient deux synthèses du même
+                                    texte. Imposé, le fichier est le même pour
+                                    tous et la narration ne se paie qu'une fois.
+                                </span>
+                            </label>
+
                             <label class="mt-3 flex items-start gap-2">
                                 <input
                                     type="checkbox"

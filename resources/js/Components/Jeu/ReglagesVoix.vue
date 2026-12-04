@@ -14,6 +14,11 @@ const surEchap = (e) => {
 onMounted(() => window.addEventListener('keydown', surEchap));
 onUnmounted(() => window.removeEventListener('keydown', surEchap));
 
+const props = defineProps({
+    /** Le timbre fixé par l'hôte, ou null si chacun choisit le sien. */
+    imposee: { type: String, default: null },
+});
+
 const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
 
 /**
@@ -135,7 +140,19 @@ const distante = computed(
                 </span>
             </label>
 
-            <div v-if="voix.voix.value.length" class="mt-4">
+            <!-- L'hôte a fixé le timbre : on le DIT, au lieu de proposer
+                 un choix qui n'aurait aucun effet. La raison est de
+                 facture, pas de goût, et elle se comprend mieux écrite. -->
+            <p
+                v-if="imposee"
+                class="mt-4 rounded border border-parchemin-200 px-2 py-1.5 text-xs text-stone-600 dark:border-encre-700 dark:text-stone-400"
+            >
+                L'hôte a fixé la voix pour toute la table. Le son est gardé sous
+                l'empreinte du texte et du timbre : un seul timbre, une seule
+                synthèse payée pour tous.
+            </p>
+
+            <div v-else-if="voix.voix.value.length" class="mt-4">
                 <label
                     for="choix-voix"
                     class="block text-xs font-medium text-stone-700 dark:text-stone-300"

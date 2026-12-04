@@ -658,7 +658,7 @@ const copier = async () => {
 
                 <ReglagesAffichage />
 
-                <ReglagesVoix />
+                <ReglagesVoix :imposee="partie.voixImposee" />
 
                 <!-- Les réglages de la partie, visibles de l'hôte seul :
                      illustrations et voix payante, modifiables en séance. -->

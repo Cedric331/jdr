@@ -206,8 +206,11 @@ class CampaignController extends Controller
                 'voixMoteur' => $synthese->moteur(),
                 'voixNom' => $synthese->voix(),
                 // Le timbre reste un choix d'ecoute, propre a chaque joueur :
-                // le texte, lui, est le meme pour toute la table.
+                // le texte, lui, est le meme pour toute la table. Sauf si
+                // l'hote en a impose un, auquel cas le panneau du joueur
+                // le dit au lieu de proposer un choix sans effet.
                 'voixCatalogue' => $synthese->voixDisponibles(),
+                'voixImposee' => $partie->reglage('voix_imposee'),
                 // Mise en place : tant que la partie est en brouillon, la
                 // salle affiche qui manque plutot qu'un fil vide.
                 'enMiseEnPlace' => $partie->status === CampaignStatus::Brouillon,
@@ -271,6 +274,11 @@ class CampaignController extends Controller
                     // elle n'allait pas recreer la partie pour cela.
                     'longueurNarration' => (string) $partie->reglage('longueur_narration', 'long'),
                     'modeleNarration' => $partie->reglage('modele_narration'),
+                    // Le timbre impose a toute la table, ou null. C'est le
+                    // seul vrai levier d'economie sur la voix : deux
+                    // joueurs sur deux timbres paient deux syntheses du
+                    // MEME texte.
+                    'voixImposee' => $partie->reglage('voix_imposee'),
                     'modeles' => AiModel::disponiblesPour(AiUsage::Narration)
                         ->map(fn (AiModel $m) => [
                             'id' => $m->model_id,
@@ -516,6 +524,10 @@ class CampaignController extends Controller
             // l'appel echouerait au moment de le payer.
             'longueur_narration' => ['sometimes', 'in:court,moyen,long'],
             'modele_narration' => ['sometimes', 'nullable', 'string', 'exists:ai_models,model_id'],
+            // Le nom entre dans un chemin de fichier : il est verifie une
+            // seconde fois a la lecture, contre le catalogue du moteur en
+            // service, qui peut avoir change depuis.
+            'voix_imposee' => ['sometimes', 'nullable', 'string', 'max:40'],
         ]);
 
         $partie->update([

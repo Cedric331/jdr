@@ -116,6 +116,18 @@ class Campaign extends Model
         // fois, au tour suivant. C'est le meme prix qu'une montee de
         // version de regles, et il se paie une seule fois.
         'indices_mj' => false,
+        // Le timbre impose a toute la table, ou null pour laisser chacun
+        // choisir le sien.
+        //
+        // C'est le SEUL vrai levier d'economie sur la voix. Le son est
+        // garde sous l'empreinte du texte ET du timbre : deux joueurs sur
+        // la meme voix ne paient qu'une synthese, deux joueurs sur deux
+        // voix en paient deux pour le meme texte. A cinq joueurs libres de
+        // choisir, une narration peut se payer cinq fois.
+        //
+        // Libre par defaut : le timbre est une preference d'ecoute, et
+        // l'imposer est un geste d'hote, pas un reglage d'usine.
+        'voix_imposee' => null,
     ];
 
     protected function casts(): array

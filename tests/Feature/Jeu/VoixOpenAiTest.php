@@ -375,3 +375,83 @@ it('garde a chaque moteur son format', function (): void {
     expect((new OpenAiSpeechProvider)->format())->toBe('mp3')
         ->and((new PiperSpeechProvider)->format())->toBe('wav');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Une narration, une synthese
+|--------------------------------------------------------------------------
+|
+| Le son est garde sous l'empreinte du texte ET du timbre. Deux joueurs sur
+| la meme voix ne paient donc qu'une synthese ; deux joueurs sur deux voix
+| en paient deux pour le MEME texte, et a cinq joueurs libres de choisir,
+| une narration peut se payer cinq fois.
+*/
+
+it('paie deux fois le meme texte quand les timbres different', function (): void {
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
+
+    $tiers = User::factory()->create();
+    $this->partie->members()->attach($tiers->id, [
+        'role' => CampaignRole::Joueur->value,
+    ]);
+
+    $message = narrationDuMj($this->partie, 'Un texte unique.');
+    $url = route('parties.voix', [$this->partie, $message]);
+
+    $this->actingAs($this->joueur)->get($url.'?voix=cedar')->assertOk();
+    $this->actingAs($tiers)->get($url.'?voix=marin')->assertOk();
+
+    // C'est le constat, pas un souhait : il justifie le timbre impose.
+    Http::assertSentCount(2);
+});
+
+/**
+ * Le seul vrai levier d'economie sur la voix : l'hote fixe le timbre, et
+ * le fichier devient le meme pour toute la table.
+ */
+it('ne paie qu une fois quand l hote impose le timbre', function (): void {
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
+
+    $this->partie->forceFill([
+        'settings' => [...$this->partie->settings, 'voix_imposee' => 'cedar'],
+    ])->save();
+
+    $tiers = User::factory()->create();
+    $this->partie->members()->attach($tiers->id, [
+        'role' => CampaignRole::Joueur->value,
+    ]);
+
+    $message = narrationDuMj($this->partie, 'Un texte unique.');
+    $url = route('parties.voix', [$this->partie, $message]);
+
+    // Chacun demande SA voix : le reglage de l'hote passe devant.
+    $this->actingAs($this->joueur)->get($url.'?voix=marin')->assertOk();
+    $this->actingAs($tiers)->get($url.'?voix=ballad')->assertOk();
+
+    Http::assertSentCount(1);
+    Http::assertSent(fn ($requete) => $requete->data()['voice'] === 'cedar');
+
+    // Un seul fichier sur le disque, et non trois.
+    expect(Storage::disk('local')->allFiles('voix'))->toHaveCount(1);
+});
+
+/**
+ * Un timbre retire du catalogue ne doit pas rendre la table muette, ni
+ * creer un repertoire a son nom : le reglage est relu contre le moteur en
+ * service, qui peut avoir change depuis.
+ */
+it('ignore un timbre impose que le moteur ne connait plus', function (): void {
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
+
+    $this->partie->forceFill([
+        'settings' => [...$this->partie->settings, 'voix_imposee' => 'timbre-disparu'],
+    ])->save();
+
+    $message = narrationDuMj($this->partie, 'Un texte unique.');
+
+    $this->actingAs($this->joueur)
+        ->get(route('parties.voix', [$this->partie, $message]))
+        ->assertOk();
+
+    Http::assertSent(fn ($requete) => $requete->data()['voice'] === 'cedar');
+});

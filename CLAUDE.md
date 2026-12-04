@@ -550,8 +550,25 @@ corrections, parce qu'aucune ne suffisait :
   fixe est faux aux deux bouts : il coupe le long récit qui arrivait, et
   fait patienter une demi-minute devant un service tombé.
 
-Le timbre est une **préférence d'écoute**, gardée dans le navigateur de
-chacun : le texte, lui, reste celui de toute la table. Le chemin du fichier
+**Le timbre est le seul vrai levier d'économie sur la voix**, et c'est une
+conséquence du cache : le son est gardé sous l'empreinte du texte **et** du
+timbre. Deux joueurs sur la même voix ne paient qu'une synthèse ; deux
+joueurs sur deux voix en paient **deux pour le même texte**, et à cinq
+joueurs libres de choisir, une narration peut se payer cinq fois. L'hôte
+peut donc **imposer un timbre à toute la table** (`voix_imposee`), auquel
+cas le panneau du joueur le dit au lieu de proposer un choix sans effet.
+Libre par défaut : imposer est un geste d'hôte, pas un réglage d'usine.
+
+Un **verrou** entoure la synthèse, parce que la narration arrive à toute la
+table en même temps : quatre joueurs qui cliquent dans la même seconde
+voyaient tous les quatre un fichier absent, et le même texte partait quatre
+fois. Celui qui tient le verrou fabrique, les autres attendent et relisent
+le disque ; l'attente est bornée, mieux vaut une synthèse de trop qu'un
+joueur bloqué sur un bouton muet.
+
+Le timbre reste une **préférence d'écoute**, gardée dans le navigateur de
+chacun quand l'hôte n'en impose pas : le texte, lui, reste celui de toute
+la table. Le chemin du fichier
 porte la voix (`voix/<timbre>/<empreinte>.wav`), sinon le premier joueur à
 écouter imposerait son timbre à toute la table. **Le nom de la voix est
 validé contre le catalogue** : il entre dans un chemin de fichier, et une
@@ -1227,12 +1244,13 @@ sauvegarde vide s'annoncerait comme un succès**. Un fichier tronqué est pire
 que pas de fichier, il inspire confiance et ne restaure rien. Un plancher de
 taille rejette en plus tout dump anormalement petit.
 
-L'audio du MJ est purgé par `jdr:purger-voix`, planifié chaque nuit. Le WAV
-n'est pas compressé : environ 4 Mo par narration, une trentaine par séance,
-et **une copie par timbre écouté**, puisque le chemin porte la voix. Sans
-purge, 40 Go se remplissent en un an, en silence. Effacer ne perd rien : le
-fichier est nommé d'après l'empreinte du texte et se resynthétise à
-l'identique.
+L'audio du MJ est purgé par `jdr:purger-voix`, planifié chaque nuit, au-delà
+de **sept jours**. Une semaine couvre largement la réécoute d'une séance et
+celle d'une table qui reprend le fil la semaine suivante ; garder un mois,
+c'est payer du disque pour des narrations que plus personne ne rouvrira, et
+le chemin porte le timbre, donc autant de copies que de voix écoutées.
+Effacer ne perd rien : le fichier est nommé d'après l'empreinte du texte et
+se resynthétise à l'identique.
 
 ## Feuille de route
 

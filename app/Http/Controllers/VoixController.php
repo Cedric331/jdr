@@ -10,7 +10,10 @@ use App\Models\Message;
 use App\Services\Ai\Contracts\SpeechProvider;
 use App\Services\Voix\CreditVoixEpuise;
 use App\Services\Voix\VoixDeLaPartie;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -31,6 +34,12 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class VoixController extends Controller
 {
+    /** Le temps qu'une synthese peut prendre avant qu'on juge le verrou mort. */
+    private const VERROU_SECONDES = 120;
+
+    /** Et le temps qu'un joueur accepte d'attendre celui qui fabrique. */
+    private const ATTENTE_SECONDES = 90;
+
     /** De quoi juger une voix : de la narration, pas un « bonjour ». */
     private const ESSAI = 'La pluie bat les volets de l’auberge. '
         .'Un homme encapuchonné vous observe depuis le fond de la salle, '
@@ -83,7 +92,7 @@ class VoixController extends Controller
         abort_unless($voix->estActif(), 503, 'La voix du serveur est éteinte.');
         abort_if($texte === '', 404);
 
-        $choisie = $this->voixDemandee($requete, $voix);
+        $choisie = $this->voixDemandee($requete, $voix, $partie);
 
         // Le chemin porte la voix ET le format : deux timbres du meme
         // texte sont deux fichiers, une preference perimee ne sert jamais
@@ -101,20 +110,9 @@ class VoixController extends Controller
         $disque = Storage::disk((string) config('jdr.voix.disque', 'local'));
 
         if (! $disque->exists($chemin)) {
-            try {
-                $audio = $voix->synthetiser($texte, $choisie);
-            } catch (CreditVoixEpuise) {
-                // 402 et pas 503 : ce n'est pas une panne, c'est le credit.
-                // Le navigateur du joueur l'affiche en toutes lettres au
-                // lieu de basculer en silence sur sa propre voix.
-                abort(402, 'Plus de crédit pour la voix.');
-            }
-
-            if ($audio === null) {
-                abort(503, 'La synthèse a échoué.');
-            }
-
-            $disque->put($chemin, $audio);
+            $this->fabriquerUneSeuleFois(
+                $voix, $disque, $chemin, $texte, $choisie,
+            );
         }
 
         // `file()` et non `response($contenu)` : le fichier n'est plus
@@ -141,22 +139,107 @@ class VoixController extends Controller
     }
 
     /**
+     * Fabrique le son, et une seule fois pour toute la table.
+     *
+     * UN VERROU, parce que la narration arrive a tout le monde en meme
+     * temps : quatre joueurs qui cliquent dans la meme seconde voyaient
+     * tous les quatre un fichier absent, et le meme texte partait quatre
+     * fois a la synthese. Quatre fois le prix, pour un fichier qui aurait
+     * servi aux quatre.
+     *
+     * Celui qui tient le verrou fabrique ; les autres attendent, puis
+     * RELISENT le disque, parce qu'entre-temps il y est. L'attente est
+     * bornee : mieux vaut une synthese de trop qu'un joueur bloque sur un
+     * bouton muet.
+     *
+     * @param  Filesystem  $disque
+     */
+    private function fabriquerUneSeuleFois(
+        SpeechProvider $voix,
+        $disque,
+        string $chemin,
+        string $texte,
+        ?string $choisie,
+    ): void {
+        $verrou = Cache::lock('voix.'.$chemin, self::VERROU_SECONDES);
+
+        try {
+            $verrou->block(self::ATTENTE_SECONDES);
+        } catch (LockTimeoutException) {
+            // Personne n'a rendu la main a temps : on fabrique quand meme,
+            // plutot que de refuser le son.
+        }
+
+        try {
+            if (! $disque->exists($chemin)) {
+                $this->fabriquer($voix, $disque, $chemin, $texte, $choisie);
+            }
+        } finally {
+            $verrou->release();
+        }
+    }
+
+    /**
+     * Fabrique le son et le pose sur le disque.
+     *
+     * @param  Filesystem  $disque
+     */
+    private function fabriquer(
+        SpeechProvider $voix,
+        $disque,
+        string $chemin,
+        string $texte,
+        ?string $choisie,
+    ): void {
+        try {
+            $audio = $voix->synthetiser($texte, $choisie);
+        } catch (CreditVoixEpuise) {
+            // 402 et pas 503 : ce n'est pas une panne, c'est le credit.
+            // Le navigateur du joueur l'affiche en toutes lettres au lieu
+            // de basculer en silence sur sa propre voix.
+            abort(402, 'Plus de crédit pour la voix.');
+        }
+
+        if ($audio === null) {
+            abort(503, 'La synthèse a échoué.');
+        }
+
+        $disque->put($chemin, $audio);
+    }
+
+    /**
      * La voix demandee, si elle existe vraiment.
      *
      * La verifier n'est pas du zele : le nom entre dans un chemin de
      * fichier, et une valeur libre laisserait un membre de la table
      * remplir le disque d'un repertoire par caprice.
+     *
+     * Et l'hote peut en IMPOSER une a toute la table. Ce n'est pas une
+     * question de gout mais de facture : le son est garde sous l'empreinte
+     * du texte ET du timbre, donc deux joueurs sur deux voix paient deux
+     * syntheses du meme texte. Impose, le fichier est le meme pour tous et
+     * la narration ne se paie qu'une fois, quel que soit le nombre de
+     * joueurs qui l'ecoutent.
      */
-    private function voixDemandee(Request $requete, SpeechProvider $voix): ?string
-    {
-        $demandee = trim((string) $requete->query('voix', ''));
+    private function voixDemandee(
+        Request $requete,
+        SpeechProvider $voix,
+        Campaign $partie,
+    ): ?string {
+        $imposee = trim((string) ($partie->reglage('voix_imposee') ?? ''));
+        $voulue = $imposee !== ''
+            ? $imposee
+            : trim((string) $requete->query('voix', ''));
 
-        if ($demandee === '') {
+        // Le catalogue n'est demande QUE s'il y a un nom a verifier : chez
+        // le moteur local, l'obtenir coute un aller-retour, et le cas
+        // courant est de n'avoir rien choisi du tout.
+        if ($voulue === '') {
             return null;
         }
 
         $connues = array_column($voix->voixDisponibles(), 'id');
 
-        return in_array($demandee, $connues, true) ? $demandee : null;
+        return in_array($voulue, $connues, true) ? $voulue : null;
     }
 }
