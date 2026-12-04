@@ -35,10 +35,10 @@ restent en base locale : elles servent de matière de démonstration.
       `dnd5e-srd` v1 et `terre-du-milieu` v1 y sont tous deux publiés.
 - [x] **`.env` de production nettoyé** *(5 décembre)* : `GEMINI_API_KEY` et
       les deux `VOIX_GEMINI_*` retirés, sauvegarde dans
-      `.env.avant-menage-gemini`. Prend effet au prochain
-      `up -d --force-recreate` puis `config:cache` : le `restart` ne relit
-      pas le `.env`. `VOIX_OPENAI_DEFAUT` n'y est pas, donc la nouvelle voix
-      par défaut (`cedar`) s'appliquera d'elle-même au déploiement.
+      `.env.avant-menage-gemini`. Pris en compte au déploiement du même
+      jour, vérifié en production : plus aucune clé Gemini dans la
+      configuration. `VOIX_OPENAI_DEFAUT` n'étant pas dans le `.env`, la
+      nouvelle voix par défaut (`cedar`) s'applique d'elle-même.
 
 ### 2. Lot 0 — les trois signalements de production
 - [x] **0.1 voix en 500** *(expliqué le 5 décembre)* : ce n'était pas le

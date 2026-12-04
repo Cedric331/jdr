@@ -1,5 +1,13 @@
 # En cours — reprise du 5 décembre 2026
 
+> **Déployé en production le 5 décembre à 11 h 25** (commit `25ddc05`).
+> Base sauvegardée avant migration (`jdr-2026-12-04-1123.sql.gz`), pack D&D
+> réimporté en v2, huit conteneurs sains, aucune erreur au journal.
+> Mesuré sur le VPS après déploiement : voix gratuite à 8,2 s (`siwis`) et
+> 20,5 s (`tom`) pour 1 768 caractères, contre un délai désormais calculé à
+> 60 s pour ce texte. `retry_after` à 360, tarif image à 8/30 par Mtok,
+> plus aucune trace de Gemini dans la configuration.
+
 Ce fichier est le point de reprise. Il dit ce qui **reste à faire**, avec ce
 qu'on sait déjà, pour ne pas avoir à refouiller la conversation. Le compte
 rendu du tour complet du 3 décembre reste dans `a-faire.md`, et les décisions
@@ -7,7 +15,7 @@ actées dans `CLAUDE.md` ; ici, uniquement le travail ouvert.
 
 ## 0. Lot du 5 décembre, deuxième passe — FAIT
 
-*Non déployé.* Voix, bug de saisie, interface, combat.
+*Déployé.* Voix, bug de saisie, interface, combat.
 
 **Voix.** Les trois `VOIX_GEMINI_*` sont parties du `.env` de production
 (sauvegarde `.env.avant-menage-gemini`, effet au prochain
@@ -53,7 +61,7 @@ corriger, seulement à rejouer.
 
 ## 0 bis. Infobulles, troisième passe du 5 décembre — FAIT
 
-*Non déployé.* Objectif donné : qu'un joueur n'ait **jamais** à demander au
+*Déployé.* Objectif donné : qu'un joueur n'ait **jamais** à demander au
 MJ ce qu'une ligne de sa fiche veut dire. Cette question coûte un tour de
 table **et** des tokens, pour une phrase que le pack porte déjà.
 
@@ -104,7 +112,7 @@ lignes d'inventaire des deux fiches Terre du Milieu, faute de notes.
 
 ## 0 ter. L'équipement : deux jeux, deux régimes — FAIT
 
-*Non déployé.* Question de Cédric : y a-t-il une liste d'équipement, ou le
+*Déployé.* Question de Cédric : y a-t-il une liste d'équipement, ou le
 MJ invente-t-il ? Vérifié dans les deux documents, les réponses diffèrent.
 
 **D&D : oui, un vrai catalogue.** 37 armes, 13 armures, 116 pièces
@@ -143,14 +151,14 @@ mage est à 20 pour un dé de 1d6 et les légendaires à 30 ou plus, les
 écraser serait la faute inverse. Un test relit `docs/regles.md` et compare
 le tableau du code à celui du document.
 
-**Reste à décider** : les deux fiches existantes gardent leurs chiffres
-faux, la normalisation ne s'applique qu'aux écritures. Une retouche depuis
-l'administration les corrigerait, et serait tracée dans
-`character_revisions` comme toute correction de fiche.
+Les deux fiches existantes gardent leurs chiffres faux : la normalisation
+ne s'applique qu'aux écritures. Décision de Cédric (5 décembre) : ce sont
+des parties de test, elles n'ont pas vocation à continuer, on ne les
+retouche pas.
 
 ## 0 quater. La fiche de D&D restructurée — FAIT
 
-*Non déployé.* Objectif : trouver immédiatement, sans déchiffrer.
+*Déployé.* Objectif : trouver immédiatement, sans déchiffrer.
 
 **Trois registres, trois formes.** Un SCORE est une tuile (Défense,
 Initiative, Perception) : étiquette en petites capitales, grand chiffre,
@@ -226,7 +234,7 @@ dérives produisaient du texte ; le chiffre devrait baisser tout seul.
 
 ### 2.1 Le coût des images n'est pas compté — ~~à traiter en premier~~ FAIT
 
-*Corrigé le 5 décembre. Reste à déployer et à constater en production.*
+*Corrigé et déployé le 5 décembre. Reste à constater sur une vraie image.*
 
 Deux causes, et il fallait les deux pour que le total reste à zéro :
 
@@ -254,12 +262,13 @@ sert plus qu'aux modèles anciens, qui ne comptaient rien.
 compteurs n'ont pas été conservés, et un coût reconstitué serait un coût
 inventé. Le total de décembre restera donc faux de ces douze lignes.
 
-À faire au déploiement : `php artisan migrate`, puis confronter le chiffre
-à la facture OpenAI réelle, comme pour les tarifs d'Anthropic.
+Migration appliquée en production. Reste à confronter le chiffre à la
+facture OpenAI réelle, comme pour les tarifs d'Anthropic : la première
+illustration produite doit porter un `cost_usd` non nul.
 
 ### 2.2 La voix gratuite de repli est tombée — FAIT
 
-*Corrigé le 5 décembre. Reste à déployer et à réécouter en production.*
+*Corrigé et déployé le 5 décembre, mesuré sur le VPS : 8,2 s et 20,5 s.*
 
 `production.WARNING: Service de voix injoignable`, cURL 28, délai de 30 s
 dépassé sur `http://tts:5000/synthese`. Le conteneur `tts` tournait et se
@@ -283,9 +292,8 @@ Deux corrections, parce qu'aucune ne suffisait :
   long récit qui arrivait, et fait patienter une demi-minute devant un
   service tombé.
 
-À faire au déploiement : **reconstruire l'image `tts`**
-(`docker compose --profile voix build tts`, puis `up -d --force-recreate`),
-sans quoi seul le délai change et le gain de vitesse reste ici.
+Image `tts` reconstruite en production : elle tourne avec **2 fils**, le
+VPS ayant 2 cœurs.
 
 Reste ouvert, et volontairement non traité : la synthèse se fait **dans la
 requête HTTP**, donc elle retient un worker PHP pendant qu'elle calcule. La
@@ -327,7 +335,7 @@ Séance du 3 décembre 22 h au 4 décembre 1 h 33, 29 narrations.
 
 ### 2.6 La file reprenait un tour encore en cours — FAIT
 
-*Corrigé le 5 décembre. Reste à déployer.*
+*Corrigé et déployé le 5 décembre.*
 
 `retry_after` valait 90 secondes quand une narration d'Opus en prend 60 à
 85. Les chiffres concordent à la seconde : appel estimé à 0 h 09 min 04,
