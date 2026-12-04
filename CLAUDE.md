@@ -904,6 +904,14 @@ garde sa fiche sous les yeux, et ils jouent la même partie.
 Repliée, chacune **laisse une tranche** portant son nom. Sans elle, masquer
 le panneau serait sans retour : le bouton des onglets vit dedans.
 
+**Les deux colonnes se replient par une languette à MI-HAUTEUR de leur
+bord**, à cheval sur la bordure, comme la prise d'un volet. Le bouton était
+en tête de colonne et il s'y perdait : le panneau défile, les sections
+défilent, et il finissait caché derrière ce qu'on venait de lire. À
+mi-hauteur, sa position ne dépend plus de ce que la colonne contient, et
+c'est la convention des panneaux latéraux rétractables, que les joueurs
+connaissent sans qu'on la leur explique.
+
 **La colonne de combat n'existe que pendant un combat.** Hors combat, pas
 une ligne, pas un pixel pris au récit. Elle porte ce que le bandeau du haut
 disait déjà, mais le bandeau a un défaut qu'aucune mise en forme ne
@@ -917,7 +925,10 @@ Elle répond d'abord à la question qu'on se pose en premier, **qui m'a pris
 pour cible**, puis donne l'initiative en colonne (quatorze noms séparés par
 des chevrons ne se lisent pas), les PV en chiffres **et** en barre (« 18/22 »
 se dit à la table, une barre ne se dit pas), les adversaires debout avant
-ceux qui sont tombés, et le plan tactique.
+ceux qui sont tombés, et le plan tactique. Tout s'y replie section par
+section, comme dans la fiche : une mêlée à douze donne trente lignes, et on
+n'en consulte que deux à la fois. Seul l'avis « qui est à votre contact »
+reste toujours visible, parce que c'est le seul qui presse.
 
 ### Ce que le serveur tient, et la table lit
 

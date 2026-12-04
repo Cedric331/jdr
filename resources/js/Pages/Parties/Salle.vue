@@ -12,6 +12,7 @@ import BandeauRecap from '@/Components/Jeu/BandeauRecap.vue';
 import MessageriePrivee from '@/Components/Jeu/MessageriePrivee.vue';
 import PlanDeCombat from '@/Components/Jeu/PlanDeCombat.vue';
 import ColonneDeCombat from '@/Components/Jeu/ColonneDeCombat.vue';
+import PoigneeDeRepli from '@/Components/Jeu/PoigneeDeRepli.vue';
 import EtatDeLaTable from '@/Components/Jeu/EtatDeLaTable.vue';
 import FinDePartie from '@/Components/Jeu/FinDePartie.vue';
 import MiseEnPlace from '@/Components/Jeu/MiseEnPlace.vue';
@@ -710,13 +711,20 @@ const copier = async () => {
                  ou il reste consultable sans ecraser le recit. -->
             <aside
                 v-if="store.combat && combatOuvert"
-                class="hidden shrink-0 overflow-hidden border-r border-parchemin-200 bg-parchemin-100/40 dark:border-encre-700 dark:bg-encre-950/30 xl:flex xl:w-72 xl:flex-col"
+                class="relative hidden shrink-0 border-r border-parchemin-200 bg-parchemin-100/40 dark:border-encre-700 dark:bg-encre-950/30 xl:flex xl:w-72 xl:flex-col"
                 aria-label="Combat en cours"
             >
                 <ColonneDeCombat
                     :combat="store.combat"
                     :mon-personnage="maFicheVive?.name ?? null"
-                    @replier="combatOuvert = false"
+                />
+
+                <PoigneeDeRepli
+                    cote="droite"
+                    :ouvert="true"
+                    libelle="la colonne de combat"
+                    class="!flex"
+                    @basculer="combatOuvert = false"
                 />
             </aside>
 
@@ -729,7 +737,7 @@ const copier = async () => {
             <button
                 v-else-if="store.combat"
                 type="button"
-                class="group hidden w-9 shrink-0 flex-col items-center gap-3 border-r border-parchemin-200 bg-parchemin-100/40 py-3 transition hover:bg-parchemin-100 dark:border-encre-700 dark:bg-encre-950/30 dark:hover:bg-encre-800 xl:flex"
+                class="group hidden w-9 shrink-0 flex-col items-center justify-center gap-3 border-r border-parchemin-200 bg-parchemin-100/40 py-3 transition hover:bg-parchemin-100 dark:border-encre-700 dark:bg-encre-950/30 dark:hover:bg-encre-800 xl:flex"
                 title="Afficher la colonne de combat"
                 aria-label="Afficher la colonne de combat"
                 :aria-expanded="false"
@@ -740,7 +748,7 @@ const copier = async () => {
                     viewBox="0 0 20 20"
                     fill="none"
                     stroke="currentColor"
-                    stroke-width="1.5"
+                    stroke-width="1.8"
                     stroke-linecap="round"
                     stroke-linejoin="round"
                     aria-hidden="true"
@@ -759,7 +767,7 @@ const copier = async () => {
                      encore dire si quelque chose se passe. -->
                 <span
                     v-if="adversairesDebout"
-                    class="mt-auto flex h-5 w-5 items-center justify-center rounded-full bg-red-700/90 font-mono text-[10px] text-white"
+                    class="flex h-5 w-5 items-center justify-center rounded-full bg-red-700/90 font-mono text-[10px] text-white"
                     :aria-label="`${adversairesDebout} adversaire(s) debout`"
                 >
                     {{ adversairesDebout }}
@@ -879,15 +887,30 @@ const copier = async () => {
             <button
                 v-if="!panneauOuvert"
                 type="button"
-                class="hidden shrink-0 border-l border-parchemin-200 bg-parchemin-100/40 px-1.5 text-xs text-stone-500 transition hover:bg-parchemin-100 hover:text-stone-800 dark:border-encre-700 dark:bg-encre-950/30 dark:text-stone-400 dark:hover:bg-encre-800 dark:hover:text-stone-200 lg:block"
+                class="group hidden w-9 shrink-0 flex-col items-center justify-center gap-3 border-l border-parchemin-200 bg-parchemin-100/40 py-3 transition hover:bg-parchemin-100 dark:border-encre-700 dark:bg-encre-950/30 dark:hover:bg-encre-800 lg:flex"
                 title="Afficher le panneau"
+                aria-label="Afficher le panneau"
+                :aria-expanded="false"
                 @click="panneauOuvert = true"
             >
+                <svg
+                    class="h-4 w-4 shrink-0 text-stone-400 transition group-hover:text-stone-700 dark:text-stone-500 dark:group-hover:text-stone-200"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M12 4l-5 6 5 6" />
+                </svg>
+
                 <span
-                    class="mention"
+                    class="mention whitespace-nowrap"
                     style="writing-mode: vertical-rl; text-orientation: mixed"
                 >
-                    ‹ Fiche
+                    Fiche
                 </span>
             </button>
 
@@ -915,6 +938,13 @@ const copier = async () => {
                     panneauOuvert ? '' : 'lg:hidden',
                 ]"
             >
+                <PoigneeDeRepli
+                    cote="gauche"
+                    :ouvert="true"
+                    libelle="le panneau"
+                    @basculer="panneauOuvert = false"
+                />
+
                 <div
                     class="defilement-discret flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-parchemin-200 bg-parchemin-100/70 px-2 dark:border-encre-700 dark:bg-encre-950/50"
                 >
@@ -956,31 +986,6 @@ const copier = async () => {
                             aria-hidden="true"
                         >
                             <path d="M5 5l10 10M15 5L5 15" />
-                        </svg>
-                    </button>
-
-                    <!-- Masquer tout le panneau, sur grand écran : rendre
-                         au récit la place qu'il prend. La tranche de
-                         gauche le ramène. -->
-                    <button
-                        type="button"
-                        class="sticky right-0 ml-auto hidden rounded px-2 py-1 text-stone-400 transition hover:text-stone-700 dark:text-stone-600 dark:hover:text-stone-300 lg:block"
-                        aria-label="Masquer le panneau"
-                        title="Masquer le panneau"
-                        @click="panneauOuvert = false"
-                    >
-                        <svg
-                            class="h-4 w-4"
-                            viewBox="0 0 20 20"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.5"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
-                        >
-                            <path d="M8 4l6 6-6 6" />
-                            <path d="M4 4v12" />
                         </svg>
                     </button>
                 </div>

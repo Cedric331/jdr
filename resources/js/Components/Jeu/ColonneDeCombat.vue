@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import PlanDeCombat from '@/Components/Jeu/PlanDeCombat.vue';
+import SectionRepliable from '@/Components/Jeu/SectionRepliable.vue';
 
 /**
  * Tout le combat, dans une colonne à soi.
@@ -16,8 +17,6 @@ import PlanDeCombat from '@/Components/Jeu/PlanDeCombat.vue';
  * Elle n'existe QUE pendant un combat : hors combat, pas une ligne, pas un
  * pixel de largeur pris au récit.
  */
-defineEmits(['replier']);
-
 const props = defineProps({
     combat: { type: Object, default: null },
 
@@ -94,34 +93,11 @@ const surMoi = computed(() => {
 
 <template>
     <div class="police-panneau flex h-full flex-col">
-        <!-- Le bouton de repli est EN TÊTE, pas en pied : une mêlée à
-             douze allonge la colonne, et un bouton qu'il faut aller
-             chercher en bas n'est pas un bouton. -->
+        <!-- Le repli vit sur la LANGUETTE de bord, à mi-hauteur : un
+             bouton d'en-tête se perd dès que la colonne défile. -->
         <header
-            class="flex shrink-0 items-center gap-2 border-b border-parchemin-200 px-2 py-2 dark:border-encre-700"
+            class="flex shrink-0 items-baseline gap-2 border-b border-parchemin-200 px-3 py-2 dark:border-encre-700"
         >
-            <button
-                type="button"
-                class="shrink-0 rounded p-0.5 text-stone-400 transition hover:bg-parchemin-200/60 hover:text-stone-800 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-200"
-                title="Replier la colonne de combat"
-                aria-label="Replier la colonne de combat"
-                :aria-expanded="true"
-                @click="$emit('replier')"
-            >
-                <svg
-                    class="h-4 w-4"
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                >
-                    <path d="M12 4l-5 6 5 6" />
-                </svg>
-            </button>
-
             <h2 class="mention">Combat</h2>
 
             <span
@@ -156,12 +132,22 @@ const surMoi = computed(() => {
             </p>
 
             <!-- L'initiative, en colonne et non en ligne : un ordre de
-                 quatorze noms séparés par des chevrons ne se lit pas. -->
-            <section v-if="ordre.length">
-                <h3 class="mention text-stone-500 dark:text-stone-400">
-                    Initiative
-                </h3>
-                <ol class="mt-1 space-y-0.5">
+                 quatorze noms séparés par des chevrons ne se lit pas.
+
+                 Repliable, comme tout le reste de la colonne : une mêlée
+                 à douze donne trente lignes, et on n'en consulte que deux
+                 à la fois. -->
+            <SectionRepliable
+                v-if="ordre.length"
+                titre="Initiative"
+                cle="combat-initiative"
+            >
+                <template #resume>
+                    <span class="text-stone-500 dark:text-stone-400">
+                        {{ ordre.length }}
+                    </span>
+                </template>
+                <ol class="space-y-0.5">
                     <li
                         v-for="(nom, rang) in ordre"
                         :key="nom"
@@ -180,14 +166,20 @@ const surMoi = computed(() => {
                         <span class="truncate">{{ nom }}</span>
                     </li>
                 </ol>
-            </section>
+            </SectionRepliable>
 
-            <section v-if="ranges.length">
-                <h3 class="mention text-stone-500 dark:text-stone-400">
-                    Adversaires
-                </h3>
+            <SectionRepliable
+                v-if="ranges.length"
+                titre="Adversaires"
+                cle="combat-adversaires"
+            >
+                <template #resume>
+                    <span class="text-stone-500 dark:text-stone-400">
+                        {{ debout.length }} debout
+                    </span>
+                </template>
 
-                <ul class="mt-1 space-y-2">
+                <ul class="space-y-2">
                     <li
                         v-for="adversaire in ranges"
                         :key="adversaire.nom"
@@ -257,7 +249,7 @@ const surMoi = computed(() => {
                         </p>
                     </li>
                 </ul>
-            </section>
+            </SectionRepliable>
 
             <!-- Le malus d'encerclement : la §4 le compte, et c'est
                  exactement le genre de règle qu'on oublie en pleine mêlée. -->
@@ -272,14 +264,26 @@ const surMoi = computed(() => {
             <!-- Le terrain. Tant que le MJ n'a pas posé de plan, on le dit
                  plutôt que de laisser un vide : la table saurait sinon
                  qu'il manque quelque chose sans savoir quoi. -->
-            <PlanDeCombat
-                v-if="combat?.plan"
-                :combat="combat"
-                :mon-personnage="monPersonnage"
-            />
-            <p v-else class="texte-fiche text-stone-400 dark:text-stone-500">
-                Le maître du jeu n'a pas encore posé de terrain pour ce combat.
-            </p>
+            <SectionRepliable titre="Terrain" cle="combat-terrain">
+                <template v-if="combat?.plan" #resume>
+                    <span class="text-stone-500 dark:text-stone-400">
+                        {{ combat.plan.largeur }}×{{ combat.plan.hauteur }}
+                    </span>
+                </template>
+
+                <PlanDeCombat
+                    v-if="combat?.plan"
+                    :combat="combat"
+                    :mon-personnage="monPersonnage"
+                />
+                <p
+                    v-else
+                    class="texte-fiche text-stone-400 dark:text-stone-500"
+                >
+                    Le maître du jeu n'a pas encore posé de terrain pour ce
+                    combat.
+                </p>
+            </SectionRepliable>
         </div>
     </div>
 </template>

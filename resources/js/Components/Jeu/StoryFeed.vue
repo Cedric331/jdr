@@ -286,58 +286,8 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                             }}
                         </span>
 
-                        <!-- Toujours visibles, en retrait.
-                             Ils n'apparaissaient qu'au survol, et personne
-                             ne les a trouvés en trois heures de partie : un
-                             geste qu'il faut deviner n'existe pas. -->
-                        <span
-                            v-if="estMj(entree.donnee)"
-                            class="ml-auto flex items-center gap-2"
-                        >
-                            <button
-                                type="button"
-                                class="text-xs text-stone-400/80 transition hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-300"
-                                :title="
-                                    copie === entree.donnee.id
-                                        ? 'Récit copié'
-                                        : 'Copier ce récit'
-                                "
-                                @click="
-                                    copier(
-                                        entree.donnee.id,
-                                        entree.donnee.contenu,
-                                    )
-                                "
-                            >
-                                {{
-                                    copie === entree.donnee.id
-                                        ? 'Copié'
-                                        : 'Copier'
-                                }}
-                            </button>
-
-                            <button
-                                type="button"
-                                class="text-xs text-stone-400/80 transition hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-300"
-                                :aria-expanded="!replies.has(entree.donnee.id)"
-                                :title="
-                                    replies.has(entree.donnee.id)
-                                        ? 'Déplier ce récit'
-                                        : 'Replier ce récit'
-                                "
-                                @click="basculerLeRecit(entree.donnee.id)"
-                            >
-                                {{
-                                    replies.has(entree.donnee.id)
-                                        ? 'Déplier'
-                                        : 'Replier'
-                                }}
-                            </button>
-                        </span>
-
                         <time
-                            class="text-xs text-stone-400 opacity-0 transition group-hover:opacity-100 dark:text-stone-500"
-                            :class="{ 'ml-auto': !estMj(entree.donnee) }"
+                            class="ml-auto text-xs text-stone-400 opacity-0 transition group-hover:opacity-100 dark:text-stone-500"
                             :datetime="entree.donnee.date"
                         >
                             {{ heure(entree.donnee.date) }}
@@ -376,11 +326,72 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                              le canal Reverb et le prompt protègent se perd
                              par le haut-parleur. Une réponse privée se lit,
                              elle ne s'écoute pas. -->
-                        <BoutonEcoute
-                            v-if="entree.donnee.canal !== 'prive_mj'"
-                            :texte="entree.donnee.contenu"
-                            :cle="entree.cle"
-                        />
+                        <!-- LA BARRE D'ACTIONS DU RÉCIT.
+
+                             Les trois gestes au même endroit, sous le
+                             texte qu'ils concernent. « Copier » et
+                             « Replier » vivaient dans l'en-tête, à
+                             l'opposé de « Écouter » : trois actions sur un
+                             même récit, à deux endroits de l'écran. -->
+                        <div
+                            class="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1"
+                        >
+                            <BoutonEcoute
+                                v-if="entree.donnee.canal !== 'prive_mj'"
+                                :texte="entree.donnee.contenu"
+                                :cle="entree.cle"
+                            />
+
+                            <!-- Un point, pas un trait : il sépare sans
+                                 découper, et disparaît quand il n'y a rien
+                                 à séparer. -->
+                            <span
+                                v-if="entree.donnee.canal !== 'prive_mj'"
+                                class="select-none px-0.5 text-xs text-stone-300 dark:text-stone-600"
+                                aria-hidden="true"
+                                >·</span
+                            >
+
+                            <button
+                                type="button"
+                                class="rounded-md px-2 py-1 text-xs text-stone-400 transition hover:bg-parchemin-100 hover:text-stone-700 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-300"
+                                :title="
+                                    copie === entree.donnee.id
+                                        ? 'Récit copié'
+                                        : 'Copier ce récit'
+                                "
+                                @click="
+                                    copier(
+                                        entree.donnee.id,
+                                        entree.donnee.contenu,
+                                    )
+                                "
+                            >
+                                {{
+                                    copie === entree.donnee.id
+                                        ? 'Copié'
+                                        : 'Copier'
+                                }}
+                            </button>
+
+                            <button
+                                type="button"
+                                class="rounded-md px-2 py-1 text-xs text-stone-400 transition hover:bg-parchemin-100 hover:text-stone-700 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-300"
+                                :aria-expanded="!replies.has(entree.donnee.id)"
+                                :title="
+                                    replies.has(entree.donnee.id)
+                                        ? 'Déplier ce récit'
+                                        : 'Replier ce récit'
+                                "
+                                @click="basculerLeRecit(entree.donnee.id)"
+                            >
+                                {{
+                                    replies.has(entree.donnee.id)
+                                        ? 'Déplier'
+                                        : 'Replier'
+                                }}
+                            </button>
+                        </div>
                     </template>
                     <template v-else>
                         <div v-if="enEdition === entree.donnee.id" class="mt-1">

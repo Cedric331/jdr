@@ -39,7 +39,10 @@ const preparer = () => voix?.prechauffer?.(props.cle);
 </script>
 
 <template>
-    <div v-if="voix?.supportee.value" class="mt-2 flex items-center gap-1">
+    <!-- Pas de marge propre : le bouton vit desormais dans la barre
+         d'actions du recit, aux cotes de « Copier » et « Replier ».
+         C'est l'appelant qui pose l'espacement. -->
+    <div v-if="voix?.supportee.value" class="flex items-center gap-1">
         <button
             type="button"
             class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition"
