@@ -43,6 +43,20 @@ interface SpeechProvider
     public function voix(): ?string;
 
     /**
+     * Le CONTENEUR de l'audio rendu : `wav` ou `mp3`.
+     *
+     * Il n'etait ecrit nulle part et valait `wav` partout, ce qui faisait
+     * huit megaoctets et demi pour une narration ordinaire. Le joueur
+     * attendait le telechargement autant que la synthese, et le payait a
+     * chaque timbre, puisque le chemin du cache porte la voix.
+     *
+     * Le moteur decide : Piper ne rend que du WAV, le moteur distant sait
+     * compresser. Le chemin du fichier, le type MIME servi et la purge
+     * suivent cette reponse, et personne d'autre n'a besoin de savoir.
+     */
+    public function format(): string;
+
+    /**
      * Le catalogue des voix proposees au joueur.
      *
      * Le choix est une PREFERENCE D'ECOUTE, propre a chacun : le texte reste

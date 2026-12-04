@@ -113,9 +113,16 @@ const props = defineProps({
     plusAncien: { type: Boolean, default: false },
     premierTour: { type: Number, default: null },
     enChargement: { type: Boolean, default: false },
-});
 
-const emit = defineEmits(['charger-anciens']);
+    /**
+     * Charge la page de tours précédente, et rend une promesse.
+     *
+     * Une FONCTION et non un événement : « Intro » doit remonter jusqu'au
+     * début, donc enchaîner les pages, et un événement ne dit pas quand il
+     * a fini.
+     */
+    chargerAnciens: { type: Function, default: null },
+});
 
 /**
  * Corriger ce qu'on vient d'écrire.
@@ -288,8 +295,40 @@ const auHaut = () => {
 
     if (!element || !props.plusAncien || props.enChargement) return;
 
-    if (element.scrollTop < SEUIL_HAUT) emit('charger-anciens');
+    if (element.scrollTop < SEUIL_HAUT) props.chargerAnciens?.();
 };
+
+/**
+ * Aller au DÉBUT de la partie, et non au haut de ce qui est chargé.
+ *
+ * Le fil ne tient que dix tours : remonter au premier demande d'aller
+ * chercher les pages qui manquent, une à une. C'est une action
+ * délibérée, elle s'annonce, et le compteur borne la boucle plutôt que de
+ * s'en remettre à une réponse qui dirait toujours « encore ».
+ */
+const PAGES_MAX = 50;
+
+const remonterAuDebut = async () => {
+    for (let i = 0; i < PAGES_MAX && props.plusAncien; i++) {
+        await props.chargerAnciens?.();
+    }
+
+    await nextTick();
+
+    fil.value?.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+/** Et redescendre au tour en cours : rien à charger, il est déjà là. */
+const redescendreALaFin = () => {
+    const element = fil.value;
+
+    if (element) {
+        element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
+    }
+};
+
+/** Le dernier tour du fil : c'est lui que nomme le bouton du bas. */
+const dernierTour = computed(() => tours.value.at(-1)?.numero ?? null);
 
 /**
  * Après un ajout en tête, on RECULE d'autant.
@@ -406,6 +445,22 @@ const estSysteme = (m) => m.auteurType === 'systeme';
             </p>
 
             <ul class="mt-1 space-y-0.5 text-right">
+                <!-- Les deux extrémités, qui ne sont pas des tours : le
+                     tout début de la partie, et le tour en cours. Sur une
+                     partie de cent tours, la liste des dix derniers ne
+                     mène ni à l'un ni à l'autre. -->
+                <li v-if="plusAncien">
+                    <button
+                        type="button"
+                        class="mention whitespace-nowrap rounded px-1.5 py-0.5 text-laiton-600 transition hover:bg-parchemin-100 hover:text-laiton-500 disabled:opacity-50 dark:text-laiton-400 dark:hover:bg-encre-700 dark:hover:text-laiton-300"
+                        title="Remonter au début de la partie (charge les tours précédents)"
+                        :disabled="enChargement"
+                        @click="remonterAuDebut"
+                    >
+                        ↑ Intro
+                    </button>
+                </li>
+
                 <li v-for="t in tours" :key="t.cle">
                     <button
                         type="button"
@@ -414,6 +469,17 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                         @click="allerAuTour(t.cle)"
                     >
                         Tour {{ t.numero }}
+                    </button>
+                </li>
+
+                <li v-if="dernierTour !== null">
+                    <button
+                        type="button"
+                        class="mention whitespace-nowrap rounded px-1.5 py-0.5 text-laiton-600 transition hover:bg-parchemin-100 hover:text-laiton-500 dark:text-laiton-400 dark:hover:bg-encre-700 dark:hover:text-laiton-300"
+                        :title="`Redescendre au tour ${dernierTour}`"
+                        @click="redescendreALaFin"
+                    >
+                        ↓ Tour {{ dernierTour }}
                     </button>
                 </li>
             </ul>
@@ -429,7 +495,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                     type="button"
                     class="mention rounded px-3 py-1.5 text-stone-400 transition hover:bg-parchemin-100 hover:text-stone-800 disabled:opacity-50 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-200"
                     :disabled="enChargement"
-                    @click="$emit('charger-anciens')"
+                    @click="chargerAnciens?.()"
                 >
                     {{
                         enChargement

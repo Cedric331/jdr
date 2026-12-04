@@ -85,9 +85,19 @@ class VoixController extends Controller
 
         $choisie = $this->voixDemandee($requete, $voix);
 
-        // Le chemin porte la voix : deux timbres du meme texte sont deux
-        // fichiers, et une preference perimee ne sert jamais le mauvais son.
-        $chemin = 'voix/'.($choisie ?? 'defaut').'/'.hash('sha256', $texte).'.wav';
+        // Le chemin porte la voix ET le format : deux timbres du meme
+        // texte sont deux fichiers, une preference perimee ne sert jamais
+        // le mauvais son, et changer de moteur ne fait pas servir un MP3
+        // sous une extension `.wav`.
+        $format = $voix->format();
+
+        $chemin = sprintf(
+            'voix/%s/%s.%s',
+            $choisie ?? 'defaut',
+            hash('sha256', $texte),
+            $format,
+        );
+
         $disque = Storage::disk((string) config('jdr.voix.disque', 'local'));
 
         if (! $disque->exists($chemin)) {
@@ -107,13 +117,27 @@ class VoixController extends Controller
             $disque->put($chemin, $audio);
         }
 
-        return response($disque->get($chemin), 200, [
-            'Content-Type' => 'audio/wav',
-            // Le contenu est nomme d'apres son empreinte : il ne changera
-            // jamais. Le navigateur peut le garder sans limite, ce qui evite
-            // de retelecharger plusieurs megaoctets a chaque reecoute.
-            'Cache-Control' => 'private, max-age=31536000, immutable',
+        // `file()` et non `response($contenu)` : le fichier n'est plus
+        // charge entier en memoire, et surtout la reponse accepte les
+        // requetes de PLAGE. Sans elles, un element `audio` doit attendre
+        // le telechargement complet avant de jouer la premiere seconde, et
+        // ne sait pas se deplacer dans la piste.
+        $reponse = response()->file($disque->path($chemin), [
+            'Content-Type' => $format === 'mp3' ? 'audio/mpeg' : 'audio/wav',
         ]);
+
+        // PRIVE, et pose explicitement : une reponse de fichier se declare
+        // publique par defaut, et l'audio d'une partie n'a rien a faire
+        // dans le cache d'un intermediaire partage.
+        //
+        // Le contenu est nomme d'apres son empreinte : il ne changera
+        // jamais, et le navigateur peut le garder sans limite plutot que
+        // de retelecharger a chaque reecoute.
+        $reponse->setPrivate();
+        $reponse->setMaxAge(31_536_000);
+        $reponse->headers->addCacheControlDirective('immutable');
+
+        return $reponse;
     }
 
     /**

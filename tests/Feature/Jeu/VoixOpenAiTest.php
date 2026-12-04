@@ -82,7 +82,10 @@ it('part en un seul appel, texte entier et direction de jeu comprise', function 
     $this->actingAs($this->joueur)
         ->get(route('parties.voix', [$this->partie, $message]))
         ->assertOk()
-        ->assertHeader('Content-Type', 'audio/wav');
+        // MP3 et non WAV : une narration ordinaire faisait huit
+        // megaoctets et demi, mesures sur un fichier de production, et le
+        // joueur attendait le telechargement autant que la synthese.
+        ->assertHeader('Content-Type', 'audio/mpeg');
 
     Http::assertSent(function ($requete) use ($texte): bool {
         $donnees = $requete->data();
@@ -93,7 +96,7 @@ it('part en un seul appel, texte entier et direction de jeu comprise', function 
         // d'appels factures.
         expect($donnees['model'])->toBe('gpt-4o-mini-tts')
             ->and($donnees['input'])->toBe($texte)
-            ->and($donnees['response_format'])->toBe('wav')
+            ->and($donnees['response_format'])->toBe('mp3')
             ->and($donnees['instructions'])->toContain('Conteur grave et pose.')
             ->and($donnees['instructions'])->toContain('guillemets')
             ->and($donnees['instructions'])->toContain('Replique incarnee.');
@@ -150,7 +153,10 @@ it('ne paie qu une fois une narration ecoutee par plusieurs joueurs', function (
     $this->actingAs($this->joueur)->get($url)->assertOk();
 
     Http::assertSentCount(1);
-    Storage::disk('local')->assertExists('voix/defaut/'.hash('sha256', 'Un texte precis.').'.wav');
+    // Le chemin porte le FORMAT du moteur : changer de moteur ne doit pas
+    // faire servir un MP3 sous une extension `.wav`, ni relire le fichier
+    // d'un autre format comme s'il etait du sien.
+    Storage::disk('local')->assertExists('voix/defaut/'.hash('sha256', 'Un texte precis.').'.mp3');
 });
 
 it('dit au joueur que le credit est epuise plutot que de se taire', function (): void {
@@ -330,4 +336,42 @@ it('annonce le niveau de chaque voix, et garde les recommandees en tete', functi
         // Plus un seul nom de role herite du fournisseur retire.
         ->and($catalogue->pluck('id')->all())
         ->not->toContain('conteur', 'barde', 'conteuse', 'oracle');
+});
+
+/**
+ * HUIT MEGAOCTETS ET DEMI pour une narration ordinaire : c'est ce qu'un
+ * fichier de production pesait en WAV, et le joueur attendait son
+ * telechargement autant que la synthese. Il le payait a chaque timbre,
+ * puisque le chemin du cache porte la voix.
+ *
+ * Le format n'est pas un detail de stockage : c'est la moitie du temps
+ * d'attente avant le premier mot.
+ */
+it('sert un audio compresse, et par plages', function (): void {
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
+
+    $message = narrationDuMj($this->partie, 'Un texte a entendre.');
+
+    $reponse = $this->actingAs($this->joueur)
+        ->get(route('parties.voix', [$this->partie, $message]))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'audio/mpeg');
+
+    // Les requetes de PLAGE : sans elles, un element `audio` attend le
+    // telechargement complet avant de jouer la premiere seconde, et ne
+    // sait pas se deplacer dans la piste.
+    expect($reponse->headers->get('Accept-Ranges'))->toBe('bytes')
+        // Et prive : l'audio d'une partie n'a rien a faire dans le cache
+        // d'un intermediaire partage.
+        ->and($reponse->headers->get('Cache-Control'))->toContain('private');
+});
+
+/**
+ * Le moteur local ne sait rendre que du WAV : c'est son modele, pas un
+ * reglage. Le chemin du cache doit donc suivre le moteur, sinon un
+ * changement de moteur ferait relire un MP3 sous une extension `.wav`.
+ */
+it('garde a chaque moteur son format', function (): void {
+    expect((new OpenAiSpeechProvider)->format())->toBe('mp3')
+        ->and((new PiperSpeechProvider)->format())->toBe('wav');
 });

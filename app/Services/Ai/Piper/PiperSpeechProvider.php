@@ -153,6 +153,12 @@ class PiperSpeechProvider implements SpeechProvider
         return 'piper';
     }
 
+    /** Piper ne rend que du WAV : c'est le modele, pas un reglage. */
+    public function format(): string
+    {
+        return 'wav';
+    }
+
     /**
      * L'etat du service, interroge une fois par heure.
      *

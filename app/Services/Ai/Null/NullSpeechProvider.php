@@ -35,6 +35,11 @@ class NullSpeechProvider implements SpeechProvider
         return [];
     }
 
+    public function format(): string
+    {
+        return 'wav';
+    }
+
     public function moteur(): string
     {
         return '';

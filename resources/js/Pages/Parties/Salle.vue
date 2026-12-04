@@ -918,7 +918,7 @@ const copier = async () => {
                         :plus-ancien="store.filPlusAncien"
                         :premier-tour="store.filPremierTour"
                         :en-chargement="store.filEnChargement"
-                        @charger-anciens="chargerLesToursPrecedents"
+                        :charger-anciens="chargerLesToursPrecedents"
                     />
                 </template>
 

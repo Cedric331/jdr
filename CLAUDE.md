@@ -470,6 +470,17 @@ Le prompt demande au MJ des guillemets français pour toute parole : c'est
 ce qui rend le découpage fiable, et le **même** découpage sert l'affichage
 du fil (voir « Trois régimes dans un seul fil »).
 
+**Le format de l'audio appartient au MOTEUR**, et ce n'est pas un détail
+de stockage. Le WAV faisait **8,5 Mo** pour une narration ordinaire,
+mesuré sur un fichier de production : le joueur attendait le
+téléchargement autant que la synthèse, et le payait à chaque timbre
+puisque le chemin du cache porte la voix. OpenAI rend donc du **MP3**,
+Piper du WAV parce qu'il ne sait rien faire d'autre, et le chemin du
+fichier porte l'extension du moteur. La route sert le fichier par
+`response()->file()`, qui accepte les **requêtes de plage** : sans elles,
+un élément `audio` attend le téléchargement complet avant de jouer la
+première seconde.
+
 **Trois garde-fous rendent la facture tenable**, et aucun n'est décoratif.
 L'audio est gardé sur disque sous l'**empreinte du texte**, pas sous
 l'identifiant du message : une narration écoutée par quatre joueurs n'est
@@ -796,7 +807,11 @@ reçoit pas : un séparateur ouvre une section, il ne précède pas le début
 d'un texte.
 
 Une **table des tours** vit en marge, collée à la fenêtre : les **dix
-derniers**, dans l'ordre du récit, et un clic y défile. Le plus récent
+derniers**, dans l'ordre du récit, et un clic y défile. Elle porte à ses
+deux extrémités ce qui n'est pas un tour : **« Intro »**, qui remonte au
+début de la partie en chargeant les pages qui manquent, et **le tour en
+cours**, qui redescend. Sur une partie de cent tours, la liste des dix
+derniers ne mène ni à l'un ni à l'autre. Le plus récent
 était en tête, et la liste lisait l'histoire à l'envers de la colonne
 qu'elle sert. Elle porte un
 en-tête (« Aller à ») et le mot « Tour » devant chaque numéro : une colonne

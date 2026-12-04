@@ -184,12 +184,21 @@ class OpenAiSpeechProvider implements SpeechProvider
         return 'openai';
     }
 
+    public function format(): string
+    {
+        return 'mp3';
+    }
+
     /**
      * La requete : le texte entier, une consigne, un timbre.
      *
-     * Le format demande est le WAV, comme Piper : le cache disque, la purge
-     * et le navigateur traitent deja ce conteneur, et le chemin du fichier
-     * porte l'extension.
+     * Le format demande est le MP3, et c'est une correction. Le WAV
+     * faisait HUIT MEGAOCTETS ET DEMI pour une narration ordinaire,
+     * mesure sur un fichier de production : le joueur attendait le
+     * telechargement autant que la synthese, et le payait a chaque
+     * timbre, puisque le chemin du cache porte la voix. Le meme texte
+     * compresse tient en quelques centaines de kilooctets, et un
+     * element `audio` commence a jouer sans attendre la fin.
      *
      * @return array<string, mixed>
      */
@@ -200,7 +209,7 @@ class OpenAiSpeechProvider implements SpeechProvider
             'input' => $texte,
             'voice' => $this->timbre($voix),
             'instructions' => $this->direction(),
-            'response_format' => 'wav',
+            'response_format' => 'mp3',
         ];
     }
 
