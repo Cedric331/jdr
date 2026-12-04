@@ -315,7 +315,9 @@ it('ignore une voix inconnue plutot que d en faire un repertoire', function (): 
         ->get(route('parties.voix', [$this->partie, $message, 'voix' => '../../evasion']))
         ->assertOk();
 
-    expect(Storage::disk('local')->directories('voix'))->toBe(['voix/defaut']);
+    $attendu = 'voix/'.(app(SpeechProvider::class)->timbreParDefaut() ?? 'defaut');
+
+    expect(Storage::disk('local')->directories('voix'))->toBe([$attendu]);
 });
 
 it('ne demande pas le catalogue quand aucune voix n est choisie', function (): void {
@@ -416,12 +418,17 @@ it('journalise la longueur du texte quand le service ne repond pas', function ()
  * direction de jeu, les tests suivent au lieu de rougir pour une raison
  * qui n'est pas un defaut.
  */
-function cheminDuSon(string $texte, string $voix = 'defaut', string $format = 'wav'): string
+function cheminDuSon(string $texte, ?string $voix = null, string $format = 'wav'): string
 {
+    $fournisseur = app(SpeechProvider::class);
+
     return sprintf(
         'voix/%s/%s/%s.%s',
-        $voix,
-        app(SpeechProvider::class)->empreinteDeDirection(),
+        // « Pas de preference » se resout en voix reelle, comme dans la
+        // route : ranger le meme timbre sous deux noms le faisait payer
+        // deux fois.
+        $voix ?? $fournisseur->timbreParDefaut() ?? 'defaut',
+        $fournisseur->empreinteDeDirection(),
         hash('sha256', $texte),
         $format,
     );

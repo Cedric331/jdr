@@ -131,6 +131,12 @@ const props = defineProps({
 
     /** Et le retour direct au présent, en une requête au lieu de dix. */
     revenirAuPresent: { type: Function, default: null },
+
+    /**
+     * Le MJ a écrit PENDANT qu'on lisait le passé : la fenêtre retient la
+     * suite, et ce drapeau le dit au lieu de la coller sous le mauvais tour.
+     */
+    recitContinue: { type: Boolean, default: false },
 });
 
 /**
@@ -225,6 +231,57 @@ const debutsDeTour = computed(() => {
 });
 
 const fil = ref(null);
+
+/**
+ * L'entrée brièvement SURLIGNÉE après un saut : sans elle, remplacer la
+ * fenêtre dépose le lecteur dans une page neuve sans lui dire où il est.
+ */
+const cleSurlignee = ref(null);
+
+/**
+ * Aller au tour demandé, une fois la fenêtre en place.
+ *
+ * Appelée par la salle APRÈS le remplacement du fil : le composant ne sait
+ * pas qu'un saut a eu lieu, c'est l'appelant qui le sait. Le défilement se
+ * calcule sur le conteneur (`scrollTo`), jamais par `scrollIntoView`, qui
+ * choisit lui-même quel ancêtre déplacer.
+ */
+const MARGE_ANCRE = 24;
+
+const allerAuTour = async (numero) => {
+    await nextTick();
+
+    const element = fil.value;
+    const entree = props.entrees.find((e) => e.donnee?.tour === numero);
+    const ancrage = entree
+        ? element?.querySelector(`[data-tour-ancre="${entree.cle}"]`)
+        : null;
+
+    if (!element || !ancrage) return;
+
+    const haut =
+        ancrage.getBoundingClientRect().top -
+        element.getBoundingClientRect().top +
+        element.scrollTop;
+
+    element.scrollTop = Math.max(0, haut - MARGE_ANCRE);
+
+    cleSurlignee.value = entree.cle;
+    setTimeout(() => {
+        if (cleSurlignee.value === entree.cle) cleSurlignee.value = null;
+    }, 2000);
+};
+
+/** Et redescendre tout en bas, pour le retour au présent. */
+const descendreEnBas = async () => {
+    await nextTick();
+
+    const element = fil.value;
+
+    if (element) element.scrollTop = element.scrollHeight;
+};
+
+defineExpose({ allerAuTour, descendreEnBas });
 
 /**
  * CHARGER LES TOURS PRÉCÉDENTS, en remontant.
@@ -415,12 +472,15 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                 <div
                     v-if="debutsDeTour[entree.cle]"
                     :data-tour-ancre="entree.cle"
-                    class="scroll-mt-6"
-                    :class="
+                    class="scroll-mt-6 rounded transition-colors duration-1000"
+                    :class="[
                         debutsDeTour[entree.cle].premier
                             ? ''
-                            : 'flex items-center gap-3 pt-2'
-                    "
+                            : 'flex items-center gap-3 pt-2',
+                        cleSurlignee === entree.cle
+                            ? 'bg-laiton-400/20 duration-0'
+                            : '',
+                    ]"
                 >
                     <template v-if="!debutsDeTour[entree.cle].premier">
                         <span
@@ -722,6 +782,14 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                 >
                     ↓ Revenir au présent
                 </button>
+
+                <p
+                    v-if="recitContinue"
+                    class="w-full text-center text-xs italic text-laiton-600 dark:text-laiton-400"
+                    aria-live="polite"
+                >
+                    Le récit a continué pendant votre lecture.
+                </p>
             </div>
         </div>
 

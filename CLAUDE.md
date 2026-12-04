@@ -485,6 +485,12 @@ coûte rien, la facturation portant sur l'audio produit.
 
 Conséquence à ne pas manquer : **le chemin du cache porte désormais
 l'empreinte de la direction** (`voix/<timbre>/<empreinte>/<texte>.<ext>`).
+Et « pas de préférence » **se résout en timbre réel avant d'entrer dans le
+chemin** (`timbreParDefaut()`), sinon le même son se range sous `defaut`
+et sous `cedar` et se paie deux fois. Mais le savoir doit être **gratuit** :
+Piper rend `null` plutôt que d'interroger son conteneur, parce que payer un
+aller-retour à chaque écoute pour économiser une synthèse locale
+occasionnelle serait un marché de dupes.
 Le son est gardé sous l'empreinte du *texte*, mais le texte n'est pas seul
 à décider de ce qu'on entend : corriger l'accent sans toucher à la clé
 aurait servi les anciens fichiers jusqu'à leur purge, et la correction ne
@@ -807,6 +813,12 @@ sortie. Une ligne ordinaire d'`ai_prices` suffit donc, et
 `image_usd_per_unit` ne sert plus qu'aux modèles anciens, qui ne comptaient
 rien.
 
+**Zéro veut dire SANS PLAFOND, pour les deux quotas.** Celui de la partie
+le disait déjà ; celui de la séance prenait zéro pour « plus d'images du
+tout », et les deux réglages sont voisins : l'hôte qui débridait l'un
+coupait l'autre. Couper les images se fait par la porte prévue,
+l'interrupteur du module.
+
 **Le modèle inscrit est celui qui a RÉPONDU.** Le registre portait un
 gabarit nommé `image`, posé du temps où le module était éteint, pendant que
 le `.env` faisait appeler `gpt-image-2` : le tarif était cherché sous un
@@ -941,6 +953,17 @@ de la barre.
 survol** : au même rang et dans la même teinte que « Illustrer », le
 bouton qui met fin à l'histoire de tout le monde pesait autant que celui
 qui change la taille du texte.
+
+Un saut **dépose le lecteur sur le tour demandé** et le surligne deux
+secondes : remplacer la fenêtre laissait le défilement à une position qui
+n'avait plus de sens, au milieu de tours qu'on n'avait pas choisis. Le
+retour au présent dépose en bas, sur le tour en cours.
+
+Et pendant qu'on lit le passé, **le présent ne s'affiche pas sous le
+mauvais tour** : une narration qui arrive en direct est retenue hors de la
+fenêtre, un bandeau « le récit a continué » prévient, et le retour au
+présent la montre. Triée par date, elle se collait sous le tour 16 avec son
+filet « Tour 30 », comme si l'entre-deux n'existait pas.
 
 **Et la fenêtre se complète dans les deux sens**, ce qui n'allait pas de
 soi : ouverte sur le tour 12, elle s'arrêtait là, ce tour passait pour le
@@ -1268,6 +1291,12 @@ Une ligne au-dessus du champ de saisie, là où le regard est déjà, et la
 **forme** porte l'information autant que la couleur : point plein pour qui
 a joué, creux pour qui se fait attendre. Elle se tait quand on joue seul.
 
+L'état de la table **voyage avec l'événement de tour**, et le store
+**fusionne** au lieu de remplacer : la page Inertia porte des champs que la
+diffusion n'a pas (`jAiEcrit`, `jAiParlePublic`, propres à chacun), et les
+remplacer les perdait à la première validation d'un voisin : le bouton
+« Valider » se grisait chez un joueur qui avait pourtant parlé.
+
 ### Un brouillon par canal
 
 Le composeur n'avait qu'un champ : un texte commencé en public suivait le
@@ -1491,6 +1520,13 @@ tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
    au plus proche, puis le **dit** dans `message_au_joueur` ; le va-et-vient
    est conservé dans `creation_echanges`.
 3. L'hôte lance la partie quand toutes les fiches sont prêtes.
+   L'ouverture reçoit, pour chaque PJ, **la motivation et le passé répondus
+   à la création** (`creation_answers`), pas seulement le résumé de fiche,
+   et la consigne exige de dire **pourquoi ils sont ensemble** : un lien
+   concret, crédible avec le passé de chacun, dit dans la scène et non
+   laissé à deviner. Avant cela, le MJ posait des inconnus côte à côte.
+   Appel unique par partie : quelques centaines de tokens de plus, que le
+   lien du groupe vaut.
    `OuvrirSceneJob` dépense un appel pour écrire la scène d'ouverture, poser le
    lieu, les PNJ et l'accroche au journal, puis ouvrir le premier tour. Si
    l'appel échoue ou est refusé, la partie reste en brouillon.

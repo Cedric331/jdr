@@ -35,6 +35,11 @@ class NullSpeechProvider implements SpeechProvider
         return 'nul';
     }
 
+    public function timbreParDefaut(): ?string
+    {
+        return null;
+    }
+
     public function voixDisponibles(): array
     {
         return [];

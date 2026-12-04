@@ -104,9 +104,15 @@ class VoixController extends Controller
         // a decider du son : corriger l'accent sans toucher a la cle aurait
         // servi les anciens fichiers jusqu'a leur purge, et la correction ne
         // se serait entendue que sur les narrations neuves.
+        //
+        // « Pas de preference » se RESOUT en voix reelle avant d'entrer
+        // dans le chemin : ranger sous `defaut` ce qui est cedar faisait
+        // synthetiser deux fois le meme son, une pour qui n'a rien choisi,
+        // une pour qui a choisi cedar explicitement. Meme texte, meme
+        // timbre, deux factures.
         $chemin = sprintf(
             'voix/%s/%s/%s.%s',
-            $choisie ?? 'defaut',
+            $choisie ?? $voix->timbreParDefaut() ?? 'defaut',
             $voix->empreinteDeDirection(),
             hash('sha256', $texte),
             $format,

@@ -319,6 +319,12 @@ class OpenAiSpeechProvider implements SpeechProvider
      * francais. Reglable sans toucher au code : le ton juste pour une table
      * ne l'est pas pour une autre.
      */
+    /** Le defaut vient de la configuration : le savoir ne coute rien. */
+    public function timbreParDefaut(): ?string
+    {
+        return $this->voix();
+    }
+
     public function empreinteDeDirection(): string
     {
         return substr(hash('sha256', (string) config('jdr.voix.openai.modele').'|'.$this->direction()), 0, 12);

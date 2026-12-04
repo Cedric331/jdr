@@ -85,4 +85,17 @@ interface SpeechProvider
      * Court : il entre dans un nom de fichier.
      */
     public function empreinteDeDirection(): string;
+
+    /**
+     * Le timbre qui parlera si personne ne choisit, SANS aller-retour.
+     *
+     * Il nomme le repertoire du cache : « pas de preference » doit se
+     * ranger sous le meme nom qu'un choix explicite du meme timbre, sinon
+     * le meme son se synthetise deux fois. Mais le savoir doit etre
+     * GRATUIT : null quand il faudrait interroger le service pour
+     * repondre, et le cache retombe alors sur un repertoire neutre.
+     * Payer un aller-retour a chaque ecoute pour economiser une
+     * synthese occasionnelle serait un marche de dupes.
+     */
+    public function timbreParDefaut(): ?string;
 }

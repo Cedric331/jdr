@@ -85,3 +85,22 @@ it('laisse passer une paraphrase, et c est assume', function (): void {
     expect($coupees)->toBeEmpty()
         ->and($narration)->toContain('changé de main');
 });
+
+/**
+ * Couper une phrase ne reecrit pas le reste : les paragraphes restent des
+ * paragraphes. Le recollage ajoutait une espace entre chaque phrase et
+ * mangeait les sauts de ligne, precisement dans le seul cas ou le texte
+ * passe a la table, celui ou on a du retirer quelque chose.
+ */
+it('garde les paragraphes quand il coupe', function (): void {
+    $secret = 'Le forgeron cache une lame elfique sous son etabli depuis des annees.';
+
+    $narration = "Il pleut sur Bree.\n\n"
+        .$secret."\n\n"
+        .'La porte grince et chacun se retourne.';
+
+    [$filtree] = (new GardeDuSecret)->filtrer($narration, [$secret]);
+
+    expect($filtree)->toBe("Il pleut sur Bree.\n\nLa porte grince et chacun se retourne.")
+        ->and($filtree)->not->toContain('  ');
+});

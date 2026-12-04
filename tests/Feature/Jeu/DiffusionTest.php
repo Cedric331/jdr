@@ -11,6 +11,7 @@ use App\Events\PrivateMessage;
 use App\Events\TurnStatusChanged;
 use App\Models\Campaign;
 use App\Models\Message;
+use App\Models\Turn;
 use App\Models\User;
 use App\Services\Jeu\MessageService;
 use App\Services\Jeu\TurnService;
@@ -248,4 +249,27 @@ it('garde le texte entier quand il n y a pas de segments', function (): void {
 it('autorise un message assez grand pour une narration', function (): void {
     expect(config('reverb.apps.apps.0.max_message_size'))
         ->toBeGreaterThanOrEqual(32_000);
+});
+
+/**
+ * L'etat de la table voyage avec le changement de tour.
+ *
+ * La ligne « qui a joue » se met a jour a CHAQUE validation, et c'est cet
+ * evenement qui l'annonce : sans `table` dans sa charge, le store
+ * remplacait le tour par une version amputee et la ligne disparaissait a
+ * la premiere validation d'un voisin.
+ */
+it('diffuse qui a joue avec le changement de tour', function (): void {
+    $partie = Campaign::factory()->create();
+    $joueur = User::factory()->create(['name' => 'Marc']);
+    $partie->members()->attach($joueur->id, ['role' => CampaignRole::Joueur->value]);
+
+    $tour = Turn::factory()->create(['campaign_id' => $partie->id]);
+    $tour->participants()->attach($joueur->id, ['status' => 'valide']);
+
+    $charge = (new TurnStatusChanged($tour))->broadcastWith()['tour'];
+
+    expect($charge['table'])->toHaveCount(1)
+        ->and($charge['table'][0]['nom'])->toBe('Marc')
+        ->and($charge['table'][0]['statut'])->toBe('valide');
 });

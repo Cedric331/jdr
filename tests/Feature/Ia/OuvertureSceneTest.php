@@ -241,3 +241,59 @@ it('rend la reclamation quand l ouverture echoue, pour que l hote relance', func
         ->and($partie->opening_claimed_at)->toBeNull()
         ->and($partie->opening_error)->not->toBeNull();
 });
+
+/*
+|--------------------------------------------------------------------------
+| Les histoires des personnages, et le lien du groupe
+|--------------------------------------------------------------------------
+|
+| L'ouverture ne recevait que le nom et le resume de fiche : la motivation
+| et le passe que le joueur avait REPONDUS a la creation n'arrivaient
+| jamais jusqu'au MJ, qui posait des inconnus cote a cote sans dire
+| pourquoi ils se retrouvaient la, surtout a plusieurs.
+*/
+
+it('donne au MJ les motivations et les passes repondus a la creation', function (): void {
+    $this->pj->update(['creation_answers' => [
+        'motivation' => 'Retrouver la trace de son frere disparu',
+        'historique' => 'Ancien eclaireur du Rohan, chasse pour un crime qu\'il n\'a pas commis',
+    ]]);
+
+    Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => User::factory()->create()->id,
+        'name' => 'Luthien la Discrete',
+        'creation_answers' => ['motivation' => 'Payer une dette de sang'],
+    ]);
+
+    $this->mj->repondra(narration: 'Il pleut sur Bree.', cloture: ouverture());
+
+    lancerOuverture($this->partie->id);
+
+    $blocs = collect($this->mj->dernierContexte()->blocs)->keyBy(fn ($b) => $b->nom);
+
+    expect($blocs['demande']->contenu)
+        ->toContain('Retrouver la trace de son frere disparu')
+        ->toContain('Ancien eclaireur du Rohan')
+        ->toContain('Payer une dette de sang')
+        // Et la consigne : dire ou ils sont, pourquoi chacun y est, et ce
+        // qui les lie.
+        ->toContain('ce qui')
+        ->and($blocs['systeme']->contenu)
+        ->toContain('POURQUOI ILS SONT ENSEMBLE');
+});
+
+/** Une reponse vide ne doit pas produire une ligne « Son passe : ». */
+it('ne presente pas de rubrique vide au MJ', function (): void {
+    $this->pj->update(['creation_answers' => ['motivation' => '  ']]);
+
+    $this->mj->repondra(narration: 'Il pleut.', cloture: ouverture());
+
+    lancerOuverture($this->partie->id);
+
+    $blocs = collect($this->mj->dernierContexte()->blocs)->keyBy(fn ($b) => $b->nom);
+
+    expect($blocs['demande']->contenu)
+        ->not->toContain('Ce qui le pousse')
+        ->not->toContain('Son passe');
+});

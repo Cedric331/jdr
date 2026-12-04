@@ -52,6 +52,19 @@ class TurnStatusChanged implements ShouldBroadcast
                     ->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])
                     ->all(),
                 'premiereValidationA' => $this->turn->first_ready_at?->toIso8601String(),
+                // Qui a joue, qui se fait attendre : la ligne au-dessus du
+                // composeur se met a jour a CHAQUE validation, et c'est
+                // precisement cet evenement-la qui l'annonce. Partageable,
+                // contrairement a `monStatut`, qui reste propre a chacun.
+                'table' => $this->turn->participants()
+                    ->get(['users.id', 'users.name'])
+                    ->map(fn ($u) => [
+                        'id' => $u->id,
+                        'nom' => $u->name,
+                        'statut' => (string) $u->pivot->status,
+                    ])
+                    ->values()
+                    ->all(),
             ],
         ];
     }

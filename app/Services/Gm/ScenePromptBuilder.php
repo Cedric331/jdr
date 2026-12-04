@@ -154,6 +154,19 @@ class ScenePromptBuilder
         laquelle les joueurs puissent repondre des leur premier tour. Ne
         resous rien : tu installes, ils agissent.
 
+        LEURS HISTOIRES SONT TON MATERIAU. Chaque personnage arrive avec un
+        passe et une motivation, donnes ci-dessous : l'ouverture doit s'en
+        servir, pas les ignorer. Ce que chacun a vecu explique ce qu'il
+        fait la, et un joueur doit reconnaitre SON personnage dans ta scene,
+        pas un aventurier interchangeable.
+
+        ET DIS POURQUOI ILS SONT ENSEMBLE. Plusieurs personnages au meme
+        endroit, ce n'est pas un hasard : invente le lien concret qui les
+        reunit ici et maintenant, un lien credible avec le passe et la
+        motivation de CHACUN. Une lettre recue, une dette commune, un
+        meme ennemi, une route partagee : peu importe, mais que ce soit
+        dit dans la scene, pas laisse a deviner.
+
         Adresse-toi au groupe. Fais une place a chaque personnage, sans en
         faire un tour de table : une phrase bien placee suffit a dire a
         quelqu'un qu'il est vu.
@@ -183,21 +196,43 @@ class ScenePromptBuilder
                 // La presentation vient du JEU : ecrite ici, elle parlait
                 // de peuple et d'origine, et sortait vide sur une fiche de
                 // D&D. Le MJ ouvrait alors sa scene sur des inconnus.
-                return sprintf(
+                $ligne = sprintf(
                     '- %s, %s.%s',
                     $pj->name,
                     $jeu->presentation($fiche),
                     $resume !== '' ? ' '.$resume : '',
                 );
+
+                // Ce que le joueur a REPONDU a la creation : sa motivation
+                // et l'histoire qu'il s'est donnee. C'est la matiere du
+                // « pourquoi ils sont la », et elle n'arrivait jamais
+                // jusqu'a l'ouverture : le MJ posait des inconnus cote a
+                // cote. Appel unique par partie, quelques centaines de
+                // tokens : le lien du groupe les vaut.
+                foreach ([
+                    'motivation' => 'Ce qui le pousse',
+                    'historique' => 'Son passe',
+                    'description' => 'Son histoire',
+                ] as $cle => $titre) {
+                    $valeur = trim((string) ($pj->creation_answers[$cle] ?? ''));
+
+                    if ($valeur !== '') {
+                        $ligne .= sprintf("\n  %s : %s", $titre, $valeur);
+                    }
+                }
+
+                return $ligne;
             })
             ->implode("\n");
 
         return <<<TXT
-        Les personnages reunis autour de la table :
+        Les personnages reunis autour de la table, avec ce que chacun a
+        vecu et ce qui le pousse :
 
         {$personnages}
 
-        Ouvre la partie.
+        Ouvre la partie. Dis ou ils sont, pourquoi CHACUN y est, et ce qui
+        les lie les uns aux autres.
         TXT;
     }
 }

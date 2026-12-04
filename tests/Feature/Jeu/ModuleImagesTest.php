@@ -120,9 +120,12 @@ it('dit lequel des verrous refuse l illustration', function (): void {
         'settings' => [
             ...Campaign::REGLAGES_PAR_DEFAUT,
             'images_enabled' => true,
-            'images_quota_seance' => 0,
+            'images_quota_seance' => 1,
         ],
     ]);
+
+    // Le quota est de un, et il est consomme.
+    Image::factory()->create(['campaign_id' => $pleine->id]);
 
     app()->bind(ImageProvider::class, fn () => new class extends NullImageProvider
     {

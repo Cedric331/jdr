@@ -316,7 +316,13 @@ export const usePartieStore = defineStore('partie', {
 
             const memeTour = this.tour && this.tour.id === tour.id;
 
+            // On FUSIONNE au lieu de remplacer : la page Inertia porte des
+            // champs que la diffusion n'a pas (`jAiEcrit`,
+            // `jAiParlePublic`, propres a chacun). Remplacer les perdait a
+            // la premiere validation d'un voisin : le bouton « Valider »
+            // se grisait chez un joueur qui avait pourtant parle.
             this.tour = {
+                ...(memeTour ? this.tour : {}),
                 ...tour,
                 monStatut: memeTour ? this.tour.monStatut : 'en_attente',
             };

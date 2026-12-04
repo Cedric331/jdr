@@ -161,14 +161,29 @@ it('applique le meme quota au MJ et aux joueurs', function (): void {
 
 it('refuse poliment quand le quota est atteint', function (): void {
     $this->partie->update([
-        'settings' => [...$this->partie->settings, 'images_quota_seance' => 0],
+        'settings' => [...$this->partie->settings, 'images_quota_seance' => 1],
     ]);
+    Image::factory()->create(['campaign_id' => $this->partie->id]);
 
     $this->actingAs($this->joueur)
         ->post(route('parties.illustrer', $this->partie), ['description' => 'Rien'])
         ->assertSessionHas('erreur');
 
-    expect(Image::count())->toBe(0);
+    expect(Image::count())->toBe(1);
+});
+
+/**
+ * Zero veut dire SANS PLAFOND, comme pour le quota de partie voisin : les
+ * deux reglages se cotoient, et zero y disait deux choses opposees.
+ * Couper les images se fait par l'interrupteur du module, pas par un zero.
+ */
+it('ne prend plus zero pour un quota epuise', function (): void {
+    $this->partie->update([
+        'settings' => [...$this->partie->settings, 'images_quota_seance' => 0],
+    ]);
+
+    expect(app(ImageService::class)->quotaAtteint($this->partie->fresh()))
+        ->toBeFalse();
 });
 
 /*

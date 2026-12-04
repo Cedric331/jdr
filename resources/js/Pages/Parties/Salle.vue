@@ -311,6 +311,10 @@ const revenirAuPresent = async () => {
         if (!reponse.ok) return;
 
         store.remplacerLeFil(await reponse.json());
+
+        // Une fenetre neuve, et le present est tout en bas : c'est lui
+        // qu'on est venu retrouver.
+        await leFil.value?.descendreEnBas();
     } catch {
         // Rien ne casse : le fil garde ce qu'il a.
     } finally {
@@ -325,6 +329,32 @@ const revenirAuPresent = async () => {
  * 12 d'une partie qui en compte cent ne doit pas charger les
  * quatre-vingt-huit autres.
  */
+/**
+ * Le fil VISIBLE : la fenetre, et rien que la fenetre.
+ *
+ * Quand on lit le passe apres un saut du sommaire, une narration en direct
+ * arrive quand meme par Reverb et, triee par date, s'affichait DIRECTEMENT
+ * sous le tour 16 avec son filet « Tour 30 », comme si l'entre-deux
+ * n'existait pas. On la retient donc hors de la fenetre ; le bandeau
+ * « le recit continue » previent, et le retour au present la montre.
+ */
+const filFenetre = computed(() => {
+    if (!store.filPlusRecent || store.filDernierTour == null) {
+        return store.fil;
+    }
+
+    return store.fil.filter(
+        (e) => (e.donnee?.tour ?? 0) <= store.filDernierTour,
+    );
+});
+
+const recitContinue = computed(
+    () => store.filPlusRecent && filFenetre.value.length < store.fil.length,
+);
+
+/** Le fil, pour le deposer au bon endroit apres un saut. */
+const leFil = ref(null);
+
 const sauterAuTour = async (numero) => {
     if (store.filEnChargement) return;
 
@@ -339,6 +369,11 @@ const sauterAuTour = async (numero) => {
         if (!reponse.ok) return;
 
         store.remplacerLeFil(await reponse.json());
+
+        // Remplacer la fenetre laisse le defilement a une position qui
+        // n'a plus de sens : on DEPOSE le lecteur sur le tour demande, et
+        // le fil le surligne deux secondes pour dire ou l'on est.
+        await leFil.value?.allerAuTour(numero);
     } catch {
         // Une page qui n'arrive pas ne casse rien : le fil garde ce qu'il
         // a, et le sommaire reste ouvert pour réessayer.
@@ -1090,8 +1125,9 @@ const copier = async () => {
                     />
 
                     <StoryFeed
+                        ref="leFil"
                         :partie="partie.slug"
-                        :entrees="store.fil"
+                        :entrees="filFenetre"
                         :narration-en-cours="store.narrationEnCours"
                         :mj-ecrit="store.mjEcrit"
                         :actions-verrouillees="paroleFermee"
@@ -1102,6 +1138,7 @@ const copier = async () => {
                         :plus-recent="store.filPlusRecent"
                         :charger-recents="chargerLesToursSuivants"
                         :revenir-au-present="revenirAuPresent"
+                        :recit-continue="recitContinue"
                     />
                 </template>
 

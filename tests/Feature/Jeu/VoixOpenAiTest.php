@@ -156,7 +156,7 @@ it('ne paie qu une fois une narration ecoutee par plusieurs joueurs', function (
     // Le chemin porte le FORMAT du moteur : changer de moteur ne doit pas
     // faire servir un MP3 sous une extension `.wav`, ni relire le fichier
     // d'un autre format comme s'il etait du sien.
-    Storage::disk('local')->assertExists(cheminDuSon('Un texte precis.', 'defaut', 'mp3'));
+    Storage::disk('local')->assertExists(cheminDuSon('Un texte precis.', null, 'mp3'));
 });
 
 it('dit au joueur que le credit est epuise plutot que de se taire', function (): void {

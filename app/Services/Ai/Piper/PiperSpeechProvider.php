@@ -124,6 +124,16 @@ class PiperSpeechProvider implements SpeechProvider
         return 'piper';
     }
 
+    /**
+     * Inconnu sans interroger le conteneur : son VOIX_DEFAUT est a lui.
+     * Le moteur est local et gratuit, une synthese en double coute moins
+     * qu'un aller-retour de catalogue a chaque ecoute.
+     */
+    public function timbreParDefaut(): ?string
+    {
+        return null;
+    }
+
     public function voixDisponibles(): array
     {
         $catalogue = [];

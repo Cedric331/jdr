@@ -81,7 +81,12 @@ class GardeDuSecret
             'extrait' => mb_substr($coupees[0], 0, 120),
         ]);
 
-        return [trim(implode(' ', $gardees)), $coupees];
+        // Recoller SANS rien ajouter : chaque phrase porte deja son
+        // separateur et ses sauts de ligne, et l'invariant est le meme que
+        // pour l'affichage : concatener les parties redonne le texte exact,
+        // moins ce qu'on a decide de retirer. Un implode(' ') y glissait
+        // une espace de plus et mangeait les paragraphes.
+        return [trim(implode('', $gardees)), $coupees];
     }
 
     /**

@@ -127,8 +127,13 @@ class ImageService
     {
         $quota = (int) $campagne->reglage('images_quota_seance', config('jdr.images.quota_seance', 5));
 
+        // Zero = SANS PLAFOND, comme pour le quota de partie juste
+        // au-dessus. Les deux reglages sont voisins et zero y disait deux
+        // choses opposees : l'hote qui debridait l'un coupait l'autre.
+        // Couper les images reste possible, et par la porte prevue :
+        // l'interrupteur du module.
         if ($quota <= 0) {
-            return true;
+            return false;
         }
 
         return $this->imagesDeLaSeance($campagne)->count() >= $quota;
