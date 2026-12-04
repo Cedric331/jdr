@@ -152,6 +152,10 @@ class ScenePromptBuilder
         La partie commence. Tu ecris la scene d'ouverture : le texte libre
         que tu produis est ce que les joueurs liront en premier.
 
+        Ouvre par une ligne courte et nue qui pose le moment et le lieu :
+        « Aube du troisieme jour d'automne, le cercle de Combefroide. »
+        C'est le premier repere que la table lit, et il tient en une ligne.
+
         Pose un lieu precis, un moment, une raison d'etre la. Mets en scene
         au moins un personnage non joueur avec qui parler, et une accroche a
         laquelle les joueurs puissent repondre des leur premier tour. Ne
@@ -183,6 +187,12 @@ class ScenePromptBuilder
         quelqu'un qu'il est vu.
 
         Ne lance aucun de. Rien ne se joue encore.
+
+        Et finis comme un tour : apres l'accroche, en toute derniere ligne,
+        appelle par son nom chaque personnage : « Aldren, que fais-tu ?
+        Durgan, que fais-tu ? ». La question d'un PNJ dans la scene ne
+        remplace pas cet appel : c'est lui qui dit a chaque joueur que
+        c'est a lui d'ecrire.
 
         Termine par l'outil `ouvrir_scene`, qui enregistre le titre de la
         scene et ce qu'elle installe. Mets au journal le lieu, les PNJ et

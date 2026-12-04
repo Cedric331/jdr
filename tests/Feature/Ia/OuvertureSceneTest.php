@@ -230,6 +230,22 @@ it('exige de l ouverture un texte limpide qui commence au moment present', funct
 });
 
 /**
+ * Les deux signatures du registre de reference que la premiere ouverture
+ * reelle n'avait pas : la ligne d'ancrage (moment et lieu, en une ligne
+ * nue) et l'appel final par nom, qui dit a chaque joueur que c'est a lui
+ * d'ecrire. La question d'un PNJ dans la scene ne remplace pas l'appel.
+ */
+it('demande a l ouverture la ligne d ancrage et l appel final par nom', function (): void {
+    $systeme = collect(app(ScenePromptBuilder::class)->construire($this->partie)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    expect($systeme->contenu)
+        ->toContain('ligne courte et nue qui pose le moment et le lieu')
+        ->toContain('appelle par son nom chaque personnage')
+        ->toContain('que fais-tu ?');
+});
+
+/**
  * Deux clics rapproches ou deux workers concurrents passaient tous les deux
  * les verifications et payaient deux fois la scene d'ouverture : la
  * reclamation atomique ne laisse passer que le premier.
