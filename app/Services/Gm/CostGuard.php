@@ -282,6 +282,11 @@ class CostGuard
             'stop_reason' => $resultat->stopReason,
         ])->save();
 
+        // Le cout reel est connu : c'est l'instant ou la part de chacun
+        // s'ecrit. Avant, on ne connaissait que l'estimation ; apres, plus
+        // rien ne repasse par ici.
+        app(RepartitionDesCouts::class)->repartir($trace);
+
         return $trace;
     }
 
@@ -327,6 +332,12 @@ class CostGuard
         }
 
         $trace->forceFill($champs)->save();
+
+        // Un echec facture reste une facture : les allers-retours servis
+        // avant la panne ont ete payes, leur part s'ecrit comme les autres.
+        if ((float) $trace->cost_usd > 0.0) {
+            app(RepartitionDesCouts::class)->repartir($trace);
+        }
 
         return $trace;
     }

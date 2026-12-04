@@ -12,6 +12,7 @@ use App\Models\AiCall;
 use App\Models\Image;
 use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Ai\Pricing\CostCalculator;
+use App\Services\Gm\RepartitionDesCouts;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -94,7 +95,7 @@ class GenererImageJob implements ShouldQueue
 
         // Mesure au meme endroit que le reste : le cout des images ne doit
         // pas vivre dans un coin separe.
-        AiCall::create([
+        $appel = AiCall::create([
             'campaign_id' => $campagne->id,
             'turn_id' => $image->turn_id,
             'provider' => $image->provider,
@@ -106,6 +107,10 @@ class GenererImageJob implements ShouldQueue
             'cost_usd' => $cout,
             'status' => AiCallStatus::Ok,
         ]);
+
+        // Une image se partage comme un tour : au moment ou son cout reel
+        // est connu, et par le meme registre.
+        app(RepartitionDesCouts::class)->repartir($appel);
 
         ImageReady::dispatch($image);
     }

@@ -64,6 +64,11 @@ class Campaign extends Model
         // son hote a explicitement choisi autre chose que le defaut.
         'modele_narration' => null,
         'modele_resume' => null,
+        // Qui paie les appels : 'hote' (defaut, le comportement
+        // historique rendu explicite) ou 'partage' (la table divise a
+        // parts egales entre joueurs actifs). Lu par RepartitionDesCouts
+        // au moment ou chaque cout reel est connu.
+        'paiement' => 'hote',             // hote | partage
         // Le vrai levier de cout, et de plaisir : c'est lui qui decide de
         // ce que le MJ ecrit, donc de 60 a 80 % du prix d'un tour. « long »
         // par defaut : la difference avec « court » est d'environ cinq
