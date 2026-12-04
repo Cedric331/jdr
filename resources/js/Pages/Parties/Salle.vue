@@ -111,6 +111,34 @@ onUnmounted(() => store.arreter());
  * On ne recharge que pendant la mise en place : une fois la partie lancée,
  * le temps réel suffit et aucune requête de plus n'est faite.
  */
+/**
+ * Ma fiche, dans sa version la plus fraîche.
+ *
+ * La prop vient du chargement de la page et n'en bouge plus ; la
+ * diffusion, elle, arrive à chaque tour. Sans ce croisement, les points
+ * de vie, les emplacements de sorts et jusqu'au statut restaient figés
+ * tant qu'on ne rechargeait pas à la main, alors que le serveur les
+ * avait déjà envoyés. Le panneau lisait un instantané.
+ *
+ * Les deux formes diffèrent, l'une vient du contrôleur et l'autre de
+ * l'événement : on les recolle ici, à un seul endroit.
+ */
+const maFicheVive = computed(() => {
+    const diffusee = props.maFiche && store.fiches[props.maFiche.id];
+
+    if (!diffusee) {
+        return props.maFiche;
+    }
+
+    return {
+        ...props.maFiche,
+        name: diffusee.nom ?? props.maFiche.name,
+        sheet: diffusee.fiche ?? props.maFiche.sheet,
+        compact_line: diffusee.ligne ?? props.maFiche.compact_line,
+        statut: diffusee.statut ?? props.maFiche.statut,
+    };
+});
+
 const rafraichirLaMiseEnPlace = () => {
     if (!props.partie.enMiseEnPlace) return;
 
@@ -613,7 +641,7 @@ const copier = async () => {
                     v-if="partie.enMiseEnPlace"
                     :partie="partie"
                     :joueurs="joueurs"
-                    :ma-fiche="maFiche"
+                    :ma-fiche="maFicheVive"
                     :en-ligne="store.enLigne"
                 />
 
@@ -665,8 +693,8 @@ const copier = async () => {
                     v-else
                     :partie="partie"
                     :tour="store.tour"
-                    :a-une-fiche="!!maFiche"
-                    :mon-statut="maFiche?.statut ?? null"
+                    :a-une-fiche="!!maFicheVive"
+                    :mon-statut="maFicheVive?.statut ?? null"
                     :joueurs="joueurs"
                 />
             </main>
@@ -742,7 +770,7 @@ const copier = async () => {
                         :is="ficheDuJeu"
                         v-if="ongletActif === 'fiche'"
                         :compagnons="compagnons"
-                        :fiche="maFiche"
+                        :fiche="maFicheVive"
                         :lien-creation="partie.lienPersonnage"
                         :glossaire="glossaire"
                         :notices="notices"

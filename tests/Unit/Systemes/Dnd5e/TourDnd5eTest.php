@@ -321,3 +321,57 @@ it('declare dans cloturer_tour tout ce que le serveur sait appliquer', function 
         expect($description)->toContain($etat);
     }
 });
+
+/*
+|--------------------------------------------------------------------------
+| Les emplacements RENDUS hors repos long
+|--------------------------------------------------------------------------
+|
+| La Restauration arcanique du magicien rend un emplacement au cours d'un
+| repos court, des le niveau 1. Rien ne permettait de le faire : le MJ
+| accordait l'emplacement dans sa narration, annoncait la fiche corrigee,
+| et elle restait a zero. La table ne pouvait que le croire sur parole.
+*/
+it('rend un emplacement hors repos long', function (): void {
+    [$correctif] = $this->tour->appliquer(
+        ficheEnJeu(['sorts' => ['emplacements' => [1 => ['max' => 2, 'restants' => 0]]]]),
+        ['emplacements_rendus' => [1 => 1]],
+    );
+
+    expect($correctif['sorts.emplacements'][1]['restants'])->toBe(1);
+});
+
+/** Un rendu genereux ne donne pas plus d'emplacements qu'on n'en possede. */
+it('borne les emplacements rendus au maximum de la fiche', function (): void {
+    [$correctif] = $this->tour->appliquer(
+        ficheEnJeu(['sorts' => ['emplacements' => [1 => ['max' => 2, 'restants' => 1]]]]),
+        ['emplacements_rendus' => [1 => 5]],
+    );
+
+    expect($correctif['sorts.emplacements'][1]['restants'])->toBe(2);
+});
+
+it('refuse de rendre un emplacement d un rang absent de la fiche', function (): void {
+    [$correctif, $refus] = $this->tour->appliquer(
+        ficheEnJeu(['sorts' => ['emplacements' => [1 => ['max' => 2, 'restants' => 0]]]]),
+        ['emplacements_rendus' => [9 => 1]],
+    );
+
+    expect($correctif)->not->toHaveKey('sorts.emplacements')
+        ->and($refus[0])->toContain('rang 9');
+});
+
+/** Depense et rendu dans le meme tour : les deux comptent, dans l'ordre. */
+it('cumule une depense et un rendu sur le meme tour', function (): void {
+    [$correctif] = $this->tour->appliquer(
+        ficheEnJeu(['sorts' => ['emplacements' => [
+            1 => ['max' => 2, 'restants' => 2],
+            2 => ['max' => 1, 'restants' => 1],
+        ]]]),
+        ['emplacements_depenses' => [2 => 1], 'emplacements_rendus' => [1 => 1]],
+    );
+
+    expect($correctif['sorts.emplacements'][2]['restants'])->toBe(0)
+        // Deja au maximum : le rendu ne le depasse pas.
+        ->and($correctif['sorts.emplacements'][1]['restants'])->toBe(2);
+});

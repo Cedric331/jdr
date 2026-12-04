@@ -88,6 +88,13 @@ class TourDnd5e
                     .'{ "2": 1 }. Le serveur tient le compte restant : ne le renvoie '
                     .'jamais toi-meme.',
             ],
+            'emplacements_rendus' => [
+                'type' => 'object',
+                'description' => 'Emplacements de sorts RECUPERES ce tour hors repos '
+                    .'long, par rang : { "1": 1 }. C\'est ce qu\'il faut pour la '
+                    .'Restauration arcanique du magicien, et pour toute aptitude qui '
+                    .'rend un emplacement. Le serveur borne au maximum de la fiche.',
+            ],
             'repos' => [
                 'type' => 'string',
                 'enum' => ['court', 'long'],
@@ -446,8 +453,9 @@ class TourDnd5e
     private function emplacements(array $fiche, array $declare, array &$correctif, array &$refus): void
     {
         $depenses = (array) ($declare['emplacements_depenses'] ?? []);
+        $rendus = (array) ($declare['emplacements_rendus'] ?? []);
 
-        if ($depenses === []) {
+        if ($depenses === [] && $rendus === []) {
             return;
         }
 
@@ -491,6 +499,38 @@ class TourDnd5e
 
             if ($nombre > 0) {
                 $emplacements[$rang]['restants'] = $restants - $nombre;
+                $change = true;
+            }
+        }
+
+        // Ce qui est RENDU hors repos long : la Restauration arcanique du
+        // magicien en premier lieu, des le niveau 1. Elle manquait, et le
+        // MJ n'avait aucun moyen de rendre l'emplacement qu'il venait
+        // d'accorder dans sa narration : il annonçait la fiche corrigee,
+        // elle restait a zero, et la table ne pouvait que le croire.
+        foreach ($rendus as $rang => $nombre) {
+            $rang = (int) $rang;
+            $nombre = max(0, (int) $nombre);
+
+            if ($nombre === 0) {
+                continue;
+            }
+
+            if (! isset($emplacements[$rang])) {
+                $refus[] = "Aucun emplacement de rang {$rang} sur cette fiche.";
+
+                continue;
+            }
+
+            $max = (int) ($emplacements[$rang]['max'] ?? 0);
+            $restants = (int) ($emplacements[$rang]['restants'] ?? 0);
+
+            // Borne au maximum de la fiche : un rendu genereux ne doit pas
+            // donner plus d'emplacements que le personnage n'en possede.
+            $nouveau = min($max, $restants + $nombre);
+
+            if ($nouveau !== $restants) {
+                $emplacements[$rang]['restants'] = $nouveau;
                 $change = true;
             }
         }
