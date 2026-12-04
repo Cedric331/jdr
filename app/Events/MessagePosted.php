@@ -39,13 +39,19 @@ class MessagePosted implements ShouldBroadcast
      */
     public function broadcastWith(): array
     {
-        $this->message->loadMissing(['user:id,name', 'character:id,name']);
+        $this->message->loadMissing([
+            'user:id,name', 'character:id,name', 'turn',
+        ]);
 
         $segments = $this->message->segments();
 
         return [
             'message' => [
                 'id' => $this->message->id,
+                // Le numero du tour pose la separation dans le fil :
+                // un message recu en direct doit la porter comme un
+                // message relu au rechargement.
+                'tour' => $this->message->turn?->number,
                 'canal' => $this->message->channel->value,
                 'auteur' => $this->message->user?->name
                     ?? $this->message->author_type->libelle(),

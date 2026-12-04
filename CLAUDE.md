@@ -749,6 +749,31 @@ Le prompt interdit aussi au MJ **toute marque de mise en forme**. Le fil
 affiche son texte tel quel : un `**gras**` s'y lit comme deux étoiles au
 milieu d'une phrase.
 
+### Le fil se découpe en tours
+
+Une séance de trois heures empile une trentaine de narrations, et rien ne
+disait où finissait l'une et où commençait l'autre : le fil était un seul
+bloc de texte qu'il fallait relire pour s'y retrouver.
+
+Le **numéro du tour voyage avec chaque entrée** du fil, messages, jets et
+images, en payload comme en diffusion Reverb : un message reçu en direct
+doit porter la même marque qu'un message relu au rechargement. Un filet et
+le numéro se posent sur la **première entrée** de chaque tour, et sur elle
+seule, un trait par message ferait du fil une grille. Le premier tour n'en
+reçoit pas : un séparateur ouvre une section, il ne précède pas le début
+d'un texte.
+
+Une **table des tours** vit en marge, collée à la fenêtre : les **dix
+derniers**, le plus récent en tête, et un clic y défile. Dix et pas tous,
+parce qu'au millième tour la liste serait plus longue que le récit, et que
+ce qu'on cherche en jouant est « le tour d'avant ». Elle disparaît sous
+1024 px, où le récit a déjà toute la largeur et n'a pas une marge à donner.
+
+Le décalage se **calcule** au lieu d'appeler `scrollIntoView` : celui-ci
+choisit lui-même quel ancêtre faire défiler, et le fil n'est pas seul
+candidat une fois la table posée en flottant collant. Mesuré : il ne
+bougeait pas d'un pixel.
+
 ### Le fil se range à la milliseconde
 
 Un tour se résout en **un seul appel** : le MJ demande un jet, puis écrit

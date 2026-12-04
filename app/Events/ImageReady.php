@@ -48,6 +48,7 @@ class ImageReady implements ShouldBroadcast
                 // sait s'il faut patienter ou recommencer.
                 'echouee' => $this->image->status === ImageStatus::Echouee,
                 'tourId' => $this->image->turn_id,
+                'tour' => $this->image->turn?->number,
                 'url' => $this->image->path === null
                     ? null
                     : Storage::disk(config('jdr.images.disque', 'public'))->url($this->image->path),

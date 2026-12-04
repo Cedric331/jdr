@@ -363,12 +363,24 @@ class CampaignController extends Controller
                 ]),
             'messages' => $partie->messages()
                 ->visiblePar($utilisateur)
-                ->with(['user:id,name', 'character:id,name'])
+                // Le NUMERO du tour voyage avec chaque entree du fil :
+                // c'est lui qui pose les separations et nourrit la table
+                // des tours. Charge en meme temps que le reste, pour ne
+                // pas faire une requete par message.
+                //
+                // Le tour est charge EN ENTIER, sans liste de colonnes.
+                // Restreindre a `id,number` rendait un modele amputé, et
+                // `MessagePolicy` lit son `status` juste apres : la salle
+                // tombait en 500 des qu'un message appartenait a un tour.
+                // Economiser trois colonnes sur une ligne ne vaut pas ce
+                // genre de piege.
+                ->with(['user:id,name', 'character:id,name', 'turn'])
                 ->orderBy('id')
                 ->limit(200)
                 ->get()
                 ->map(fn ($m) => [
                     'id' => $m->id,
+                    'tour' => $m->turn?->number,
                     'canal' => $m->channel->value,
                     'auteur' => $m->user?->name ?? $m->author_type->libelle(),
                     'auteurType' => $m->author_type->value,
@@ -445,6 +457,7 @@ class CampaignController extends Controller
 
             'images' => $partie->images()
                 ->where('status', ImageStatus::Generee)
+                ->with('turn')
                 ->latest('id')
                 ->limit(20)
                 ->get()
@@ -453,6 +466,7 @@ class CampaignController extends Controller
                 ->map(fn ($i) => [
                     'id' => $i->id,
                     'tourId' => $i->turn_id,
+                    'tour' => $i->turn?->number,
                     'url' => Storage::disk(
                         config('jdr.images.disque', 'public'),
                     )->url($i->path),
@@ -466,7 +480,7 @@ class CampaignController extends Controller
                 // secret envoye au navigateur est deja perdu, quoi qu'en
                 // fasse l'affichage ensuite.
                 ->visible()
-                ->with('character:id,name')
+                ->with(['character:id,name', 'turn'])
                 ->latest('id')
                 ->limit(20)
                 ->get()
@@ -477,6 +491,7 @@ class CampaignController extends Controller
                 // relu au rechargement de la page.
                 ->map(fn ($j) => [
                     'id' => $j->id,
+                    'tour' => $j->turn?->number,
                     'expression' => $j->expression,
                     'des' => array_merge(...array_column($j->results, 'resultats')),
                     'modificateur' => $j->modifier,

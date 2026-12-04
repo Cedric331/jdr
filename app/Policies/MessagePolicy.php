@@ -108,7 +108,11 @@ class MessagePolicy
 
         $tour = $message->turn;
 
-        if ($tour?->status->accepteDesActions() !== true) {
+        // Deux `?->` et non un : le premier garde le tour absent, le
+        // second un tour dont le statut manque. Un modele charge avec une
+        // liste de colonnes arrive ampute, et la salle tombait alors en
+        // 500 sur une correction de message.
+        if ($tour?->status?->accepteDesActions() !== true) {
             return false;
         }
 

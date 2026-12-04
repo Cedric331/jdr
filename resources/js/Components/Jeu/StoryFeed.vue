@@ -7,7 +7,7 @@ import DeQuiRoule from '@/Components/Jeu/DeQuiRoule.vue';
 import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
 import { useConfirmation } from '@/Composables/useConfirmation';
 import { router } from '@inertiajs/vue3';
-import { nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 /**
  * Les récits repliés, par identifiant de message.
@@ -163,7 +163,99 @@ const retirer = async (message) => {
     );
 };
 
+/**
+ * Les TOURS du fil, et où chacun commence.
+ *
+ * Une séance de trois heures empile vingt-neuf narrations, et rien ne
+ * disait où finissait l'une et où commençait l'autre : le fil était un
+ * seul bloc de texte qu'il fallait relire pour s'y retrouver.
+ *
+ * Le numéro voyage avec chaque entrée. On marque la première entrée de
+ * chaque tour, et seulement elle : un trait par message ferait du fil une
+ * grille.
+ *
+ * Le tout premier tour ne reçoit PAS de trait. Un séparateur ouvre une
+ * section, il ne précède pas le début d'un texte, et la scène d'ouverture
+ * n'a rien avant elle dont on devrait la séparer.
+ */
+const debutsDeTour = computed(() => {
+    const debuts = {};
+    let precedent = null;
+
+    for (const entree of props.entrees) {
+        const tour = entree.donnee?.tour ?? null;
+
+        if (tour != null && tour !== precedent) {
+            // Tous les tours reçoivent leur ANCRE, le premier compris :
+            // sans elle, son entrée dans la table des tours ne mènerait
+            // nulle part. Seul le FILET lui est refusé : un séparateur
+            // ouvre une section, il ne précède pas le début d'un texte.
+            debuts[entree.cle] = { tour, premier: precedent === null };
+            precedent = tour;
+        }
+    }
+
+    return debuts;
+});
+
+/**
+ * La table des tours : les dix derniers, le plus récent en tête.
+ *
+ * Dix et pas tous : au millième tour, la liste serait plus longue que le
+ * récit. Ce qu'on cherche en jouant, c'est « le tour d'avant », pas le
+ * tour 12 d'il y a deux séances, et le fil n'en garde de toute façon que
+ * les deux cents derniers messages.
+ */
+const TOURS_LISTES = 10;
+
+const tours = computed(() => {
+    const vus = [];
+
+    for (const entree of props.entrees) {
+        const tour = entree.donnee?.tour ?? null;
+
+        if (tour != null && !vus.some((t) => t.numero === tour)) {
+            vus.push({ numero: tour, cle: entree.cle });
+        }
+    }
+
+    return vus.slice(-TOURS_LISTES).reverse();
+});
+
 const fil = ref(null);
+
+/**
+ * Aller au tour choisi.
+ *
+ * On vise l'ancre du tour, posée sur sa première entrée.
+ *
+ * Le décalage se CALCULE au lieu d'appeler `scrollIntoView` : celui-ci
+ * choisit lui-même quel ancêtre faire défiler, et le fil n'est pas seul
+ * candidat une fois la table des tours posée en flottant collant. Mesuré :
+ * il ne bougeait pas d'un pixel. Un `scrollTo` sur le conteneur qu'on veut
+ * vraiment déplacer ne laisse aucune place à l'interprétation.
+ *
+ * En douceur plutôt que d'un saut : un saut dans un texte long fait perdre
+ * le fil autant qu'il le retrouve.
+ */
+const MARGE_ANCRE = 24;
+
+const allerAuTour = (cle) => {
+    const element = fil.value;
+    const ancre = element?.querySelector(`[data-tour-ancre="${cle}"]`);
+
+    if (!element || !ancre) return;
+
+    const haut =
+        ancre.getBoundingClientRect().top -
+        element.getBoundingClientRect().top +
+        element.scrollTop;
+
+    element.scrollTo({
+        top: Math.max(0, haut - MARGE_ANCRE),
+        behavior: 'smooth',
+    });
+};
 
 /**
  * On suit le fil, mais seulement si le lecteur y est déjà.
@@ -222,10 +314,39 @@ const estSysteme = (m) => m.auteurType === 'systeme';
 <template>
     <div
         ref="fil"
-        class="defilement-discret flex-1 overflow-y-auto px-4 py-8 sm:px-6"
+        class="defilement-discret relative flex-1 overflow-y-auto px-4 py-8 sm:px-6"
         role="log"
         aria-live="polite"
     >
+        <!-- LA TABLE DES TOURS, en marge du récit.
+
+             Une séance de trois heures empile trente narrations, et
+             retrouver « ce qui s'est passé au tour d'avant » demandait de
+             faire défiler à l'aveugle. Dix entrées au plus : au millième
+             tour, la liste serait plus longue que le texte.
+
+             Collée à la fenêtre et non au contenu, elle reste à hauteur
+             d'œil pendant qu'on lit. Elle disparaît sous 1024 px, où le
+             récit a déjà toute la largeur et n'a pas une marge à donner. -->
+        <nav
+            v-if="tours.length > 1"
+            class="sticky top-0 z-10 float-right -mr-1 ml-4 hidden lg:block"
+            aria-label="Aller à un tour"
+        >
+            <ul class="space-y-0.5 text-right">
+                <li v-for="t in tours" :key="t.cle">
+                    <button
+                        type="button"
+                        class="mention rounded px-1.5 py-0.5 text-stone-400 transition hover:bg-parchemin-100 hover:text-stone-800 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-200"
+                        :title="`Aller au tour ${t.numero}`"
+                        @click="allerAuTour(t.cle)"
+                    >
+                        {{ t.numero }}
+                    </button>
+                </li>
+            </ul>
+        </nav>
+
         <div class="largeur-lecture mx-auto w-full space-y-6">
             <p
                 v-if="entrees.length === 0 && !mjEcrit"
@@ -236,6 +357,42 @@ const estSysteme = (m) => m.auteurType === 'systeme';
             </p>
 
             <template v-for="entree in entrees" :key="entree.cle">
+                <!-- LA SÉPARATION DE TOUR.
+
+                     Un filet et un numéro, posés sur la PREMIÈRE entrée
+                     d'un tour et sur elle seule : un trait par message
+                     ferait du fil une grille. Le premier tour n'en reçoit
+                     pas, un séparateur ouvre une section et ne précède pas
+                     le début d'un texte.
+
+                     L'ancre vit ici : c'est elle que vise la table des
+                     tours, et elle tombe donc juste au-dessus du récit
+                     qu'on vient chercher. -->
+                <div
+                    v-if="debutsDeTour[entree.cle]"
+                    :data-tour-ancre="entree.cle"
+                    class="scroll-mt-6"
+                    :class="
+                        debutsDeTour[entree.cle].premier
+                            ? ''
+                            : 'flex items-center gap-3 pt-2'
+                    "
+                >
+                    <template v-if="!debutsDeTour[entree.cle].premier">
+                        <span
+                            class="h-px flex-1 bg-parchemin-200 dark:bg-encre-700"
+                            aria-hidden="true"
+                        ></span>
+                        <span class="mention shrink-0">
+                            Tour {{ debutsDeTour[entree.cle].tour }}
+                        </span>
+                        <span
+                            class="h-px flex-1 bg-parchemin-200 dark:bg-encre-700"
+                            aria-hidden="true"
+                        ></span>
+                    </template>
+                </div>
+
                 <!-- Un jet de dés, avec son détail : les règles l'exigent. -->
                 <DiceRollCard
                     v-if="entree.type === 'jet'"

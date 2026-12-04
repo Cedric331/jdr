@@ -39,11 +39,12 @@ class DiceRolled implements ShouldBroadcast
      */
     public function broadcastWith(): array
     {
-        $this->jet->loadMissing('character:id,name');
+        $this->jet->loadMissing(['character:id,name', 'turn']);
 
         return [
             'jet' => [
                 'id' => $this->jet->id,
+                'tour' => $this->jet->turn?->number,
                 'expression' => $this->jet->expression,
                 'des' => array_merge(...array_column($this->jet->results, 'resultats')),
                 'modificateur' => $this->jet->modifier,
