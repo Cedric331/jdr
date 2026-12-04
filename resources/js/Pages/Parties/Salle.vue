@@ -57,6 +57,13 @@ const props = defineProps({
      */
     filPremierTour: { type: Number, default: null },
     filPlusAncien: { type: Boolean, default: false },
+
+    /**
+     * Le sommaire de toute la partie : des numéros de tour par scène, pas
+     * une ligne de texte. La table en marge du fil ne connaît que les dix
+     * derniers tours.
+     */
+    sommaire: { type: Array, default: () => [] },
     images: { type: Array, default: () => [] },
 
     // Compagnons, troupes et montures. Vide la plupart du temps : on ne
@@ -226,6 +233,35 @@ const chargerLesToursPrecedents = async () => {
     } catch {
         // Une page qui n'arrive pas ne casse rien : le fil garde ce qu'il
         // a, et le bouton reste là pour réessayer.
+    } finally {
+        store.filEnChargement = false;
+    }
+};
+
+/**
+ * Sauter au tour choisi dans le sommaire.
+ *
+ * On REMPLACE la fenêtre au lieu de remonter jusqu'à lui : sauter au tour
+ * 12 d'une partie qui en compte cent ne doit pas charger les
+ * quatre-vingt-huit autres.
+ */
+const sauterAuTour = async (numero) => {
+    if (store.filEnChargement) return;
+
+    store.filEnChargement = true;
+
+    try {
+        const reponse = await fetch(
+            route('parties.fil', props.partie.slug) + `?autour_tour=${numero}`,
+            { headers: { Accept: 'application/json' } },
+        );
+
+        if (!reponse.ok) return;
+
+        store.remplacerLeFil(await reponse.json());
+    } catch {
+        // Une page qui n'arrive pas ne casse rien : le fil garde ce qu'il
+        // a, et le sommaire reste ouvert pour réessayer.
     } finally {
         store.filEnChargement = false;
     }
@@ -953,6 +989,8 @@ const copier = async () => {
                         :premier-tour="store.filPremierTour"
                         :en-chargement="store.filEnChargement"
                         :charger-anciens="chargerLesToursPrecedents"
+                        :sommaire="sommaire"
+                        @sauter-au-tour="sauterAuTour"
                     />
                 </template>
 

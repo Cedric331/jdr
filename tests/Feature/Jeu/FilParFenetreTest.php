@@ -152,3 +152,50 @@ it('garde le secret des messages prives dans les pages anciennes', function (): 
     expect(collect($fenetre['messages'])->pluck('contenu'))
         ->not->toContain('Je fouille sa bourse en douce.');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Le sommaire : toute la partie, sans son texte
+|--------------------------------------------------------------------------
+|
+| La table des tours en marge du fil ne liste que ce qui est charge, donc
+| les dix derniers : au tour cent, elle ne menait pas au tour douze.
+*/
+
+it('rend le sommaire de toute la partie, scene par scene', function (): void {
+    $sommaire = $this->fil->sommaire($this->partie);
+
+    expect($sommaire)->toHaveCount(1)
+        ->and($sommaire[0]['tours'])->toBe(range(1, 25))
+        // Des NUMEROS, pas une ligne de texte : mille tours doivent tenir
+        // dans quelques kilooctets.
+        ->and($sommaire[0])->not->toHaveKey('messages');
+});
+
+it('saute a la fenetre qui contient un tour, sans remonter le reste', function (): void {
+    $fenetre = $this->fil->fenetre($this->partie, $this->joueur, autourTour: 12);
+
+    $tours = collect($fenetre['messages'])->pluck('tour')->unique()->sort()->values();
+
+    // La fenetre se termine SUR le tour vise : c'est lui qu'on vient lire.
+    expect($tours->last())->toBe(12)
+        ->and($tours->all())->toBe(range(3, 12))
+        ->and($fenetre['plusAncien'])->toBeTrue();
+});
+
+it('sert le saut en JSON a qui est de la partie', function (): void {
+    $this->actingAs($this->joueur)
+        ->getJson(route('parties.fil', [$this->partie, 'autour_tour' => 12]))
+        ->assertOk()
+        ->assertJsonPath('premierTour', 3);
+});
+
+/** Une scene sans aucun tour n'a nulle part ou aller : elle n'y figure pas. */
+it('ignore une scene qui n a pas encore de tour', function (): void {
+    Scene::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'number' => 2,
+    ]);
+
+    expect($this->fil->sommaire($this->partie))->toHaveCount(1);
+});

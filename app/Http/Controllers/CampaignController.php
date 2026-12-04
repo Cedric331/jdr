@@ -394,6 +394,11 @@ class CampaignController extends Controller
             'messages' => $fil['messages'],
             'filPremierTour' => $fil['premierTour'],
             'filPlusAncien' => $fil['plusAncien'],
+            // Le sommaire de TOUTE la partie : des numeros et des titres de
+            // scene, pas une ligne de texte. La table des tours ne liste
+            // que ce que le fil contient, donc au tour cent elle ne menait
+            // pas au tour douze.
+            'sommaire' => app(FilDeLaPartie::class)->sommaire($partie),
 
             // Une fiche en cours de generation n'a pas de caracteristiques :
             // l'afficher montrerait un personnage vide.
@@ -475,14 +480,21 @@ class CampaignController extends Controller
         $this->authorize('view', $partie);
 
         $donnees = $request->validate([
-            'avant_tour' => ['required', 'integer', 'min:1'],
+            'avant_tour' => ['nullable', 'integer', 'min:1'],
+            // Le sommaire saute a un tour precis : on ouvre la fenetre qui
+            // le contient, au lieu de remonter tout ce qui le separe du
+            // present.
+            'autour_tour' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        return response()->json(app(FilDeLaPartie::class)->fenetre(
+        $fenetre = app(FilDeLaPartie::class)->fenetre(
             $partie,
             Auth::user(),
-            (int) $donnees['avant_tour'],
-        ));
+            isset($donnees['avant_tour']) ? (int) $donnees['avant_tour'] : null,
+            isset($donnees['autour_tour']) ? (int) $donnees['autour_tour'] : null,
+        );
+
+        return response()->json($fenetre);
     }
 
     /**

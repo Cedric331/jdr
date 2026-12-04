@@ -7,6 +7,7 @@ namespace App\Services\Jeu;
 use App\Enums\ImageStatus;
 use App\Models\Campaign;
 use App\Models\Message;
+use App\Models\Scene;
 use App\Models\User;
 use Illuminate\Support\Facades\Storage;
 
@@ -49,10 +50,18 @@ class FilDeLaPartie
      *     plusAncien: bool,
      * }
      */
-    public function fenetre(Campaign $partie, User $utilisateur, ?int $avantTour = null): array
-    {
+    public function fenetre(
+        Campaign $partie,
+        User $utilisateur,
+        ?int $avantTour = null,
+        ?int $autourTour = null,
+    ): array {
         $numeros = $partie->turns()
             ->when($avantTour !== null, fn ($q) => $q->where('number', '<', $avantTour))
+            // `autourTour` ouvre la fenetre QUI CONTIENT ce tour, pour le
+            // sommaire : on saute au tour 12 d'une partie qui en compte
+            // cent sans remonter les quatre-vingt-huit autres.
+            ->when($autourTour !== null, fn ($q) => $q->where('number', '<=', $autourTour))
             ->orderByDesc('number')
             ->limit(self::TOURS_PAR_PAGE)
             ->pluck('number')
@@ -80,6 +89,44 @@ class FilDeLaPartie
             // le navigateur continue de demander en remontant.
             'plusAncien' => ! $plusRien,
         ];
+    }
+
+    /**
+     * LE SOMMAIRE de toute la partie, scene par scene.
+     *
+     * La table des tours ne liste que ce que le fil contient, donc les dix
+     * derniers : au tour cent, elle ne menait pas au tour douze. Le
+     * sommaire, lui, connait tout, et ne coute qu'une requete de numeros.
+     *
+     * Aucun texte : des numeros et des titres de scene. Mille tours tiennent
+     * ainsi dans quelques kilooctets, la ou leur contenu tiendrait des
+     * megaoctets.
+     *
+     * @return list<array{numero: int, titre: string|null, tours: list<int>}>
+     */
+    public function sommaire(Campaign $partie): array
+    {
+        $tours = $partie->turns()
+            ->orderBy('number')
+            ->get(['number', 'scene_id'])
+            ->groupBy('scene_id');
+
+        return $partie->scenes()
+            ->orderBy('number')
+            ->get(['id', 'number', 'title'])
+            ->map(fn (Scene $scene): array => [
+                'numero' => $scene->number,
+                'titre' => $scene->title,
+                'tours' => ($tours[$scene->id] ?? collect())
+                    ->pluck('number')
+                    ->values()
+                    ->all(),
+            ])
+            // Une scene sans tour n'a rien ou aller : la scene qui vient de
+            // s'ouvrir, par exemple, avant le premier tour.
+            ->filter(fn (array $s): bool => $s['tours'] !== [])
+            ->values()
+            ->all();
     }
 
     /**

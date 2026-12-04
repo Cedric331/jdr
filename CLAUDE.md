@@ -852,6 +852,23 @@ parce qu'au millième tour la liste serait plus longue que le récit, et que
 ce qu'on cherche en jouant est « le tour d'avant ». Elle disparaît sous
 1024 px, où le récit a déjà toute la largeur et n'a pas une marge à donner.
 
+Un **sommaire** donne accès à toute la partie, scène par scène : des
+numéros et des titres, pas une ligne de texte, donc mille tours tiennent
+dans quelques kilooctets. Un saut **remplace** la fenêtre au lieu de
+remonter jusqu'au tour visé : aller au tour 12 d'une partie qui en compte
+cent ne doit pas en charger quatre-vingt-huit.
+
+Après un ajout en tête, le lecteur **ne bouge pas d'un pixel**, et c'est un
+élément qu'on tient, pas la hauteur totale. Mesuré sur un rendu réel :
+corriger par la différence de `scrollHeight` laissait **48 pixels** de
+dérive, parce que la hauteur change aussi pour des raisons qui ne sont pas
+« du contenu ajouté au-dessus » — le bouton de chargement disparaît quand
+il n'y a plus rien à charger, et l'entrée qui ouvrait le fil gagne son
+filet de séparation en cessant d'être la première. Le repère est la
+première entrée d'avant, retrouvée par **son ancienne clé** : au moment où
+le guetteur s'exécute, le rendu n'a pas eu lieu, et viser la nouvelle
+première entrée ne trouve rien.
+
 Le décalage se **calcule** au lieu d'appeler `scrollIntoView` : celui-ci
 choisit lui-même quel ancêtre faire défiler, et le fil n'est pas seul
 candidat une fois la table posée en flottant collant. Mesuré : il ne

@@ -169,6 +169,22 @@ export const usePartieStore = defineStore('partie', {
         },
 
         /**
+         * REMPLACE la fenêtre du fil, pour un saut du sommaire.
+         *
+         * On ne préfixe pas : sauter au tour 12 d'une partie qui en compte
+         * cent ne doit pas charger les quatre-vingt-huit autres. Le fil
+         * montre alors la fenêtre du tour visé, et on remonte ou redescend
+         * à partir de là comme partout ailleurs.
+         */
+        remplacerLeFil({ messages, jets, images, premierTour, plusAncien }) {
+            this.messages = messages ?? [];
+            this.jets = jets ?? [];
+            this.images = images ?? [];
+            this.filPremierTour = premierTour ?? null;
+            this.filPlusAncien = plusAncien ?? false;
+        },
+
+        /**
          * Les tours PRÉCÉDENTS, arrivés par la route du fil.
          *
          * On préfixe au lieu d'ajouter, et on dédoublonne : un message
