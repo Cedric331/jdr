@@ -162,6 +162,27 @@ it('ferme le prefixe stable sur le bloc systeme', function (): void {
     expect($blocs->firstWhere('nom', 'systeme')->cachable)->toBeTrue();
 });
 
+/*
+ * Une vraie table n'a pas compris ce que le MJ racontait : phrases a
+ * tiroirs, allusions a demi-dites. La consigne de clarte vit dans le bloc
+ * systeme, donc dans le prefixe en cache, et chaque tour la relit.
+ *
+ * Le registre vient d'une partie jouee a la main que la meme table a
+ * trouvee limpide : paragraphes courts qui posent des faits, et un tour
+ * qui se termine en appelant par son nom chaque personnage attendu.
+ */
+it('demande au MJ d etre compris a la premiere lecture', function (): void {
+    $courant = tourAvec([['texte' => 'Maintenant.']]);
+
+    $systeme = collect($this->builder->construire($courant)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    expect($systeme->contenu)
+        ->toContain('Ecris pour etre compris du premier coup')
+        ->toContain('jamais sur ce que ton texte veut dire')
+        ->toContain('que fais-tu ?');
+});
+
 it('pose le dernier point de cache sur le dernier tour deja resolu', function (): void {
     tourAvec([['texte' => 'Tour un.']], TurnStatus::Resolu->value);
     tourAvec([['texte' => 'Tour deux.']], TurnStatus::Resolu->value);

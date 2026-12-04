@@ -213,6 +213,23 @@ it('demande a l ouverture la meme typographie qu aux tours', function (): void {
 });
 
 /**
+ * Une vraie table s'est perdue dans sa scene d'ouverture : prose a tiroirs,
+ * allusions a demi-dites, et surtout une histoire deja entamee, le MJ ayant
+ * fait enqueter les personnages hors ecran avant le premier tour. L'ouverture
+ * recoit donc la consigne de clarte des tours, et une qui lui est propre :
+ * commencer au moment present, sans jouer aucun acte a la place des joueurs.
+ */
+it('exige de l ouverture un texte limpide qui commence au moment present', function (): void {
+    $systeme = collect(app(ScenePromptBuilder::class)->construire($this->partie)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    expect($systeme->contenu)
+        ->toContain('COMMENCE AU MOMENT PRESENT')
+        ->toContain('AUCUNE action qu\'un personnage aurait deja faite')
+        ->toContain('Ecris pour etre compris du premier coup');
+});
+
+/**
  * Deux clics rapproches ou deux workers concurrents passaient tous les deux
  * les verifications et payaient deux fois la scene d'ouverture : la
  * reclamation atomique ne laisse passer que le premier.

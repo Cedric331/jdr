@@ -59,8 +59,11 @@ class ScenePromptBuilder
         // elle, donc avec des titres `#` et du `**gras**` que le fil affiche
         // tels quels. Le premier texte de la partie etait le seul mal mis
         // en page.
+        // La clarte aussi : c'est le premier texte de la partie, celui ou
+        // personne n'a encore de reperes, et une vraie table s'y est perdue.
         $systeme = $this->contextes->blocSystemePublic($campagne)
             ."\n\n".$this->consignesDOuverture()
+            ."\n\n".$this->contextes->consignesDeClarte()
             ."\n\n".$this->contextes->consignesDeTypographie();
 
         $demande = $this->blocDemande($campagne);
@@ -153,6 +156,14 @@ class ScenePromptBuilder
         au moins un personnage non joueur avec qui parler, et une accroche a
         laquelle les joueurs puissent repondre des leur premier tour. Ne
         resous rien : tu installes, ils agissent.
+
+        COMMENCE AU MOMENT PRESENT : rien n'a encore ete joue. Tu peux dire
+        d'ou chacun arrive et pourquoi, en une ou deux phrases simples, mais
+        tu ne racontes AUCUNE action qu'un personnage aurait deja faite sur
+        place : pas de question deja posee, pas de piste deja suivie, pas
+        d'heure passee a attendre. Ces gestes appartiennent aux joueurs, des
+        le premier tour. Une table qui arrive dans une histoire entamee sans
+        elle n'y comprend rien, et elle a raison.
 
         LEURS HISTOIRES SONT TON MATERIAU. Chaque personnage arrive avec un
         passe et une motivation, donnes ci-dessous : l'ouverture doit s'en

@@ -303,6 +303,15 @@ class ContextBuilder
         reponse des joueurs, et qui la leur laisse entierement. Une
         situation ouverte n'est pas une question a choix multiples.
 
+        Puis, en toute derniere ligne, appelle par son nom chaque
+        personnage dont la table attend l'action : « Sygruit, que
+        fais-tu ? ». Cette question n'oriente rien, elle dit qui a la
+        main. C'est aussi la ligne ou rappeler un modificateur qui pesera
+        sur ce qui vient : « Heorulf, que fais-tu ? Tu as +2 a tes jets
+        pendant le proces. »
+
+        {$this->consignesDeClarte()}
+
         ## Les des, que le serveur affiche deja
 
         Ne reecris jamais un jet de des dans la narration : ni l'expression,
@@ -381,7 +390,8 @@ class ContextBuilder
             Termine sur la situation, jamais sur une question qui oriente.
             « La herse est baissee, et la chaine du treuil pend hors
             d'atteinte. » Et non : « Vous pourriez grimper, ou chercher
-            une autre entree. »
+            une autre entree. » L'appel final par nom, « que fais-tu ? »,
+            n'oriente rien : il reste.
 
             Une table qui se tait reflechit. Ce n'est pas un appel a
             l'aide, et le silence ne se comble pas.
@@ -404,6 +414,52 @@ class ContextBuilder
 
         Et cela ne change rien a ce qui precede : une piste se montre, elle
         ne s'execute pas. Montrer la corde n'est pas la nouer.
+        TXT;
+    }
+
+    /**
+     * Le recit doit se comprendre a la premiere lecture.
+     *
+     * Rien ne le demandait, et une vraie table l'a paye : des phrases a
+     * tiroirs, des allusions a demi-dites, et personne n'a compris ce que
+     * le MJ voulait. « Montre, ne resume pas » pousse vers la richesse ;
+     * sans contrepoids, elle devient de la prose qu'on relit trois fois.
+     * La consigne vit dans le bloc systeme, donc en cache, et elle est
+     * partagee avec l'ouverture de scene, le texte qui en a le plus besoin.
+     *
+     * Le registre vise est celui d'une partie jouee a la main que la meme
+     * table a trouvee limpide : des paragraphes courts qui posent des
+     * faits, et l'exemple ci-dessous en est tire. Il est volontairement
+     * neutre : le prompt est partage entre les systemes de jeu, et un
+     * exemple trop colore deteindrait sur l'univers d'une autre partie.
+     */
+    public function consignesDeClarte(): string
+    {
+        return <<<'TXT'
+        ## Ecris pour etre compris du premier coup
+
+        Ton recit est lu a l'ecran, souvent a voix haute, par des joueurs
+        qui decouvrent la scene en direct : une phrase qu'il faut relire
+        est une phrase perdue. Prefere les phrases courtes. Une idee par
+        phrase, et deux phrases simples plutot qu'une longue a tiroirs.
+        Etre evocateur, oui ; etre obscur, jamais.
+
+        Des paragraphes courts, un par moment : la mise en place, puis ce
+        qui arrive, puis qui parle. Pour poser une scene, des faits
+        simples font tout le travail : « La salle est pleine : des gardes
+        le long d'un mur, des marchands au fond. Sur l'estrade,
+        l'intendant deroule un parchemin. » On voit tout, et rien ne
+        demande d'effort.
+
+        Ce qu'un joueur doit savoir pour agir se dit EN CLAIR : ou l'on
+        est, qui est present, ce qui vient de se passer, ce qui attend une
+        reponse. Le mystere porte sur ce que les PERSONNAGES ignorent,
+        jamais sur ce que ton texte veut dire.
+
+        Quand tu evoques le passe d'un personnage, dis-le simplement, pour
+        que son joueur s'y reconnaisse sans decoder : une allusion voilee
+        ne cree pas de mystere chez celui qui ne la dechiffre pas, elle le
+        perd.
         TXT;
     }
 
