@@ -13,6 +13,16 @@ import {
  * Séparés de ceux de la voix : l'un règle ce qu'on entend, l'autre ce qu'on
  * voit, et les mélanger ferait un panneau qu'on n'ouvre plus.
  */
+/**
+ * Dans l'en-tête, les trois réglages personnels (thème, lecture, voix)
+ * forment un seul groupe d'icônes : trois boutons bordés et libellés
+ * côte à côte pesaient autant que les actions de la partie, qu'on fait
+ * dix fois moins souvent.
+ */
+defineProps({
+    compact: { type: Boolean, default: false },
+});
+
 const confort = inject('confort', null);
 
 /**
@@ -38,13 +48,19 @@ onUnmounted(() => window.removeEventListener('keydown', surEchap));
     <div v-if="confort" class="relative">
         <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+            class="inline-flex items-center justify-center text-stone-500 transition hover:bg-parchemin-100 hover:text-stone-800 dark:text-stone-400 dark:hover:bg-encre-700 dark:hover:text-stone-200"
+            :class="
+                compact
+                    ? 'h-7 w-7'
+                    : 'gap-1.5 rounded border border-parchemin-200 px-2.5 py-1 text-xs dark:border-encre-700'
+            "
             :aria-expanded="ouvert"
+            aria-label="Réglages de lecture"
             title="Taille du texte et largeur des colonnes"
             @click="ouvert = !ouvert"
         >
             <svg
-                class="h-3.5 w-3.5"
+                class="h-4 w-4"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -56,7 +72,7 @@ onUnmounted(() => window.removeEventListener('keydown', surEchap));
                 <path d="M4 7V5h10v2M9 5v14M7 19h4" />
                 <path d="M15 12v-1h6v1M18 11v8M16.5 19h3" />
             </svg>
-            Lecture
+            <template v-if="!compact">Lecture</template>
         </button>
 
         <!-- Cliquer à côté referme : un panneau qui reste ouvert cache le

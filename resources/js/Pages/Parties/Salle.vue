@@ -200,6 +200,20 @@ watch(nomsExplicables, (apres, avant) => {
 });
 
 /**
+ * L'hôte a-t-il quelque chose à commander ici ?
+ *
+ * Le filet qui sépare ses boutons des autres ne doit pas apparaître
+ * devant un groupe vide : un joueur ordinaire ne verrait qu'un trait
+ * suspendu au bout de la barre.
+ */
+const commandesDeLHote = computed(
+    () =>
+        Boolean(props.partie.reglages) ||
+        props.partie.peutInviter ||
+        (props.partie.peutTerminer && !props.partie.enMiseEnPlace),
+);
+
+/**
  * Les tours précédents, demandés en remontant le fil.
  *
  * En JSON et non par Inertia : une redirection rendrait la salle entière
@@ -789,66 +803,89 @@ const copier = async () => {
                 {{ partie.regles }}
             </span>
 
-            <div class="ml-auto flex items-center gap-2">
-                <BasculeTheme compact />
-
-                <ReglagesAffichage />
-
-                <ReglagesVoix :imposee="partie.voixImposee" />
-
-                <!-- Les réglages de la partie, visibles de l'hôte seul :
-                     illustrations et voix payante, modifiables en séance. -->
-                <ReglagesPartie :partie="partie" />
-
-                <!-- Le sommaire est une commande de la PARTIE, comme les
-                     réglages ou le rappel : sa place est ici, pas dans la
-                     marge du récit, qui appartient à la lecture en cours. -->
-                <SommaireDeLaPartie
-                    :sommaire="sommaire"
-                    @sauter-au-tour="sauterAuTour"
-                />
-
-                <button
-                    v-if="partie.imagesActivees"
-                    type="button"
-                    class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
-                    title="Demander une illustration de la scène"
-                    @click="illustrer"
+            <!-- TROIS GROUPES, et non dix boutons alignés.
+                 Ils n'ont ni le même maître ni la même fréquence : les
+                 réglages personnels se touchent une fois et ne regardent
+                 que soi, les commandes de la partie servent en séance, et
+                 celles de l'hôte engagent toute la table. Mis au même
+                 rang, le bouton qui termine la partie pesait autant que
+                 celui qui change la taille du texte. -->
+            <div class="ml-auto flex items-center gap-3">
+                <!-- Ce que je règle pour MOI : icônes seules, groupées en
+                     un seul bloc. Libellés, elles prenaient la largeur de
+                     trois actions qu'on fait dix fois plus souvent. -->
+                <div
+                    class="flex items-center divide-x divide-parchemin-200 overflow-hidden rounded-md border border-parchemin-200 dark:divide-encre-700 dark:border-encre-700"
                 >
-                    Illustrer
-                </button>
+                    <BasculeTheme compact />
 
-                <button
-                    v-if="partie.peutDemanderRecap"
-                    type="button"
-                    class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
-                    title="Un rappel de ce qui vient de se passer. Coûte un appel."
-                    @click="demanderRecap"
-                >
-                    Rappel
-                </button>
+                    <ReglagesAffichage compact />
 
-                <!-- La table se ferme au lever de rideau : le bouton disparaît
-                     au lieu de rester là et d'échouer en silence. -->
-                <button
-                    v-if="partie.peutInviter"
-                    type="button"
-                    class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
-                    title="Possible tant que la partie n'est pas lancée."
-                    @click="inviter"
-                >
-                    Inviter
-                </button>
+                    <ReglagesVoix :imposee="partie.voixImposee" compact />
+                </div>
 
-                <button
-                    v-if="partie.peutTerminer && !partie.enMiseEnPlace"
-                    type="button"
-                    class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
-                    title="Le MJ écrira un épilogue. Coûte un appel."
-                    @click="terminer"
-                >
-                    Terminer la partie
-                </button>
+                <!-- Ce qui touche à la PARTIE qu'on est en train de jouer. -->
+                <div class="flex items-center gap-1.5">
+                    <SommaireDeLaPartie
+                        :sommaire="sommaire"
+                        @sauter-au-tour="sauterAuTour"
+                    />
+
+                    <button
+                        v-if="partie.imagesActivees"
+                        type="button"
+                        class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                        title="Demander une illustration de la scène"
+                        @click="illustrer"
+                    >
+                        Illustrer
+                    </button>
+
+                    <button
+                        v-if="partie.peutDemanderRecap"
+                        type="button"
+                        class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                        title="Un rappel de ce qui vient de se passer. Coûte un appel."
+                        @click="demanderRecap"
+                    >
+                        Rappel
+                    </button>
+                </div>
+
+                <!-- Ce qui appartient à L'HÔTE, derrière un filet : ces
+                     gestes-là décident pour toute la table, et « Terminer »
+                     met fin à l'histoire de tout le monde. -->
+                <div v-if="commandesDeLHote" class="flex items-center gap-1.5">
+                    <span
+                        class="mr-1 h-5 w-px bg-parchemin-200 dark:bg-encre-700"
+                        aria-hidden="true"
+                    ></span>
+
+                    <ReglagesPartie :partie="partie" />
+
+                    <button
+                        v-if="partie.peutInviter"
+                        type="button"
+                        class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
+                        title="Possible tant que la partie n'est pas lancée."
+                        @click="inviter"
+                    >
+                        Inviter
+                    </button>
+
+                    <!-- La table se ferme au lever de rideau : le bouton
+                         disparaît au lieu de rester là et d'échouer en
+                         silence. Teinté, parce qu'il ne se défait pas. -->
+                    <button
+                        v-if="partie.peutTerminer && !partie.enMiseEnPlace"
+                        type="button"
+                        class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:border-red-300 hover:bg-red-50 hover:text-red-800 dark:border-encre-700 dark:text-stone-300 dark:hover:border-red-900 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+                        title="Le MJ écrira un épilogue, et la partie sera close. Coûte un appel."
+                        @click="terminer"
+                    >
+                        Terminer
+                    </button>
+                </div>
 
                 <button
                     type="button"
@@ -1060,7 +1097,6 @@ const copier = async () => {
                         :actions-verrouillees="paroleFermee"
                         :mj-attendu="mjAttendu"
                         :plus-ancien="store.filPlusAncien"
-                        :premier-tour="store.filPremierTour"
                         :en-chargement="store.filEnChargement"
                         :charger-anciens="chargerLesToursPrecedents"
                         :plus-recent="store.filPlusRecent"

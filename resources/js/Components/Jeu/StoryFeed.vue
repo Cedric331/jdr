@@ -107,11 +107,10 @@ const props = defineProps({
     partie: { type: String, default: null },
 
     /**
-     * Y a-t-il des tours plus anciens à charger, et jusqu'où va la
-     * fenêtre actuelle ? Le serveur ne sert que les dix derniers.
+     * Y a-t-il des tours plus anciens à charger ? Le serveur ne sert que
+     * les dix derniers, et le fil demande la suite en remontant.
      */
     plusAncien: { type: Boolean, default: false },
-    premierTour: { type: Number, default: null },
     enChargement: { type: Boolean, default: false },
 
     /**
@@ -214,8 +213,8 @@ const debutsDeTour = computed(() => {
 
         if (tour != null && tour !== precedent) {
             // Tous les tours reçoivent leur ANCRE, le premier compris :
-            // sans elle, son entrée dans la table des tours ne mènerait
-            // nulle part. Seul le FILET lui est refusé : un séparateur
+            // c'est elle que le rattrapage de position retrouve après un
+            // ajout en tête. Seul le FILET lui est refusé : un séparateur
             // ouvre une section, il ne précède pas le début d'un texte.
             debuts[entree.cle] = { tour, premier: precedent === null };
             precedent = tour;
@@ -225,67 +224,7 @@ const debutsDeTour = computed(() => {
     return debuts;
 });
 
-/**
- * La table des tours : les dix derniers, dans l'ORDRE DU RÉCIT.
- *
- * Le plus récent était en tête, et la liste lisait l'histoire à l'envers
- * de la colonne qu'elle sert : on y descendait pour remonter le fil. Elle
- * suit donc le texte, du plus ancien en haut au plus récent en bas.
- *
- * Dix et pas tous : au millième tour, la liste serait plus longue que le
- * récit. Ce qu'on cherche en jouant, c'est « le tour d'avant », pas le
- * tour 12 d'il y a deux séances.
- */
-const TOURS_LISTES = 10;
-
-const tours = computed(() => {
-    const vus = [];
-
-    for (const entree of props.entrees) {
-        const tour = entree.donnee?.tour ?? null;
-
-        if (tour != null && !vus.some((t) => t.numero === tour)) {
-            vus.push({ numero: tour, cle: entree.cle });
-        }
-    }
-
-    return vus.slice(-TOURS_LISTES);
-});
-
 const fil = ref(null);
-
-/**
- * Aller au tour choisi.
- *
- * On vise l'ancre du tour, posée sur sa première entrée.
- *
- * Le décalage se CALCULE au lieu d'appeler `scrollIntoView` : celui-ci
- * choisit lui-même quel ancêtre faire défiler, et le fil n'est pas seul
- * candidat une fois la table des tours posée en flottant collant. Mesuré :
- * il ne bougeait pas d'un pixel. Un `scrollTo` sur le conteneur qu'on veut
- * vraiment déplacer ne laisse aucune place à l'interprétation.
- *
- * En douceur plutôt que d'un saut : un saut dans un texte long fait perdre
- * le fil autant qu'il le retrouve.
- */
-const MARGE_ANCRE = 24;
-
-const allerAuTour = (cle) => {
-    const element = fil.value;
-    const ancre = element?.querySelector(`[data-tour-ancre="${cle}"]`);
-
-    if (!element || !ancre) return;
-
-    const haut =
-        ancre.getBoundingClientRect().top -
-        element.getBoundingClientRect().top +
-        element.scrollTop;
-
-    element.scrollTo({
-        top: Math.max(0, haut - MARGE_ANCRE),
-        behavior: 'smooth',
-    });
-};
 
 /**
  * CHARGER LES TOURS PRÉCÉDENTS, en remontant.
@@ -321,38 +260,6 @@ const auHaut = () => {
 
     if (reste < SEUIL_HAUT) props.chargerRecents?.();
 };
-
-/**
- * Aller au DÉBUT de la partie, et non au haut de ce qui est chargé.
- *
- * Le fil ne tient que dix tours : remonter au premier demande d'aller
- * chercher les pages qui manquent, une à une. C'est une action
- * délibérée, elle s'annonce, et le compteur borne la boucle plutôt que de
- * s'en remettre à une réponse qui dirait toujours « encore ».
- */
-const PAGES_MAX = 50;
-
-const remonterAuDebut = async () => {
-    for (let i = 0; i < PAGES_MAX && props.plusAncien; i++) {
-        await props.chargerAnciens?.();
-    }
-
-    await nextTick();
-
-    fil.value?.scrollTo({ top: 0, behavior: 'smooth' });
-};
-
-/** Et redescendre au tour en cours : rien à charger, il est déjà là. */
-const redescendreALaFin = () => {
-    const element = fil.value;
-
-    if (element) {
-        element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
-    }
-};
-
-/** Le dernier tour du fil : c'est lui que nomme le bouton du bas. */
-const dernierTour = computed(() => tours.value.at(-1)?.numero ?? null);
 
 /**
  * Après un ajout en tête, on RECULE d'autant.
@@ -465,87 +372,6 @@ const estSysteme = (m) => m.auteurType === 'systeme';
         aria-live="polite"
         @scroll.passive="auHaut"
     >
-        <!-- LA TABLE DES TOURS, en marge du récit.
-
-             Une séance de trois heures empile trente narrations, et
-             retrouver « ce qui s'est passé au tour d'avant » demandait de
-             faire défiler à l'aveugle. Dix entrées au plus : au millième
-             tour, la liste serait plus longue que le texte.
-
-             Collée à la fenêtre et non au contenu, elle reste à hauteur
-             d'œil pendant qu'on lit. Elle disparaît sous 1024 px, où le
-             récit a déjà toute la largeur et n'a pas une marge à donner. -->
-        <nav
-            v-if="tours.length > 1"
-            class="sticky top-0 z-10 float-right -mr-1 ml-4 hidden lg:block"
-            aria-label="Aller à un tour"
-        >
-            <!-- Un en-tête, parce qu'une colonne de nombres nus ne dit pas
-                 ce qu'elle fait : on la prend pour un décompte avant de
-                 penser à cliquer. Et le mot « Tour » devant chacun, pour
-                 la même raison. -->
-            <p
-                class="mention border-b border-parchemin-200 pb-1 text-right text-stone-400 dark:border-encre-700 dark:text-stone-600"
-            >
-                Aller à
-            </p>
-
-            <ul class="mt-1 space-y-0.5 text-right">
-                <!-- Les deux extrémités, qui ne sont pas des tours : le
-                     tout début de la partie, et le tour en cours. Sur une
-                     partie de cent tours, la liste des dix derniers ne
-                     mène ni à l'un ni à l'autre. -->
-                <li v-if="plusAncien">
-                    <button
-                        type="button"
-                        class="mention whitespace-nowrap rounded px-1.5 py-0.5 text-laiton-600 transition hover:bg-parchemin-100 hover:text-laiton-500 disabled:opacity-50 dark:text-laiton-400 dark:hover:bg-encre-700 dark:hover:text-laiton-300"
-                        title="Remonter au début de la partie (charge les tours précédents)"
-                        :disabled="enChargement"
-                        @click="remonterAuDebut"
-                    >
-                        ↑ Intro
-                    </button>
-                </li>
-
-                <li v-for="t in tours" :key="t.cle">
-                    <button
-                        type="button"
-                        class="mention whitespace-nowrap rounded px-1.5 py-0.5 text-stone-400 transition hover:bg-parchemin-100 hover:text-stone-800 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-200"
-                        :title="`Aller au tour ${t.numero}`"
-                        @click="allerAuTour(t.cle)"
-                    >
-                        Tour {{ t.numero }}
-                    </button>
-                </li>
-
-                <!-- Depuis un saut du sommaire, « le bas » n'est pas le
-                     présent : le bouton le dit, et y ramène en une
-                     requête au lieu des dix pages qui l'en séparent. -->
-                <li v-if="plusRecent">
-                    <button
-                        type="button"
-                        class="mention whitespace-nowrap rounded px-1.5 py-0.5 text-laiton-600 transition hover:bg-parchemin-100 hover:text-laiton-500 disabled:opacity-50 dark:text-laiton-400 dark:hover:bg-encre-700 dark:hover:text-laiton-300"
-                        title="Revenir au tour en cours"
-                        :disabled="enChargement"
-                        @click="revenirAuPresent?.()"
-                    >
-                        ↓ Présent
-                    </button>
-                </li>
-
-                <li v-else-if="dernierTour !== null">
-                    <button
-                        type="button"
-                        class="mention whitespace-nowrap rounded px-1.5 py-0.5 text-laiton-600 transition hover:bg-parchemin-100 hover:text-laiton-500 dark:text-laiton-400 dark:hover:bg-encre-700 dark:hover:text-laiton-300"
-                        :title="`Redescendre au tour ${dernierTour}`"
-                        @click="redescendreALaFin"
-                    >
-                        ↓ Tour {{ dernierTour }}
-                    </button>
-                </li>
-            </ul>
-        </nav>
-
         <div class="largeur-lecture mx-auto w-full space-y-6">
             <!-- Ce qui précède, et comment y accéder. Le bouton existe
                  même si le chargement se déclenche tout seul en
@@ -864,8 +690,16 @@ const estSysteme = (m) => m.auteurType === 'systeme';
             <!-- La suite, après un saut du sommaire. Même raison que le
                  bouton du haut : un défilement qui charge sans rien
                  annoncer laisse croire que l'histoire s'arrête là, et
-                 c'est exactement ce qui se passait. -->
-            <div v-if="plusRecent" class="pt-2 text-center">
+                 c'est exactement ce qui se passait.
+
+                 « Revenir au présent » l'accompagne, parce que descendre
+                 page par page depuis le tour 12 d'une partie qui en
+                 compte cent ferait neuf allers-retours pour rejoindre la
+                 fenêtre par défaut. -->
+            <div
+                v-if="plusRecent"
+                class="flex flex-wrap items-center justify-center gap-2 pt-2"
+            >
                 <button
                     type="button"
                     class="mention rounded px-3 py-1.5 text-stone-400 transition hover:bg-parchemin-100 hover:text-stone-800 disabled:opacity-50 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-200"
@@ -877,6 +711,16 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                             ? 'Chargement…'
                             : 'Charger les tours suivants'
                     }}
+                </button>
+
+                <button
+                    type="button"
+                    class="mention rounded border border-laiton-300/70 px-3 py-1.5 text-laiton-600 transition hover:bg-parchemin-100 hover:text-laiton-500 disabled:opacity-50 dark:border-laiton-700/70 dark:text-laiton-400 dark:hover:bg-encre-700 dark:hover:text-laiton-300"
+                    title="Rejoindre le tour en cours"
+                    :disabled="enChargement"
+                    @click="revenirAuPresent?.()"
+                >
+                    ↓ Revenir au présent
                 </button>
             </div>
         </div>

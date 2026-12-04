@@ -880,20 +880,12 @@ seule, un trait par message ferait du fil une grille. Le premier tour n'en
 reçoit pas : un séparateur ouvre une section, il ne précède pas le début
 d'un texte.
 
-Une **table des tours** vit en marge, collée à la fenêtre : les **dix
-derniers**, dans l'ordre du récit, et un clic y défile. Elle porte à ses
-deux extrémités ce qui n'est pas un tour : **« Intro »**, qui remonte au
-début de la partie en chargeant les pages qui manquent, et **le tour en
-cours**, qui redescend. Sur une partie de cent tours, la liste des dix
-derniers ne mène ni à l'un ni à l'autre. Le plus récent
-était en tête, et la liste lisait l'histoire à l'envers de la colonne
-qu'elle sert. Elle porte un
-en-tête (« Aller à ») et le mot « Tour » devant chaque numéro : une colonne
-de nombres nus se lit comme un décompte, et on ne pense pas à cliquer
-dessus. Dix et pas tous,
-parce qu'au millième tour la liste serait plus longue que le récit, et que
-ce qu'on cherche en jouant est « le tour d'avant ». Elle disparaît sous
-1024 px, où le récit a déjà toute la largeur et n'a pas une marge à donner.
+Une **table des tours** a vécu en marge du récit, listant les dix
+derniers. Elle a été **retirée** quand le sommaire est monté dans
+l'en-tête : les deux répondaient à la même question, et celle des deux
+qui prenait une colonne au récit était la moins complète. Ce qu'elle
+seule portait, « revenir au présent », a suivi le chargement vers l'avant,
+en pied de fil.
 
 Un **sommaire** donne accès à toute la partie, scène par scène : des
 numéros et des titres, pas une ligne de texte, donc mille tours tiennent
@@ -902,9 +894,26 @@ remonter jusqu'au tour visé : aller au tour 12 d'une partie qui en compte
 cent ne doit pas en charger quatre-vingt-huit.
 
 Il vit **dans l'en-tête**, avec les réglages et le rappel, et non dans la
-marge du récit. La marge appartient à la lecture en cours : elle liste les
-dix derniers tours et sert à faire un pas en arrière. Le sommaire est une
-commande de la partie entière, pas un repère de lecture.
+marge du récit : c'est une commande de la partie entière, pas un repère
+de lecture.
+
+### L'en-tête se lit en trois groupes
+
+Dix boutons y étaient alignés au même rang, et ils n'ont ni le même
+maître ni la même fréquence. **Les réglages personnels** (thème, lecture,
+voix) ne regardent que soi et se touchent une fois : ils sont réduits à
+**trois icônes dans un seul bloc**, parce que libellés, ils prenaient la
+largeur de trois actions qu'on fait dix fois plus souvent. **Les
+commandes de la partie** (sommaire, illustrer, rappel) servent en séance.
+**Celles de l'hôte** (réglages, inviter, terminer) engagent toute la
+table, et vivent derrière un filet ; le filet ne s'affiche pas devant un
+groupe vide, sinon un joueur ordinaire verrait un trait suspendu au bout
+de la barre.
+
+« Terminer la partie » est devenu « Terminer », **teinté de rouge au
+survol** : au même rang et dans la même teinte que « Illustrer », le
+bouton qui met fin à l'histoire de tout le monde pesait autant que celui
+qui change la taille du texte.
 
 **Et la fenêtre se complète dans les deux sens**, ce qui n'allait pas de
 soi : ouverte sur le tour 12, elle s'arrêtait là, ce tour passait pour le

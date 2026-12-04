@@ -17,6 +17,9 @@ onUnmounted(() => window.removeEventListener('keydown', surEchap));
 const props = defineProps({
     /** Le timbre fixé par l'hôte, ou null si chacun choisit le sien. */
     imposee: { type: String, default: null },
+
+    /** Icône seule, pour le groupe des réglages personnels de l'en-tête. */
+    compact: { type: Boolean, default: false },
 });
 
 const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
@@ -56,18 +59,26 @@ const distante = computed(
     <div v-if="voix?.supportee.value" class="relative">
         <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs transition"
-            :class="
+            class="inline-flex items-center justify-center transition"
+            :class="[
+                compact
+                    ? 'h-7 w-7'
+                    : 'gap-1.5 rounded border px-2.5 py-1 text-xs',
                 voix.auto.value || voix.enLecture.value
-                    ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
-                    : 'border-parchemin-200 text-stone-700 hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700'
-            "
+                    ? compact
+                        ? 'text-amber-600 dark:text-amber-300'
+                        : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+                    : compact
+                      ? 'text-stone-500 hover:bg-parchemin-100 hover:text-stone-800 dark:text-stone-400 dark:hover:bg-encre-700 dark:hover:text-stone-200'
+                      : 'border-parchemin-200 text-stone-700 hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700',
+            ]"
             :aria-expanded="ouvert"
+            aria-label="Réglages de la voix"
             title="Réglages de la voix"
             @click="ouvert = !ouvert"
         >
             <svg
-                class="h-3.5 w-3.5"
+                class="h-4 w-4"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -81,7 +92,7 @@ const distante = computed(
                 <path v-if="voix.auto.value" d="M18.5 5.5a9 9 0 0 1 0 13" />
                 <path v-else d="m16 9 4 6M20 9l-4 6" />
             </svg>
-            Voix
+            <template v-if="!compact">Voix</template>
         </button>
 
         <!-- Cliquer à côté referme : un panneau qui reste ouvert cache le
