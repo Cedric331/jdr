@@ -43,6 +43,10 @@ class TurnStatusChanged implements ShouldBroadcast
                 'id' => $this->turn->id,
                 'numero' => $this->turn->number,
                 'statut' => $this->turn->status->value,
+                // Le refus de budget voyage avec le statut : il ne se
+                // deduit d'aucun des deux, et sans lui la table resterait
+                // sur « tout le monde a joue » sans que rien n'arrive.
+                'budgetRefuse' => $this->turn->budget_refused_at !== null,
                 'attendus' => $this->turn->enAttente()
                     ->get(['users.id', 'users.name'])
                     ->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])

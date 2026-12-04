@@ -30,6 +30,7 @@ onUnmounted(() => window.removeEventListener('keydown', surEchap));
 const reglages = computed(() => props.partie.reglages ?? null);
 
 const form = useForm({
+    budget_seance_usd: props.partie.reglages?.budgetSeance ?? 5,
     images_enabled: props.partie.reglages?.images ?? false,
     voix_openai_enabled: props.partie.reglages?.voixOpenai ?? true,
 });
@@ -70,11 +71,36 @@ const enregistrer = () => {
             <p
                 class="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400"
             >
-                Ces deux options dépensent. Elles valent pour toute la table et
-                s'appliquent dès le prochain tour.
+                Tout ici dépense, et vaut pour toute la table dès le prochain
+                tour.
             </p>
 
-            <label class="mt-4 flex items-start gap-2">
+            <!-- Le budget AVANT les interrupteurs : c'est le seul
+                 réglage d'ici qui débloque une table arrêtée, et le
+                 message de refus promet qu'il s'ajuste là. -->
+            <label class="mt-4 block">
+                <span class="text-xs text-stone-700 dark:text-stone-300">
+                    Budget de la séance (USD)
+                </span>
+                <input
+                    v-model="form.budget_seance_usd"
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="100"
+                    class="mt-1 block w-full rounded-md border-parchemin-200 text-sm shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                />
+                <span
+                    class="mt-1 block text-xs text-stone-500 dark:text-stone-400"
+                >
+                    Atteint, les appels sont refusés et le tour reste ouvert :
+                    rien n'est perdu. Relevez-le, puis relancez la résolution
+                    depuis le bandeau du tour. Le compteur repart à zéro à
+                    chaque reprise après une pause.
+                </span>
+            </label>
+
+            <label class="mt-3 flex items-start gap-2">
                 <input
                     type="checkbox"
                     v-model="form.images_enabled"

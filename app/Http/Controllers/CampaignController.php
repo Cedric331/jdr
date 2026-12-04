@@ -233,6 +233,11 @@ class CampaignController extends Controller
                 // avec, pour chacun, si l'administration l'autorise : un
                 // interrupteur grise vaut mieux qu'un interrupteur menteur.
                 'reglages' => $utilisateur->estHoteDe($partie) ? [
+                    // Le budget de la seance, la ou le message de refus
+                    // promet qu'il se regle : il n'existait que dans
+                    // l'administration, et l'hote devait quitter la table
+                    // pour debloquer sa propre partie.
+                    'budgetSeance' => (float) $partie->reglage('budget_seance_usd', 5),
                     'images' => (bool) $partie->reglage('images_enabled', false),
                     'imagesDisponibles' => AppSetting::actif(
                         'images_enabled', (bool) config('jdr.images.enabled'),
@@ -295,6 +300,11 @@ class CampaignController extends Controller
                 'id' => $tour->id,
                 'numero' => $tour->number,
                 'statut' => $tour->status->value,
+                // Un refus de budget laisse le tour OUVERT et complet :
+                // sans ce drapeau, l'hote n'a plus aucun bouton, ni
+                // « forcer » qui attend des joueurs, ni « relancer » qui
+                // attend un echec. Il reste devant une table figee.
+                'budgetRefuse' => $tour->budget_refused_at !== null,
                 'attendus' => $this->tours->attendus($tour),
                 'monStatut' => $tour->participants()
                     ->whereKey($utilisateur->id)
@@ -480,6 +490,10 @@ class CampaignController extends Controller
         $this->authorize('update', $partie);
 
         $donnees = $request->validate([
+            // Facultatif : absent, l'ancien budget est conserve par la
+            // fusion. L'exiger ferait echouer toute bascule qui ne
+            // parlerait que des interrupteurs.
+            'budget_seance_usd' => ['sometimes', 'numeric', 'min:0', 'max:100'],
             'images_enabled' => ['required', 'boolean'],
             'voix_openai_enabled' => ['required', 'boolean'],
         ]);

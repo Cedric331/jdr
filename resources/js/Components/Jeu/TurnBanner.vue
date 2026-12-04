@@ -75,13 +75,23 @@ const relancer = () =>
 const confirmation = useConfirmation();
 
 const forcer = async () => {
+    // Après un refus de budget, tout le monde a déjà joué : promettre
+    // que « ceux qui n'ont pas joué passeront leur tour » n'aurait aucun
+    // sens, et laisserait croire qu'on va perdre une action.
+    const budget = props.tour?.budgetRefuse;
+
     const accorde = await confirmation.demander({
-        titre: 'Résoudre sans attendre ?',
-        texte:
-            'Le maître du jeu répondra avec les actions déjà écrites. Ceux ' +
-            'qui n’ont pas joué passeront leur tour.',
-        detail: 'Cela déclenche un appel facturé, comme tout tour résolu.',
-        action: 'Résoudre',
+        titre: budget ? 'Relancer la résolution ?' : 'Résoudre sans attendre ?',
+        texte: budget
+            ? 'Les actions déjà écrites sont intactes : le maître du jeu ' +
+              'reprend ce tour là où il s’était arrêté.'
+            : 'Le maître du jeu répondra avec les actions déjà écrites. Ceux ' +
+              'qui n’ont pas joué passeront leur tour.',
+        detail: budget
+            ? 'Cela déclenche un appel facturé. Si le plafond n’a pas été ' +
+              'relevé, il sera refusé de nouveau.'
+            : 'Cela déclenche un appel facturé, comme tout tour résolu.',
+        action: budget ? 'Relancer' : 'Résoudre',
     });
 
     if (!accorde) return;
@@ -136,6 +146,25 @@ const forcer = async () => {
             Vos actions sont conservées.
         </span>
 
+        <!-- Le plafond atteint : le tour est ouvert et complet, mais rien
+             ne partira plus tout seul. Sans ce mot, la table lisait « tout
+             le monde a joué » et attendait une narration qui ne venait
+             jamais. -->
+        <span
+            v-else-if="tour.budgetRefuse"
+            class="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-300"
+        >
+            <DeQuiRoule class="h-5 w-5" arrete />
+            Plafond de la séance atteint.
+            <span class="text-stone-500 dark:text-stone-400">
+                {{
+                    partie.estHote
+                        ? 'Ajustez le budget, puis relancez.'
+                        : "L'hôte doit ajuster le budget."
+                }}
+            </span>
+        </span>
+
         <span
             v-else-if="tour.attendus.length === 0"
             class="text-sm text-emerald-700 dark:text-emerald-300"
@@ -160,14 +189,18 @@ const forcer = async () => {
             v-if="
                 partie.estHote &&
                 tour.statut === 'ouvert' &&
-                tour.attendus.length > 0
+                (tour.attendus.length > 0 || tour.budgetRefuse)
             "
             type="button"
             class="ml-auto rounded border border-parchemin-200 px-3 py-1 text-xs text-stone-700 transition hover:bg-stone-200 disabled:cursor-not-allowed disabled:opacity-60 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
             :disabled="envoiEnCours"
             @click="forcer"
         >
-            Forcer la résolution
+            {{
+                tour.budgetRefuse
+                    ? 'Relancer la résolution'
+                    : 'Forcer la résolution'
+            }}
         </button>
 
         <ModaleDeConfirmation

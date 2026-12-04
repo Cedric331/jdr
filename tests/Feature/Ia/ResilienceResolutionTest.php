@@ -301,3 +301,55 @@ function resoudreLeTour(int $turnId, FakeNarrationProvider $mj): void
         app(MemoryCompactor::class),
     );
 }
+
+/*
+|--------------------------------------------------------------------------
+| L'hote doit POUVOIR relancer
+|--------------------------------------------------------------------------
+|
+| Un refus de budget laisse le tour ouvert ET complet : plus personne
+| n'est attendu, et le statut n'est pas « echoue ». Le bandeau n'offrait
+| alors aucun bouton, ni « forcer » qui exige des joueurs attendus, ni
+| « relancer » qui exige un echec. L'hote ajustait son budget et restait
+| devant une table figee, sans rien a cliquer.
+*/
+it('annonce le refus de budget a la salle', function (): void {
+    // Tout le monde a joue : c'est bien pour cela que la resolution est
+    // partie, et c'est ce qui faisait disparaitre le bouton.
+    $this->tour->participants()->update([
+        'status' => TurnParticipationStatus::Valide->value,
+    ]);
+    $this->tour->forceFill(['budget_refused_at' => now()])->save();
+
+    $reponse = $this->actingAs($this->hote)->get(route('parties.show', $this->partie));
+
+    $tour = $reponse->viewData('page')['props']['tour'];
+
+    expect($tour['budgetRefuse'])->toBeTrue()
+        ->and($tour['statut'])->toBe('ouvert')
+        ->and($tour['attendus'])->toBeEmpty();
+});
+
+/** Hors refus, le drapeau reste baisse : il ne se deduit d'aucun statut. */
+it('ne signale aucun refus sur un tour ordinaire', function (): void {
+    $reponse = $this->actingAs($this->hote)->get(route('parties.show', $this->partie));
+
+    expect($reponse->viewData('page')['props']['tour']['budgetRefuse'])->toBeFalse();
+});
+
+/**
+ * Le message de refus promet que le budget s'ajuste « dans les reglages
+ * de la partie ». Il n'y etait pas : l'hote devait quitter la table pour
+ * l'administration afin de debloquer sa propre partie.
+ */
+it('laisse l hote ajuster le budget depuis la salle', function (): void {
+    $this->actingAs($this->hote)
+        ->patch(route('parties.reglages', $this->partie), [
+            'budget_seance_usd' => 12.5,
+            'images_enabled' => false,
+            'voix_openai_enabled' => true,
+        ])
+        ->assertRedirect();
+
+    expect((float) $this->partie->fresh()->reglage('budget_seance_usd'))->toBe(12.5);
+});
