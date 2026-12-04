@@ -12,15 +12,11 @@
  * contient. C'est la convention des panneaux latéraux rétractables, et les
  * joueurs la connaissent sans qu'on la leur explique.
  *
- * Elle se pose DU CÔTÉ OÙ IL N'Y A PAS DE BARRE DE DÉFILEMENT, et c'est
- * ce que `place` décide. À cheval sur la bordure, elle tombait dessus :
- * deux choses qu'on saisit au même endroit, dont une seule répond au clic.
- *
- * Mesuré sur un rendu réel, parce que cela ne se devine pas : la colonne
- * de combat a sa barre sur son bord droit, donc la languette va DEHORS,
- * au-dessus du récit. Le panneau de droite a la sienne tout à droite,
- * mais c'est la barre du RÉCIT qui longe son bord gauche : sa languette
- * va donc DEDANS. Deux décalages opposés pour une seule règle.
+ * Elle vit DANS LA GOUTTIÈRE, entre le récit et la colonne, aux côtés du
+ * filet de redimensionnement. Posée à cheval sur une bordure, elle tombait
+ * sur une barre de défilement : deux choses qu'on saisit au même endroit,
+ * dont une seule répond au clic. La gouttière est l'endroit où il n'y a
+ * rien d'autre, et elle est la même des deux côtés.
  *
  * Elle porte le LAITON du jeu plutôt que le gris du décor. Les colonnes
  * sont faites de bordures discrètes et de fonds de parchemin, et une
@@ -33,16 +29,6 @@ defineProps({
         type: String,
         default: 'droite',
         validator: (v) => ['gauche', 'droite'].includes(v),
-    },
-
-    /**
-     * `dehors` la pose au-delà de la bordure, `dedans` en deçà. Voir
-     * plus haut : c'est la barre de défilement qui décide, pas le goût.
-     */
-    place: {
-        type: String,
-        default: 'dehors',
-        validator: (v) => ['dehors', 'dedans'].includes(v),
     },
 
     /** Ouverte, la flèche pointe vers la fermeture, et l'inverse. */
@@ -58,31 +44,19 @@ defineEmits(['basculer']);
 <template>
     <button
         type="button"
-        class="group absolute top-1/2 z-30 hidden h-14 -translate-y-1/2 items-center justify-center border border-laiton-300/70 bg-parchemin-50 shadow-sm transition hover:border-laiton-500 hover:bg-parchemin-100 dark:border-laiton-700/70 dark:bg-encre-800 dark:hover:border-laiton-500 dark:hover:bg-encre-700 lg:flex"
-        :class="[
-            // Dedans, elle tient dans la marge du panneau et pas un pixel
-            // de plus : plus large, elle rognait la première lettre de
-            // chaque ligne qu'elle croisait.
-            place === 'dedans' ? 'w-4' : 'w-[19px]',
+        class="group absolute left-0 top-1/2 z-30 hidden h-14 w-4 -translate-y-1/2 items-center justify-center border border-laiton-300/70 bg-parchemin-50 shadow-sm transition hover:border-laiton-500 hover:bg-parchemin-100 dark:border-laiton-700/70 dark:bg-encre-800 dark:hover:border-laiton-500 dark:hover:bg-encre-700 lg:flex"
+        :class="
             cote === 'droite'
                 ? 'rounded-r-md border-l-0'
-                : 'rounded-l-md border-r-0',
-            place === 'dehors'
-                ? cote === 'droite'
-                    ? '-right-[20px]'
-                    : '-left-[20px]'
-                : cote === 'droite'
-                  ? 'right-0'
-                  : 'left-0',
-        ]"
+                : 'rounded-l-md border-r-0'
+        "
         :aria-label="(ouvert ? 'Replier ' : 'Afficher ') + libelle"
         :title="(ouvert ? 'Replier ' : 'Afficher ') + libelle"
         :aria-expanded="ouvert"
         @click="$emit('basculer')"
     >
         <svg
-            class="text-laiton-600 transition group-hover:text-laiton-500 dark:text-laiton-400 dark:group-hover:text-laiton-300"
-            :class="place === 'dedans' ? 'h-3 w-3' : 'h-3.5 w-3.5'"
+            class="h-3 w-3 text-laiton-600 transition group-hover:text-laiton-500 dark:text-laiton-400 dark:group-hover:text-laiton-300"
             viewBox="0 0 20 20"
             fill="none"
             stroke="currentColor"

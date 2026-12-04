@@ -28,6 +28,9 @@ import { usePartieStore } from '@/Stores/partie';
 import { useAlertesDeTour } from '@/Composables/useAlertesDeTour';
 import { useLectureVocale } from '@/Composables/useLectureVocale';
 import {
+    COMBAT_DEFAUT,
+    COMBAT_MAX,
+    COMBAT_MIN,
     PANNEAU_DEFAUT,
     PANNEAU_MAX,
     PANNEAU_MIN,
@@ -46,6 +49,14 @@ const props = defineProps({
     notices: { type: Object, default: () => ({}) },
     prochainPalierXp: { type: Number, default: null },
     jets: { type: Array, default: () => [] },
+
+    /**
+     * La fenêtre du fil : jusqu'où le serveur a servi, et s'il reste
+     * quelque chose au-dessus. Le fil ne charge que les dix derniers
+     * tours, et demande les précédents quand on remonte.
+     */
+    filPremierTour: { type: Number, default: null },
+    filPlusAncien: { type: Boolean, default: false },
     images: { type: Array, default: () => [] },
 
     // Compagnons, troupes et montures. Vide la plupart du temps : on ne
@@ -86,6 +97,8 @@ const etatInitial = () => ({
     combat: props.combat,
     temps: props.temps,
     terminee: props.partie.terminee,
+    filPremierTour: props.filPremierTour,
+    filPlusAncien: props.filPlusAncien,
 });
 
 store.initialiser(etatInitial());
@@ -143,6 +156,46 @@ const maFicheVive = computed(() => {
         statut: diffusee.statut ?? props.maFiche.statut,
     };
 });
+
+/**
+ * Les tours précédents, demandés en remontant le fil.
+ *
+ * En JSON et non par Inertia : une redirection rendrait la salle entière
+ * et réinitialiserait le fil qu'on est justement en train de compléter,
+ * au risque de couper une narration en cours de diffusion. C'est la même
+ * raison que pour le carnet.
+ */
+const chargerLesToursPrecedents = async () => {
+    if (store.filEnChargement || !store.filPlusAncien) return;
+    if (store.filPremierTour == null) return;
+
+    store.filEnChargement = true;
+
+    try {
+        const reponse = await fetch(
+            route('parties.fil', props.partie.slug) +
+                `?avant_tour=${store.filPremierTour}`,
+            { headers: { Accept: 'application/json' } },
+        );
+
+        if (!reponse.ok) return;
+
+        const page = await reponse.json();
+
+        store.prefixerLeFil({
+            messages: page.messages,
+            jets: page.jets,
+            images: page.images,
+            premierTour: page.premierTour,
+            plusAncien: page.plusAncien,
+        });
+    } catch {
+        // Une page qui n'arrive pas ne casse rien : le fil garde ce qu'il
+        // a, et le bouton reste là pour réessayer.
+    } finally {
+        store.filEnChargement = false;
+    }
+};
 
 const rafraichirLaMiseEnPlace = () => {
     if (!props.partie.enMiseEnPlace) return;
@@ -711,22 +764,35 @@ const copier = async () => {
                  ou il reste consultable sans ecraser le recit. -->
             <aside
                 v-if="store.combat && combatOuvert"
-                class="relative hidden shrink-0 border-r border-parchemin-200 bg-parchemin-100/40 dark:border-encre-700 dark:bg-encre-950/30 xl:flex xl:w-72 xl:flex-col"
+                class="hidden shrink-0 border-r border-parchemin-200 bg-parchemin-100/40 dark:border-encre-700 dark:bg-encre-950/30 xl:flex xl:w-[var(--jdr-largeur-combat)] xl:flex-col"
                 aria-label="Combat en cours"
             >
                 <ColonneDeCombat
                     :combat="store.combat"
                     :mon-personnage="maFicheVive?.name ?? null"
                 />
+            </aside>
 
+            <!-- La gouttière de gauche : on y règle la largeur, et elle
+                 porte la languette de repli. Elle n'existe que pendant un
+                 combat, comme la colonne qu'elle borde. -->
+            <PoigneeDeColonne
+                v-if="store.combat && combatOuvert"
+                v-model="confort.largeurCombat.value"
+                sens="gauche"
+                libelle="Largeur de la colonne de combat"
+                :min="COMBAT_MIN"
+                :max="COMBAT_MAX"
+                :defaut="COMBAT_DEFAUT"
+                class="!hidden xl:!block"
+            >
                 <PoigneeDeRepli
                     cote="droite"
                     :ouvert="true"
                     libelle="la colonne de combat"
-                    class="!flex"
                     @basculer="combatOuvert = false"
                 />
-            </aside>
+            </PoigneeDeColonne>
 
             <!-- Repliée, il reste un RAIL, comme le menu latéral d'un site.
                  Assez large pour qu'on le voie et qu'on clique dessus, assez
@@ -849,6 +915,10 @@ const copier = async () => {
                         :mj-ecrit="store.mjEcrit"
                         :actions-verrouillees="paroleFermee"
                         :mj-attendu="mjAttendu"
+                        :plus-ancien="store.filPlusAncien"
+                        :premier-tour="store.filPremierTour"
+                        :en-chargement="store.filEnChargement"
+                        @charger-anciens="chargerLesToursPrecedents"
                     />
                 </template>
 
@@ -879,7 +949,14 @@ const copier = async () => {
                 :min="PANNEAU_MIN"
                 :max="PANNEAU_MAX"
                 :defaut="PANNEAU_DEFAUT"
-            />
+            >
+                <PoigneeDeRepli
+                    cote="gauche"
+                    :ouvert="true"
+                    libelle="le panneau"
+                    @basculer="panneauOuvert = false"
+                />
+            </PoigneeDeColonne>
 
             <!-- Masqué, le panneau laisse une tranche pour revenir. Sans
                  elle, le masquer serait sans retour : le bouton des
@@ -938,16 +1015,6 @@ const copier = async () => {
                     panneauOuvert ? '' : 'lg:hidden',
                 ]"
             >
-                <!-- DEDANS : c'est la barre du récit qui longe le bord
-                     gauche du panneau, pas la sienne. -->
-                <PoigneeDeRepli
-                    cote="gauche"
-                    place="dedans"
-                    :ouvert="true"
-                    libelle="le panneau"
-                    @basculer="panneauOuvert = false"
-                />
-
                 <div
                     class="defilement-discret flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-parchemin-200 bg-parchemin-100/70 px-2 dark:border-encre-700 dark:bg-encre-950/50"
                 >

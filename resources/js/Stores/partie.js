@@ -35,6 +35,13 @@ export const usePartieStore = defineStore('partie', {
         // n'avait aucun porteur, et qui laissait donc la table attendre.
         incidentImage: null,
 
+        // LA FENÊTRE du fil. Le serveur ne sert que les dix derniers
+        // tours : il faut savoir où elle s'arrête pour demander la suite,
+        // et s'il reste quelque chose au-dessus.
+        filPremierTour: null,
+        filPlusAncien: false,
+        filEnChargement: false,
+
         // Les entrées de journal qui viennent d'arriver, en attente d'être
         // annoncées. Le panneau n'était rafraîchi qu'au chargement de la
         // page : une table a joué trois heures sans voir qu'un carnet se
@@ -144,6 +151,8 @@ export const usePartieStore = defineStore('partie', {
             combat,
             temps,
             terminee,
+            filPremierTour,
+            filPlusAncien,
         }) {
             this.partieId = partieId;
             this.messages = messages ?? [];
@@ -154,6 +163,35 @@ export const usePartieStore = defineStore('partie', {
             this.combat = combat ?? null;
             this.temps = temps ?? null;
             this.terminee = terminee ?? false;
+            this.filPremierTour = filPremierTour ?? null;
+            this.filPlusAncien = filPlusAncien ?? false;
+            this.filEnChargement = false;
+        },
+
+        /**
+         * Les tours PRÉCÉDENTS, arrivés par la route du fil.
+         *
+         * On préfixe au lieu d'ajouter, et on dédoublonne : un message
+         * peut avoir été reçu entre-temps par Reverb, et le fil le trie de
+         * toute façon sur l'horodatage.
+         */
+        prefixerLeFil({ messages, jets, images, premierTour, plusAncien }) {
+            const neufs = (liste, deja) => {
+                const vus = new Set(deja.map((e) => e.id));
+
+                return [...liste.filter((e) => !vus.has(e.id)), ...deja];
+            };
+
+            this.messages = neufs(messages ?? [], this.messages);
+            this.jets = neufs(jets ?? [], this.jets);
+            this.images = neufs(images ?? [], this.images);
+
+            // `premierTour` nul veut dire qu'il n'y avait plus de tour à
+            // remonter : on garde la borne précédente, sans quoi le fil
+            // redemanderait la même page indéfiniment.
+            if (premierTour != null) this.filPremierTour = premierTour;
+
+            this.filPlusAncien = plusAncien ?? false;
         },
 
         /**

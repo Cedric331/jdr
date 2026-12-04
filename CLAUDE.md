@@ -749,6 +749,38 @@ Le prompt interdit aussi au MJ **toute marque de mise en forme**. Le fil
 affiche son texte tel quel : un `**gras**` s'y lit comme deux étoiles au
 milieu d'une phrase.
 
+### Le fil se charge par fenêtre de dix tours
+
+Il arrivait en entier, ou presque : deux cents messages, vingt jets, vingt
+images, à chaque ouverture de la page. Au vingt-neuvième tour d'une vraie
+partie, cela fait venir trois heures de récit dont on lit le dernier quart,
+et la charge ne fait que grossir de séance en séance.
+
+`FilDeLaPartie` sert les **dix derniers tours**, et le navigateur demande
+les précédents quand le joueur remonte. C'est l'ordre naturel de la
+lecture : on arrive en bas, sur ce qui vient de se passer.
+
+Au plancher, la fenêtre ramasse aussi ce qui n'appartient à **aucun tour**,
+c'est-à-dire la scène d'ouverture, écrite avant le premier : sans cela elle
+serait la seule chose de la partie qu'on ne pourrait jamais relire.
+
+**Rien de tout cela ne touche la mémoire du MJ**, et la confusion coûterait
+cher : `ContextBuilder` lui sert les tours **non compactés**, et
+`MemoryCompactor` résume le reste. Les deux fenêtres n'ont ni la même
+taille, ni la même raison d'être, et la fenêtre du navigateur ne change pas
+d'un token ce que coûte un tour.
+
+`parties.fil` est la **deuxième route du jeu à répondre en JSON**, et pour
+la même raison que le carnet : une redirection Inertia rendrait la salle
+entière et réinitialiserait le fil qu'on est justement en train de
+compléter, au risque de couper une narration en cours de diffusion.
+
+Le chargement se déclenche **avant** d'atteindre le haut, pour que la suite
+soit là quand le regard y arrive, et le fil **recule d'autant** après un
+ajout en tête : sans cette correction, préfixer des entrées propulse le
+lecteur en arrière au milieu d'une phrase, et il remonte à nouveau, ce qui
+recharge encore.
+
 ### Le fil se découpe en tours
 
 Une séance de trois heures empile une trentaine de narrations, et rien ne
@@ -764,7 +796,9 @@ reçoit pas : un séparateur ouvre une section, il ne précède pas le début
 d'un texte.
 
 Une **table des tours** vit en marge, collée à la fenêtre : les **dix
-derniers**, le plus récent en tête, et un clic y défile. Elle porte un
+derniers**, dans l'ordre du récit, et un clic y défile. Le plus récent
+était en tête, et la liste lisait l'histoire à l'envers de la colonne
+qu'elle sert. Elle porte un
 en-tête (« Aller à ») et le mot « Tour » devant chaque numéro : une colonne
 de nombres nus se lit comme un décompte, et on ne pense pas à cliquer
 dessus. Dix et pas tous,
@@ -940,14 +974,18 @@ mi-hauteur, sa position ne dépend plus de ce que la colonne contient, et
 c'est la convention des panneaux latéraux rétractables, que les joueurs
 connaissent sans qu'on la leur explique.
 
-Elle se pose **du côté où il n'y a pas de barre de défilement**, et cela se
-mesure, cela ne se devine pas : la colonne de combat a la sienne sur son
-bord droit, donc sa languette va **dehors**, au-dessus du récit ; le
-panneau de droite a la sienne tout à droite, mais c'est la barre du
-**récit** qui longe son bord gauche, donc sa languette va **dedans**, dans
-la marge du panneau. Deux décalages opposés pour une seule règle. Elle
-porte le **laiton** du jeu et non le gris du décor : de la teinte des
-bordures, on ne la voyait qu'en la cherchant.
+Elle vit dans la **gouttière**, aux côtés du filet de redimensionnement.
+Posée à cheval sur une bordure, elle tombait sur une barre de défilement :
+deux choses qu'on saisit au même endroit, dont une seule répond au clic. La
+gouttière fait seize pixels pour les loger toutes les deux, mais ne montre
+qu'un filet, sans laisser une cicatrice au milieu de l'écran. Elle porte le
+**laiton** du jeu et non le gris du décor : de la teinte des bordures, on
+ne la voyait qu'en la cherchant.
+
+**Les deux colonnes se règlent en largeur**, chacune avec sa gouttière et
+sa préférence gardée dans le navigateur. Le sens du glissement s'inverse
+d'un côté à l'autre : la flèche qui s'éloigne du récit élargit, des deux
+côtés, parce que c'est ce que fait la main.
 
 **La consigne d'une illustration est repliée par défaut.** Le serveur
 ajoute au texte du MJ le style visuel de la partie et l'apparence des

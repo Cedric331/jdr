@@ -78,6 +78,14 @@ Route::middleware('auth')->group(function (): void {
         Route::delete('/messages/{message}', [MessageController::class, 'destroy'])
             ->name('parties.messages.destroy');
 
+        // Les tours precedents du fil, quand le joueur remonte. En JSON,
+        // pour la meme raison que le carnet : une redirection Inertia
+        // rendrait la salle entiere et reinitialiserait le fil qu'on est
+        // en train de completer.
+        Route::get('/fil', [CampaignController::class, 'fil'])
+            ->middleware('throttle:notes')
+            ->name('parties.fil');
+
         // Le carnet personnel. Sauvegarde automatique, donc son propre
         // quota : celui des messages est calibre sur ce qu'un joueur ECRIT
         // a la table, pas sur ce qu'il griffonne dans son coin.

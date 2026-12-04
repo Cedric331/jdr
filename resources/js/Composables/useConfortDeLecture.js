@@ -14,6 +14,7 @@ import { computed, ref, watch } from 'vue';
 const CLE_TAILLE = 'jdr.lecture.taille';
 const CLE_LARGEUR_FIL = 'jdr.lecture.largeurFil';
 const CLE_LARGEUR_PANNEAU = 'jdr.lecture.largeurPanneau';
+const CLE_LARGEUR_COMBAT = 'jdr.lecture.largeurCombat';
 const CLE_POLICE_RECIT = 'jdr.lecture.policeRecit';
 const CLE_POLICE_PANNEAU = 'jdr.lecture.policePanneau';
 
@@ -29,6 +30,18 @@ const PAS = 1;
 export const PANNEAU_DEFAUT = 380;
 export const PANNEAU_MIN = 320;
 export const PANNEAU_MAX = 680;
+
+/**
+ * La colonne de combat, réglable comme l'autre.
+ *
+ * Plus étroite de nature : elle porte des noms, des barres et une grille,
+ * pas des listes à deux colonnes. Mais un combat à douze adversaires aux
+ * noms longs demande de la place, et la largeur figée obligeait à lire
+ * « Creuseur 1… » tronqué.
+ */
+export const COMBAT_DEFAUT = 288;
+export const COMBAT_MIN = 220;
+export const COMBAT_MAX = 520;
 
 /**
  * Les largeurs proposées, en `ch` : la mesure suit la police et sa taille,
@@ -123,6 +136,10 @@ export function useConfortDeLecture() {
         ),
     );
 
+    const largeurCombat = ref(
+        nombreGarde(CLE_LARGEUR_COMBAT, COMBAT_DEFAUT, COMBAT_MIN, COMBAT_MAX),
+    );
+
     const policeRecit = ref(
         policeGardee(CLE_POLICE_RECIT, POLICE_RECIT_DEFAUT),
     );
@@ -138,6 +155,9 @@ export function useConfortDeLecture() {
     watch(largeurPanneau, (v) =>
         localStorage.setItem(CLE_LARGEUR_PANNEAU, String(v)),
     );
+    watch(largeurCombat, (v) =>
+        localStorage.setItem(CLE_LARGEUR_COMBAT, String(v)),
+    );
 
     /**
      * Les variables, posées une fois sur la salle.
@@ -150,6 +170,7 @@ export function useConfortDeLecture() {
         '--jdr-largeur-lecture':
             largeurFil.value === 'none' ? 'none' : largeurFil.value,
         '--jdr-largeur-panneau': `${largeurPanneau.value}px`,
+        '--jdr-largeur-combat': `${largeurCombat.value}px`,
         // Deux familles, parce que les deux colonnes ne font pas le meme
         // travail : l'une porte un recit qu'on lit longtemps, l'autre des
         // chiffres et des listes qu'on consulte d'un coup d'oeil.
@@ -173,10 +194,19 @@ export function useConfortDeLecture() {
         );
     };
 
+    const reglerLaLargeurDuCombat = (valeur) => {
+        largeurCombat.value = borner(
+            Math.round(valeur),
+            COMBAT_MIN,
+            COMBAT_MAX,
+        );
+    };
+
     const toutReinitialiser = () => {
         taille.value = TAILLE_DEFAUT;
         largeurFil.value = '68ch';
         largeurPanneau.value = PANNEAU_DEFAUT;
+        largeurCombat.value = COMBAT_DEFAUT;
         policeRecit.value = POLICE_RECIT_DEFAUT;
         policePanneau.value = POLICE_PANNEAU_DEFAUT;
     };
@@ -187,12 +217,14 @@ export function useConfortDeLecture() {
         tailleMax: TAILLE_MAX,
         largeurFil,
         largeurPanneau,
+        largeurCombat,
         policeRecit,
         policePanneau,
         variables,
         agrandir,
         reduire,
         reglerLaLargeurDuPanneau,
+        reglerLaLargeurDuCombat,
         toutReinitialiser,
         auxValeursParDefaut: computed(
             () =>

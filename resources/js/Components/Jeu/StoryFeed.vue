@@ -105,7 +105,17 @@ const props = defineProps({
     mjEcrit: { type: Boolean, default: false },
     /** Slug de la partie, pour corriger ou retirer un message. */
     partie: { type: String, default: null },
+
+    /**
+     * Y a-t-il des tours plus anciens à charger, et jusqu'où va la
+     * fenêtre actuelle ? Le serveur ne sert que les dix derniers.
+     */
+    plusAncien: { type: Boolean, default: false },
+    premierTour: { type: Number, default: null },
+    enChargement: { type: Boolean, default: false },
 });
+
+const emit = defineEmits(['charger-anciens']);
 
 /**
  * Corriger ce qu'on vient d'écrire.
@@ -199,12 +209,15 @@ const debutsDeTour = computed(() => {
 });
 
 /**
- * La table des tours : les dix derniers, le plus récent en tête.
+ * La table des tours : les dix derniers, dans l'ORDRE DU RÉCIT.
+ *
+ * Le plus récent était en tête, et la liste lisait l'histoire à l'envers
+ * de la colonne qu'elle sert : on y descendait pour remonter le fil. Elle
+ * suit donc le texte, du plus ancien en haut au plus récent en bas.
  *
  * Dix et pas tous : au millième tour, la liste serait plus longue que le
  * récit. Ce qu'on cherche en jouant, c'est « le tour d'avant », pas le
- * tour 12 d'il y a deux séances, et le fil n'en garde de toute façon que
- * les deux cents derniers messages.
+ * tour 12 d'il y a deux séances.
  */
 const TOURS_LISTES = 10;
 
@@ -219,7 +232,7 @@ const tours = computed(() => {
         }
     }
 
-    return vus.slice(-TOURS_LISTES).reverse();
+    return vus.slice(-TOURS_LISTES);
 });
 
 const fil = ref(null);
@@ -256,6 +269,54 @@ const allerAuTour = (cle) => {
         behavior: 'smooth',
     });
 };
+
+/**
+ * CHARGER LES TOURS PRÉCÉDENTS, en remontant.
+ *
+ * Le fil ne reçoit que les dix derniers tours : trois heures de récit
+ * arrivaient pour qu'on en lise le dernier quart, et la charge ne faisait
+ * que grossir de séance en séance.
+ *
+ * Le seuil est généreux : on demande AVANT d'atteindre le haut, pour que
+ * la suite soit là quand le regard y arrive. Demander une fois le bord
+ * touché donne un à-coup à chaque remontée.
+ */
+const SEUIL_HAUT = 400;
+
+const auHaut = () => {
+    const element = fil.value;
+
+    if (!element || !props.plusAncien || props.enChargement) return;
+
+    if (element.scrollTop < SEUIL_HAUT) emit('charger-anciens');
+};
+
+/**
+ * Après un ajout en tête, on RECULE d'autant.
+ *
+ * Préfixer des entrées pousse tout le reste vers le bas : sans cette
+ * correction, le lecteur se retrouve propulsé en arrière au milieu d'une
+ * phrase, et il remonte à nouveau, ce qui recharge encore.
+ */
+watch(
+    () => props.entrees.length,
+    async (apres, avant) => {
+        const element = fil.value;
+
+        if (!element || apres <= avant) return;
+
+        // Seules les entrées ajoutées EN TÊTE déplacent le contenu. On le
+        // reconnaît à la hauteur qui a grandi pendant qu'on était près du
+        // haut, cas où `auBas` ne fait rien de toute façon.
+        if (element.scrollTop > SEUIL_HAUT) return;
+
+        const hauteurAvant = element.scrollHeight;
+
+        await nextTick();
+
+        element.scrollTop += element.scrollHeight - hauteurAvant;
+    },
+);
 
 /**
  * On suit le fil, mais seulement si le lecteur y est déjà.
@@ -317,6 +378,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
         class="defilement-discret relative flex-1 overflow-y-auto px-4 py-8 sm:px-6"
         role="log"
         aria-live="polite"
+        @scroll.passive="auHaut"
     >
         <!-- LA TABLE DES TOURS, en marge du récit.
 
@@ -358,6 +420,25 @@ const estSysteme = (m) => m.auteurType === 'systeme';
         </nav>
 
         <div class="largeur-lecture mx-auto w-full space-y-6">
+            <!-- Ce qui précède, et comment y accéder. Le bouton existe
+                 même si le chargement se déclenche tout seul en
+                 remontant : un défilement qui charge sans rien annoncer
+                 laisse croire que l'histoire commence là. -->
+            <div v-if="plusAncien" class="pb-2 text-center">
+                <button
+                    type="button"
+                    class="mention rounded px-3 py-1.5 text-stone-400 transition hover:bg-parchemin-100 hover:text-stone-800 disabled:opacity-50 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-200"
+                    :disabled="enChargement"
+                    @click="$emit('charger-anciens')"
+                >
+                    {{
+                        enChargement
+                            ? 'Chargement…'
+                            : 'Charger les tours précédents'
+                    }}
+                </button>
+            </div>
+
             <p
                 v-if="entrees.length === 0 && !mjEcrit"
                 class="py-16 text-center text-sm text-stone-500 dark:text-stone-400"

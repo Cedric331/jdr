@@ -20,14 +20,15 @@ use App\Services\Ai\Contracts\SpeechProvider;
 use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\CharacterService;
 use App\Services\Jeu\ChroniqueService;
+use App\Services\Jeu\FilDeLaPartie;
 use App\Services\Jeu\TurnService;
 use App\Services\Voix\VoixDeLaPartie;
 use App\Systemes\Contrat\SystemeDeJeu;
 use App\Systemes\Registre;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -153,6 +154,8 @@ class CampaignController extends Controller
 
         $utilisateur = Auth::user();
         $tour = $partie->tourCourant();
+
+        $fil = app(FilDeLaPartie::class)->fenetre($partie, $utilisateur);
 
         // La voix de CETTE partie : l'hote peut avoir coupe la voix payante,
         // et la salle doit promettre exactement ce que la route audio sert.
@@ -361,40 +364,14 @@ class CampaignController extends Controller
                     'role' => $u->pivot->role,
                     'actif' => (bool) $u->pivot->active,
                 ]),
-            'messages' => $partie->messages()
-                ->visiblePar($utilisateur)
-                // Le NUMERO du tour voyage avec chaque entree du fil :
-                // c'est lui qui pose les separations et nourrit la table
-                // des tours. Charge en meme temps que le reste, pour ne
-                // pas faire une requete par message.
-                //
-                // Le tour est charge EN ENTIER, sans liste de colonnes.
-                // Restreindre a `id,number` rendait un modele amputé, et
-                // `MessagePolicy` lit son `status` juste apres : la salle
-                // tombait en 500 des qu'un message appartenait a un tour.
-                // Economiser trois colonnes sur une ligne ne vaut pas ce
-                // genre de piege.
-                ->with(['user:id,name', 'character:id,name', 'turn'])
-                ->orderBy('id')
-                ->limit(200)
-                ->get()
-                ->map(fn ($m) => [
-                    'id' => $m->id,
-                    'tour' => $m->turn?->number,
-                    'canal' => $m->channel->value,
-                    'auteur' => $m->user?->name ?? $m->author_type->libelle(),
-                    'auteurType' => $m->author_type->value,
-                    'personnage' => $m->character?->name,
-                    'contenu' => $m->content,
-                    // Le recit du MJ arrive deja decoupe : l'ecran met les
-                    // repliques en italique sans avoir a decider lui-meme
-                    // ce qui en est une.
-                    'segments' => $m->segments(),
-                    'horsFiction' => $m->estHorsFiction(),
-                    'date' => $m->created_at->format(DATE_RFC3339_EXTENDED),
-                    // Tant qu'on n'a pas valide, on peut se corriger.
-                    'modifiable' => $utilisateur->can('update', $m),
-                ]),
+            // LE FIL, par fenetre de tours. Il se chargeait en entier,
+            // ou presque : au vingt-neuvieme tour d'une vraie partie,
+            // trois heures de recit arrivaient pour qu'on en lise le
+            // dernier quart.
+            'messages' => $fil['messages'],
+            'filPremierTour' => $fil['premierTour'],
+            'filPlusAncien' => $fil['plusAncien'],
+
             // Une fiche en cours de generation n'a pas de caracteristiques :
             // l'afficher montrerait un personnage vide.
             'maFiche' => $maFiche === null ? null : [
@@ -455,58 +432,34 @@ class CampaignController extends Controller
                     'dateDeJeu' => $e->dateDeJeu(),
                 ]),
 
-            'images' => $partie->images()
-                ->where('status', ImageStatus::Generee)
-                ->with('turn')
-                ->latest('id')
-                ->limit(20)
-                ->get()
-                ->reverse()
-                ->values()
-                ->map(fn ($i) => [
-                    'id' => $i->id,
-                    'tourId' => $i->turn_id,
-                    'tour' => $i->turn?->number,
-                    'url' => Storage::disk(
-                        config('jdr.images.disque', 'public'),
-                    )->url($i->path),
-                    'prompt' => $i->prompt,
-                    'date' => $i->created_at->format(DATE_RFC3339_EXTENDED),
-                ]),
+            'images' => $fil['images'],
 
-            'jets' => $partie->diceRolls()
-                // Un jet cache n'existe pas pour la table tant que le MJ ne
-                // l'a pas revele. Le filtre est sur la REQUETE : un jet
-                // secret envoye au navigateur est deja perdu, quoi qu'en
-                // fasse l'affichage ensuite.
-                ->visible()
-                ->with(['character:id,name', 'turn'])
-                ->latest('id')
-                ->limit(20)
-                ->get()
-                ->reverse()
-                ->values()
-                // Meme forme que l'evenement `des.lances` : le fil doit
-                // afficher de la meme facon un jet recu en direct et un jet
-                // relu au rechargement de la page.
-                ->map(fn ($j) => [
-                    'id' => $j->id,
-                    'tour' => $j->turn?->number,
-                    'expression' => $j->expression,
-                    'des' => array_merge(...array_column($j->results, 'resultats')),
-                    'modificateur' => $j->modifier,
-                    'total' => $j->total,
-                    'difficulte' => $j->difficulty,
-                    'reussi' => $j->estReussi(),
-                    'critique' => $j->critical_success,
-                    'echecCritique' => $j->critical_failure,
-                    'personnage' => $j->character?->name,
-                    'raison' => $j->reason,
-                    // Secret au moment du jet, montre depuis.
-                    'revele' => $j->secret,
-                    'date' => $j->created_at->format(DATE_RFC3339_EXTENDED),
-                ]),
+            'jets' => $fil['jets'],
         ]);
+    }
+
+    /**
+     * Les tours PRECEDENTS du fil, quand le joueur remonte.
+     *
+     * Deuxieme route du jeu a repondre en JSON, et pour la meme raison que
+     * le carnet : la rendre par une redirection Inertia referait rendre la
+     * salle entiere, donc reinitialiserait le fil qu'on est justement en
+     * train de completer, au risque de couper une narration en cours de
+     * diffusion.
+     */
+    public function fil(Request $request, Campaign $partie): JsonResponse
+    {
+        $this->authorize('view', $partie);
+
+        $donnees = $request->validate([
+            'avant_tour' => ['required', 'integer', 'min:1'],
+        ]);
+
+        return response()->json(app(FilDeLaPartie::class)->fenetre(
+            $partie,
+            Auth::user(),
+            (int) $donnees['avant_tour'],
+        ));
     }
 
     /**
