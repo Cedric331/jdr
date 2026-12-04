@@ -19,6 +19,7 @@ use App\Services\Ai\PromptBlock;
 use App\Services\Ai\PromptContext;
 use App\Services\Ai\TokenEstimator;
 use App\Systemes\Registre;
+use Illuminate\Support\Collection;
 use RuntimeException;
 
 /**
@@ -219,6 +220,13 @@ class ContextBuilder
         reellement dans la fiction, tu peux narrer CETTE consequence, et elle
         seule : un marchand qui s'ecrie qu'on l'a vole, pas le nom de la main
         qui a plonge dans sa bourse.
+
+        L'INVERSE est tout aussi vrai, et c'est l'erreur la plus facile a
+        commettre : ce que tu ecris dans `messages_prives` ne doit paraitre
+        NULLE PART dans `narration`. Ni repete, ni resume, ni laisse
+        deviner par une allusion. Ecrire la reponse aux deux endroits, « pour
+        que ce soit clair », revient a ne jamais l'avoir donnee en prive :
+        toute la table l'a lue, en direct, et rien ne se rattrape.
 
         Une `<question_hors_fiction>` est une question de regles posee au MJ.
         Elle n'existe pas dans la fiction : tu n'en dis RIEN dans la
@@ -512,6 +520,14 @@ class ContextBuilder
             // MJ faisait alors agir son personnage, le plus souvent pour en
             // aider un autre. Nomme, le silence devient une reponse.
             $this->silencieux($tour, $actions->pluck('user_id')->all()),
+            // Le secret, rappele au tour ou il se joue.
+            //
+            // La consigne vit dans le bloc systeme, donc en cache : lue une
+            // fois, relue de loin. Or une narration publique part a toute
+            // la table en direct et ne se rattrape pas. Le rappel ne coute
+            // donc ses quelques tokens que les tours ou quelque chose de
+            // secret est reellement en jeu.
+            $this->secretEnJeu($actions),
             // La question de la montee de niveau, une fois par scene.
             $this->etapeDeProgression($tour, $campagne),
         ]));
@@ -546,6 +562,29 @@ class ContextBuilder
         $rappel = $this->systemes->pourLaPartie($campagne)->rappelDEtape();
 
         return $rappel === null ? null : "<etape>{$rappel}</etape>";
+    }
+
+    /**
+     * Y a-t-il du secret dans ce tour, et donc un piege a rappeler ?
+     *
+     * Une action privee ou une question de regles appelle une reponse que
+     * son auteur seul doit lire. Le MJ l'ecrivait parfois dans les deux
+     * champs a la fois, et la table entiere la lisait.
+     *
+     * @param  Collection<int, Message>  $actions
+     */
+    private function secretEnJeu($actions): ?string
+    {
+        $prive = $actions->first(
+            fn (Message $m): bool => $m->channel === MessageChannel::PriveMj
+                || $m->estHorsFiction(),
+        );
+
+        return $prive === null ? null : '<secret>Ce tour porte au moins une '
+            .'action privee ou une question hors fiction. Ta reponse va dans '
+            .'`messages_prives`, et ta `narration` publique n\'en dit RIEN : '
+            .'ni le fait, ni son resultat, ni une allusion. Ne l\'ecris pas '
+            .'aux deux endroits.</secret>';
     }
 
     /**

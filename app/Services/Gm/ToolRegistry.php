@@ -132,7 +132,10 @@ class ToolRegistry
                 'type' => 'array',
                 'description' => 'Reponses reservees a un joueur : resultat d\'une '
                     .'action discrete, reponse a une question de regles. Chaque '
-                    .'message n\'est vu que de son destinataire.',
+                    .'message n\'est vu que de son destinataire. CE QUE TU ECRIS '
+                    .'ICI NE DOIT PARAITRE NULLE PART DANS `narration` : ni repete, '
+                    .'ni resume, ni laisse deviner. La narration part a toute la '
+                    .'table en direct et ne se rattrape pas.',
                 'items' => [
                     'type' => 'object',
                     'properties' => [

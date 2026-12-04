@@ -8,6 +8,7 @@ import ReglagesVoix from '@/Components/Jeu/ReglagesVoix.vue';
 import JournalPanel from '@/Components/Jeu/JournalPanel.vue';
 import BlocNotes from '@/Components/Jeu/BlocNotes.vue';
 import BandeauRecap from '@/Components/Jeu/BandeauRecap.vue';
+import MessageriePrivee from '@/Components/Jeu/MessageriePrivee.vue';
 import PlanDeCombat from '@/Components/Jeu/PlanDeCombat.vue';
 import EtatDeLaTable from '@/Components/Jeu/EtatDeLaTable.vue';
 import FinDePartie from '@/Components/Jeu/FinDePartie.vue';
@@ -337,6 +338,28 @@ const mjAttendu = computed(
 );
 
 const ongletActif = ref('fiche');
+
+/**
+ * Le privé non lu.
+ *
+ * Sortir ces messages du fil les rend lisibles, mais les rend aussi
+ * ratables : une réponse du maître du jeu arrivait au milieu d'un combat
+ * et personne ne la voyait. La pastille reste tant qu'on n'a pas ouvert
+ * la page, et retombe dès qu'on l'ouvre.
+ */
+const priveLu = ref(0);
+
+const privesNonLus = computed(() =>
+    Math.max(0, store.filPrive.length - priveLu.value),
+);
+
+watch(
+    [() => ongletActif.value, () => store.filPrive.length],
+    ([onglet, total]) => {
+        if (onglet === 'prive') priveLu.value = total;
+    },
+    { immediate: true },
+);
 const tiroirOuvert = ref(false);
 
 // Le tiroir mobile se ferme aussi au clavier : un réglage de confort qui
@@ -366,7 +389,19 @@ const ONGLETS = computed(() =>
             libelle: 'Journal',
             visible: !props.partie.enMiseEnPlace,
         },
-        { cle: 'notes', libelle: 'Notes', visible: true },
+        {
+            cle: 'notes',
+            libelle: 'Notes',
+            visible: true,
+        },
+        // Le privé a sa page : noyé dans le fil, il ne se distinguait que
+        // par une bordure, et rien ne disait assez fort que personne
+        // d'autre ne le lisait.
+        {
+            cle: 'prive',
+            libelle: 'Privé',
+            visible: store.filPrive.length > 0,
+        },
         // « Hors-jeu » décrivait la règle, pas l'usage : ce canal sert à
         // écrire aux autres joueurs. Le nom le dit maintenant, et le
         // panneau rappelle la règle en dessous.
@@ -771,6 +806,13 @@ const copier = async () => {
                         @click="ongletActif = onglet.cle"
                     >
                         {{ onglet.libelle }}
+                        <span
+                            v-if="onglet.cle === 'prive' && privesNonLus > 0"
+                            class="ml-1 inline-flex min-w-[1.1rem] justify-center rounded-full bg-amber-600 px-1 text-[10px] font-semibold text-white"
+                            :aria-label="`${privesNonLus} message(s) privé(s) non lu(s)`"
+                        >
+                            {{ privesNonLus }}
+                        </span>
                     </button>
 
                     <button
@@ -820,6 +862,11 @@ const copier = async () => {
 
                     <!-- Le hors-jeu a son propre fil : il n'est jamais envoyé au MJ
                      et n'avance pas le temps du jeu. -->
+                    <MessageriePrivee
+                        v-else-if="ongletActif === 'prive'"
+                        :messages="store.filPrive"
+                    />
+
                     <div v-else-if="ongletActif === 'horsjeu'" class="p-4">
                         <!-- Ce canal n'allait pas de soi, et l'ignorer coûte
                              cher : c'est ici que tombent les avertissements

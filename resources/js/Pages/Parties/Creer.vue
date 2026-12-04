@@ -27,11 +27,23 @@ const form = useForm({
         // Les deux options payantes, aux mains de l'hôte, modifiables en
         // cours de partie depuis la salle.
         images_enabled: false,
+        images_quota_partie: props.defauts.images_quota_partie,
+        style_visuel: '',
         voix_openai_enabled: true,
     },
 });
 
 const submit = () => form.post(route('parties.store'));
+
+/** Quelques thèmes pour amorcer, le champ reste libre. */
+const THEMES = [
+    'dark fantasy painting, cinematic lighting, muted earth tones',
+    'arcane style, painterly, dramatic rim light, rich colours',
+    'cartoon illustration, bold outlines, flat colours',
+    'oil painting, classical, warm chiaroscuro',
+    'gritty charcoal sketch, high contrast, monochrome',
+    'watercolour storybook, soft edges, pastel palette',
+];
 
 const jeuChoisi = computed(
     () => props.jeux.find((j) => j.cle === form.systeme) ?? null,
@@ -256,6 +268,68 @@ const reglesChoisies = computed(() => jeuChoisi.value?.regles ?? null);
                                     </span>
                                 </span>
                             </label>
+
+                            <!-- Révélés par la case : demander un plafond
+                                 et un thème pour un module éteint n'aurait
+                                 aucun sens. Tous deux restent modifiables
+                                 en pleine partie. -->
+                            <div
+                                v-if="form.settings.images_enabled"
+                                class="ml-6 space-y-3 border-l-2 border-parchemin-200 pl-4 dark:border-encre-700"
+                            >
+                                <div>
+                                    <InputLabel
+                                        for="quota_images"
+                                        value="Illustrations pour toute la partie"
+                                    />
+                                    <TextInput
+                                        id="quota_images"
+                                        type="number"
+                                        min="0"
+                                        max="500"
+                                        v-model="
+                                            form.settings.images_quota_partie
+                                        "
+                                        class="mt-1 block w-full"
+                                    />
+                                    <p
+                                        class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                                    >
+                                        Le total pour toute la campagne, en plus
+                                        du quota de séance. À zéro, plus aucun
+                                        plafond de partie.
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <InputLabel
+                                        for="style_visuel"
+                                        value="Thème des illustrations"
+                                    />
+                                    <TextInput
+                                        id="style_visuel"
+                                        type="text"
+                                        list="themes-images"
+                                        v-model="form.settings.style_visuel"
+                                        placeholder="dark fantasy painting, cinematic lighting"
+                                        class="mt-1 block w-full"
+                                    />
+                                    <datalist id="themes-images">
+                                        <option
+                                            v-for="theme in THEMES"
+                                            :key="theme"
+                                            :value="theme"
+                                        />
+                                    </datalist>
+                                    <p
+                                        class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                                    >
+                                        Ajouté à chaque image, sans coûter un
+                                        token au MJ. En anglais de préférence.
+                                        Modifiable en partie.
+                                    </p>
+                                </div>
+                            </div>
 
                             <label class="flex items-start gap-2">
                                 <input

@@ -14,6 +14,7 @@ use App\Models\Message;
 use App\Models\Ruleset;
 use App\Models\User;
 use App\Services\Gm\ContextBuilder;
+use App\Services\Gm\ToolRegistry;
 use App\Services\Gm\TurnOutcomeApplier;
 use App\Services\Jeu\MessageService;
 use App\Services\Jeu\TurnService;
@@ -216,4 +217,65 @@ it('tient le hors-jeu entierement hors du prompt', function (): void {
 
     // Pas « envoye puis ignore » : jamais charge depuis la base.
     expect($tout)->not->toContain('pause dans dix minutes');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Le quatrieme endroit : ce que le prompt interdit au MJ
+|--------------------------------------------------------------------------
+|
+| La base filtre, le canal Reverb separe, le navigateur range a part. Le
+| dernier verrou est une CONSIGNE, et c'est le seul qui ait cede : une
+| reponse privee recopiee dans la narration part a toute la table en
+| direct et ne se rattrape pas.
+*/
+it('interdit au MJ de repeter un message prive dans la narration', function (): void {
+    $systeme = collect(app(ContextBuilder::class)
+        ->construire($this->tour)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    expect($systeme->contenu)
+        ->toContain('`messages_prives` ne doit paraitre')
+        ->and($systeme->cachable)->toBeTrue();
+
+    $schema = app(ToolRegistry::class)
+        ->definitionCloture($this->partie);
+
+    expect($schema['input_schema']['properties']['messages_prives']['description'])
+        ->toContain('NE DOIT PARAITRE NULLE PART');
+});
+
+/**
+ * La consigne vit dans le bloc en cache, lue une fois puis relue de loin.
+ * Le rappel, lui, tombe au tour ou le secret se joue vraiment.
+ */
+it('rappelle le secret au tour qui en porte', function (): void {
+    app(MessageService::class)->poster(
+        $this->partie,
+        $this->joueur,
+        'Je fouille la bourse du marchand.',
+        MessageChannel::PriveMj,
+    );
+
+    $contenu = collect(app(ContextBuilder::class)
+        ->construire($this->tour->fresh())->blocs)
+        ->firstWhere('nom', 'tour_courant')->contenu;
+
+    expect($contenu)->toContain('<secret>');
+});
+
+/** Un tour sans rien de secret ne paie pas le rappel. */
+it('ne rappelle rien quand le tour est entierement public', function (): void {
+    app(MessageService::class)->poster(
+        $this->partie,
+        $this->joueur,
+        'Je salue le marchand.',
+        MessageChannel::Public,
+    );
+
+    $contenu = collect(app(ContextBuilder::class)
+        ->construire($this->tour->fresh())->blocs)
+        ->firstWhere('nom', 'tour_courant')->contenu;
+
+    expect($contenu)->not->toContain('<secret>');
 });

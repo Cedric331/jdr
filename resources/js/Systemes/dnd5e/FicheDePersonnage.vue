@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import Barre from '@/Components/Jeu/Barre.vue';
 import Compagnons from '@/Components/Jeu/Compagnons.vue';
 import Infobulle from '@/Components/Jeu/Infobulle.vue';
+import SectionRepliable from '@/Components/Jeu/SectionRepliable.vue';
 
 /**
  * La fiche de D&D 5e, telle que le joueur la lit pendant deux heures.
@@ -312,16 +313,12 @@ const sacVide = computed(() => groupes.value.length === 0);
              C'est ce qu'un joueur consulte le plus souvent en jeu : il
              cherche ce qu'il a sur lui pour décider de son action. Les
              caractéristiques, elles, ne changent pour ainsi dire jamais. -->
-        <section>
-            <h4 class="mention flex items-baseline justify-between gap-2">
-                <span>Équipement</span>
-                <span
-                    v-if="sheet.argent_po != null"
-                    class="tabular-nums text-stone-500 dark:text-stone-400"
-                >
+        <SectionRepliable titre="Équipement" cle="dnd-equipement">
+            <template v-if="sheet.argent_po != null" #resume>
+                <span class="tabular-nums text-stone-500 dark:text-stone-400">
                     {{ sheet.argent_po }} po
                 </span>
-            </h4>
+            </template>
 
             <p v-if="sacVide" class="mt-1 text-stone-500 dark:text-stone-400">
                 Les mains vides.
@@ -383,23 +380,21 @@ const sacVide = computed(() => groupes.value.length === 0);
                     </ul>
                 </div>
             </div>
-        </section>
+        </SectionRepliable>
 
         <!-- La magie, quand il y en a. Les emplacements se consultent à
              chaque sort lancé : ils viennent avant les compétences. -->
-        <section
+        <SectionRepliable
             v-if="emplacements.length || sorts.length || sheet.concentration"
+            titre="Magie"
+            cle="dnd-magie"
         >
-            <h4 class="mention flex items-baseline justify-between gap-2">
-                <span>Magie</span>
-                <span
-                    v-if="sheet.sorts?.dd_sauvegarde"
-                    class="text-stone-500 dark:text-stone-400"
-                >
+            <template v-if="sheet.sorts?.dd_sauvegarde" #resume>
+                <span class="text-stone-500 dark:text-stone-400">
                     DD {{ sheet.sorts.dd_sauvegarde }} ·
                     {{ signe(sheet.sorts.bonus_attaque ?? 0) }} à l’attaque
                 </span>
-            </h4>
+            </template>
 
             <p
                 v-if="sheet.concentration?.sort"
@@ -456,13 +451,12 @@ const sacVide = computed(() => groupes.value.length === 0);
                     </span>
                 </li>
             </ul>
-        </section>
+        </SectionRepliable>
 
         <!-- Les compétences maîtrisées en tête : ce sont celles qu'on
              utilise, et le joueur ne doit pas les chercher dans dix-huit
              lignes. -->
-        <section>
-            <h4 class="mention">Compétences</h4>
+        <SectionRepliable titre="Compétences" cle="dnd-competences">
             <div
                 class="mt-1 grid gap-x-4 gap-y-0.5"
                 style="
@@ -498,7 +492,7 @@ const sacVide = computed(() => groupes.value.length === 0);
                     <span class="tabular-nums">{{ signe(c.valeur) }}</span>
                 </div>
             </div>
-        </section>
+        </SectionRepliable>
 
         <section>
             <h4 class="mention flex items-baseline justify-between gap-2">
@@ -582,8 +576,11 @@ const sacVide = computed(() => groupes.value.length === 0);
             />
         </section>
 
-        <section v-if="aptitudes.length">
-            <h4 class="mention">Aptitudes</h4>
+        <SectionRepliable
+            v-if="aptitudes.length"
+            titre="Aptitudes"
+            cle="dnd-aptitudes"
+        >
             <ul class="mt-1 space-y-0.5">
                 <li v-for="a in aptitudes" :key="a.nom">
                     <Infobulle
@@ -597,7 +594,7 @@ const sacVide = computed(() => groupes.value.length === 0);
                     <template v-else>{{ a.nom }}</template>
                 </li>
             </ul>
-        </section>
+        </SectionRepliable>
 
         <Compagnons v-if="compagnons.length" :compagnons="compagnons" />
     </div>

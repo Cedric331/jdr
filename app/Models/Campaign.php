@@ -93,6 +93,14 @@ class Campaign extends Model
         'bascule_modele_moins_cher' => false,
         'images_enabled' => false,
         'images_quota_seance' => 5,
+        // Le plafond de TOUTE la partie, en plus de celui de la seance.
+        // Le second empeche une soiree de deraper ; celui-ci empeche une
+        // campagne de couter cher a petit feu, cinq images a la fois.
+        'images_quota_partie' => 40,
+        // Le theme des illustrations, en mots libres. Vide, c'est le style
+        // de depart qui s'applique. Il est PARLE au fournisseur d'images,
+        // pas au MJ : changer de theme ne coute pas un token de narration.
+        'style_visuel' => null,
         // La voix payante est PROPOSEE par defaut quand le global et la cle
         // le permettent : l'hote la coupe s'il ne veut pas que sa table
         // l'utilise. Les illustrations, elles, sont un choix d'activation.

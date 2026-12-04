@@ -130,6 +130,8 @@ class CampaignController extends Controller
             'settings.budget_seance_usd' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'settings.modele_narration' => ['nullable', 'string', 'exists:ai_models,model_id'],
             'settings.images_enabled' => ['nullable', 'boolean'],
+            'settings.images_quota_partie' => ['nullable', 'integer', 'min:0', 'max:500'],
+            'settings.style_visuel' => ['nullable', 'string', 'max:300'],
             'settings.voix_openai_enabled' => ['nullable', 'boolean'],
         ]);
 
@@ -239,6 +241,11 @@ class CampaignController extends Controller
                     // pour debloquer sa propre partie.
                     'budgetSeance' => (float) $partie->reglage('budget_seance_usd', 5),
                     'images' => (bool) $partie->reglage('images_enabled', false),
+                    'imagesQuotaPartie' => (int) $partie->reglage('images_quota_partie', 40),
+                    'imagesFaites' => $partie->images()
+                        ->where('status', '!=', ImageStatus::Echouee)
+                        ->count(),
+                    'styleVisuel' => (string) ($partie->reglage('style_visuel') ?? ''),
                     'imagesDisponibles' => AppSetting::actif(
                         'images_enabled', (bool) config('jdr.images.enabled'),
                     ) && is_string(config('services.openai.key'))
@@ -495,6 +502,11 @@ class CampaignController extends Controller
             // parlerait que des interrupteurs.
             'budget_seance_usd' => ['sometimes', 'numeric', 'min:0', 'max:100'],
             'images_enabled' => ['required', 'boolean'],
+            'images_quota_partie' => ['sometimes', 'integer', 'min:0', 'max:500'],
+            // Le theme parle au fournisseur d'IMAGES, jamais au MJ : il ne
+            // coute pas un token de narration, et se change en pleine
+            // partie sans rien faire sauter.
+            'style_visuel' => ['sometimes', 'nullable', 'string', 'max:300'],
             'voix_openai_enabled' => ['required', 'boolean'],
         ]);
 

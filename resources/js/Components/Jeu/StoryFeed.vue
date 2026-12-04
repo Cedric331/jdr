@@ -9,6 +9,26 @@ import { useConfirmation } from '@/Composables/useConfirmation';
 import { router } from '@inertiajs/vue3';
 import { nextTick, ref, watch } from 'vue';
 
+/**
+ * Les récits repliés, par identifiant de message.
+ *
+ * Une séance de deux heures empile vingt narrations longues, et retrouver
+ * ce qui vient d'arriver demande de remonter tout le reste. Replier un
+ * récit lu le réduit à son titre : le fil redevient une table des
+ * matières, et rien n'est perdu.
+ *
+ * L'état vit dans la page et pas sur le serveur : c'est un confort de
+ * lecture, propre à chacun, comme la taille du texte.
+ */
+const replies = ref(new Set());
+
+const basculerLeRecit = (id) => {
+    const copie = new Set(replies.value);
+
+    copie.has(id) ? copie.delete(id) : copie.add(id);
+    replies.value = copie;
+};
+
 const props = defineProps({
     /**
      * Le fil complet : messages, jets de dés et illustrations déjà
@@ -200,8 +220,28 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                             }}
                         </span>
 
+                        <button
+                            v-if="estMj(entree.donnee)"
+                            type="button"
+                            class="ml-auto text-xs text-stone-400 opacity-0 transition hover:text-stone-700 group-hover:opacity-100 dark:text-stone-500 dark:hover:text-stone-300"
+                            :aria-expanded="!replies.has(entree.donnee.id)"
+                            :title="
+                                replies.has(entree.donnee.id)
+                                    ? 'Déplier ce récit'
+                                    : 'Replier ce récit'
+                            "
+                            @click="basculerLeRecit(entree.donnee.id)"
+                        >
+                            {{
+                                replies.has(entree.donnee.id)
+                                    ? 'Déplier'
+                                    : 'Replier'
+                            }}
+                        </button>
+
                         <time
-                            class="ml-auto text-xs text-stone-400 opacity-0 transition group-hover:opacity-100 dark:text-stone-500"
+                            class="text-xs text-stone-400 opacity-0 transition group-hover:opacity-100 dark:text-stone-500"
+                            :class="{ 'ml-auto': !estMj(entree.donnee) }"
                             :datetime="entree.donnee.date"
                         >
                             {{ heure(entree.donnee.date) }}
@@ -213,9 +253,20 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                          qui s'y intercalent. -->
                     <template v-if="estMj(entree.donnee)">
                         <RecitDuMj
+                            v-if="!replies.has(entree.donnee.id)"
                             :texte="entree.donnee.contenu"
                             :segments="entree.donnee.segments"
                         />
+                        <!-- Replié, le récit garde sa première ligne : sans
+                             elle, le fil deviendrait une suite de boutons
+                             identiques et on ne saurait plus lequel ouvrir. -->
+                        <p
+                            v-else
+                            class="texte-recit mt-1 cursor-pointer truncate italic text-stone-400 dark:text-stone-500"
+                            @click="basculerLeRecit(entree.donnee.id)"
+                        >
+                            {{ entree.donnee.contenu }}
+                        </p>
 
                         <!-- Un récit de jeu de rôle, ça se lit longtemps.
                              Pouvoir l'écouter n'est pas un agrément : c'est

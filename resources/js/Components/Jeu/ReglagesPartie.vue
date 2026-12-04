@@ -29,9 +29,26 @@ onUnmounted(() => window.removeEventListener('keydown', surEchap));
 
 const reglages = computed(() => props.partie.reglages ?? null);
 
+/**
+ * Quelques thèmes pour amorcer, pas une liste fermée.
+ *
+ * Le champ reste libre : une table a le droit de vouloir une ambiance
+ * que personne n'avait prévue, et c'est elle qui paie ses images.
+ */
+const THEMES = [
+    'dark fantasy painting, cinematic lighting, muted earth tones',
+    'arcane style, painterly, dramatic rim light, rich colours',
+    'cartoon illustration, bold outlines, flat colours',
+    'oil painting, classical, warm chiaroscuro',
+    'gritty charcoal sketch, high contrast, monochrome',
+    'watercolour storybook, soft edges, pastel palette',
+];
+
 const form = useForm({
     budget_seance_usd: props.partie.reglages?.budgetSeance ?? 5,
     images_enabled: props.partie.reglages?.images ?? false,
+    images_quota_partie: props.partie.reglages?.imagesQuotaPartie ?? 40,
+    style_visuel: props.partie.reglages?.styleVisuel ?? '',
     voix_openai_enabled: props.partie.reglages?.voixOpenai ?? true,
 });
 
@@ -125,6 +142,61 @@ const enregistrer = () => {
                     </span>
                 </span>
             </label>
+
+            <!-- Les réglages des images, sous leur interrupteur et
+                 seulement quand il est allumé : les montrer éteints
+                 ferait régler un module qui ne produit rien. -->
+            <div
+                v-if="form.images_enabled"
+                class="mt-2 space-y-3 border-l-2 border-parchemin-200 pl-3 dark:border-encre-700"
+            >
+                <label class="block">
+                    <span class="text-xs text-stone-700 dark:text-stone-300">
+                        Illustrations pour toute la partie
+                    </span>
+                    <input
+                        v-model="form.images_quota_partie"
+                        type="number"
+                        min="0"
+                        max="500"
+                        class="mt-1 block w-full rounded-md border-parchemin-200 text-sm shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                    />
+                    <span
+                        class="mt-1 block text-xs text-stone-500 dark:text-stone-400"
+                    >
+                        {{ reglages.imagesFaites }} déjà produite(s). À zéro,
+                        plus aucun plafond pour la partie ; celui de la séance
+                        s'applique toujours.
+                    </span>
+                </label>
+
+                <label class="block">
+                    <span class="text-xs text-stone-700 dark:text-stone-300">
+                        Thème des illustrations
+                    </span>
+                    <input
+                        v-model="form.style_visuel"
+                        type="text"
+                        list="themes-images"
+                        placeholder="dark fantasy painting, cinematic lighting"
+                        class="mt-1 block w-full rounded-md border-parchemin-200 text-sm shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                    />
+                    <datalist id="themes-images">
+                        <option
+                            v-for="theme in THEMES"
+                            :key="theme"
+                            :value="theme"
+                        />
+                    </datalist>
+                    <span
+                        class="mt-1 block text-xs text-stone-500 dark:text-stone-400"
+                    >
+                        Ajouté à chaque demande du MJ, sans lui coûter un token.
+                        En anglais de préférence, le modèle le comprend mieux.
+                        Vide, c'est le style par défaut.
+                    </span>
+                </label>
+            </div>
 
             <label class="mt-3 flex items-start gap-2">
                 <input

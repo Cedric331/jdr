@@ -81,6 +81,13 @@ class ImageService
                 : "Les illustrations sont coupées pour cette partie : l'hôte peut les rallumer dans le panneau « Partie ».";
         }
 
+        if ($this->quotaPartieAtteint($campagne)) {
+            $total = (int) $campagne->reglage('images_quota_partie', 40);
+
+            return "Plafond d'illustrations de la partie atteint ({$total}). "
+                .'Relevez-le dans les reglages de la partie.';
+        }
+
         if ($this->quotaAtteint($campagne)) {
             $quota = (int) $campagne->reglage('images_quota_seance', config('jdr.images.quota_seance', 5));
 
@@ -93,6 +100,27 @@ class ImageService
         }
 
         return null;
+    }
+
+    /**
+     * Le plafond de TOUTE la partie.
+     *
+     * Celui de la seance empeche une soiree de deraper ; celui-ci empeche
+     * une campagne de couter cher a petit feu. A zero, il n'y a plus de
+     * plafond du tout : c'est un choix explicite de l'hote, pas un oubli.
+     */
+    public function quotaPartieAtteint(Campaign $campagne): bool
+    {
+        $plafond = (int) $campagne->reglage('images_quota_partie', 40);
+
+        if ($plafond <= 0) {
+            return false;
+        }
+
+        return Image::query()
+            ->where('campaign_id', $campagne->id)
+            ->where('status', '!=', ImageStatus::Echouee)
+            ->count() >= $plafond;
     }
 
     public function quotaAtteint(Campaign $campagne): bool

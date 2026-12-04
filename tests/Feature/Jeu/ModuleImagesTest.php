@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Enums\CampaignRole;
 use App\Enums\ImageStatus;
 use App\Events\ImageReady;
 use App\Jobs\GenererImageJob;
 use App\Models\Campaign;
 use App\Models\Image;
+use App\Models\User;
 use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Ai\Null\NullImageProvider;
 use App\Services\Ai\OpenAi\OpenAiImageProvider;
@@ -201,3 +203,92 @@ it('traduit la qualite pour le modele demande', function (
     'dall-e-3 monte en hd' => ['dall-e-3', 'high', 'hd'],
     'dall-e-2 n en veut aucun' => ['dall-e-2', 'low', null],
 ]);
+
+/*
+|--------------------------------------------------------------------------
+| Le plafond de la PARTIE, et le theme
+|--------------------------------------------------------------------------
+|
+| Celui de la seance empeche une soiree de deraper ; celui-ci empeche une
+| campagne de couter cher a petit feu, cinq images a la fois.
+*/
+it('refuse au-dela du plafond de la partie', function (): void {
+    interrupteurGlobal('images_enabled', true);
+
+    app()->bind(ImageProvider::class, fn () => new class extends NullImageProvider
+    {
+        public function estActif(Campaign $campagne): bool
+        {
+            return true;
+        }
+    });
+
+    $partie = Campaign::factory()->create([
+        'settings' => [
+            ...Campaign::REGLAGES_PAR_DEFAUT,
+            'images_enabled' => true,
+            'images_quota_partie' => 2,
+            'images_quota_seance' => 50,
+        ],
+    ]);
+
+    Image::factory()->count(2)->create(['campaign_id' => $partie->id]);
+
+    expect(app(ImageService::class)->refus($partie))
+        ->toContain('de la partie');
+});
+
+/** A zero, l'hote a explicitement renonce au plafond de partie. */
+it('n impose aucun plafond de partie a zero', function (): void {
+    $partie = Campaign::factory()->create([
+        'settings' => [
+            ...Campaign::REGLAGES_PAR_DEFAUT,
+            'images_quota_partie' => 0,
+        ],
+    ]);
+
+    Image::factory()->count(5)->create(['campaign_id' => $partie->id]);
+
+    expect(app(ImageService::class)->quotaPartieAtteint($partie))
+        ->toBeFalse();
+});
+
+/**
+ * Le theme part au fournisseur d'IMAGES, jamais au MJ : il ne coute pas
+ * un token de narration, et se change en pleine partie.
+ */
+it('ajoute le theme de la partie au prompt de l image', function (): void {
+    $partie = Campaign::factory()->create([
+        'settings' => [
+            ...Campaign::REGLAGES_PAR_DEFAUT,
+            'style_visuel' => 'cartoon illustration, bold outlines',
+        ],
+    ]);
+
+    $enrichir = new ReflectionMethod(ImageService::class, 'enrichir');
+    $enrichir->setAccessible(true);
+
+    expect($enrichir->invoke(app(ImageService::class), $partie, 'un pont'))
+        ->toContain('cartoon illustration, bold outlines')
+        ->toContain('un pont');
+});
+
+it('laisse l hote changer le theme et le plafond en pleine partie', function (): void {
+    $hote = User::factory()->create();
+    $partie = Campaign::factory()->create(['owner_id' => $hote->id]);
+    $partie->members()->attach($hote->id, ['role' => CampaignRole::Hote->value]);
+
+    $this->actingAs($hote)
+        ->patch(route('parties.reglages', $partie), [
+            'images_enabled' => true,
+            'images_quota_partie' => 7,
+            'style_visuel' => 'arcane style, painterly',
+            'voix_openai_enabled' => true,
+        ])
+        ->assertRedirect();
+
+    $partie->refresh();
+
+    expect((int) $partie->reglage('images_quota_partie'))->toBe(7)
+        ->and($partie->reglage('style_visuel'))->toBe('arcane style, painterly');
+});

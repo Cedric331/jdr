@@ -61,12 +61,24 @@ export const usePartieStore = defineStore('partie', {
          * à sa place, entre l'action qui l'a provoqué et la narration qui
          * en découle, pas dans un panneau à côté.
          *
-         * Le hors-jeu a son propre onglet : il n'entre pas ici.
+         * Le hors-jeu a son propre onglet : il n'entre pas ici. Le PRIVÉ
+         * non plus, et pour une meilleure raison : noyé entre deux
+         * narrations publiques, il ne se distinguait que par une bordure,
+         * et rien ne disait assez fort que personne d'autre ne le lisait.
+         * Il a sa messagerie, où le secret se voit.
          */
+        /** L'échange privé avec le maître du jeu, dans l'ordre. */
+        filPrive: (state) =>
+            state.messages
+                .filter((m) => m.canal === 'prive_mj')
+                .sort((a, b) => new Date(a.date) - new Date(b.date)),
+
         fil: (state) => {
             const entrees = [
                 ...state.messages
-                    .filter((m) => m.canal !== 'hors_jeu')
+                    .filter(
+                        (m) => m.canal !== 'hors_jeu' && m.canal !== 'prive_mj',
+                    )
                     .map((m) => ({
                         type: 'message',
                         cle: `m${m.id}`,
