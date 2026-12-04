@@ -196,6 +196,56 @@ fiche ancienne.
 statique de la fiche avec les vraies données et une capture d'écran. À
 refaire à chaque changement d'affichage un peu large.
 
+## 0 quinquies. Retours du 5 décembre après-midi — FAIT, déployé
+
+**Colonne de combat.** Le repli vivait en pied de colonne, qu'une mêlée à
+douze rendait inatteignable : il passe en tête. Replié, il reste un **rail**
+de 36 px, avec son icône, son nom à la verticale et le nombre d'adversaires
+debout. Il disparaît avec le combat.
+
+**Barres de défilement** au laiton des étiquettes, rail compris : un gris
+neutre au bord d'une page de parchemin était la seule chose de l'écran à
+venir du système d'exploitation.
+
+**Emplacements de sorts** remontés avec les points de vie et les dés de
+vie. C'est une réserve : elle se vide en séance et décide de ce qu'on peut
+encore faire. Elle vivait repliée sous « Magie ». Vide, pas une ligne : un
+guerrier ne la voit jamais.
+
+**Réglages** (ex-« Partie ») en **modale** centrée, fond assombri. Dix
+réglages avec leur raison écrite à côté ne tiennent pas dans un panneau de
+320 px accroché au coin de l'écran. La **longueur de narration** et le
+**modèle du MJ** s'y changent enfin en cours de partie : ce sont les deux
+leviers de coût, et ils n'existaient qu'à la création.
+
+### Infobulles : deux dérives de plus, et une limite assumée
+
+Mesurées sur la fiche du magicien de production :
+
+- « Main de mage » quand le pack écrit « Main **du** mage » : un article ;
+- l'adresse `wizard-spellcasting` quand le SRD écrit `spellcasting-wizard` :
+  les deux mêmes mots, dans l'ordre inverse.
+
+Les noms se réduisent désormais à leurs **mots pleins** en dernier recours.
+Vérifié avant d'ouvrir cette tolérance : sur les 1 502 entrées du pack, elle
+ne fait se rencontrer **aucune** paire d'entrées distinctes. Et la première
+passe bredouille sortait avant le rattrapage, alors qu'une fiche dont aucun
+nom ne correspond exactement est précisément celle qui en a besoin.
+
+**La partie était épinglée sur la v1** : c'est pour cela qu'`Athlétisme`
+restait muet malgré la correction. Montée en v2, vérifié, 34 notices.
+
+**Ce qui reste muet, et pourquoi.** Cinq objets du magicien existent dans
+le pack sous un autre nom, que le MJ a **paraphrasé** : « Grimoire » pour
+« Grimoire de sorts », « Plume » pour « Plume à écrire », « Bouteille
+d'encre noire » pour « Encre (bouteille de 30 ml) », « Ration de voyage »
+pour « Rations de subsistance », « Craie d'ossements » pour « Craie (1
+morceau) ». Ce n'est plus un article, c'est une reformulation, et la
+rattraper demanderait un rapprochement flou qui finirait par afficher la
+mauvaise règle. Le prompt l'interdit désormais à la source ; les fiches
+créées avant gardent leurs trous. Le reste est inventé pour l'aventure
+(« Billet de Corvin ») et n'a rien à faire dans un catalogue.
+
 ## 1. Les « petits bugs à droite à gauche » — liste attendue
 
 Cédric les a notés pendant la séance du 3 au 4 décembre et les enverra.
