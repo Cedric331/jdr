@@ -206,7 +206,10 @@ class TurnOutcomeApplier
             $fini = ($combat['termine'] ?? false) === true;
 
             $campagne->forceFill([
-                'combat' => $fini ? null : $this->combatValide($combat),
+                'combat' => $fini ? null : $this->combatValide(
+                    $combat,
+                    (array) $campagne->combatEnCours(),
+                ),
             ])->save();
 
             $change = true;
@@ -235,9 +238,10 @@ class TurnOutcomeApplier
      * l'envers.
      *
      * @param  array<string, mixed>  $combat
+     * @param  array<string, mixed>  $precedent  Le combat tel qu'il etait.
      * @return array<string, mixed>
      */
-    private function combatValide(array $combat): array
+    private function combatValide(array $combat, array $precedent): array
     {
         $adversaires = [];
 
@@ -272,7 +276,151 @@ class TurnOutcomeApplier
             return [];
         }
 
-        return ['ordre' => $ordre, 'adversaires' => $adversaires];
+        // Le plan se GARDE d'un round sur l'autre : le terrain ne bouge
+        // pas, et le faire redecrire a chaque round se paierait en tokens
+        // de sortie pour rien. Le MJ ne renvoie donc que les positions.
+        $plan = $this->planValide(
+            (array) ($combat['plan'] ?? []),
+            (array) ($precedent['plan'] ?? []),
+        );
+
+        return array_filter([
+            'ordre' => $ordre,
+            'adversaires' => $adversaires,
+            'plan' => $plan,
+            'positions' => $plan === null
+                ? []
+                : $this->positionsValides((array) ($combat['positions'] ?? []), $plan),
+        ], fn ($valeur) => $valeur !== null && $valeur !== []);
+    }
+
+    /**
+     * Le terrain, borne avant d'etre dessine.
+     *
+     * Ce que le MJ renvoie finit sur l'ecran des joueurs : une grille de
+     * mille cases de cote bloquerait le navigateur, et une case hors du
+     * plan dessinerait un pion dans le vide. Rien d'invente ici, seulement
+     * refuse ou ramene dans les bornes.
+     *
+     * @param  array<string, mixed>  $declare
+     * @param  array<string, mixed>  $precedent
+     * @return array<string, mixed>|null
+     */
+    private function planValide(array $declare, array $precedent): ?array
+    {
+        $source = $declare === [] ? $precedent : $declare;
+
+        $largeur = (int) ($source['largeur'] ?? 0);
+        $hauteur = (int) ($source['hauteur'] ?? 0);
+
+        if ($largeur < 3 || $hauteur < 3) {
+            return null;
+        }
+
+        $largeur = min($largeur, ToolRegistry::PLAN_COTE_MAX);
+        $hauteur = min($hauteur, ToolRegistry::PLAN_COTE_MAX);
+
+        $decor = [];
+
+        foreach ((array) ($source['decor'] ?? []) as $brut) {
+            if (! is_array($brut)) {
+                continue;
+            }
+
+            $type = trim((string) ($brut['type'] ?? ''));
+
+            if (! in_array($type, ['mur', 'eau', 'difficile', 'couvert'], true)) {
+                continue;
+            }
+
+            $cases = array_values(array_filter(
+                array_map(
+                    fn ($c) => $this->caseDansLePlan((string) $c, $largeur, $hauteur),
+                    (array) ($brut['cases'] ?? []),
+                ),
+            ));
+
+            if ($cases !== []) {
+                $decor[] = array_filter([
+                    'type' => $type,
+                    'cases' => $cases,
+                    'nom' => trim((string) ($brut['nom'] ?? '')) ?: null,
+                ], fn ($v) => $v !== null);
+            }
+        }
+
+        // L'echelle sert a lire une distance en metres : une valeur nulle
+        // ou absurde rendrait « a 0 m » de tout, partout.
+        $echelle = (float) ($source['echelle_m'] ?? 0);
+
+        return [
+            'largeur' => $largeur,
+            'hauteur' => $hauteur,
+            'echelle_m' => $echelle > 0 && $echelle <= 100 ? $echelle : 1.5,
+            'decor' => $decor,
+        ];
+    }
+
+    /**
+     * Les pions, un par nom, sur des cases qui existent.
+     *
+     * @param  array<int, mixed>  $declare
+     * @param  array<string, mixed>  $plan
+     * @return array<int, array<string, mixed>>
+     */
+    private function positionsValides(array $declare, array $plan): array
+    {
+        $positions = [];
+
+        foreach ($declare as $brut) {
+            if (! is_array($brut)) {
+                continue;
+            }
+
+            $nom = trim((string) ($brut['nom'] ?? ''));
+            $case = $this->caseDansLePlan(
+                (string) ($brut['case'] ?? ''),
+                (int) $plan['largeur'],
+                (int) $plan['hauteur'],
+            );
+
+            if ($nom === '' || $case === null || isset($positions[$nom])) {
+                continue;
+            }
+
+            $camp = trim((string) ($brut['camp'] ?? ''));
+
+            $positions[$nom] = array_filter([
+                'nom' => $nom,
+                'case' => $case,
+                'camp' => in_array($camp, ['allie', 'ennemi'], true) ? $camp : null,
+            ], fn ($v) => $v !== null);
+        }
+
+        return array_values($positions);
+    }
+
+    /**
+     * « B2 » si la case existe, null sinon.
+     *
+     * Les colonnes vont de A a T, soit les vingt cases du plan maximum :
+     * une seule lettre, parce qu'une grille qui demanderait « AA » aurait
+     * depuis longtemps cesse d'etre lisible.
+     */
+    private function caseDansLePlan(string $case, int $largeur, int $hauteur): ?string
+    {
+        $case = strtoupper(trim($case));
+
+        if (preg_match('/^([A-Z])([0-9]{1,2})$/', $case, $m) !== 1) {
+            return null;
+        }
+
+        $colonne = ord($m[1]) - ord('A') + 1;
+        $ligne = (int) $m[2];
+
+        return $colonne >= 1 && $colonne <= $largeur && $ligne >= 1 && $ligne <= $hauteur
+            ? $case
+            : null;
     }
 
     /**

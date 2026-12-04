@@ -8,6 +8,7 @@ import ReglagesVoix from '@/Components/Jeu/ReglagesVoix.vue';
 import JournalPanel from '@/Components/Jeu/JournalPanel.vue';
 import BlocNotes from '@/Components/Jeu/BlocNotes.vue';
 import BandeauRecap from '@/Components/Jeu/BandeauRecap.vue';
+import PlanDeCombat from '@/Components/Jeu/PlanDeCombat.vue';
 import EtatDeLaTable from '@/Components/Jeu/EtatDeLaTable.vue';
 import FinDePartie from '@/Components/Jeu/FinDePartie.vue';
 import MiseEnPlace from '@/Components/Jeu/MiseEnPlace.vue';
@@ -615,6 +616,24 @@ const copier = async () => {
         </div>
 
         <div class="flex flex-1 overflow-hidden">
+            <!-- Le plan tactique, pendant un combat et pas une minute de
+                 plus. Une colonne a part : superpose au fil, il pousserait
+                 la narration hors de l'ecran a chaque round.
+
+                 En dessous de 1280 px il n'y a pas la place d'une
+                 troisieme colonne : le plan passe alors au-dessus du fil,
+                 ou il reste consultable sans ecraser le recit. -->
+            <aside
+                v-if="store.combat?.plan"
+                class="hidden shrink-0 overflow-y-auto border-r border-parchemin-200 bg-parchemin-100/40 p-2 dark:border-encre-700 dark:bg-encre-950/30 xl:block xl:w-72"
+                aria-label="Plan du combat"
+            >
+                <PlanDeCombat
+                    :combat="store.combat"
+                    :mon-personnage="maFicheVive?.name ?? null"
+                />
+            </aside>
+
             <!-- Fil de l'aventure -->
             <main
                 class="grain-papier flex flex-1 flex-col bg-parchemin-50 dark:bg-encre-800"
@@ -671,6 +690,15 @@ const copier = async () => {
                             Fermer
                         </button>
                     </p>
+
+                    <!-- Le meme plan, pour les ecrans trop etroits pour
+                         une troisieme colonne. -->
+                    <PlanDeCombat
+                        v-if="store.combat?.plan"
+                        class="xl:hidden"
+                        :combat="store.combat"
+                        :mon-personnage="maFicheVive?.name ?? null"
+                    />
 
                     <StoryFeed
                         :partie="partie.slug"

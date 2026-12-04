@@ -640,6 +640,19 @@ class ContextBuilder
                 .'ni ce qu\'il enleve. Un jet que les joueurs ne doivent pas '
                 .'voir se lance `cache`, il ne se saute pas.';
 
+            // Un combat sans plan : on le reclame une fois, a l'ouverture.
+            //
+            // Le schema le decrit deja, mais un champ facultatif que rien
+            // ne reclame n'est jamais rempli : c'est ce qui est arrive au
+            // niveau et aux des. La table verrait alors un combat sans
+            // terrain, et devrait deviner les distances dans la prose.
+            if ((array) ($combat['plan'] ?? []) === []) {
+                $lignes[] = 'Aucun plan n\'est pose. Envoie `combat.plan` '
+                    .'(largeur, hauteur, echelle_m, decor) et `combat.positions` '
+                    .'des ce tour : la table voit le terrain et les distances, '
+                    .'et tu n\'auras plus qu\'a renvoyer les positions.';
+            }
+
             // Et quand c'est deja arrive, on le lui DIT.
             //
             // Un rappel permanent finit par se lire comme du decor. Celui-ci
@@ -656,6 +669,41 @@ class ContextBuilder
 
             if ($ordre !== '') {
                 $lignes[] = "Initiative : {$ordre}";
+            }
+
+            // Le plan, rendu tel que le serveur le tient : le MJ ne le
+            // retient plus, donc il faut le lui redonner, exactement comme
+            // l'initiative. Quelques dizaines de tokens pendant un combat,
+            // et il n'a a renvoyer que les positions qui changent.
+            $plan = (array) ($combat['plan'] ?? []);
+
+            if ($plan !== []) {
+                $lignes[] = sprintf(
+                    'Plan : %d x %d cases de %s m (colonnes A-%s, lignes 1-%d).',
+                    $plan['largeur'],
+                    $plan['hauteur'],
+                    rtrim(rtrim(number_format((float) $plan['echelle_m'], 2, '.', ''), '0'), '.'),
+                    chr(ord('A') + (int) $plan['largeur'] - 1),
+                    $plan['hauteur'],
+                );
+
+                foreach ((array) ($plan['decor'] ?? []) as $zone) {
+                    $lignes[] = '- '.implode(' ', array_filter([
+                        $zone['type'] ?? '',
+                        isset($zone['nom']) ? '('.$zone['nom'].')' : null,
+                        ': '.implode(' ', (array) ($zone['cases'] ?? [])),
+                    ]));
+                }
+
+                $pions = [];
+
+                foreach ((array) ($combat['positions'] ?? []) as $pion) {
+                    $pions[] = $pion['nom'].' en '.$pion['case'];
+                }
+
+                if ($pions !== []) {
+                    $lignes[] = 'Positions : '.implode(', ', $pions).'.';
+                }
             }
 
             foreach ((array) ($combat['adversaires'] ?? []) as $adversaire) {

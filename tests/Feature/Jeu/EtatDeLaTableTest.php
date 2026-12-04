@@ -421,3 +421,101 @@ it('ne rappelle aucune etape au jeu qui compte l experience', function (): void 
         ->and(app(Registre::class)->pour('dnd5e')->rappelDEtape())
         ->toContain('niveau');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Le plan tactique
+|--------------------------------------------------------------------------
+|
+| Ce que le MJ renvoie finit dessine sur l'ecran des joueurs : une grille
+| de mille cases bloquerait le navigateur, et une case hors du plan
+| poserait un pion dans le vide.
+*/
+it('borne le plan et refuse les cases hors de la grille', function (): void {
+    $applier = app(TurnOutcomeApplier::class);
+    $valide = new ReflectionMethod($applier, 'combatValide');
+    $valide->setAccessible(true);
+
+    $combat = $valide->invoke($applier, [
+        'ordre' => ['Elwen', 'Troll'],
+        'plan' => [
+            'largeur' => 400, 'hauteur' => 3, 'echelle_m' => 0,
+            'decor' => [
+                ['type' => 'eau', 'cases' => ['A3', 'Z9']],
+                ['type' => 'piege', 'cases' => ['B1']],
+            ],
+        ],
+        'positions' => [
+            ['nom' => 'Elwen', 'case' => 'b2', 'camp' => 'allie'],
+            ['nom' => 'Troll', 'case' => 'Z9', 'camp' => 'ennemi'],
+        ],
+    ], []);
+
+    expect($combat['plan']['largeur'])
+        ->toBe(ToolRegistry::PLAN_COTE_MAX)
+        // Une echelle nulle rendrait « a 0 m » de tout, partout.
+        ->and($combat['plan']['echelle_m'])->toBe(1.5)
+        // Un type de terrain inconnu n'a pas de couleur : il saute.
+        ->and($combat['plan']['decor'])->toHaveCount(1)
+        ->and($combat['plan']['decor'][0]['cases'])->toBe(['A3'])
+        // La case est normalisee, et celle du troll n'existe pas.
+        ->and($combat['positions'])->toHaveCount(1)
+        ->and($combat['positions'][0]['case'])->toBe('B2');
+});
+
+/**
+ * Le terrain ne bouge pas d'un round a l'autre : le faire redecrire se
+ * paierait en tokens de sortie, les plus chers, pour rien.
+ */
+it('garde le plan quand le MJ ne renvoie que les positions', function (): void {
+    $applier = app(TurnOutcomeApplier::class);
+    $valide = new ReflectionMethod($applier, 'combatValide');
+    $valide->setAccessible(true);
+
+    $precedent = ['plan' => ['largeur' => 6, 'hauteur' => 3, 'echelle_m' => 1.5, 'decor' => []]];
+
+    $combat = $valide->invoke($applier, [
+        'ordre' => ['Elwen'],
+        'positions' => [['nom' => 'Elwen', 'case' => 'C2']],
+    ], $precedent);
+
+    expect($combat['plan']['largeur'])->toBe(6)
+        ->and($combat['positions'][0]['case'])->toBe('C2');
+});
+
+/** Un champ facultatif que rien ne reclame n'est jamais rempli. */
+it('reclame un plan quand le combat s ouvre sans terrain', function (): void {
+    $this->partie->forceFill([
+        'combat' => ['ordre' => ['Elwen', 'Troll'], 'adversaires' => []],
+    ])->save();
+
+    $contenu = collect(app(ContextBuilder::class)->construire($this->tour->fresh())->blocs)
+        ->firstWhere('nom', 'tour_courant')->contenu;
+
+    expect($contenu)->toContain('Aucun plan');
+});
+
+it('rend le plan au MJ au lieu de le lui faire retenir', function (): void {
+    $this->partie->forceFill([
+        'combat' => [
+            'ordre' => ['Elwen', 'Troll'],
+            'adversaires' => [],
+            'plan' => [
+                'largeur' => 6, 'hauteur' => 3, 'echelle_m' => 1.5,
+                'decor' => [['type' => 'eau', 'cases' => ['A3'], 'nom' => 'la fosse']],
+            ],
+            'positions' => [['nom' => 'Elwen', 'case' => 'B2', 'camp' => 'allie']],
+        ],
+    ])->save();
+
+    $blocs = app(ContextBuilder::class)->construire($this->tour->fresh())->blocs;
+    $tourCourant = collect($blocs)->firstWhere('nom', 'tour_courant');
+
+    expect($tourCourant->contenu)
+        ->toContain('Plan : 6 x 3 cases de 1.5 m')
+        ->toContain('la fosse')
+        ->toContain('Elwen en B2')
+        ->not->toContain('Aucun plan')
+        // Jamais dans le prefixe : il change a chaque round.
+        ->and($tourCourant->cachable)->toBeFalse();
+});

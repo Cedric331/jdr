@@ -24,6 +24,16 @@ class ToolRegistry
     public const CLOTURE = 'cloturer_tour';
 
     /**
+     * Le cote maximum du plan de combat, en cases.
+     *
+     * Vingt cases font trente metres a l'echelle de D&D, soit plus que la
+     * portee de la plupart des sorts : au-dela, le plan ne sert plus a
+     * decider, et il ne tiendrait plus dans la colonne sans devenir
+     * illisible. C'est une borne d'affichage autant que de jeu.
+     */
+    public const PLAN_COTE_MAX = 20;
+
+    /**
      * @param  iterable<OutilDeLecture>  $outils
      */
     public function __construct(
@@ -399,6 +409,79 @@ class ToolRegistry
                                 ],
                             ],
                             'required' => ['nom'],
+                        ],
+                    ],
+                    'plan' => [
+                        'type' => 'object',
+                        'description' => 'Le terrain, a n\'envoyer qu\'a L\'OUVERTURE '
+                            .'du combat et quand il change vraiment. Le serveur le '
+                            .'garde et te le rend a chaque round : ne le redecris pas.',
+                        'properties' => [
+                            'largeur' => [
+                                'type' => 'integer',
+                                'description' => 'Cases de gauche a droite, de 3 a '
+                                    .self::PLAN_COTE_MAX.'. Colonnes nommees A, B, C...',
+                            ],
+                            'hauteur' => [
+                                'type' => 'integer',
+                                'description' => 'Cases de haut en bas, de 3 a '
+                                    .self::PLAN_COTE_MAX.'. Lignes numerotees 1, 2, 3...',
+                            ],
+                            'echelle_m' => [
+                                'type' => 'number',
+                                'description' => 'Metres par case. 1.5 en D&D, et c\'est '
+                                    .'la valeur par defaut.',
+                            ],
+                            'decor' => [
+                                'type' => 'array',
+                                'description' => 'Ce qui n\'est pas du sol nu. Donne les '
+                                    .'cases concernees, pas une description.',
+                                'items' => [
+                                    'type' => 'object',
+                                    'properties' => [
+                                        'type' => [
+                                            'type' => 'string',
+                                            'enum' => ['mur', 'eau', 'difficile', 'couvert'],
+                                        ],
+                                        'cases' => [
+                                            'type' => 'array',
+                                            'description' => 'Par exemple ["A1", "B1"].',
+                                            'items' => ['type' => 'string'],
+                                        ],
+                                        'nom' => [
+                                            'type' => 'string',
+                                            'description' => 'Facultatif : « la fosse », '
+                                                .'« le pont ».',
+                                        ],
+                                    ],
+                                    'required' => ['type', 'cases'],
+                                ],
+                            ],
+                        ],
+                    ],
+                    'positions' => [
+                        'type' => 'array',
+                        'description' => 'Qui se tient ou, APRES les deplacements de ce '
+                            .'round. Donne TOUT LE MONDE, allies et ennemis : une case '
+                            .'absente efface le pion. Sans plan declare, ce champ ne '
+                            .'sert a rien.',
+                        'items' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'nom' => [
+                                    'type' => 'string',
+                                    'description' => 'Le MEME nom que dans `ordre`.',
+                                ],
+                                'case' => [
+                                    'type' => 'string',
+                                    'description' => 'Par exemple « B2 ».',
+                                ],
+                                'camp' => [
+                                    'type' => 'string',
+                                    'enum' => ['allie', 'ennemi'],
+                                ],
+                            ],
+                            'required' => ['nom', 'case'],
                         ],
                     ],
                 ],
