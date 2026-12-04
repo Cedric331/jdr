@@ -124,23 +124,15 @@ const props = defineProps({
     chargerAnciens: { type: Function, default: null },
 
     /**
-     * Le sommaire de TOUTE la partie, par scène.
-     *
-     * La table en marge ne liste que les tours chargés : au tour cent,
-     * elle ne mène pas au tour douze. Le sommaire, lui, connaît tout —
-     * et ne coûte que des numéros.
+     * La fenêtre s'arrête-t-elle AVANT le présent, et comment la
+     * compléter ? Vrai seulement après un saut du sommaire.
      */
-    sommaire: { type: Array, default: () => [] },
+    plusRecent: { type: Boolean, default: false },
+    chargerRecents: { type: Function, default: null },
+
+    /** Et le retour direct au présent, en une requête au lieu de dix. */
+    revenirAuPresent: { type: Function, default: null },
 });
-
-const emit = defineEmits(['sauter-au-tour']);
-
-const sommaireOuvert = ref(false);
-
-const allerAuTourDuSommaire = (numero) => {
-    sommaireOuvert.value = false;
-    emit('sauter-au-tour', numero);
-};
 
 /**
  * Corriger ce qu'on vient d'écrire.
@@ -311,9 +303,23 @@ const SEUIL_HAUT = 400;
 const auHaut = () => {
     const element = fil.value;
 
-    if (!element || !props.plusAncien || props.enChargement) return;
+    if (!element || props.enChargement) return;
 
-    if (element.scrollTop < SEUIL_HAUT) props.chargerAnciens?.();
+    if (props.plusAncien && element.scrollTop < SEUIL_HAUT) {
+        props.chargerAnciens?.();
+
+        return;
+    }
+
+    // Et dans l'autre sens, après un saut du sommaire : la fenêtre
+    // s'arrête alors au tour visé, et sans ce second guetteur le lecteur
+    // butait sur un bas de page qui n'était pas la fin de la partie.
+    if (!props.plusRecent) return;
+
+    const reste =
+        element.scrollHeight - element.scrollTop - element.clientHeight;
+
+    if (reste < SEUIL_HAUT) props.chargerRecents?.();
 };
 
 /**
@@ -489,17 +495,6 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                      tout début de la partie, et le tour en cours. Sur une
                      partie de cent tours, la liste des dix derniers ne
                      mène ni à l'un ni à l'autre. -->
-                <li v-if="sommaire.length">
-                    <button
-                        type="button"
-                        class="mention whitespace-nowrap rounded px-1.5 py-0.5 text-laiton-600 transition hover:bg-parchemin-100 hover:text-laiton-500 dark:text-laiton-400 dark:hover:bg-encre-700 dark:hover:text-laiton-300"
-                        title="Le sommaire de toute la partie"
-                        @click="sommaireOuvert = true"
-                    >
-                        ☰ Sommaire
-                    </button>
-                </li>
-
                 <li v-if="plusAncien">
                     <button
                         type="button"
@@ -523,7 +518,22 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                     </button>
                 </li>
 
-                <li v-if="dernierTour !== null">
+                <!-- Depuis un saut du sommaire, « le bas » n'est pas le
+                     présent : le bouton le dit, et y ramène en une
+                     requête au lieu des dix pages qui l'en séparent. -->
+                <li v-if="plusRecent">
+                    <button
+                        type="button"
+                        class="mention whitespace-nowrap rounded px-1.5 py-0.5 text-laiton-600 transition hover:bg-parchemin-100 hover:text-laiton-500 disabled:opacity-50 dark:text-laiton-400 dark:hover:bg-encre-700 dark:hover:text-laiton-300"
+                        title="Revenir au tour en cours"
+                        :disabled="enChargement"
+                        @click="revenirAuPresent?.()"
+                    >
+                        ↓ Présent
+                    </button>
+                </li>
+
+                <li v-else-if="dernierTour !== null">
                     <button
                         type="button"
                         class="mention whitespace-nowrap rounded px-1.5 py-0.5 text-laiton-600 transition hover:bg-parchemin-100 hover:text-laiton-500 dark:text-laiton-400 dark:hover:bg-encre-700 dark:hover:text-laiton-300"
@@ -850,95 +860,26 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                     Le maître du jeu écrit…
                 </p>
             </article>
-        </div>
 
-        <!-- LE SOMMAIRE, en modale : il peut compter cent tours, et une
-             liste de cent numéros en marge du récit serait plus longue
-             que le récit. -->
-        <Teleport to="body">
-            <Transition
-                enter-active-class="transition duration-200 ease-out"
-                enter-from-class="opacity-0"
-                leave-active-class="transition duration-150 ease-in"
-                leave-to-class="opacity-0"
-            >
-                <div
-                    v-if="sommaireOuvert"
-                    class="police-panneau fixed inset-0 z-50 flex items-center justify-center p-4"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label="Sommaire de la partie"
+            <!-- La suite, après un saut du sommaire. Même raison que le
+                 bouton du haut : un défilement qui charge sans rien
+                 annoncer laisse croire que l'histoire s'arrête là, et
+                 c'est exactement ce qui se passait. -->
+            <div v-if="plusRecent" class="pt-2 text-center">
+                <button
+                    type="button"
+                    class="mention rounded px-3 py-1.5 text-stone-400 transition hover:bg-parchemin-100 hover:text-stone-800 disabled:opacity-50 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-200"
+                    :disabled="enChargement"
+                    @click="chargerRecents?.()"
                 >
-                    <div
-                        class="absolute inset-0 bg-encre-950/70 backdrop-blur-[2px]"
-                        @click="sommaireOuvert = false"
-                    ></div>
-
-                    <div
-                        class="feuille grain-papier defilement-discret relative max-h-[80vh] w-full max-w-lg overflow-y-auto p-6"
-                    >
-                        <span
-                            class="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent via-laiton-400 to-transparent"
-                            aria-hidden="true"
-                        ></span>
-
-                        <button
-                            type="button"
-                            class="absolute right-4 top-4 rounded p-1 text-stone-400 transition hover:text-stone-800 dark:text-stone-500 dark:hover:text-stone-200"
-                            aria-label="Fermer le sommaire"
-                            @click="sommaireOuvert = false"
-                        >
-                            <svg
-                                class="h-4 w-4"
-                                viewBox="0 0 20 20"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.5"
-                                stroke-linecap="round"
-                                aria-hidden="true"
-                            >
-                                <path d="M5 5l10 10M15 5L5 15" />
-                            </svg>
-                        </button>
-
-                        <h2 class="titre-ouvrage text-xl">Sommaire</h2>
-                        <p
-                            class="mt-1 text-sm text-stone-500 dark:text-stone-400"
-                        >
-                            Toute la partie, scène par scène. Le fil n'en charge
-                            que dix tours à la fois : un saut remplace la
-                            fenêtre au lieu de tout remonter.
-                        </p>
-
-                        <section
-                            v-for="scene in sommaire"
-                            :key="scene.numero"
-                            class="mt-5"
-                        >
-                            <h3 class="mention">
-                                Scène {{ scene.numero
-                                }}<template v-if="scene.titre">
-                                    · {{ scene.titre }}</template
-                                >
-                            </h3>
-
-                            <div class="mt-1.5 flex flex-wrap gap-1">
-                                <button
-                                    v-for="t in scene.tours"
-                                    :key="t"
-                                    type="button"
-                                    class="rounded border border-parchemin-200 px-2 py-1 font-mono text-xs text-stone-600 transition hover:border-laiton-400 hover:text-stone-900 dark:border-encre-700 dark:text-stone-400 dark:hover:border-laiton-600 dark:hover:text-stone-100"
-                                    :title="`Aller au tour ${t}`"
-                                    @click="allerAuTourDuSommaire(t)"
-                                >
-                                    {{ t }}
-                                </button>
-                            </div>
-                        </section>
-                    </div>
-                </div>
-            </Transition>
-        </Teleport>
+                    {{
+                        enChargement
+                            ? 'Chargement…'
+                            : 'Charger les tours suivants'
+                    }}
+                </button>
+            </div>
+        </div>
 
         <ModaleDeConfirmation
             :ouverte="confirmation.ouverte.value"

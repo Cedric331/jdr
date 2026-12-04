@@ -39,7 +39,14 @@ export const usePartieStore = defineStore('partie', {
         // tours : il faut savoir où elle s'arrête pour demander la suite,
         // et s'il reste quelque chose au-dessus.
         filPremierTour: null,
+        filDernierTour: null,
         filPlusAncien: false,
+
+        // La fenêtre s'arrête-t-elle AVANT le présent ? Vrai seulement
+        // après un saut du sommaire. Sans cette borne, le tour visé
+        // devenait un cul-de-sac : il passait pour le dernier de la
+        // partie, et redescendre ne menait nulle part.
+        filPlusRecent: false,
         filEnChargement: false,
 
         // Les entrées de journal qui viennent d'arriver, en attente d'être
@@ -165,6 +172,8 @@ export const usePartieStore = defineStore('partie', {
             this.terminee = terminee ?? false;
             this.filPremierTour = filPremierTour ?? null;
             this.filPlusAncien = filPlusAncien ?? false;
+            this.filDernierTour = null;
+            this.filPlusRecent = false;
             this.filEnChargement = false;
         },
 
@@ -176,12 +185,48 @@ export const usePartieStore = defineStore('partie', {
          * montre alors la fenêtre du tour visé, et on remonte ou redescend
          * à partir de là comme partout ailleurs.
          */
-        remplacerLeFil({ messages, jets, images, premierTour, plusAncien }) {
+        remplacerLeFil({
+            messages,
+            jets,
+            images,
+            premierTour,
+            dernierTour,
+            plusAncien,
+            plusRecent,
+        }) {
             this.messages = messages ?? [];
             this.jets = jets ?? [];
             this.images = images ?? [];
             this.filPremierTour = premierTour ?? null;
+            this.filDernierTour = dernierTour ?? null;
             this.filPlusAncien = plusAncien ?? false;
+            this.filPlusRecent = plusRecent ?? false;
+        },
+
+        /**
+         * Les tours SUIVANTS, quand on redescend après un saut.
+         *
+         * Symétrique de `prefixerLeFil`, et nécessaire pour la même
+         * raison qu'elle : une fenêtre ouverte au milieu de la partie se
+         * complète dans les deux sens, sinon elle est une impasse.
+         */
+        suffixerLeFil({ messages, jets, images, dernierTour, plusRecent }) {
+            const neufs = (liste, deja) => {
+                const vus = new Set(deja.map((e) => e.id));
+
+                return [...deja, ...liste.filter((e) => !vus.has(e.id))];
+            };
+
+            this.messages = neufs(messages ?? [], this.messages);
+            this.jets = neufs(jets ?? [], this.jets);
+            this.images = neufs(images ?? [], this.images);
+
+            // Nul veut dire qu'il n'y avait plus rien à descendre : on
+            // garde la borne, sans quoi le fil redemanderait la même page
+            // indéfiniment.
+            if (dernierTour != null) this.filDernierTour = dernierTour;
+
+            this.filPlusRecent = plusRecent ?? false;
         },
 
         /**

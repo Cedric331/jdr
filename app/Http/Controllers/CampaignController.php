@@ -485,6 +485,9 @@ class CampaignController extends Controller
             // le contient, au lieu de remonter tout ce qui le separe du
             // present.
             'autour_tour' => ['nullable', 'integer', 'min:1'],
+            // Et la suite, quand on redescend depuis un saut : sans elle,
+            // le tour vise devenait un cul-de-sac.
+            'apres_tour' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $fenetre = app(FilDeLaPartie::class)->fenetre(
@@ -492,6 +495,7 @@ class CampaignController extends Controller
             Auth::user(),
             isset($donnees['avant_tour']) ? (int) $donnees['avant_tour'] : null,
             isset($donnees['autour_tour']) ? (int) $donnees['autour_tour'] : null,
+            isset($donnees['apres_tour']) ? (int) $donnees['apres_tour'] : null,
         );
 
         return response()->json($fenetre);

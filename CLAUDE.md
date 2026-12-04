@@ -901,6 +901,19 @@ dans quelques kilooctets. Un saut **remplace** la fenêtre au lieu de
 remonter jusqu'au tour visé : aller au tour 12 d'une partie qui en compte
 cent ne doit pas en charger quatre-vingt-huit.
 
+Il vit **dans l'en-tête**, avec les réglages et le rappel, et non dans la
+marge du récit. La marge appartient à la lecture en cours : elle liste les
+dix derniers tours et sert à faire un pas en arrière. Le sommaire est une
+commande de la partie entière, pas un repère de lecture.
+
+**Et la fenêtre se complète dans les deux sens**, ce qui n'allait pas de
+soi : ouverte sur le tour 12, elle s'arrêtait là, ce tour passait pour le
+dernier de la partie, et le lecteur restait enfermé dans le passé sans que
+rien ne le dise. Le serveur annonce donc aussi ce qui reste **sous** la
+fenêtre (`plusRecent`), le fil charge en descendant comme il charge en
+remontant, et un bouton « Présent » ramène au tour en cours **en une
+requête** au lieu des neuf pages qui l'en séparent.
+
 Après un ajout en tête, le lecteur **ne bouge pas d'un pixel**, et c'est un
 élément qu'on tient, pas la hauteur totale. Mesuré sur un rendu réel :
 corriger par la différence de `scrollHeight` laissait **48 pixels** de

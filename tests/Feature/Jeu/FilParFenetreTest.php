@@ -199,3 +199,58 @@ it('ignore une scene qui n a pas encore de tour', function (): void {
 
     expect($this->fil->sommaire($this->partie))->toHaveCount(1);
 });
+
+/*
+|--------------------------------------------------------------------------
+| Et le retour vers le present
+|--------------------------------------------------------------------------
+|
+| Un saut du sommaire ouvrait la fenetre sur le tour vise, et s'arretait
+| la : il passait pour le dernier de la partie, redescendre ne menait nulle
+| part, et le lecteur restait enferme dans le passe sans que rien ne le
+| dise. Une fenetre ouverte au milieu doit se completer DANS LES DEUX SENS.
+*/
+
+it('annonce qu il reste des tours sous la fenetre d un saut', function (): void {
+    $fenetre = $this->fil->fenetre($this->partie, $this->joueur, autourTour: 12);
+
+    expect($fenetre['dernierTour'])->toBe(12)
+        ->and($fenetre['plusRecent'])->toBeTrue();
+});
+
+/** La fenetre par defaut touche le present : il n'y a rien sous elle. */
+it('ne promet aucun tour plus recent sur la fenetre vivante', function (): void {
+    $fenetre = $this->fil->fenetre($this->partie, $this->joueur);
+
+    expect($fenetre['dernierTour'])->toBe(25)
+        ->and($fenetre['plusRecent'])->toBeFalse();
+});
+
+/**
+ * Les tours les PLUS PROCHES, et non les dix derniers de la partie : trie a
+ * l'envers, la limite aurait saute tout l'entre-deux.
+ */
+it('sert les dix tours qui suivent, dans l ordre', function (): void {
+    $fenetre = $this->fil->fenetre($this->partie, $this->joueur, apresTour: 12);
+
+    $tours = collect($fenetre['messages'])->pluck('tour')->unique()->sort()->values();
+
+    expect($tours->all())->toBe(range(13, 22))
+        ->and($fenetre['dernierTour'])->toBe(22)
+        ->and($fenetre['plusRecent'])->toBeTrue();
+});
+
+it('voit la fin de la partie quand il ne reste rien dessous', function (): void {
+    $fenetre = $this->fil->fenetre($this->partie, $this->joueur, apresTour: 20);
+
+    expect($fenetre['dernierTour'])->toBe(25)
+        ->and($fenetre['plusRecent'])->toBeFalse();
+});
+
+it('sert la suite en JSON a qui est de la partie', function (): void {
+    $this->actingAs($this->joueur)
+        ->getJson(route('parties.fil', [$this->partie, 'apres_tour' => 12]))
+        ->assertOk()
+        ->assertJsonPath('dernierTour', 22)
+        ->assertJsonPath('plusRecent', true);
+});

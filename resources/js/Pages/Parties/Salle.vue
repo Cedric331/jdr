@@ -20,6 +20,7 @@ import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
 import { useConfirmation } from '@/Composables/useConfirmation';
 import PoigneeDeColonne from '@/Components/Jeu/PoigneeDeColonne.vue';
 import ReglagesAffichage from '@/Components/Jeu/ReglagesAffichage.vue';
+import SommaireDeLaPartie from '@/Components/Jeu/SommaireDeLaPartie.vue';
 import StoryFeed from '@/Components/Jeu/StoryFeed.vue';
 import TurnBanner from '@/Components/Jeu/TurnBanner.vue';
 import TurnComposer from '@/Components/Jeu/TurnComposer.vue';
@@ -233,6 +234,71 @@ const chargerLesToursPrecedents = async () => {
     } catch {
         // Une page qui n'arrive pas ne casse rien : le fil garde ce qu'il
         // a, et le bouton reste là pour réessayer.
+    } finally {
+        store.filEnChargement = false;
+    }
+};
+
+/**
+ * Les tours SUIVANTS, quand on redescend après un saut du sommaire.
+ *
+ * Sans eux, le tour visé était un cul-de-sac : la fenêtre s'arrêtait sur
+ * lui, il passait pour le dernier de la partie, et le lecteur restait
+ * bloqué là sans que rien ne le dise.
+ */
+const chargerLesToursSuivants = async () => {
+    if (store.filEnChargement || !store.filPlusRecent) return;
+    if (store.filDernierTour == null) return;
+
+    store.filEnChargement = true;
+
+    try {
+        const reponse = await fetch(
+            route('parties.fil', props.partie.slug) +
+                `?apres_tour=${store.filDernierTour}`,
+            { headers: { Accept: 'application/json' } },
+        );
+
+        if (!reponse.ok) return;
+
+        const page = await reponse.json();
+
+        store.suffixerLeFil({
+            messages: page.messages,
+            jets: page.jets,
+            images: page.images,
+            dernierTour: page.dernierTour,
+            plusRecent: page.plusRecent,
+        });
+    } catch {
+        // Une page qui n'arrive pas ne casse rien : le bouton reste là.
+    } finally {
+        store.filEnChargement = false;
+    }
+};
+
+/**
+ * Revenir au présent, en UNE requête.
+ *
+ * Depuis le tour douze d'une partie qui en compte cent, redescendre page
+ * par page ferait neuf allers-retours pour arriver là où la fenêtre par
+ * défaut se trouve déjà.
+ */
+const revenirAuPresent = async () => {
+    if (store.filEnChargement) return;
+
+    store.filEnChargement = true;
+
+    try {
+        const reponse = await fetch(route('parties.fil', props.partie.slug), {
+            headers: { Accept: 'application/json' },
+        });
+
+        if (!reponse.ok) return;
+
+        store.remplacerLeFil(await reponse.json());
+    } catch {
+        // Rien ne casse : le fil garde ce qu'il a.
     } finally {
         store.filEnChargement = false;
     }
@@ -734,6 +800,14 @@ const copier = async () => {
                      illustrations et voix payante, modifiables en séance. -->
                 <ReglagesPartie :partie="partie" />
 
+                <!-- Le sommaire est une commande de la PARTIE, comme les
+                     réglages ou le rappel : sa place est ici, pas dans la
+                     marge du récit, qui appartient à la lecture en cours. -->
+                <SommaireDeLaPartie
+                    :sommaire="sommaire"
+                    @sauter-au-tour="sauterAuTour"
+                />
+
                 <button
                     v-if="partie.imagesActivees"
                     type="button"
@@ -989,8 +1063,9 @@ const copier = async () => {
                         :premier-tour="store.filPremierTour"
                         :en-chargement="store.filEnChargement"
                         :charger-anciens="chargerLesToursPrecedents"
-                        :sommaire="sommaire"
-                        @sauter-au-tour="sauterAuTour"
+                        :plus-recent="store.filPlusRecent"
+                        :charger-recents="chargerLesToursSuivants"
+                        :revenir-au-present="revenirAuPresent"
                     />
                 </template>
 

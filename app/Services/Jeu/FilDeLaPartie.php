@@ -47,7 +47,9 @@ class FilDeLaPartie
      *     jets: list<array<string, mixed>>,
      *     images: list<array<string, mixed>>,
      *     premierTour: int|null,
+     *     dernierTour: int|null,
      *     plusAncien: bool,
+     *     plusRecent: bool,
      * }
      */
     public function fenetre(
@@ -55,6 +57,7 @@ class FilDeLaPartie
         User $utilisateur,
         ?int $avantTour = null,
         ?int $autourTour = null,
+        ?int $apresTour = null,
     ): array {
         $numeros = $partie->turns()
             ->when($avantTour !== null, fn ($q) => $q->where('number', '<', $avantTour))
@@ -62,12 +65,17 @@ class FilDeLaPartie
             // sommaire : on saute au tour 12 d'une partie qui en compte
             // cent sans remonter les quatre-vingt-huit autres.
             ->when($autourTour !== null, fn ($q) => $q->where('number', '<=', $autourTour))
-            ->orderByDesc('number')
+            ->when($apresTour !== null, fn ($q) => $q->where('number', '>', $apresTour))
+            // Vers l'avant, on prend les dix tours les plus PROCHES, donc
+            // on trie a l'endroit : trie a l'envers, la limite ramenerait
+            // les dix derniers de la partie et sauterait tout l'entre-deux.
+            ->orderBy('number', $apresTour !== null ? 'asc' : 'desc')
             ->limit(self::TOURS_PAR_PAGE)
             ->pluck('number')
             ->all();
 
         $premier = $numeros === [] ? null : min($numeros);
+        $dernier = $numeros === [] ? null : max($numeros);
 
         // Le plancher atteint, la fenetre ramasse aussi ce qui n'appartient
         // a AUCUN tour : la scene d'ouverture, ecrite avant le premier. Sans
@@ -85,9 +93,16 @@ class FilDeLaPartie
             'jets' => $this->jets($partie, $tours, $plusRien),
             'images' => $this->images($partie, $tours, $plusRien),
             'premierTour' => $premier,
+            'dernierTour' => $dernier,
             // Reste-t-il quelque chose au-dessus ? C'est ce qui decide si
             // le navigateur continue de demander en remontant.
             'plusAncien' => ! $plusRien,
+            // Et AU-DESSOUS. Sans cette borne, un saut du sommaire laissait
+            // le lecteur enferme : la fenetre s'arretait au tour vise, qui
+            // devenait le dernier de la partie pour tout ce que le fil
+            // pouvait en savoir, et redescendre ne menait nulle part.
+            'plusRecent' => $dernier !== null
+                && $partie->turns()->where('number', '>', $dernier)->exists(),
         ];
     }
 
