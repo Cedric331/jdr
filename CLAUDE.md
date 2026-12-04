@@ -1176,6 +1176,45 @@ Un tour qui pose un lieu et trois PNJ donne **un** avis, pas quatre : des
 notifications à la file se chassent l'une l'autre. Et une entrée mise à jour
 n'est pas une découverte, l'avis ne la présente pas comme telle.
 
+### Les panneaux de réglages sont des modales
+
+Ils étaient des menus déroulants accrochés sous leur bouton. Cela tenait
+tant que le bouton vivait seul ; regroupé avec les deux autres réglages
+personnels, le groupe porte un `overflow-hidden` pour arrondir ses coins,
+et **un enfant positionné s'y fait rogner**. Le panneau s'ouvrait bel et
+bien, dans une boîte de vingt-huit pixels de haut : rien ne paraissait à
+l'écran, et rien n'échouait non plus — ni le build, ni les 993 tests.
+
+`ModaleDeReglages` est la coquille commune : téléportée dans le `body`,
+elle ne dépend plus de ce que ses ancêtres font de leur débordement.
+C'est la même raison qui fait téléporter les infobulles de la fiche.
+
+Les textes d'aide y disent **ce qui change, pas pourquoi on en a décidé
+ainsi** : le « pourquoi » vit ici, dans ce document. Un panneau de
+réglages qui argumente se lit une fois et s'ignore ensuite.
+
+### La dictée échoue de plusieurs façons, et il faut les distinguer
+
+`not-allowed` et `service-not-allowed` partageaient le message « le micro
+est bloqué, autorisez-le » : conseil juste pour le premier, **faux pour le
+second**, qui ne parle pas du micro mais du service de reconnaissance. Un
+joueur dont le micro était déjà autorisé a vérifié dix fois un réglage qui
+n'y était pour rien.
+
+`network` n'était traité nulle part, et c'est le cas le plus sournois :
+Chrome **n'analyse pas la voix sur la machine, il l'envoie** à un service
+distant. Coupez ce chemin (réseau d'entreprise, filtrage DNS, VPN) et la
+reconnaissance échoue en silence. Pire, l'erreur ne coupait pas la boucle
+de relance : espacées de plus d'une demi-seconde, les tentatives ne
+comptaient pas comme des échecs consécutifs, donc le bouton restait allumé
+indéfiniment sans qu'un mot ne s'écrive ni qu'un message n'apparaisse.
+
+Chaque code a désormais son message, **toute** erreur arrête la dictée, et
+le code brut part en console : c'est la seule chose qu'un joueur puisse
+nous rapporter d'une panne qu'on ne reproduit pas. Le contexte non sûr
+(http, adresse IP) est vérifié à part, parce qu'il remonte la même erreur
+qu'un refus de l'utilisateur.
+
 ### Prévenir sans déranger
 
 Une séance de deux heures, chacun chez soi, se passe à moitié dans un autre

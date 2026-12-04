@@ -1,5 +1,6 @@
 <script setup>
-import { inject, onMounted, onUnmounted, ref } from 'vue';
+import ModaleDeReglages from '@/Components/Jeu/ModaleDeReglages.vue';
+import { inject, ref } from 'vue';
 import {
     LARGEURS_FIL,
     PANNEAU_MAX,
@@ -33,15 +34,6 @@ const confort = inject('confort', null);
 const alertes = inject('alertes', null);
 
 const ouvert = ref(false);
-
-// Escape referme, comme le clic à côté : un panneau qui ne se ferme qu'à
-// la souris exclut le clavier.
-const surEchap = (e) => {
-    if (e.key === 'Escape' && ouvert.value) ouvert.value = false;
-};
-
-onMounted(() => window.addEventListener('keydown', surEchap));
-onUnmounted(() => window.removeEventListener('keydown', surEchap));
 </script>
 
 <template>
@@ -75,28 +67,12 @@ onUnmounted(() => window.removeEventListener('keydown', surEchap));
             <template v-if="!compact">Lecture</template>
         </button>
 
-        <!-- Cliquer à côté referme : un panneau qui reste ouvert cache le
-             fil pendant qu'on joue. -->
-        <div
-            v-if="ouvert"
-            class="fixed inset-0 z-10"
-            @click="ouvert = false"
-        ></div>
-
-        <div
-            v-if="ouvert"
-            class="absolute right-0 z-20 mt-2 w-72 rounded-lg border border-parchemin-200 bg-parchemin-50 p-4 shadow-lg dark:border-encre-700 dark:bg-encre-800"
+        <ModaleDeReglages
+            :ouverte="ouvert"
+            titre="Confort de lecture"
+            chapeau="Gardé dans votre navigateur : rien ne change pour les autres joueurs."
+            @fermer="ouvert = false"
         >
-            <h3 class="font-serif text-sm text-stone-900 dark:text-stone-100">
-                Confort de lecture
-            </h3>
-            <p
-                class="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400"
-            >
-                Une séance se lit pendant deux heures. Ces réglages restent dans
-                votre navigateur : ils ne changent rien pour les autres joueurs.
-            </p>
-
             <div class="mt-4">
                 <span
                     class="block text-xs font-medium text-stone-700 dark:text-stone-300"
@@ -304,6 +280,6 @@ onUnmounted(() => window.removeEventListener('keydown', surEchap));
                     Revenir aux valeurs d'origine
                 </button>
             </div>
-        </div>
+        </ModaleDeReglages>
     </div>
 </template>

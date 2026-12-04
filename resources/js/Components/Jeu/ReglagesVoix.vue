@@ -1,18 +1,10 @@
 <script setup>
-import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
+import ModaleDeReglages from '@/Components/Jeu/ModaleDeReglages.vue';
+import { computed, inject, ref } from 'vue';
 
 const voix = inject('voix', null);
 
 const ouvert = ref(false);
-
-// Escape referme, comme le clic à côté : un panneau qui ne se ferme qu'à
-// la souris exclut le clavier.
-const surEchap = (e) => {
-    if (e.key === 'Escape' && ouvert.value) ouvert.value = false;
-};
-
-onMounted(() => window.addEventListener('keydown', surEchap));
-onUnmounted(() => window.removeEventListener('keydown', surEchap));
 
 const props = defineProps({
     /** Le timbre fixé par l'hôte, ou null si chacun choisit le sien. */
@@ -95,21 +87,11 @@ const distante = computed(
             <template v-if="!compact">Voix</template>
         </button>
 
-        <!-- Cliquer à côté referme : un panneau qui reste ouvert cache le
-             fil pendant qu'on joue. -->
-        <div
-            v-if="ouvert"
-            class="fixed inset-0 z-10"
-            @click="ouvert = false"
-        ></div>
-
-        <div
-            v-if="ouvert"
-            class="absolute right-0 z-20 mt-2 w-72 rounded-lg border border-parchemin-200 bg-parchemin-50 p-4 shadow-lg dark:border-encre-700 dark:bg-encre-800"
+        <ModaleDeReglages
+            :ouverte="ouvert"
+            titre="Lecture à voix haute"
+            @fermer="ouvert = false"
         >
-            <h3 class="font-serif text-sm text-stone-900 dark:text-stone-100">
-                Lecture à voix haute
-            </h3>
             <p
                 v-if="distante"
                 class="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400"
@@ -266,6 +248,6 @@ const distante = computed(
                     Arrêter
                 </button>
             </div>
-        </div>
+        </ModaleDeReglages>
     </div>
 </template>

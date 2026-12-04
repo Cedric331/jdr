@@ -52,6 +52,46 @@ export function useDictee(options = {}) {
     let echecsConsecutifs = 0;
     let dernierDemarrage = 0;
 
+    /**
+     * UN MESSAGE PAR CAUSE, et surtout pas un pour deux.
+     *
+     * `not-allowed` et `service-not-allowed` partageaient « Le micro est
+     * bloqué, autorisez-le » : conseil juste pour le premier, FAUX pour le
+     * second, qui ne parle pas du micro mais du service de reconnaissance.
+     * Un joueur dont le micro était déjà autorisé a donc vérifié dix fois
+     * un réglage qui n'y était pour rien.
+     *
+     * `network` n'était traité nulle part, et c'est le cas le plus
+     * sournois : Chrome n'analyse pas la voix sur la machine, il
+     * l'ENVOIE à un service distant. Coupez ce chemin (réseau d'entreprise,
+     * filtrage DNS, VPN) et la reconnaissance échoue sans rien dire, le
+     * bouton reste allumé, et rien ne s'écrit.
+     */
+    const MESSAGES = {
+        'not-allowed':
+            'Le micro est refusé pour ce site. Autorisez-le dans les ' +
+            'réglages du navigateur, puis rechargez la page.',
+        'service-not-allowed':
+            'Votre navigateur propose la dictée, mais son service de ' +
+            "reconnaissance ne répond pas. C'est le cas des versions " +
+            'Chromium non officielles, et de certains réseaux ' +
+            "d'entreprise. Essayez Chrome ou Edge sur une autre " +
+            'connexion.',
+        network:
+            "La reconnaissance vocale n'a pas pu joindre son service. " +
+            'Chrome analyse la voix à distance, pas sur votre machine : ' +
+            'un VPN, un pare-feu ou un filtrage DNS suffit à la bloquer.',
+        'audio-capture':
+            "Aucun micro détecté. Vérifiez qu'il est branché et choisi " +
+            'comme entrée par défaut.',
+        'language-not-supported':
+            "Le français n'est pas reconnu par ce navigateur.",
+        'bad-grammar': 'La dictée a été refusée par le navigateur.',
+        inconnu: (code) =>
+            `La dictée s'est interrompue (${code}). La saisie au clavier ` +
+            'reste disponible.',
+    };
+
     const creer = () => {
         const instance = new Reconnaissance();
 
@@ -105,22 +145,15 @@ export function useDictee(options = {}) {
                 return;
             }
 
-            if (code === 'not-allowed' || code === 'service-not-allowed') {
-                voulue = false;
-                enEcoute.value = false;
-                erreur.value =
-                    'Le micro est bloqué. Autorisez-le dans votre navigateur.';
+            voulue = false;
+            enEcoute.value = false;
+            erreur.value = MESSAGES[code] ?? MESSAGES.inconnu(code);
 
-                return;
-            }
-
-            // `audio-capture` : pas de micro branché. Le reste est
-            // transitoire, la relance s'en charge.
-            if (code === 'audio-capture') {
-                voulue = false;
-                enEcoute.value = false;
-                erreur.value = 'Aucun micro détecté.';
-            }
+            // Le code brut part aussi en console : c'est la seule chose
+            // qu'un joueur puisse nous rapporter d'une panne qu'on ne
+            // reproduit pas, et le message à l'écran ne doit pas, lui,
+            // ressembler à un rapport d'erreur.
+            console.warn('[dictée] interrompue :', code, evenement);
         };
 
         instance.onend = () => {
@@ -175,6 +208,18 @@ export function useDictee(options = {}) {
 
     const demarrer = () => {
         if (!supportee.value || voulue) {
+            return;
+        }
+
+        // Hors contexte sûr (http, adresse IP), le navigateur refuse le
+        // micro sans jamais dire pourquoi : l'erreur remontée est la même
+        // qu'un refus de l'utilisateur, et on envoie alors le joueur
+        // vérifier une permission qui n'est pas en cause.
+        if (typeof window !== 'undefined' && window.isSecureContext === false) {
+            erreur.value =
+                'La dictée exige une connexion sécurisée (https). Ouvrez le ' +
+                'site par son adresse https, pas par son adresse IP.';
+
             return;
         }
 

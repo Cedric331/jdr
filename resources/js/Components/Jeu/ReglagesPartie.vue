@@ -233,9 +233,8 @@ const enregistrer = () => {
                             <p
                                 class="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400"
                             >
-                                La séance repart à zéro à chaque reprise après
-                                une pause : c'est elle que le budget ci-dessous
-                                borne.
+                                La séance repart à zéro après chaque pause.
+                                C'est elle que borne le budget.
                             </p>
 
                             <!-- LA NARRATION EN PREMIER : c'est elle qui décide du prix
@@ -307,11 +306,7 @@ const enregistrer = () => {
                                         class="mt-1.5 block text-xs leading-relaxed text-stone-500 dark:text-stone-400"
                                     >
                                         Un modèle moins cher change aussi le ton
-                                        du récit : ce n'est pas qu'une question
-                                        de prix. Le changer fait réécrire le
-                                        préfixe mis en cache une fois, au tour
-                                        suivant. Les modèles disponibles se
-                                        gèrent dans l'administration.
+                                        du récit.
                                     </span>
                                 </label>
                             </fieldset>
@@ -336,11 +331,8 @@ const enregistrer = () => {
                                 <span
                                     class="mt-1 block text-xs text-stone-500 dark:text-stone-400"
                                 >
-                                    Atteint, les appels sont refusés et le tour
-                                    reste ouvert : rien n'est perdu. Relevez-le,
-                                    puis relancez la résolution depuis le
-                                    bandeau du tour. Le compteur repart à zéro à
-                                    chaque reprise après une pause.
+                                    Atteint, le tour reste ouvert : relevez le
+                                    budget, puis relancez la résolution.
                                 </span>
                             </label>
 
@@ -362,8 +354,7 @@ const enregistrer = () => {
                                     <span
                                         class="block text-stone-500 dark:text-stone-400"
                                     >
-                                        Le MJ propose une image aux grands
-                                        moments, dans le quota de la séance.
+                                        Proposée par le MJ aux grands moments.
                                         Facturée à l'image.
                                     </span>
                                     <span
@@ -401,9 +392,7 @@ const enregistrer = () => {
                                         class="mt-1 block text-xs text-stone-500 dark:text-stone-400"
                                     >
                                         {{ reglages.imagesFaites }} déjà
-                                        produite(s). À zéro, plus aucun plafond
-                                        pour la partie ; celui de la séance
-                                        s'applique toujours.
+                                        produite(s). Zéro : sans plafond.
                                     </span>
                                 </label>
 
@@ -430,10 +419,8 @@ const enregistrer = () => {
                                     <span
                                         class="mt-1 block text-xs text-stone-500 dark:text-stone-400"
                                     >
-                                        Ajouté à chaque demande du MJ, sans lui
-                                        coûter un token. En anglais de
-                                        préférence, le modèle le comprend mieux.
-                                        Vide, c'est le style par défaut.
+                                        Ajouté à chaque demande du MJ. En
+                                        anglais de préférence.
                                     </span>
                                 </label>
                             </div>
@@ -456,17 +443,14 @@ const enregistrer = () => {
                                     <span
                                         class="block text-stone-500 dark:text-stone-400"
                                     >
-                                        La narration est jouée par OpenAI.
-                                        Décochée, la voix locale gratuite
-                                        reprend la main pour toute la table.
+                                        Décochée, la voix locale gratuite prend
+                                        le relais pour toute la table.
                                     </span>
                                     <span
                                         v-if="!reglages.voixOpenaiDisponible"
                                         class="block text-amber-800 dark:text-amber-300"
                                     >
-                                        Indisponible : la voix payante n'est pas
-                                        servie par ce serveur, la voix gratuite
-                                        parle déjà.
+                                        Indisponible sur ce serveur.
                                     </span>
                                 </span>
                             </label>
@@ -501,12 +485,8 @@ const enregistrer = () => {
                                 <span
                                     class="mt-1.5 block text-xs leading-relaxed text-stone-500 dark:text-stone-400"
                                 >
-                                    Le seul vrai levier d'économie sur la voix.
-                                    Le son est gardé sous l'empreinte du texte
-                                    <em>et</em> du timbre : deux joueurs sur
-                                    deux voix paient deux synthèses du même
-                                    texte. Imposé, le fichier est le même pour
-                                    tous et la narration ne se paie qu'une fois.
+                                    Le vrai levier d'économie : chaque timbre
+                                    paie sa propre synthèse du même texte.
                                 </span>
                             </label>
 
@@ -524,16 +504,8 @@ const enregistrer = () => {
                                         class="block text-stone-500 dark:text-stone-400"
                                     >
                                         Décochée, le MJ ne suggère jamais quoi
-                                        faire : chercher fait partie du jeu.
-                                        Cochée, il peut glisser une piste dans
-                                        le récit quand la table piétine, jamais
-                                        une liste d'options.
-                                    </span>
-                                    <span
-                                        class="block text-stone-500 dark:text-stone-400"
-                                    >
-                                        Le changer fait réécrire le préfixe mis
-                                        en cache une fois, au tour suivant.
+                                        faire. Cochée, il glisse une piste quand
+                                        la table piétine.
                                     </span>
                                 </span>
                             </label>
