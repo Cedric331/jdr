@@ -9,6 +9,7 @@ use App\Enums\CampaignStatus;
 use App\Enums\ImageStatus;
 use App\Enums\MessageChannel;
 use App\Enums\SheetStatus;
+use App\Enums\TurnStatus;
 use App\Jobs\RecapSeanceJob;
 use App\Models\AiModel;
 use App\Models\AppSetting;
@@ -17,6 +18,7 @@ use App\Models\Ruleset;
 use App\Models\User;
 use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Ai\Contracts\SpeechProvider;
+use App\Services\Gm\CostGuard;
 use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\CharacterService;
 use App\Services\Jeu\ChroniqueService;
@@ -274,6 +276,19 @@ class CampaignController extends Controller
                     // elle n'allait pas recreer la partie pour cela.
                     'longueurNarration' => (string) $partie->reglage('longueur_narration', 'long'),
                     'modeleNarration' => $partie->reglage('modele_narration'),
+                    // CE QUE LA PARTIE A COUTE, la ou l'hote regle ce qui
+                    // le fait couter. Le chiffre n'existait que dans
+                    // l'administration : on reglait la longueur du recit
+                    // et le modele du MJ sans voir ce qu'ils produisent.
+                    'depenseSeance' => round(
+                        app(CostGuard::class)->depenseSeance($partie), 2,
+                    ),
+                    'depensePartie' => round(
+                        (float) $partie->aiCalls()->sum('cost_usd'), 2,
+                    ),
+                    'toursJoues' => $partie->turns()
+                        ->where('status', TurnStatus::Resolu)
+                        ->count(),
                     // Le timbre impose a toute la table, ou null. C'est le
                     // seul vrai levier d'economie sur la voix : deux
                     // joueurs sur deux timbres paient deux syntheses du

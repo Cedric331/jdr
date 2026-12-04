@@ -8,6 +8,7 @@ use App\Models\Campaign;
 use App\Models\RuleSection;
 use App\Models\Turn;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Une ou PLUSIEURS entrees de regles, par leur adresse exacte.
@@ -128,6 +129,15 @@ class ConsulterEntree implements OutilDeLecture
 
         if ($manquantes !== []) {
             $reponse['introuvables'] = $manquantes;
+
+            // Meme raison qu'au refus complet : une adresse sur trois qui
+            // ne designe rien se paie aussi, et ne se voyait nulle part.
+            Log::warning('Adresse de regle introuvable', [
+                'partie' => $campagne->id,
+                'ruleset' => $campagne->ruleset_id,
+                'adresses' => $manquantes,
+                'partielle' => true,
+            ]);
         }
 
         if ($tronquees !== []) {
@@ -145,6 +155,17 @@ class ConsulterEntree implements OutilDeLecture
      */
     private function introuvables(array $demandees, Campaign $campagne): array
     {
+        // JOURNALISE, parce que la question « le MJ cherche-t-il a
+        // l'aveugle ? » etait indecidable : rien ne gardait trace d'une
+        // adresse qui ne designe rien, et la production ne conserve ni
+        // INFO ni DEBUG. Une recherche infructueuse coute pourtant un
+        // aller-retour entier, qui relit tout le prefixe en cache.
+        Log::warning('Adresse de regle introuvable', [
+            'partie' => $campagne->id,
+            'ruleset' => $campagne->ruleset_id,
+            'adresses' => $demandees,
+        ]);
+
         return [
             'trouve' => false,
             'message' => 'Aucune entree a ces adresses : '.implode(', ', $demandees).'.',

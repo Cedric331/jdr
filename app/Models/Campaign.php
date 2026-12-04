@@ -71,10 +71,23 @@ class Campaign extends Model
         // de brider le recit.
         'longueur_narration' => 'long',   // court | moyen | long
         // PLAFOND, pas quota : on ne paie que ce que le MJ ecrit vraiment.
-        // Le regler bas n'economise rien, cela coupe seulement la reponse,
-        // et une reponse coupee n'applique AUCUNE cloture : le tour est
-        // paye pour rien. C'est `longueur_narration` qui regle la longueur.
-        'max_tokens' => 8000,
+        //
+        // UNE NARRATION NE SE TRONQUE JAMAIS, decision actee : si le MJ
+        // ecrit cinq paragraphes, la table les lit tous. Une reponse
+        // coupee n'applique AUCUNE cloture, et le tour est alors paye pour
+        // rien, ce qui est le pire des deux mondes.
+        //
+        // 16 000 et non 8 000. La plus longue reponse mesuree en vraie
+        // partie faisait 8 726 tokens pour UN TOUR ENTIER, allers-retours
+        // d'outils additionnes, donc nettement moins par appel. Le double
+        // de ce maximum laisse la marge qu'il faut sans etre un chiffre en
+        // l'air.
+        //
+        // Ce n'est pas gratuit, et il faut le savoir : `CostGuard` estime
+        // le cout AVANT l'appel a partir de ce plafond. Le relever releve
+        // l'estimation, donc rapproche le refus de budget. C'est le prix a
+        // payer pour ne jamais couper une narration.
+        'max_tokens' => 16000,
         'minuteur_secondes' => 180,
         // `auto` laisse ContextBuilder decider : cache court quand les
         // tours s'enchainent, long quand les joueurs trainent. Mettre

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Systemes\Dnd5e;
 
 use App\Models\RuleSection;
+use App\Services\Gm\GardeDuSecret;
 
 /**
  * Ce que disent les entrees du pack, pour les lignes de la fiche.
@@ -536,12 +537,18 @@ class NoticesDnd5e
         return trim((string) preg_replace('/[^a-z0-9]+/', ' ', $sans));
     }
 
-    /** Sans casse ni accents : le pack ecrit « Baton », la fiche « baton ». */
+    /**
+     * Sans casse ni accents : le pack ecrit « Baton », la fiche « baton ».
+     *
+     * `Normalizer` et non `iconv` : la translitteration ASCII remplace un
+     * accent par une APOSTROPHE (« levée » devient « lev'ee »). Ici les
+     * deux cotes subissaient la meme deformation, donc la comparaison
+     * tenait par accident ; elle ne tiendra plus le jour ou un seul des
+     * deux portera l'accent.
+     */
     private function aplat(string $texte): string
     {
-        $sans = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $texte);
-
-        return mb_strtolower(trim($sans === false ? $texte : $sans));
+        return mb_strtolower(trim(GardeDuSecret::sansAccents($texte)));
     }
 
     /**

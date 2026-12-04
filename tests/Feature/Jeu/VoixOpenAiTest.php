@@ -219,16 +219,25 @@ it('n entame pas le plafond quand l appel a echoue', function (): void {
     expect(Storage::disk('local')->files('voix'))->toBeEmpty();
 });
 
-it('refuse un texte demesure sans meme appeler', function (): void {
+/**
+ * CE TEST A CHANGE DE SENS, et c'est une decision.
+ *
+ * Il verifiait qu'un texte de plus de 4 096 caracteres etait refuse sans
+ * appel. C'etait prendre la limite d'OpenAI pour la notre : le joueur
+ * perdait la voix sur une narration un peu longue, en silence, et les
+ * narrations de la table montent a 4 026 caracteres.
+ *
+ * Une narration ne se tronque jamais. On decoupe, on recolle, et le texte
+ * passe en entier.
+ */
+it('fait passer un texte demesure en plusieurs appels', function (): void {
     Http::fake(['api.openai.com/*' => reponseAudio()]);
 
     $service = new OpenAiSpeechProvider;
 
-    // 4096 : la limite du point de terminaison, et au-dela ce n'est plus
-    // une narration.
-    expect($service->synthetiser(str_repeat('a', 4097)))->toBeNull();
+    expect($service->synthetiser(str_repeat('a', 4097)))->not->toBeNull();
 
-    Http::assertNothingSent();
+    Http::assertSent(fn ($requete) => mb_strlen($requete->data()['input']) <= 4096);
 });
 
 /*
@@ -454,4 +463,91 @@ it('ignore un timbre impose que le moteur ne connait plus', function (): void {
         ->assertOk();
 
     Http::assertSent(fn ($requete) => $requete->data()['voice'] === 'cedar');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Une narration ne se tronque jamais
+|--------------------------------------------------------------------------
+|
+| Le point de terminaison d'OpenAI refuse au-dela de 4 096 caracteres. Ce
+| n'est pas notre limite, et on ne peut pas la lever : on DECOUPE et on
+| recolle. Les narrations de la table montent a 4 026 caracteres, soit
+| soixante-dix de marge, et au premier texte plus long la voix se taisait
+| sans que personne sache pourquoi.
+|
+| Cela ne coute rien de plus : la facturation est au caractere, pas a
+| l'appel.
+*/
+
+it('decoupe un texte trop long au lieu de se taire', function (): void {
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
+
+    // Six mille signes, en phrases : au-dela de la limite, sous le double.
+    $texte = trim(str_repeat(
+        'La pluie bat les volets de l’auberge et personne ne sort. ',
+        105,
+    ));
+
+    expect(mb_strlen($texte))->toBeGreaterThan(4096);
+
+    $message = narrationDuMj($this->partie, $texte);
+
+    $this->actingAs($this->joueur)
+        ->get(route('parties.voix', [$this->partie, $message]))
+        ->assertOk();
+
+    // Deux appels, pas vingt : on coupe au plafond, pas a la replique.
+    Http::assertSentCount(2);
+
+    // Et chaque morceau respecte la limite du fournisseur, sinon il
+    // refuserait l'appel.
+    Http::assertSent(fn ($requete) => mb_strlen($requete->data()['input']) <= 4096);
+});
+
+/** Le cas courant ne paie pas le decoupage : un texte court, un appel. */
+it('n envoie qu un appel pour une narration ordinaire', function (): void {
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
+
+    $message = narrationDuMj($this->partie, str_repeat('Un mot. ', 100));
+
+    $this->actingAs($this->joueur)
+        ->get(route('parties.voix', [$this->partie, $message]))
+        ->assertOk();
+
+    Http::assertSentCount(1);
+});
+
+/**
+ * Un paragraphe sans ponctuation forte plus long que le plafond existe.
+ * Le coupe-t-on mal ? Oui, au caractere. Mais la voix parle, et c'est ce
+ * qui compte : refuser l'appel entier la ferait taire.
+ */
+it('coupe meme une phrase interminable', function (): void {
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
+
+    $message = narrationDuMj($this->partie, str_repeat('mot ', 1500));
+
+    $this->actingAs($this->joueur)
+        ->get(route('parties.voix', [$this->partie, $message]))
+        ->assertOk();
+
+    Http::assertSent(fn ($requete) => mb_strlen($requete->data()['input']) <= 4096);
+});
+
+/** Le plafond MENSUEL compte le texte entier une fois, pas par morceau. */
+it('ne compte le texte qu une fois malgre le decoupage', function (): void {
+    Http::fake(['api.openai.com/*' => reponseAudio()]);
+
+    Cache::forget('voix.caracteres.'.now()->format('Y-m'));
+
+    $texte = trim(str_repeat('La pluie bat les volets. ', 220));
+    $message = narrationDuMj($this->partie, $texte);
+
+    $this->actingAs($this->joueur)
+        ->get(route('parties.voix', [$this->partie, $message]))
+        ->assertOk();
+
+    expect((int) Cache::get('voix.caracteres.'.now()->format('Y-m')))
+        ->toBe(mb_strlen($texte));
 });

@@ -158,6 +158,40 @@ const maFicheVive = computed(() => {
 });
 
 /**
+ * Les infobulles suivent une fiche qui change EN DIRECT.
+ *
+ * Elles viennent des props, qui ne bougent plus après le rendu : un objet
+ * ramassé en séance s'affichait aussitôt, mais sans son explication,
+ * jusqu'au prochain chargement de la page.
+ *
+ * On ne redemande PAS à chaque modification de fiche : un point de vie
+ * perdu n'ajoute aucune ligne à expliquer, et le MJ en retire à tous les
+ * tours. On surveille la seule chose qui compte, la liste des noms qui
+ * peuvent porter une notice.
+ */
+const nomsExplicables = computed(() => {
+    const fiche = maFicheVive.value?.sheet ?? {};
+
+    const noms = [
+        ...(fiche.aptitudes ?? []).map((a) => a?.nom ?? a),
+        ...(fiche.etats ?? []),
+        ...(fiche.sorts?.mineurs ?? []),
+        ...(fiche.sorts?.prepares ?? []),
+        ...(fiche.inventaire ?? []).map((o) => o?.nom ?? o),
+    ];
+
+    return noms.filter(Boolean).join('|');
+});
+
+watch(nomsExplicables, (apres, avant) => {
+    if (!avant || apres === avant) return;
+
+    // Une seule prop redemandée : rien de l'IA, rien du fil, et la salle
+    // n'est pas re-rendue.
+    router.reload({ only: ['notices'], preserveScroll: true });
+});
+
+/**
  * Les tours précédents, demandés en remontant le fil.
  *
  * En JSON et non par Inertia : une redirection rendrait la salle entière

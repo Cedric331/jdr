@@ -137,7 +137,7 @@ it('ne retient que les reglages connus du formulaire', function (): void {
     $partie = Campaign::firstWhere('title', 'Reglages');
 
     expect($partie->reglage('longueur_narration'))->toBe('court')
-        ->and($partie->reglage('max_tokens'))->toBe(8000)
+        ->and($partie->reglage('max_tokens'))->toBe(16000)
         ->and($partie->settings)->not->toHaveKey('modele_secret');
 });
 

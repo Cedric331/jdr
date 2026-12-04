@@ -18,6 +18,7 @@ use App\Services\Ai\Contracts\NarrationProvider;
 use App\Services\Ai\NarrationInterrompue;
 use App\Services\Gm\ContextBuilder;
 use App\Services\Gm\CostGuard;
+use App\Services\Gm\GardeDuSecret;
 use App\Services\Gm\GuardDecision;
 use App\Services\Gm\MemoryCompactor;
 use App\Services\Gm\TamponDeNarration;
@@ -116,9 +117,38 @@ class ResoudreTourJob implements ShouldQueue
             // La narration vient de la cloture. Le texte libre reste
             // accepte en complement : certains modeles ecrivent avant
             // d'appeler l'outil, et il serait dommage de le jeter.
-            $this->enregistrerLaNarration($tour, trim(
+            $narration = trim(
                 (string) ($resultat->cloture['narration'] ?? '')
-            ) ?: $resultat->narration);
+            ) ?: $resultat->narration;
+
+            // LE DERNIER VERROU SUR LE SECRET, et le seul qui agisse.
+            //
+            // Trois verrous de code protegent deja une reponse privee ; le
+            // quatrieme etait une consigne au MJ, et c'est le seul qui ait
+            // deja cede. Une narration publique part a toute la table en
+            // direct et ne se rattrape pas : mieux vaut une phrase coupee
+            // qu'un secret livre.
+            //
+            // Possible ICI, et seulement ici, parce que la reponse n'est
+            // pas diffusee au fil de l'ecriture : elle arrive entiere, et
+            // on voit donc la narration ET les reponses privees avant que
+            // rien ne parte.
+            // Resolu ici plutot qu'injecte dans `handle` : la signature de
+            // ce job est appelee a la main par une dizaine de tests, et un
+            // parametre de plus les casserait tous pour un service qui ne
+            // sert qu'a une ligne. `failed()` fait deja de meme.
+            [$narration] = app(GardeDuSecret::class)->filtrer(
+                $narration,
+                array_map(
+                    fn (array $m): string => (string) ($m['contenu'] ?? ''),
+                    array_filter(
+                        (array) ($resultat->cloture['messages_prives'] ?? []),
+                        'is_array',
+                    ),
+                ),
+            );
+
+            $this->enregistrerLaNarration($tour, $narration);
 
             if ($resultat->estTronquee()) {
                 // La reponse a ete coupee par max_tokens : `cloturer_tour`

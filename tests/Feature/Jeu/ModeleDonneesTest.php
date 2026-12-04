@@ -45,7 +45,11 @@ it('reconnait l hote d une partie', function (): void {
 it('applique les reglages par defaut d une partie', function (): void {
     $partie = Campaign::factory()->create();
 
-    expect($partie->reglage('max_tokens'))->toBe(8000)
+    // 16 000 et non 8 000 : une narration ne se tronque JAMAIS, et la
+    // plus longue reponse mesuree en vraie partie faisait 8 726 tokens
+    // pour un tour entier. Le double de ce maximum laisse la marge qu'il
+    // faut sans etre un chiffre en l'air.
+    expect($partie->reglage('max_tokens'))->toBe(16000)
         ->and($partie->reglage('minuteur_secondes'))->toBe(180)
         // « long » par defaut : c'est le reglage qui decide de ce que le MJ
         // ecrit, donc de l'essentiel du cout, et brider le recit pour

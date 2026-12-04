@@ -635,11 +635,25 @@ pour les images, si un service payant devenait nécessaire.
   six décimales ; les lire en dollars donnerait cent fois trop.
 - Indicateur principal : **taux de lecture depuis le cache > 60 %** des tokens
   d'entrée.
-- `max_tokens` est un **plafond, pas un quota** : on ne paie que ce que le MJ
-  écrit vraiment. Le baisser n'économise rien, cela coupe seulement la
+- **Une narration ne se tronque jamais**, décision actée. Si le MJ écrit
+  cinq paragraphes, la table les lit tous. `max_tokens` est donc à
+  **16 000**, le double de la plus longue réponse mesurée en vraie partie
+  (8 726 tokens pour un tour entier, allers-retours d'outils additionnés).
+  Ce n'est pas gratuit et il faut le savoir : `CostGuard` estime le coût
+  **avant** l'appel à partir de ce plafond, donc le relever rapproche le
+  refus de budget. C'est le prix à ne jamais couper un récit.
+- **La voix non plus ne tronque pas.** OpenAI refuse au-delà de 4 096
+  caractères et les narrations de la table montent à 4 026 : soixante-dix
+  de marge, et au premier texte plus long la voix se taisait en silence. On
+  **découpe en fin de phrase et on recolle**. Le projet avait écarté le
+  découpage parce qu'il le voyait par réplique, ce qui donnait vingt
+  appels ; ici il n'intervient qu'au-delà de la limite, et une narration de
+  cinq mille signes fait deux appels. Cela ne coûte rien de plus : la
+  facturation est au caractère, pas à l'appel.
+- `max_tokens` reste un **plafond, pas un quota** : on ne paie que ce que le
+  MJ écrit vraiment. Le baisser n'économise rien, cela coupe seulement la
   réponse, et **une réponse coupée n'applique aucune clôture** : le tour est
-  payé pour rien. Défaut **8 000** : ce plafond-là non plus n'est pas un
-  budget, c'est un garde-fou contre l'emballement. Les autres chemins ont le leur, et pour
+  payé pour rien. Les autres chemins ont le leur, et pour
   la même raison : scène d'ouverture, fiche et épilogue à **6 000** chacun.
   Seuls les résumés de `MemoryCompactor` restent serrés (500 et 600), parce
   qu'eux sont réinjectés **à chaque tour** : là, c'est bien un quota.
@@ -1139,7 +1153,21 @@ griffonne dans son coin.
 - Injection de prompt : les messages des joueurs sont placés dans des balises
   dédiées et présentés comme des **actions de personnage**. Le prompt système
   demande d'ignorer toute consigne hors-jeu.
-- **Le secret des messages privés se joue à quatre endroits** : qui peut lire
+- `GardeDuSecret` fait du quatrième verrou du code, et non plus une
+consigne : avant publication, toute phrase de la narration publique qui
+**redit mot pour mot** un passage d'une réponse privée du même tour est
+retirée, et le fait journalisé. Mieux vaut une phrase coupée qu'un secret
+livré. C'est possible **ici et seulement ici** parce que la réponse n'est
+pas diffusée au fil de l'écriture : elle arrive entière, et on voit donc la
+narration et les réponses privées avant que rien ne parte.
+
+Le seuil est **haut**, quarante signes identiques d'affilée : en dessous on
+couperait des tournures ordinaires. Et il faut dire ce qu'il n'attrape
+pas, la **paraphrase** : aucune comparaison de texte ne la voit, et un
+garde qui prétendrait le faire couperait des narrations innocentes. La
+consigne du prompt reste donc, pour ce qu'elle seule peut couvrir.
+
+**Le secret des messages privés se joue à quatre endroits** : qui peut lire
   en base, ce qu'on envoie au navigateur, sur quel canal Reverb, et ce que le
   prompt autorise le MJ à révéler. Les trois premiers sont du code ; le
   dernier est une consigne, et c'est le plus facile à oublier. Une narration

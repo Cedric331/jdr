@@ -45,13 +45,33 @@ class OpenAiSpeechProvider implements SpeechProvider
     private const DELAI = 60;
 
     /**
-     * Au-dela, ce n'est plus une narration, et c'est aussi la limite du
-     * point de terminaison.
+     * La limite d'OpenAI, pas la notre : son point de terminaison refuse
+     * au-dela de 4 096 caracteres.
      *
-     * Le plafond mensuel protege la facture du mois ; celui-ci protege d'un
-     * seul appel parti de travers sur un texte envoye par erreur.
+     * Une narration ne se tronque JAMAIS. Celles de la table montent a
+     * 4 026 caracteres, soit soixante-dix de marge : au premier texte un
+     * peu plus long, la voix se taisait et le joueur basculait sur celle
+     * de son navigateur sans savoir pourquoi.
+     *
+     * On DECOUPE donc, et on recolle. Le projet avait ecarte le decoupage
+     * parce qu'il le voyait par REPLIQUE, ce qui donnait vingt appels et
+     * autant de jointures. Ici il n'intervient qu'au-dela de la limite, et
+     * coupe en fin de phrase : une narration de cinq mille signes fait
+     * deux appels, pas vingt.
+     *
+     * Et cela ne coute rien de plus : la facturation est au caractere, pas
+     * a l'appel. Deux appels sur le meme texte valent exactement un.
      */
     private const MAX_CARACTERES = 4096;
+
+    /**
+     * La taille visee d'un morceau, en deca du plafond.
+     *
+     * La marge absorbe les phrases longues : on coupe en fin de phrase, et
+     * une phrase qui depasse a elle seule ne doit pas faire deborder le
+     * morceau au moment de l'y ajouter.
+     */
+    private const MORCEAU_VISE = 3600;
 
     /**
      * Quatre voix sur treize, et le tri n'est pas qu'une affaire de gout.
@@ -102,12 +122,6 @@ class OpenAiSpeechProvider implements SpeechProvider
             return null;
         }
 
-        if (mb_strlen($texte) > self::MAX_CARACTERES) {
-            Log::warning('Texte trop long pour la synthese', ['caracteres' => mb_strlen($texte)]);
-
-            return null;
-        }
-
         if (! $this->sousLePlafond($texte)) {
             // Le joueur doit LIRE pourquoi la voix s'est tue, plutot que
             // d'entendre celle du navigateur sans comprendre : c'est a
@@ -115,6 +129,40 @@ class OpenAiSpeechProvider implements SpeechProvider
             throw new CreditVoixEpuise('Plafond mensuel de synthese atteint.');
         }
 
+        $morceaux = [];
+
+        foreach ($this->decouper($texte) as $part) {
+            $audio = $this->unAppel($cle, $part, $voix);
+
+            // Un morceau manquant ferait un trou au milieu du recit : on
+            // prefere rendre null et laisser le navigateur lire le tout
+            // plutot que de servir une narration amputee en son milieu.
+            if ($audio === null) {
+                return null;
+            }
+
+            $morceaux[] = $audio;
+        }
+
+        if ($morceaux === []) {
+            return null;
+        }
+
+        // Compte APRES coup, et le texte ENTIER une seule fois : un appel
+        // refuse ne doit pas entamer le plafond du mois, sinon une panne du
+        // service fermerait la voix pour tous.
+        $this->compter($texte);
+
+        // Les morceaux se suivent bout a bout. La coupe tombe en fin de
+        // phrase, la ou l'oreille attend deja un silence.
+        return implode('', $morceaux);
+    }
+
+    /**
+     * Un seul appel au moteur, pour un texte deja borne.
+     */
+    private function unAppel(string $cle, string $texte, ?string $voix): ?string
+    {
         try {
             $reponse = Http::timeout(self::DELAI)
                 ->withToken($cle)
@@ -149,11 +197,61 @@ class OpenAiSpeechProvider implements SpeechProvider
             return null;
         }
 
-        // Compte APRES coup : un appel refuse ne doit pas entamer le plafond
-        // du mois, sinon une panne du service fermerait la voix pour tous.
-        $this->compter($texte);
-
         return $audio;
+    }
+
+    /**
+     * Le texte en morceaux que le moteur accepte, coupes en FIN DE PHRASE.
+     *
+     * Un texte sous la limite rend un seul morceau, et le cas courant ne
+     * paie donc rien de plus qu'avant.
+     *
+     * Pas de regard arriere dans l'expression : une expression invalide
+     * dans ce fichier ferait taire la voix pour tout le monde, et le
+     * projet s'interdit deja les lookbehind cote navigateur pour la meme
+     * raison. On coupe APRES le signe, en gardant le separateur.
+     *
+     * @return list<string>
+     */
+    private function decouper(string $texte): array
+    {
+        if (mb_strlen($texte) <= self::MAX_CARACTERES) {
+            return [$texte];
+        }
+
+        $phrases = preg_split(
+            '/([.!?…]+[»"\)]*\s+)/u',
+            $texte,
+            -1,
+            PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY,
+        ) ?: [$texte];
+
+        $morceaux = [];
+        $courant = '';
+
+        foreach ($phrases as $phrase) {
+            if ($courant !== ''
+                && mb_strlen($courant) + mb_strlen($phrase) > self::MORCEAU_VISE) {
+                $morceaux[] = $courant;
+                $courant = '';
+            }
+
+            $courant .= $phrase;
+
+            // Une seule phrase plus longue que le plafond existe : un
+            // paragraphe sans ponctuation forte. On la coupe au caractere
+            // plutot que de la laisser refuser l'appel entier.
+            while (mb_strlen($courant) > self::MAX_CARACTERES) {
+                $morceaux[] = mb_substr($courant, 0, self::MORCEAU_VISE);
+                $courant = mb_substr($courant, self::MORCEAU_VISE);
+            }
+        }
+
+        if (trim($courant) !== '') {
+            $morceaux[] = $courant;
+        }
+
+        return array_values(array_filter($morceaux, fn (string $m): bool => trim($m) !== ''));
     }
 
     public function voix(): ?string

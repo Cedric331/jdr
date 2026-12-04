@@ -53,6 +53,9 @@ const form = useForm({
     indices_mj: props.partie.reglages?.indicesMj ?? false,
     longueur_narration: props.partie.reglages?.longueurNarration ?? 'long',
     modele_narration: props.partie.reglages?.modeleNarration ?? null,
+    // Chaine vide et non `null` : c'est la valeur de l'option « chaque
+    // joueur choisit », et un `null` laisserait le select sans selection.
+    voix_imposee: props.partie.reglages?.voixImposee ?? '',
 });
 
 /**
@@ -61,6 +64,25 @@ const form = useForm({
  * une liste figée ferait partir un tour vers un modèle qui n'existe plus.
  */
 const modeles = computed(() => props.partie.reglages?.modeles ?? []);
+
+/**
+ * Les timbres proposés : ceux du moteur en service, servis à la salle.
+ */
+const timbres = computed(() => props.partie.voixCatalogue ?? []);
+
+/**
+ * Le coût moyen d'un tour, le seul chiffre qui aide à décider.
+ *
+ * Un total ne dit pas si c'est cher : il dit qu'on a joué. Ce qu'on veut
+ * savoir en réglant la longueur du récit, c'est ce que coûtera le tour
+ * suivant.
+ */
+const coutParTour = computed(() => {
+    const tours = props.partie.reglages?.toursJoues ?? 0;
+    const total = props.partie.reglages?.depensePartie ?? 0;
+
+    return tours > 0 ? (total / tours).toFixed(3) : '—';
+});
 
 const LONGUEURS = [
     {
@@ -173,6 +195,47 @@ const enregistrer = () => {
                             >
                                 Tout vaut pour toute la table, dès le prochain
                                 tour.
+                            </p>
+
+                            <!-- CE QUE ÇA COÛTE, à côté de ce qui le fait
+                                 coûter. Le chiffre n'existait que dans
+                                 l'administration : on réglait la longueur
+                                 du récit et le modèle du MJ sans jamais
+                                 voir ce qu'ils produisent. -->
+                            <div
+                                class="mt-4 grid grid-cols-3 gap-2 rounded-md border border-parchemin-200 bg-parchemin-100/50 p-2 text-center dark:border-encre-700 dark:bg-encre-800/50"
+                            >
+                                <div>
+                                    <span class="mention block">Séance</span>
+                                    <span
+                                        class="block font-mono tabular-nums text-stone-900 dark:text-stone-100"
+                                    >
+                                        {{ reglages.depenseSeance ?? 0 }} $
+                                    </span>
+                                </div>
+                                <div>
+                                    <span class="mention block">Partie</span>
+                                    <span
+                                        class="block font-mono tabular-nums text-stone-900 dark:text-stone-100"
+                                    >
+                                        {{ reglages.depensePartie ?? 0 }} $
+                                    </span>
+                                </div>
+                                <div>
+                                    <span class="mention block">Par tour</span>
+                                    <span
+                                        class="block font-mono tabular-nums text-stone-900 dark:text-stone-100"
+                                    >
+                                        {{ coutParTour }} $
+                                    </span>
+                                </div>
+                            </div>
+                            <p
+                                class="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400"
+                            >
+                                La séance repart à zéro à chaque reprise après
+                                une pause : c'est elle que le budget ci-dessous
+                                borne.
                             </p>
 
                             <!-- LA NARRATION EN PREMIER : c'est elle qui décide du prix
