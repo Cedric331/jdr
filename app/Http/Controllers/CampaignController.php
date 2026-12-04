@@ -361,6 +361,20 @@ class CampaignController extends Controller
                 // attend un echec. Il reste devant une table figee.
                 'budgetRefuse' => $tour->budget_refused_at !== null,
                 'attendus' => $this->tours->attendus($tour),
+                // TOUTE la table, et son etat, pas seulement ceux qu'on
+                // attend. « On attend encore Marc » ne s'affichait qu'une
+                // fois qu'on avait valide soi-meme : avant cela, personne
+                // ne savait s'il etait le dernier a faire patienter les
+                // autres, ce qui est precisement le moment ou il faudrait
+                // le savoir.
+                'table' => $tour->participants()
+                    ->get(['users.id', 'users.name'])
+                    ->map(fn (User $u) => [
+                        'id' => $u->id,
+                        'nom' => $u->name,
+                        'statut' => (string) $u->pivot->status,
+                    ])
+                    ->values(),
                 'monStatut' => $tour->participants()
                     ->whereKey($utilisateur->id)
                     ->first()?->pivot?->status ?? 'en_attente',

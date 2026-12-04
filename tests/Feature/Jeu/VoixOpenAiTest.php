@@ -156,7 +156,7 @@ it('ne paie qu une fois une narration ecoutee par plusieurs joueurs', function (
     // Le chemin porte le FORMAT du moteur : changer de moteur ne doit pas
     // faire servir un MP3 sous une extension `.wav`, ni relire le fichier
     // d'un autre format comme s'il etait du sien.
-    Storage::disk('local')->assertExists('voix/defaut/'.hash('sha256', 'Un texte precis.').'.mp3');
+    Storage::disk('local')->assertExists(cheminDuSon('Un texte precis.', 'defaut', 'mp3'));
 });
 
 it('dit au joueur que le credit est epuise plutot que de se taire', function (): void {
@@ -550,4 +550,52 @@ it('ne compte le texte qu une fois malgre le decoupage', function (): void {
 
     expect((int) Cache::get('voix.caracteres.'.now()->format('Y-m')))
         ->toBe(mb_strlen($texte));
+});
+
+/*
+|--------------------------------------------------------------------------
+| L'accent, et ce qu'il fait a la cle du cache
+|--------------------------------------------------------------------------
+|
+| AUCUNE VOIX DU CATALOGUE OPENAI N'EST FRANCAISE : leur documentation le
+| dit, « les voix sont actuellement optimisees pour l'anglais ». Les treize
+| lisent donc le francais avec l'accent anglo-saxon, et la table l'entend.
+| Ce que la meme documentation donne, c'est l'ACCENT parmi ce que le champ
+| `instructions` sait diriger : c'est le seul levier, et il ouvre la
+| consigne parce que ce qui vient en premier pese le plus lourd.
+*/
+
+it('ouvre la direction par la langue, avant le jeu', function (): void {
+    Http::fake(['*' => Http::response('ID3', 200)]);
+
+    $message = narrationDuMj($this->partie, 'Un texte precis.');
+
+    $this->actingAs($this->joueur)
+        ->get(route('parties.voix', [$this->partie, $message]))
+        ->assertOk();
+
+    Http::assertSent(function ($requete): bool {
+        $consigne = $requete['instructions'] ?? '';
+
+        return str_starts_with($consigne, 'Tu es un conteur francais')
+            && str_contains($consigne, 'SANS la moindre coloration anglaise');
+    });
+});
+
+/**
+ * Le son est garde sous l'empreinte du TEXTE, et c'est ce qui fait qu'une
+ * narration ecoutee par quatre joueurs n'est payee qu'une fois. Mais le
+ * texte n'est pas seul a decider du son : corriger l'accent sans toucher a
+ * la cle aurait servi les anciens fichiers jusqu'a leur purge, et la
+ * correction ne se serait entendue que sur les narrations neuves.
+ */
+it('change de cle quand la direction change', function (): void {
+    $avant = app(SpeechProvider::class)
+        ->empreinteDeDirection();
+
+    config(['jdr.voix.openai.style_langue' => 'Parle en picard.']);
+
+    expect(
+        app(SpeechProvider::class)->empreinteDeDirection()
+    )->not->toBe($avant);
 });

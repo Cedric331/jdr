@@ -115,6 +115,15 @@ class PiperSpeechProvider implements SpeechProvider
         return is_string($sante['voix'] ?? null) ? $sante['voix'] : null;
     }
 
+    /**
+     * Piper ne prend aucune direction de jeu : il lit. Seul le modele
+     * local peut changer le son, et il est deja dans le timbre.
+     */
+    public function empreinteDeDirection(): string
+    {
+        return 'piper';
+    }
+
     public function voixDisponibles(): array
     {
         $catalogue = [];

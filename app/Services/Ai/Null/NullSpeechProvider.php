@@ -30,6 +30,11 @@ class NullSpeechProvider implements SpeechProvider
         return null;
     }
 
+    public function empreinteDeDirection(): string
+    {
+        return 'nul';
+    }
+
     public function voixDisponibles(): array
     {
         return [];

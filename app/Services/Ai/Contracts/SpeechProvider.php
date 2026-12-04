@@ -71,4 +71,18 @@ interface SpeechProvider
      * @return list<array{id: string, libelle: string, genre: string, qualite: string}>
      */
     public function voixDisponibles(): array;
+
+    /**
+     * Ce qui, HORS TEXTE ET TIMBRE, change le son rendu.
+     *
+     * Le fichier est garde sous l'empreinte du texte, et c'est ce qui fait
+     * qu'une narration ecoutee par quatre joueurs n'est payee qu'une fois.
+     * Mais le texte n'est pas seul a decider du son : le modele et la
+     * direction de jeu aussi. Corriger la direction sans toucher a la cle
+     * aurait donc servi les anciens fichiers, indefiniment, et la
+     * correction n'aurait s'entendu que sur les narrations neuves.
+     *
+     * Court : il entre dans un nom de fichier.
+     */
+    public function empreinteDeDirection(): string;
 }

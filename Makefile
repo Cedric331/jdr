@@ -7,7 +7,7 @@ RUN     := $(COMPOSE) run --rm --no-deps app
 
 .DEFAULT_GOAL := help
 .PHONY: help install up down restart logs shell mysql redis pma fresh seed \
-        regles test lint stan check build assets clear cle voix voix-stop \
+        regles test lint stan check interface build assets clear cle voix voix-stop \
         prod-build prod-up prod-down prod-logs prod-shell prod-migrate \
         prod-cache prod-cert prod-sauvegarde prod-deploy prod-seed prod-admin
 
@@ -89,7 +89,10 @@ cle: ## A lancer APRES avoir renseigne ANTHROPIC_API_KEY dans le .env
 	@echo "Cle prise en compte. Verifiez-le sur http://localhost:8095/admin :"
 	@echo "le panneau « Etat du fournisseur » doit annoncer le modele reel."
 
-check: lint stan test ## Formate, analyse et teste
+check: lint stan interface test ## Formate, analyse et teste
+
+interface: ## Monte les composants Vue et clique dessus
+	$(COMPOSE) exec -T vite npm test
 
 build: ## Reconstruit les images Docker
 	$(COMPOSE) build --no-cache

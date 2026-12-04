@@ -470,6 +470,33 @@ Le prompt demande au MJ des guillemets français pour toute parole : c'est
 ce qui rend le découpage fiable, et le **même** découpage sert l'affichage
 du fil (voir « Trois régimes dans un seul fil »).
 
+**Aucune voix du catalogue OpenAI n'est française**, et c'est leur
+documentation qui le dit : « les voix sont actuellement optimisées pour
+l'anglais ». Les treize lisent le français avec l'accent anglo-saxon, la
+table l'entend, et choisir une autre des treize n'y change rien.
+`marin` et `cedar` restent bien les meilleures, ce sont les seules que la
+documentation recommande.
+
+Le seul levier est la **direction**. La même documentation donne l'accent
+parmi ce que `instructions` sait piloter : une consigne de langue ouvre
+donc la direction, avant le registre du conteur et avant le jeu des
+répliques, parce que ce qui vient en premier pèse le plus lourd. Elle ne
+coûte rien, la facturation portant sur l'audio produit.
+
+Conséquence à ne pas manquer : **le chemin du cache porte désormais
+l'empreinte de la direction** (`voix/<timbre>/<empreinte>/<texte>.<ext>`).
+Le son est gardé sous l'empreinte du *texte*, mais le texte n'est pas seul
+à décider de ce qu'on entend : corriger l'accent sans toucher à la clé
+aurait servi les anciens fichiers jusqu'à leur purge, et la correction ne
+se serait entendue que sur les narrations neuves.
+
+Si l'accent ne suffit pas, il faudra un fournisseur à voix **nativement**
+françaises, et c'est une décision à prendre les yeux ouverts : Azure
+(~15 $/M signes, 500 k gratuits par mois, voix fr-FR natives) ou
+ElevenLabs (99 $/mois pour ce volume, la meilleure qualité du marché)
+contre ~7,50 $/mois chez OpenAI. Le vrai coût n'est pas le prix, c'est la
+**deuxième clé** : c'est exactement ce qui a fait écarter Gemini.
+
 **Le format de l'audio appartient au MOTEUR**, et ce n'est pas un détail
 de stockage. Le WAV faisait **8,5 Mo** pour une narration ordinaire,
 mesuré sur un fichier de production : le joueur attendait le
@@ -1229,6 +1256,18 @@ prévenir quelqu'un qui regarde l'écran est du bruit, et le bruit finit par
 chargement : une page qui la réclame d'entrée se la fait refuser une fois pour
 toutes, et le refus est définitif.
 
+### Qui a joué, qui se fait attendre
+
+Le tour se résout quand **tout le monde** a validé, et la table ne le
+voyait qu'après avoir validé elle-même : « on attend encore Marc »
+n'apparaissait qu'une fois son propre tour rendu. Avant cela, personne ne
+savait s'il était le dernier à faire patienter les autres, ce qui est
+exactement le moment où il faudrait le savoir.
+
+Une ligne au-dessus du champ de saisie, là où le regard est déjà, et la
+**forme** porte l'information autant que la couleur : point plein pour qui
+a joué, creux pour qui se fait attendre. Elle se tait quand on joue seul.
+
 ### Un brouillon par canal
 
 Le composeur n'avait qu'un champ : un texte commencé en public suivait le
@@ -1313,6 +1352,22 @@ consigne du prompt reste donc, pour ce qu'elle seule peut couvrir.
 - Les tests critiques à ne jamais casser : ordre des blocs du prompt et
   position des points de cache, application de `cloturer_tour`, `CostGuard`,
   résolution d'un tour, isolement des trois canaux, `DiceRoller`.
+
+## Les tests qui voient l'interface
+
+Deux régressions sont parties en production en passant le build **et** les
+993 tests PHP : un panneau rogné par un `overflow-hidden`, un identifiant
+absent du script d'un composant. Aucun des deux ne touche le serveur,
+aucun des deux n'échoue à la compilation.
+
+`make interface` monte donc les composants pour de vrai et **clique
+dessus** (Vitest, jsdom, `@vue/test-utils`), et `make check` l'exécute
+avant Pest. Pas de capture d'écran : une image demande un œil humain, une
+assertion non. Un `[Vue warn]` y fait échouer la suite, parce que c'est la
+signature exacte du bug qu'on cherche.
+
+Les deux régressions ont été rejouées contre ces tests avant de les
+garder : chacune les fait rougir.
 
 ## Administration (Filament)
 

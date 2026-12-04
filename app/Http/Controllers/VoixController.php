@@ -100,9 +100,14 @@ class VoixController extends Controller
         // sous une extension `.wav`.
         $format = $voix->format();
 
+        // Et l'empreinte de la DIRECTION, parce que le texte n'est pas seul
+        // a decider du son : corriger l'accent sans toucher a la cle aurait
+        // servi les anciens fichiers jusqu'a leur purge, et la correction ne
+        // se serait entendue que sur les narrations neuves.
         $chemin = sprintf(
-            'voix/%s/%s.%s',
+            'voix/%s/%s/%s.%s',
             $choisie ?? 'defaut',
+            $voix->empreinteDeDirection(),
             hash('sha256', $texte),
             $format,
         );

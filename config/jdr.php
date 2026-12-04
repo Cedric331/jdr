@@ -204,6 +204,27 @@ return [
             // de jouer, ce que la table a entendu avant qu'on le sache.
             'defaut' => env('VOIX_OPENAI_DEFAUT', 'cedar'),
 
+            // LA LANGUE AVANT LE JEU, et c'est une correction de fond.
+            //
+            // Aucune voix du catalogue OpenAI n'est francaise : leur
+            // documentation le dit elle-meme, « les voix sont actuellement
+            // optimisees pour l'anglais ». Les treize lisent le francais
+            // avec l'accent anglo-saxon, et la table l'entend.
+            //
+            // Ce que la meme documentation donne, c'est l'ACCENT parmi ce
+            // que `instructions` sait diriger. La consigne ouvre donc la
+            // direction : ce qui vient avant pese plus lourd, et ce point
+            // n'est pas negociable quand les suivants le sont.
+            'style_langue' => env(
+                'VOIX_STYLE_LANGUE',
+                'Tu es un conteur francais et le francais est ta langue '
+                .'maternelle. Accent francais de France, neutre et naturel, '
+                .'SANS la moindre coloration anglaise ou americaine : '
+                .'voyelles et nasales francaises, R francais, liaisons '
+                .'justes, finales non diphtonguees. Ne prononce jamais un '
+                .'mot a l\'anglaise.',
+            ),
+
             // La direction de jeu. C'est elle, bien plus que le timbre, qui
             // separe une narration recitee d'une narration jouee : le meme
             // moteur sans consigne lit la replique d'un garde du ton dont il

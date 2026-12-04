@@ -147,7 +147,7 @@ it('garde le son sur disque sous l empreinte du texte', function (): void {
         ->get(route('parties.voix', [$this->partie, $message]))
         ->assertOk();
 
-    Storage::disk('local')->assertExists('voix/defaut/'.hash('sha256', 'Un texte precis.').'.wav');
+    Storage::disk('local')->assertExists(cheminDuSon('Un texte precis.'));
 });
 
 it('laisse le navigateur garder le son sans limite', function (): void {
@@ -295,12 +295,10 @@ it('synthetise avec la voix demandee et la range a part', function (): void {
     Http::assertSent(fn ($requete) => str_ends_with($requete->url(), '/synthese')
         && $requete['voix'] === 'tom');
 
-    $empreinte = hash('sha256', 'Un texte precis.');
-
     // Deux timbres du meme texte sont deux fichiers : sans cela, le premier
     // joueur a ecouter imposerait sa voix a toute la table.
-    Storage::disk('local')->assertExists('voix/tom/'.$empreinte.'.wav');
-    Storage::disk('local')->assertMissing('voix/defaut/'.$empreinte.'.wav');
+    Storage::disk('local')->assertExists(cheminDuSon('Un texte precis.', 'tom'));
+    Storage::disk('local')->assertMissing(cheminDuSon('Un texte precis.'));
 });
 
 it('ignore une voix inconnue plutot que d en faire un repertoire', function (): void {
@@ -410,3 +408,21 @@ it('journalise la longueur du texte quand le service ne repond pas', function ()
 
     expect((new PiperSpeechProvider)->synthetiser('Bonjour.'))->toBeNull();
 });
+
+/**
+ * Le chemin ou le son est garde, empreinte de direction comprise.
+ *
+ * Derive du fournisseur plutot que recopie : le jour ou l'on retouche la
+ * direction de jeu, les tests suivent au lieu de rougir pour une raison
+ * qui n'est pas un defaut.
+ */
+function cheminDuSon(string $texte, string $voix = 'defaut', string $format = 'wav'): string
+{
+    return sprintf(
+        'voix/%s/%s/%s.%s',
+        $voix,
+        app(SpeechProvider::class)->empreinteDeDirection(),
+        hash('sha256', $texte),
+        $format,
+    );
+}

@@ -109,6 +109,21 @@ class AiCallsTable
                         default => 'warning',
                     })
                     ->toggleable(),
+                // Une reponse COUPEE est payee et perdue : la cloture n'est
+                // pas arrivee, donc le tour n'a rien applique. C'est le seul
+                // motif d'arret qui demande une action.
+                TextColumn::make('stop_reason')
+                    ->label('Arrêt')
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        null => '—',
+                        'max_tokens' => 'Coupée',
+                        'end_turn', 'stop_sequence' => 'Terminée',
+                        'tool_use' => 'Outil',
+                        default => $state,
+                    })
+                    ->badge()
+                    ->color(fn (?string $state) => $state === 'max_tokens' ? 'danger' : 'gray')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('cost_usd')
                     ->label('Coût')
                     ->state(fn (AiCall $record) => number_format((float) $record->cost_usd, 4, ',', ' ').' $')

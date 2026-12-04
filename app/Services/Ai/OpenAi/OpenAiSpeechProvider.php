@@ -319,10 +319,16 @@ class OpenAiSpeechProvider implements SpeechProvider
      * francais. Reglable sans toucher au code : le ton juste pour une table
      * ne l'est pas pour une autre.
      */
+    public function empreinteDeDirection(): string
+    {
+        return substr(hash('sha256', (string) config('jdr.voix.openai.modele').'|'.$this->direction()), 0, 12);
+    }
+
     private function direction(): string
     {
         return trim(sprintf(
-            '%s Les passages entre guillemets « » sont des répliques de personnages : %s',
+            '%s %s Les passages entre guillemets « » sont des répliques de personnages : %s',
+            (string) config('jdr.voix.openai.style_langue'),
             (string) config('jdr.voix.openai.style_recit'),
             (string) config('jdr.voix.openai.style_dialogue'),
         ));

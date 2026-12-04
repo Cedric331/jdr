@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
-import { useForm, router } from '@inertiajs/vue3';
+import { useForm, router, usePage } from '@inertiajs/vue3';
+import TableDuTour from '@/Components/Jeu/TableDuTour.vue';
 import { useDictee } from '@/Composables/useDictee';
 import DeQuiRoule from '@/Components/Jeu/DeQuiRoule.vue';
 import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
@@ -164,6 +165,9 @@ const peutEcrire = computed(() => {
 });
 
 /** Une validation n'a de sens que dans la fiction, et sur un tour ouvert. */
+/** Moi, pour me reconnaître dans la liste de la table. */
+const moiId = computed(() => usePage().props.auth?.user?.id ?? null);
+
 const peutValider = computed(
     () =>
         !props.partie.enMiseEnPlace &&
@@ -498,6 +502,16 @@ watch(jAiJoue, (fini) => {
                 >
                     {{ form.errors.contenu }}
                 </p>
+
+                <!-- L'état de la table, au-dessus des boutons : c'est là
+                     que le regard est au moment de décider si l'on valide
+                     ou si l'on attend encore. -->
+                <TableDuTour
+                    v-if="peutValider"
+                    class="mt-2"
+                    :table="tour?.table ?? []"
+                    :moi="moiId"
+                />
 
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                     <button

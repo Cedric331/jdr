@@ -7,6 +7,7 @@ namespace App\Filament\Resources\Campaigns\Tables;
 use App\Enums\CampaignStatus;
 use App\Models\AiCall;
 use App\Models\Campaign;
+use App\Models\DiceRoll;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -55,6 +56,26 @@ class CampaignsTable
                             ->where('campaign_id', $record->id)
                             ->sum('cost_usd'),
                     )),
+                // LES JETS CACHES QUI DORMENT, et ils n'ont leur place que
+                // ICI. La §16 ne solde plus la fin de scene : un jet sans
+                // effet visible peut rester secret pour toujours, donc ils
+                // s'accumulent, et le rappel au MJ en porte quarante par
+                // tour. C'est une affaire d'exploitation, pas de jeu.
+                //
+                // Surtout pas dans la salle : l'hote est un JOUEUR comme un
+                // autre, et lui apprendre qu'il dort douze secrets lui
+                // gacherait la partie qu'il est en train de jouer.
+                TextColumn::make('jets_en_attente')
+                    ->label('Jets cachés')
+                    ->state(fn (Campaign $record): int => DiceRoll::query()
+                        ->where('campaign_id', $record->id)
+                        ->where('secret', true)
+                        ->whereNull('revealed_at')
+                        ->count())
+                    ->badge()
+                    ->color(fn ($state) => $state >= 40 ? 'warning' : 'gray')
+                    ->tooltip('Non révélés. Au-delà de 40, le rappel au MJ est borné et les plus anciens ne lui sont plus rappelés.')
+                    ->toggleable(),
                 TextColumn::make('last_played_at')
                     ->label('Dernière séance')
                     ->dateTime('d/m/Y H:i')

@@ -37,6 +37,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $recit_signes
  * @property int|null $reflexion_signes
  * @property int|null $outils_signes
+ * @property string|null $stop_reason
  * @property int $images
  * @property float $estimated_cost_usd
  * @property float $cost_usd
@@ -52,7 +53,7 @@ use Illuminate\Support\Carbon;
     'campaign_id', 'turn_id', 'ruleset_id', 'provider', 'model', 'served_model', 'purpose',
     'prompt_version', 'input_tokens', 'cache_write_tokens',
     'cache_read_tokens', 'output_tokens', 'recit_signes', 'reflexion_signes',
-    'outils_signes', 'images', 'estimated_cost_usd',
+    'outils_signes', 'stop_reason', 'images', 'estimated_cost_usd',
     'cost_usd', 'latency_ms', 'cache_ttl', 'batched', 'status',
     'error_payload',
 ])]

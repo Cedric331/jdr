@@ -277,6 +277,9 @@ class CostGuard
             // Le modele qui a REELLEMENT repondu, quand il differe de celui
             // qu'on a demande.
             'served_model' => $resultat->modele,
+            // `max_tokens` ici veut dire : paye, et perdu. La cloture n'est
+            // pas arrivee, donc le tour n'a rien applique.
+            'stop_reason' => $resultat->stopReason,
         ])->save();
 
         return $trace;
