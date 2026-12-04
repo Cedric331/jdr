@@ -1,9 +1,17 @@
 """Service de synthese vocale.
 
-Un modele est charge UNE FOIS, a la premiere demande, puis garde : c'est la
-seule operation couteuse, environ une demi-seconde. Ensuite la synthese
-tourne a plus de cinquante fois le temps reel, ce qui rend la generation a
-la demande imperceptible pour le joueur.
+Un modele est charge UNE FOIS, a la premiere demande, puis garde. Le
+chargement n'est pas le poste couteux : la SYNTHESE l'est. Mesure sur une
+narration ordinaire de 1 768 caracteres, machine a seize coeurs : 7 s avec
+`siwis`, 26 s avec `tom`, dont le modele echantillonne plus haut. En
+production, sur un VPS qui en a bien moins, le delai de trente secondes de
+l'application etait depasse et le repli gratuit disparaissait en silence.
+
+D'ou le decoupage par PHRASES, synthetisees en parallele : c'est deja ainsi
+que Piper travaille en interne, une phrase a la fois, et rien n'oblige a les
+attendre l'une apres l'autre. Le meme texte passe de 26 a 12 secondes.
+L'inference relache le verrou global de Python, donc les fils travaillent
+vraiment en meme temps.
 
 Le chargement est PARESSEUX parce que le catalogue compte plusieurs voix :
 charger les trois modeles au demarrage tiendrait plusieurs centaines de
@@ -22,8 +30,10 @@ import os
 import sys
 import threading
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import numpy as np
 from piper import PiperVoice, SynthesisConfig
 
 RACINE = os.environ.get("VOIX_RACINE", "/voix")
@@ -48,6 +58,14 @@ if DEFAUT not in CATALOGUE:
 # tourner le processeur sur un texte envoye par erreur.
 MAX_CARACTERES = 20_000
 
+# Phrases synthetisees en meme temps. Borne a quatre : au-dela le gain se
+# tasse, parce qu'onnxruntime occupe deja plusieurs coeurs pour une seule
+# phrase, et une narration ne doit pas prendre toute la machine, qui fait
+# aussi tourner le jeu.
+FILS = max(1, min(4, int(os.environ.get("VOIX_FILS", "0")) or (os.cpu_count() or 1)))
+
+_executeur = ThreadPoolExecutor(max_workers=FILS, thread_name_prefix="synthese")
+
 _modeles = {}
 _verrou = threading.Lock()
 
@@ -66,15 +84,48 @@ def charger(modele: str) -> PiperVoice:
 def synthetiser(identifiant: str, texte: str) -> bytes:
     entree = CATALOGUE[identifiant]
     voix = charger(entree["modele"])
+    reglage = SynthesisConfig(speaker_id=entree["locuteur"])
 
+    # Piper decoupe deja en phrases pour phonemiser : on reprend SON
+    # decoupage plutot que d'en inventer un, qui trancherait au mauvais
+    # endroit sur une abreviation ou une enumeration.
+    phrases = [p for p in voix.phonemize(texte) if p]
+
+    def morceau(phonemes) -> np.ndarray:
+        audio = voix.phoneme_ids_to_audio(voix.phonemes_to_ids(phonemes), reglage)
+
+        if reglage.normalize_audio:
+            crete = np.max(np.abs(audio))
+            audio = np.zeros_like(audio) if crete < 1e-8 else audio / crete
+
+        if reglage.volume != 1.0:
+            audio = audio * reglage.volume
+
+        return np.clip(audio, -1.0, 1.0)
+
+    # L'ordre des resultats est celui des phrases, pas celui des fils :
+    # `map` le garantit, et une narration remontee dans le desordre serait
+    # pire qu'une narration lente.
+    morceaux = list(_executeur.map(morceau, phrases))
+
+    if not morceaux:
+        return _wav(voix, b"")
+
+    entier = np.concatenate(morceaux)
+
+    return _wav(voix, (entier * 32767.0).astype("<i2").tobytes())
+
+
+def _wav(voix: PiperVoice, pcm: bytes) -> bytes:
+    """Le meme en-tete que celui qu'ecrivait Piper : 16 bits, mono, au
+    taux d'echantillonnage du modele, qui n'est pas le meme pour tous."""
     tampon = io.BytesIO()
 
     with wave.open(tampon, "wb") as fichier:
-        voix.synthesize_wav(
-            texte,
-            fichier,
-            syn_config=SynthesisConfig(speaker_id=entree["locuteur"]),
-        )
+        fichier.setnchannels(1)
+        fichier.setsampwidth(2)
+        fichier.setframerate(voix.config.sample_rate)
+        fichier.writeframes(pcm)
 
     return tampon.getvalue()
 
@@ -88,7 +139,7 @@ def disponibles() -> list:
 
 print(f"Preparation de la voix {DEFAUT}...", flush=True)
 charger(CATALOGUE[DEFAUT]["modele"])
-print(f"Voix {DEFAUT} prete sur le port {PORT}.", flush=True)
+print(f"Voix {DEFAUT} prete sur le port {PORT}, {FILS} fils de synthese.", flush=True)
 
 
 class Service(BaseHTTPRequestHandler):

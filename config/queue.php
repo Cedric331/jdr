@@ -68,7 +68,33 @@ return [
             'driver' => 'redis',
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
-            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
+
+            /*
+             * PLUS LONG que le plus long `timeout` de nos jobs, sans quoi la
+             * file reprend un job qui tourne encore.
+             *
+             * Les 90 secondes d'origine etaient tenables tant qu'aucun job
+             * ne durait : une narration d'Opus en prend 60 a 85, et deux
+             * tours d'une seance de trois heures ont ete repris a la
+             * quatre-vingt-dixieme seconde, pendant que l'appel a l'API
+             * etait encore en vol. La reprise echouait aussitot
+             * (`$tries = 1`), rendait le verrou du tour, et annoncait a la
+             * table « Le MJ n'a pas pu repondre » QUINZE SECONDES avant que
+             * la narration n'arrive pour de bon.
+             *
+             * C'est le garde-fou central du projet qui sautait : « un tour
+             * n'est resolu qu'une fois, donc on ne paie jamais deux fois le
+             * meme appel ». Verrou rendu, l'hote pouvait relancer un tour
+             * deja en cours de paiement. La creation de fiche, qui n'avait
+             * pas `$tries = 1`, pouvait elle etre payee TROIS fois.
+             *
+             * Un job vraiment mort n'est donc plus repris par la file : il
+             * l'est par `jdr:resoudre-tours-expires`, qui attend le timeout
+             * plus deux minutes avant de juger un verrou perime, et qui
+             * seul sait distinguer un worker tue d'un worker lent.
+             */
+            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 360),
+
             'block_for' => null,
             'after_commit' => false,
         ],

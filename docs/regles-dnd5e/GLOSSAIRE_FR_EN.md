@@ -396,7 +396,7 @@ Tout le pack est en français. Ce glossaire sert à retrouver une entrée quand 
 | Rôdeur | Ranger | Classe |
 | Acrobaties | Acrobatics | Compétence |
 | Arcanes | Arcana | Compétence |
-| Athétisme | Athletics | Compétence |
+| Athlétisme | Athletics | Compétence |
 | Discrétion | Stealth | Compétence |
 | Dressage | Animal Handling | Compétence |
 | Escamotage | Sleight of Hand | Compétence |

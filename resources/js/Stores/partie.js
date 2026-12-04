@@ -34,6 +34,12 @@ export const usePartieStore = defineStore('partie', {
         // Une illustration ratée : la seule dépense du jeu dont l'échec
         // n'avait aucun porteur, et qui laissait donc la table attendre.
         incidentImage: null,
+
+        // Les entrées de journal qui viennent d'arriver, en attente d'être
+        // annoncées. Le panneau n'était rafraîchi qu'au chargement de la
+        // page : une table a joué trois heures sans voir qu'un carnet se
+        // remplissait à côté d'elle.
+        journalRecu: null,
         fiches: {},
 
         // Ce que le serveur tient à la place du MJ. `combat` est nul la
@@ -154,6 +160,19 @@ export const usePartieStore = defineStore('partie', {
          * Le combat et la date ne sont pas des messages : ils REMPLACENT ce
          * qui était affiché au lieu de s'empiler dans le fil.
          */
+        /**
+         * Les entrées qui viennent d'être écrites, empilées.
+         *
+         * Un tour peut poser un lieu et trois PNJ : ils arrivent dans un
+         * seul événement, et la salle en fait un seul avis. L'horodatage
+         * donne une clé stable pour l'animation de sortie.
+         */
+        annoncerLeJournal({ entrees }) {
+            if (!entrees?.length) return;
+
+            this.journalRecu = { entrees, recuA: Date.now() };
+        },
+
         majEtatDeJeu({ combat, temps }) {
             this.combat = combat ?? null;
             this.temps = temps ?? null;
@@ -315,6 +334,10 @@ export const usePartieStore = defineStore('partie', {
                 .listen('.image.prete', (e) => this.ajouterImage(e.image))
                 .listen('.fiche.modifiee', (e) => this.majFiche(e.personnage))
                 .listen('.etat.jeu', (e) => this.majEtatDeJeu(e))
+                // Le journal s'enrichit sans rien dire. L'événement ne
+                // porte que type et titre : le contenu reste au panneau,
+                // qui ira le chercher.
+                .listen('.journal.enrichi', (e) => this.annoncerLeJournal(e))
                 // Le récap est écrit par un job, bien après la réponse de la
                 // page : sans ce signal, celui qui l'a demandé ne voyait
                 // rien avant de recharger.

@@ -16,9 +16,9 @@ use Throwable;
  *
  * Piper ne sait que LIRE : le meme ton pour le decor et pour la replique du
  * garde. Ce moteur-ci accepte une direction de jeu, et c'est tout ce qui
- * separe une narration recitee d'une narration jouee. OpenAI plutot que
- * Gemini, decision actee : une seule cle couvre la voix ET les illustrations
- * du module images, au lieu d'un deuxieme fournisseur pour un seul usage.
+ * separe une narration recitee d'une narration jouee. Une seule cle couvre
+ * la voix ET les illustrations du module images, au lieu d'un deuxieme
+ * fournisseur pour un seul usage.
  *
  * La direction passe par le champ `instructions`, UNE consigne pour tout
  * l'appel : le texte part entier, guillemets compris, et la consigne dit au
@@ -54,23 +54,38 @@ class OpenAiSpeechProvider implements SpeechProvider
     private const MAX_CARACTERES = 4096;
 
     /**
-     * Quatre voix, pas onze.
+     * Quatre voix sur treize, et le tri n'est pas qu'une affaire de gout.
      *
-     * Le moteur en propose une dizaine, mais chaque timbre supplementaire
-     * est une synthese de plus a payer pour le MEME texte. Quatre suffisent
-     * a ce que chacun trouve une voix qu'il supporte deux heures durant.
+     * Le catalogue d'OpenAI melange DEUX generations sous un seul point de
+     * terminaison, et l'ecart s'entend. `marin` et `cedar` sont les seules
+     * que la documentation recommande : elles prennent la direction de jeu,
+     * marquent les silences et les reprises de souffle. Les onze autres
+     * viennent des modeles `tts-1`, acceptent `instructions` du bout des
+     * levres, et recitent. La table a essaye `onyx` et `echo`, deux de
+     * celles-la : ce qu'elle a entendu n'etait pas un probleme de reglage.
      *
-     * Les identifiants sont ceux du catalogue Gemini d'avant : une
-     * preference de joueur enregistree hier designe encore une voix du meme
-     * caractere aujourd'hui.
+     * Deux voix de generation precedente restent proposees, choisies pour
+     * la narration et non prises au hasard : elles donnent un point de
+     * comparaison, et le grave de `ballad` ne se retrouve pas ailleurs.
+     * Leur niveau est AFFICHE, pour qu'un joueur decu sache que c'est la
+     * voix et non le service.
      *
-     * @var array<string, array{timbre: string, libelle: string, genre: string}>
+     * Quatre, pas treize, parce que le chemin du cache porte le timbre :
+     * chaque voix ecoutee est une synthese de plus a payer pour le meme
+     * texte.
+     *
+     * Les identifiants sont ceux du moteur. L'ancien catalogue portait des
+     * noms de role (`conteur`, `barde`) herites d'un fournisseur retire :
+     * ils designaient des voix que personne n'a choisies sous ce nom, et
+     * une preference perimee retombe de toute facon sur la voix par defaut.
+     *
+     * @var array<string, array{libelle: string, genre: string, qualite: string}>
      */
     private const CATALOGUE = [
-        'conteur' => ['timbre' => 'onyx', 'libelle' => 'Conteur (voix masculine, grave)', 'genre' => 'm'],
-        'barde' => ['timbre' => 'echo', 'libelle' => 'Barde (voix masculine, vive)', 'genre' => 'm'],
-        'conteuse' => ['timbre' => 'sage', 'libelle' => 'Conteuse (voix féminine, posée)', 'genre' => 'f'],
-        'oracle' => ['timbre' => 'nova', 'libelle' => 'Oracle (voix féminine, claire)', 'genre' => 'f'],
+        'cedar' => ['libelle' => 'Cedar (masculine, chaleureuse)', 'genre' => 'm', 'qualite' => 'superieure'],
+        'marin' => ['libelle' => 'Marin (féminine, claire)', 'genre' => 'f', 'qualite' => 'superieure'],
+        'ballad' => ['libelle' => 'Ballad (masculine, posée)', 'genre' => 'm', 'qualite' => 'moyenne'],
+        'sage' => ['libelle' => 'Sage (féminine, mesurée)', 'genre' => 'f', 'qualite' => 'moyenne'],
     ];
 
     public function estActif(): bool
@@ -157,6 +172,7 @@ class OpenAiSpeechProvider implements SpeechProvider
                 'id' => $identifiant,
                 'libelle' => $entree['libelle'],
                 'genre' => $entree['genre'],
+                'qualite' => $entree['qualite'],
             ];
         }
 
@@ -206,18 +222,16 @@ class OpenAiSpeechProvider implements SpeechProvider
     }
 
     /**
-     * Le timbre du moteur, derriere l'identifiant montre au joueur.
+     * Le timbre envoye au moteur.
      *
-     * Une preference perimee ne doit pas rendre la table muette : inconnue,
-     * c'est la voix par defaut qui parle.
+     * Une preference perimee ne doit pas rendre la table muette : une voix
+     * inconnue, ou retiree du catalogue, retombe sur la voix par defaut.
      */
     private function timbre(?string $voix): string
     {
-        $choisie = $voix !== null && isset(self::CATALOGUE[$voix])
+        return $voix !== null && isset(self::CATALOGUE[$voix])
             ? $voix
             : (string) $this->voix();
-
-        return self::CATALOGUE[$choisie]['timbre'] ?? 'onyx';
     }
 
     /**

@@ -27,6 +27,7 @@ use App\Services\Gm\ToolRegistry;
 use App\Services\Gm\TurnOutcomeApplier;
 use App\Services\Jeu\MessageService;
 use App\Services\Jeu\TurnService;
+use Illuminate\Queue\MaxAttemptsExceededException;
 use Illuminate\Support\Facades\Queue;
 
 /**
@@ -352,4 +353,63 @@ it('laisse l hote ajuster le budget depuis la salle', function (): void {
         ->assertRedirect();
 
     expect((float) $this->partie->fresh()->reglage('budget_seance_usd'))->toBe(12.5);
+});
+
+/*
+|--------------------------------------------------------------------------
+| La file ne reprend pas un job qui tourne encore
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Deux tours d'une seance de trois heures ont ete repris a la
+ * quatre-vingt-dixieme seconde, pendant que l'appel a l'API etait encore en
+ * vol : `retry_after` valait 90 secondes, et une narration d'Opus en prend
+ * 60 a 85. La reprise echouait aussitot (`$tries = 1`), rendait le verrou,
+ * et annoncait a la table « Le MJ n'a pas pu repondre » QUINZE SECONDES
+ * avant que la narration n'arrive pour de bon.
+ *
+ * C'est le garde-fou central du projet qui sautait : un tour paye une
+ * seule fois. La creation de fiche, qui n'a pas `$tries = 1`, pouvait elle
+ * etre payee trois fois.
+ *
+ * Le test lit les `timeout` reels des jobs : ajouter demain un job plus
+ * long que `retry_after` le fera echouer, ce qui est exactement le moment
+ * ou il faut le savoir.
+ */
+it('laisse a chaque job plus de temps que son timeout avant de le reprendre', function (): void {
+    $timeouts = collect(glob(app_path('Jobs/*.php')))
+        ->map(fn (string $chemin): string => 'App\\Jobs\\'.basename($chemin, '.php'))
+        ->filter(fn (string $classe): bool => class_exists($classe))
+        ->map(fn (string $classe) => (new ReflectionClass($classe))
+            ->getDefaultProperties()['timeout'] ?? 0)
+        ->map(fn ($valeur): int => (int) $valeur);
+
+    expect($timeouts->max())->toBeGreaterThan(0)
+        ->and(config('queue.connections.redis.retry_after'))
+        ->toBeGreaterThan($timeouts->max());
+});
+
+/**
+ * Et si la file reprenait quand meme un job encore en cours, la reprise ne
+ * doit toucher a rien : un verrou ne se rend que par la tentative qui l'a
+ * pris, ou par le tour de garde du planificateur, qui seul sait distinguer
+ * un worker tue d'un worker lent.
+ */
+it('ne rend pas le verrou d une resolution encore en vol', function (): void {
+    app(TurnService::class)->verrouiller($this->tour);
+
+    $enVol = $this->tour->fresh();
+
+    expect($enVol->status)->toBe(TurnStatus::EnResolution);
+
+    (new ResoudreTourJob($this->tour->id))->failed(
+        new MaxAttemptsExceededException,
+    );
+
+    $apres = $this->tour->fresh();
+
+    expect($apres->status)->toBe(TurnStatus::EnResolution)
+        ->and($apres->lock_token)->toBe($enVol->lock_token)
+        ->and(Message::where('author_type', AuthorType::Systeme)->count())->toBe(0);
 });

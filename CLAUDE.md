@@ -284,6 +284,81 @@ le personnage à sa propre mort, et même l'annulation d'une révision depuis
 l'administration rétablit des chiffres, jamais un destin. Une résurrection ne
 pourra venir un jour que d'une mécanique de jeu explicite, pas d'une clôture.
 
+### Ce que le MJ n'a pas le droit de faire
+
+Deux dérives constatées sur une séance de trois heures, et elles se
+ressemblent : dans les deux cas, le MJ joue à la place de la table en
+croyant bien faire.
+
+**Il ne décide aucun acte à la place d'un joueur.** La consigne existait et
+elle a cédé : un panier de vivres que personne n'avait dit ramasser s'est
+retrouvé dans un inventaire. Elle était trop large, elle interdisait aussi
+de faire parler ou se déplacer un personnage, c'est-à-dire le liant
+ordinaire du récit, donc elle se faisait enfreindre partout et ne tenait
+plus là où elle comptait.
+
+La ligne passe désormais entre deux choses. **Le liant appartient au MJ** :
+faire avancer un personnage sur le chemin qu'il vient de prendre, lui faire
+répondre un mot, lui faire remarquer ce qui est sous ses yeux. **L'acte
+appartient au joueur** : ramasser, prendre, utiliser, donner, ouvrir,
+fouiller, boire, frapper, lancer un sort, tendre la main pour aider. Le
+critère, pour tout ce que la liste n'a pas prévu : *ce geste changerait-il
+sa fiche, son inventaire, son argent, sa place dans un combat, ou l'état de
+quelqu'un d'autre ?* Alors c'est un acte.
+
+Le bloc des **joueurs silencieux** nomme les mêmes actes un par un plutôt
+que de dire « ils ne font rien » : c'est sur un objet ramassé que la formule
+générale avait cédé.
+
+**Il ne souffle pas la solution**, et c'est le réglage **« Indices du MJ »**,
+*éteint par défaut*. Le MJ terminait ses tours par « pour passer, vous
+pouvez utiliser tel objet ». Chercher quoi faire est le jeu que la table est
+venue jouer ; le lui donner, c'est le lui prendre, par un autre chemin que
+de décider ses actions. Éteint, il décrit tout ce qui est là, sans rien
+dissimuler, et s'arrête avant la conclusion. Allumé, il glisse **une** piste
+dans la fiction quand la table piétine, jamais un menu d'options, et
+montrer la corde ne reste pas nouer la corde.
+
+Ces deux consignes vivent dans le **bloc système**, donc dans le préfixe mis
+en cache : elles ne coûtent leur plein tarif qu'une fois. Basculer le
+réglage en pleine séance fait sauter le cache **une** fois, au tour suivant,
+et c'est le prix d'une montée de version de règles.
+
+### Les deux jeux ne décrivent pas l'équipement de la même façon
+
+C'est une différence de fond, et elle décide de qui tient les chiffres.
+
+**D&D a un vrai catalogue** : 37 armes, 13 armures, 116 pièces
+d'équipement, 31 outils, 40 montures et 362 objets magiques, chacun avec
+son entrée. La fiche s'y rattache **par le nom**, et c'est l'infobulle qui
+va chercher les chiffres plutôt que de les recopier. Le MJ n'a donc rien à
+retenir, et rien à inventer pour l'équipement ordinaire.
+
+**La Terre du Milieu donne des CLASSES, pas un catalogue.** La §7 tient en
+deux tableaux : un dé de dégâts et une solidité par classe d'arme, une
+protection et une solidité par armure. Le MJ compose librement le nom et
+choisit la classe, ce que les règles prévoient explicitement (« 2 ou 3
+objets utiles choisis par le MJ »). Mais une fois la classe choisie, **les
+deux chiffres sont dans le tableau et ne se négocient pas**.
+
+Il les inventait, et toujours vers le bas : sur les deux premières fiches
+réelles, **six objets sur six** portaient une solidité fausse, une hache
+1d8 à 8 au lieu de 12, un gilet de cuir à 5 au lieu de 10. Ce n'est pas un
+détail d'affichage : la solidité perd 1 point par échec critique, par coup
+critique reçu et par coup de 10 dégâts, et **à 0 l'objet est brisé**. Une
+armure à 5 au lieu de 10 se brise deux fois plus vite, et personne à la
+table n'a de quoi s'en apercevoir.
+
+Le serveur impose donc la valeur du tableau, à la création **et sur tout
+objet ramassé en jeu** : une épée trouvée dans un coffre obéit aux mêmes
+règles que celle du départ. La correction ne joue que **vers le haut** :
+les deux dernières lignes du tableau (bâton de mage à 20 pour un dé de
+1d6, légendaires à 30 ou plus) dépassent leur classe, et les écraser
+rendrait un objet exceptionnel ordinaire, faute symétrique.
+
+Un test relit `docs/regles.md` et compare le tableau du code à celui du
+document, ligne par ligne : les deux ne peuvent plus diverger en silence.
+
 ### Le secret a deux régimes, et un seul a une échéance
 
 Un **jet caché** (`lancer_des` avec `cache`) ne part pas au navigateur : le
@@ -398,11 +473,20 @@ du fil (voir « Trois régimes dans un seul fil »).
 **Trois garde-fous rendent la facture tenable**, et aucun n'est décoratif.
 L'audio est gardé sur disque sous l'**empreinte du texte**, pas sous
 l'identifiant du message : une narration écoutée par quatre joueurs n'est
-payée qu'une fois. Le catalogue OpenAI est **volontairement court** (quatre
-voix sur la dizaine disponible, sous les mêmes identifiants que l'ancien
-catalogue : une préférence enregistrée hier désigne encore une voix du même
-caractère), parce que le chemin du cache porte le timbre : quatre joueurs sur
-quatre voix, c'est quatre fois la facture pour le même texte. Enfin
+payée qu'une fois. Le catalogue OpenAI est **volontairement court** (quatre voix
+sur treize), parce que le chemin du cache porte le timbre : quatre joueurs
+sur quatre voix, c'est quatre fois la facture pour le même texte.
+
+**Et le tri n'est pas qu'une affaire de goût.** Le catalogue mélange deux
+générations sous un seul point de terminaison : `marin` et `cedar` sont les
+seules que la documentation recommande, les seules qui prennent vraiment la
+direction de jeu, marquent les silences et les reprises de souffle. Les onze
+autres viennent des modèles `tts-1`, acceptent `instructions` du bout des
+lèvres, et récitent. La table a essayé `onyx` et `echo`, deux de celles-là,
+et a mis le service en cause : ce qu'elle entendait n'était pas un problème
+de réglage. On garde deux voix de la génération précédente pour la
+comparaison, et **le niveau de chaque voix est affiché** dans le panneau,
+parce qu'essayer à l'oreille coûte une synthèse par essai. Enfin
 `VOIX_PLAFOND_CARACTERES` borne le **mois**, tous joueurs confondus ;
 atteint, le serveur se tait et le navigateur reprend la main. La voix est la
 seule dépense du jeu qui ne passe pas par `CostGuard`.
@@ -433,11 +517,27 @@ veut entendre le texte, pas apprendre qu'un service est tombé.
 **Piper reste le repli gratuit.** La synthèse tourne dans le conteneur
 **`tts`**, sous le profil Docker `voix` : `make voix`. Les modèles français
 sont embarqués dans l'image, donc aucun téléchargement au démarrage et aucun
-accès à Internet requis. Mesuré : plus de **50 fois le temps réel**, chaque
-modèle chargé une seule fois, à sa première demande. Trois modèles
-(`siwis`, `tom`, `upmc` qui en porte deux) donnent `siwis` et `jessica`
-féminines, `tom` et `pierre` masculines ; `VOIX_DEFAUT` fixe celle qui parle
-sans préférence, sans reconstruire l'image.
+accès à Internet requis. Trois modèles (`siwis`, `tom`, `upmc` qui en porte
+deux) donnent `siwis` et `jessica` féminines, `tom` et `pierre` masculines ;
+`VOIX_DEFAUT` fixe celle qui parle sans préférence, sans reconstruire
+l'image. Chaque modèle est chargé une seule fois, à sa première demande.
+
+**Le poste coûteux n'est pas le chargement, c'est la synthèse**, et l'avoir
+cru l'inverse a coûté le repli gratuit : le délai de trente secondes de
+l'application était dépassé en production, cURL 28, et la table retombait
+sur la voix du navigateur sans que rien ne le dise. Mesuré sur une narration
+ordinaire de 1 768 caractères, machine à seize cœurs : 7 s avec `siwis`,
+26 s avec `tom`, dont le modèle échantillonne deux fois plus haut. Deux
+corrections, parce qu'aucune ne suffisait :
+
+- le service synthétise les **phrases en parallèle**, en reprenant le
+  découpage de Piper, qui travaille déjà phrase par phrase. L'inférence
+  relâche le verrou global de Python, donc les fils travaillent vraiment en
+  même temps : 26 s deviennent 13 s. Le nombre de fils est borné à quatre
+  (`VOIX_FILS`), la machine fait aussi tourner le jeu ;
+- et le **délai suit la longueur du texte**, au lieu d'être fixe. Un délai
+  fixe est faux aux deux bouts : il coupe le long récit qui arrivait, et
+  fait patienter une demi-minute devant un service tombé.
 
 Le timbre est une **préférence d'écoute**, gardée dans le navigateur de
 chacun : le texte, lui, reste celui de toute la table. Le chemin du fichier
@@ -548,6 +648,25 @@ message système et une ligne `ai_calls` refusée à chaque fois, toute la nuit.
 L'hôte force la résolution après avoir ajusté le budget, et la reprise de
 séance lève la suspension d'elle-même.
 
+**`retry_after` doit dépasser le plus long `timeout` de nos jobs**, et c'est
+le réglage qui fait tomber tout le reste quand il est faux. Les 90 secondes
+de Laravel étaient tenables tant qu'aucun job ne durait ; une narration
+d'Opus en prend 60 à 85. Sur une séance de trois heures, deux tours sur
+vingt-neuf ont été **repris par la file alors que l'appel était encore en
+vol** : la reprise échouait aussitôt (`$tries = 1`), rendait le verrou, et
+annonçait « Le MJ n'a pas pu répondre » quinze secondes avant que la
+narration n'arrive pour de bon. Le verrou rendu, l'hôte pouvait relancer un
+tour déjà en cours de paiement, et la création de fiche, qui n'a pas
+`$tries = 1`, pouvait être payée **trois fois**.
+
+Un job vraiment mort n'est donc plus repris par la file : il l'est par
+`jdr:resoudre-tours-expires`, qui attend le timeout plus deux minutes et qui
+seul sait distinguer un worker tué d'un worker lent. `failed()` refuse pour
+la même raison de toucher au verrou d'une tentative qui n'a jamais tourné.
+Un test lit les `timeout` réels des classes de `app/Jobs` et échoue si l'un
+d'eux dépasse `retry_after` : le jour où un job plus long apparaît est
+exactement celui où il faut le savoir.
+
 ---
 
 ## Module images (OpenAI), écrit, éteint par défaut
@@ -568,6 +687,24 @@ ne parte.
 token** : le champ `demande_image` n'apparaît pas dans le schéma de
 `cloturer_tour`. Allumé, le MJ le voit au tour suivant, avec sa consigne :
 proposer une image aux moments forts seulement.
+
+**Une image se chiffre comme un tour, au token.** Les modèles d'image
+récents facturent ainsi et renvoient leurs compteurs : la taille et la
+qualité ne sont pas un tarif à part, elles sont un nombre de tokens de
+sortie. Une ligne ordinaire d'`ai_prices` suffit donc, et
+`image_usd_per_unit` ne sert plus qu'aux modèles anciens, qui ne comptaient
+rien.
+
+**Le modèle inscrit est celui qui a RÉPONDU.** Le registre portait un
+gabarit nommé `image`, posé du temps où le module était éteint, pendant que
+le `.env` faisait appeler `gpt-image-2` : le tarif était cherché sous un
+identifiant qui n'avait jamais servi, et douze images de production se sont
+comptées à 0,00 $. Ce n'était pas qu'un total faux au tableau de bord,
+`ImageService::budgetAtteint()` additionne ce même `cost_usd` : à zéro, le
+garde-fou du budget images ne pouvait **jamais** se déclencher, et seuls les
+quotas en nombre retenaient la dépense. Le registre prime désormais sur le
+`.env`, comme pour la narration, et un coût nul se journalise au lieu de
+passer pour une image gratuite.
 
 ## La salle de jeu
 
@@ -673,6 +810,38 @@ pas en pleine partie.
 La charge a sa **barre**, comme les points de vie : elle décide d'un −3 à
 tous les jets, elle doit se voir sans soustraction mentale.
 
+### La fiche se lit, elle ne se déchiffre pas
+
+Tout y était, et rien ne se trouvait. Les chiffres qu'on relit à chaque
+round étaient des lignes « étiquette : valeur » qu'il fallait lire mot à
+mot ; les six caractéristiques se présentaient en prose (« Force 16 (+3)
+sauv. +5 »), alors que c'est le bloc le plus reconnaissable d'une fiche de
+D&D.
+
+**Trois registres, et chacun a sa forme.** Un SCORE est une tuile : une
+étiquette en petites capitales, un grand chiffre, et on le reconnaît à sa
+place avant même de le lire (Défense, Initiative, Perception). Une
+RÉSERVE est une barre, parce qu'elle se lit en proportion et non en valeur
+(points de vie, dés de vie, emplacements de sorts). Le RESTE est une
+section repliable.
+
+Dans les caractéristiques, le **modificateur passe devant le score** :
+c'est lui qu'on ajoute au dé, le score ne sert presque jamais
+directement. La sauvegarde est détachée par un filet, parce que c'est un
+autre jet et non une variante du premier.
+
+**Chaque section repliée dit encore quelque chose** (le nombre de
+compétences maîtrisées, l'argent, le DD des sorts) : sans cela, replier se
+paie d'un aller-retour pour savoir ce qu'on a caché, et plus personne ne
+replie rien.
+
+**Le sac se range par la catégorie du PACK, pas par les champs de la
+fiche.** Le MJ n'écrit que des noms, « Cotte de mailles », rien de plus :
+un classement qui cherchait `degats` ou `ca` ne trouvait jamais rien, et
+les neuf objets d'une fiche réelle tombaient tous dans « Sac », armure et
+arbalète comprises. Or le pack sait ce qu'est chaque objet, et la notice
+le dit déjà. Armes, protections, objets magiques, outils, puis le sac.
+
 ### Les infobulles ne disent que les règles
 
 Survoler une caractéristique, les PV, la Défense, le niveau, l'XP, l'argent,
@@ -688,6 +857,32 @@ infobulle serait une réinterprétation qui ne dit pas son nom, et le joueur
 n'aurait aucun moyen de savoir qu'il lit autre chose que la règle. La
 section est affichée pour qu'il puisse aller relire l'original.
 
+**Une infobulle manquante est une dépense**, et c'est pour cela qu'on les
+veut toutes. Un joueur qui ne sait pas ce que fait une ligne de sa fiche
+demande au MJ : la question coûte un tour de table **et** des tokens, pour
+une phrase que le pack porte déjà et qui ne se paie qu'une fois.
+
+**La fiche est écrite par le MJ, pas par le pack**, et c'est là que les
+trous se creusent : il approche les noms (« Vêtements courants » pour
+« Vêtements communs »), invente des adresses par symétrie
+(`fighter-second-wind` quand le SRD écrit `second-wind`), et nomme des
+choses **plus précises** que les entrées qui les portent, un trait racial
+n'ayant pas d'entrée à lui. La résolution tolère ces trois écarts, et un
+cas de plus : quand la ligne nomme un sous-titre de l'entrée trouvée, c'est
+**ce paragraphe-là** qui est cité, pas l'ouverture de l'entrée. Survoler
+« Vision dans le noir » ne doit pas répondre par l'âge et la taille des
+nains.
+
+La tolérance s'arrête là : ce que le pack ne porte pas ne reçoit **aucune**
+infobulle, et surtout pas celle d'une entrée voisine. Les prompts de
+création demandent donc au MJ les noms exacts du pack, et une `note` courte
+sur tout objet qu'il invente.
+
+`jdr:infobulles-manquantes` fait le tour d'une fiche et nomme ce qui reste
+muet. Le trou ne se voit pas dans le code, il dépend de ce que le MJ a
+écrit, et sans cette commande il ne se découvre qu'en survolant chaque
+ligne en pleine partie, au pire moment.
+
 Deux choses échappent à la citation, et c'est assumé : le **palier d'XP
 suivant**, calculé sur la table de la §8 parce qu'il dépend du niveau, et la
 **note d'objet**, écrite par le MJ dans la fiche. Un objet sans note et sans
@@ -697,6 +892,32 @@ inventée.
 La bulle est **téléportée dans le `body` et positionnée en `fixed`** : le
 panneau défile, donc il rogne, et une bulle simplement `absolute` y serait
 coupée au bord. Elle s'ouvre au survol, au clavier et au doigt.
+
+### Deux colonnes qui se replient, et un récit qui reste
+
+La salle tient sur trois colonnes : le combat à gauche, le récit au milieu,
+la fiche à droite. Les deux latérales **se replient**, et le choix est gardé
+dans le navigateur comme la taille du texte ou le timbre de la voix : un
+joueur sur un portable de treize pouces veut le récit en entier, un autre
+garde sa fiche sous les yeux, et ils jouent la même partie.
+
+Repliée, chacune **laisse une tranche** portant son nom. Sans elle, masquer
+le panneau serait sans retour : le bouton des onglets vit dedans.
+
+**La colonne de combat n'existe que pendant un combat.** Hors combat, pas
+une ligne, pas un pixel pris au récit. Elle porte ce que le bandeau du haut
+disait déjà, mais le bandeau a un défaut qu'aucune mise en forme ne
+corrige : il est en haut, et le regard est en bas, sur la narration qui
+arrive et sur le champ de saisie. Une table de trois heures l'a traversé
+sans le voir. Pour ne pas dire deux fois la même chose, le bandeau abandonne
+le détail des adversaires quand la colonne est dépliée, et le reprend dès
+qu'elle se replie ou que l'écran passe sous 1280 px.
+
+Elle répond d'abord à la question qu'on se pose en premier, **qui m'a pris
+pour cible**, puis donne l'initiative en colonne (quatorze noms séparés par
+des chevrons ne se lisent pas), les PV en chiffres **et** en barre (« 18/22 »
+se dit à la table, une barre ne se dit pas), les adversaires debout avant
+ceux qui sont tombés, et le plan tactique.
 
 ### Ce que le serveur tient, et la table lit
 
@@ -718,6 +939,23 @@ ignorent la vigueur n'a pas de barre.
 La **date de jeu** se tient à côté. La §15 fait décompter les jours et les
 rations ; sans pendule, c'était au MJ de s'en souvenir d'un tour sur l'autre.
 
+### Le journal se remplissait en silence
+
+Le MJ y inscrit les PNJ rencontrés, les lieux, les quêtes, et rien ne le
+disait : le panneau n'était rafraîchi qu'au chargement de la page. Une table
+a joué trois heures sans voir qu'un carnet se remplissait à côté d'elle.
+
+`JournalEnrichi` ne porte que le **type et le titre**, assez pour un avis en
+bas d'écran ; le contenu reste au panneau, qui ira le chercher par un
+rechargement partiel. Une entrée de lieu fait plusieurs paragraphes, et
+quatre joueurs n'ont pas besoin de les recevoir pour lire une ligne, ce qui
+garde aussi le message loin de la taille maximale d'une diffusion Reverb,
+déjà rencontrée une fois sur une narration longue.
+
+Un tour qui pose un lieu et trois PNJ donne **un** avis, pas quatre : des
+notifications à la file se chassent l'une l'autre. Et une entrée mise à jour
+n'est pas une découverte, l'avis ne la présente pas comme telle.
+
 ### Prévenir sans déranger
 
 Une séance de deux heures, chacun chez soi, se passe à moitié dans un autre
@@ -731,6 +969,15 @@ prévenir quelqu'un qui regarde l'écran est du bruit, et le bruit finit par
 être coupé. La permission de notifier se demande sur un **geste**, jamais au
 chargement : une page qui la réclame d'entrée se la fait refuser une fois pour
 toutes, et le refus est définitif.
+
+### Un brouillon par canal
+
+Le composeur n'avait qu'un champ : un texte commencé en public suivait le
+joueur dans le privé au MJ, et réciproquement. Ce n'est pas une gêne, c'est
+le genre d'accident qu'on ne rattrape pas, puisqu'**une narration publique
+part à toute la table en direct**. Il suffisait d'avoir changé d'onglet
+avant d'appuyer sur Envoyer. Les trois canaux ne disent pas la même chose et
+n'ont pas le même destinataire : ils n'ont pas à partager une feuille.
 
 ### Le carnet du joueur
 

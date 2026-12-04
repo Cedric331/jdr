@@ -63,7 +63,7 @@ Lorsqu’il est question de savoir si vous pouvez apaiser un animal domestique, 
 
 Un test d’Intelligence (Arcanes) mesure votre capacité à vous souvenir de détails concernant des sorts, objets magiques, symboles occultes, traditions magiques, plans d’existence et habitants de ces plans.
 
-## Athétisme (FOR) — EN : Athletics
+## Athlétisme (FOR) — EN : Athletics
 
 Un test de Force (Athlétisme) intervient dans certaines situations délicates : escalade, sauts, natation, etc.
 

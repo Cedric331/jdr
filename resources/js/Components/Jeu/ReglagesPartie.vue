@@ -50,6 +50,7 @@ const form = useForm({
     images_quota_partie: props.partie.reglages?.imagesQuotaPartie ?? 40,
     style_visuel: props.partie.reglages?.styleVisuel ?? '',
     voix_openai_enabled: props.partie.reglages?.voixOpenai ?? true,
+    indices_mj: props.partie.reglages?.indicesMj ?? false,
 });
 
 const enregistrer = () => {
@@ -66,7 +67,7 @@ const enregistrer = () => {
             type="button"
             class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
             :aria-expanded="ouvert"
-            title="Réglages de la partie : illustrations et voix payante"
+            title="Réglages de la partie : illustrations, voix payante et indices du MJ"
             @click="ouvert = !ouvert"
         >
             Partie
@@ -220,6 +221,27 @@ const enregistrer = () => {
                     >
                         Indisponible : la voix payante n'est pas servie par ce
                         serveur, la voix gratuite parle déjà.
+                    </span>
+                </span>
+            </label>
+
+            <label class="mt-3 flex items-start gap-2">
+                <input
+                    type="checkbox"
+                    v-model="form.indices_mj"
+                    class="mt-0.5 rounded border-parchemin-200 text-amber-600 focus:ring-amber-500 dark:border-encre-700"
+                />
+                <span class="text-xs text-stone-700 dark:text-stone-300">
+                    Indices du MJ
+                    <span class="block text-stone-500 dark:text-stone-400">
+                        Décochée, le MJ ne suggère jamais quoi faire : chercher
+                        fait partie du jeu. Cochée, il peut glisser une piste
+                        dans le récit quand la table piétine, jamais une liste
+                        d'options.
+                    </span>
+                    <span class="block text-stone-500 dark:text-stone-400">
+                        Le changer fait réécrire le préfixe mis en cache une
+                        fois, au tour suivant.
                     </span>
                 </span>
             </label>

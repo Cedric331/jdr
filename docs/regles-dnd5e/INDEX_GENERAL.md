@@ -169,7 +169,7 @@ Toutes les entrées du pack, triées par nom français. Chercher le nom (frança
 | Assassin imaginaire | Phantasmal Killer | Sort | `03_sorts/phantasmal-killer.md` | Niveau 4, Illusion |
 | Assistance | Guidance | Sort | `03_sorts/guidance.md` | Sort mineur, Divination |
 | Assourdi | Deafened | État | `01_regles/06_etats_conditions.md` | section « Assourdi » |
-| Athétisme | Athletics | Compétence | `02_personnages/caracteristiques_et_competences.md` | FOR |
+| Athlétisme | Athletics | Compétence | `02_personnages/caracteristiques_et_competences.md` | FOR |
 | Attaque sournoise | Sneak Attack | Aptitude de classe | `02_personnages/classes/rogue.md` | Roublard niv. 1 |
 | Attaque supplémentaire | Extra Attack | Aptitude de classe | `02_personnages/classes/barbarian.md` | Barbare niv. 5 |
 | Attaque supplémentaire | Extra Attack | Aptitude de classe | `02_personnages/classes/fighter.md` | Guerrier niv. 5 |

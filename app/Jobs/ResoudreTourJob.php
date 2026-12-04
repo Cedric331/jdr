@@ -26,6 +26,7 @@ use App\Services\Gm\TurnOutcomeApplier;
 use App\Services\Jeu\TurnService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\MaxAttemptsExceededException;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -191,6 +192,24 @@ class ResoudreTourJob implements ShouldQueue
      */
     public function failed(?Throwable $e): void
     {
+        // Une tentative qui n'a JAMAIS tourne n'a rien a rendre.
+        //
+        // La file reprenait le job avant la fin du precedent, et la reprise
+        // echouait sur-le-champ : elle rendait alors le verrou d'une
+        // resolution encore en vol, et annoncait a la table que le MJ
+        // n'avait pas pu repondre, quinze secondes avant que la narration
+        // n'arrive. La cause est reglee dans `config/queue.php`, mais ce
+        // filet reste : un verrou ne doit pouvoir etre rendu QUE par la
+        // tentative qui l'a pris, ou par le tour de garde du planificateur,
+        // qui lui sait distinguer un worker tue d'un worker lent.
+        if ($e instanceof MaxAttemptsExceededException) {
+            Log::warning('Tentative de resolution reprise avant la fin de la precedente', [
+                'tour' => $this->turnId,
+            ]);
+
+            return;
+        }
+
         $tour = Turn::find($this->turnId);
 
         if ($tour === null || $tour->status !== TurnStatus::EnResolution) {

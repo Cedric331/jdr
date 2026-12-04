@@ -6,6 +6,7 @@ use App\Enums\CharacterStatus;
 use App\Enums\MessageChannel;
 use App\Enums\SceneStatus;
 use App\Events\CharacterUpdated;
+use App\Events\JournalEnrichi;
 use App\Events\PrivateMessage;
 use App\Models\Campaign;
 use App\Models\Character;
@@ -298,6 +299,83 @@ it('met a jour une entree existante au lieu de la dupliquer', function (): void 
 
     expect(JournalEntry::count())->toBe(1)
         ->and(JournalEntry::first()->content)->toBe('Aubergiste, devenu méfiant.');
+});
+
+/**
+ * Le journal se remplissait en silence.
+ *
+ * Le MJ y inscrit les PNJ, les lieux et les quetes pendant qu'on lit le
+ * recit, et le panneau n'etait rafraichi qu'au chargement de la page : une
+ * table a joue trois heures sans voir qu'un carnet se remplissait a cote
+ * d'elle.
+ */
+it('previent la table quand le journal s enrichit', function (): void {
+    Event::fake([JournalEnrichi::class]);
+
+    $this->applier->appliquer($this->tour, [
+        'journal' => [
+            [
+                'type' => 'pnj',
+                'cle' => 'prosper',
+                'titre' => 'Prosper Poiredebeurré',
+                'contenu' => 'Aubergiste.',
+            ],
+            [
+                'type' => 'lieu',
+                'cle' => 'poney',
+                'titre' => 'Le Poney Fringant',
+                'contenu' => 'Une auberge.',
+            ],
+        ],
+    ]);
+
+    Event::assertDispatched(JournalEnrichi::class, function ($evenement): bool {
+        // UN seul avis pour un tour qui pose un PNJ et un lieu : deux
+        // notifications a la file se chassent l'une l'autre.
+        return count($evenement->entrees) === 2
+            // Le type et le titre suffisent a l'avis. Le contenu reste au
+            // panneau : une entree de lieu fait plusieurs paragraphes, et
+            // la diffusion Reverb a deja ete refusee une fois pour taille.
+            && $evenement->entrees[0]['libelle'] === 'PNJ'
+            && $evenement->entrees[0]['titre'] === 'Prosper Poiredebeurré'
+            && ! array_key_exists('contenu', $evenement->entrees[0])
+            && $evenement->entrees[0]['nouvelle'] === true;
+    });
+});
+
+/**
+ * Revoir un PNJ met a jour son entree : ce n'est pas une decouverte, et
+ * l'avis ne doit pas le presenter comme telle.
+ */
+it('distingue une entree neuve d une mise a jour', function (): void {
+    $entree = [
+        'type' => 'pnj',
+        'cle' => 'prosper',
+        'titre' => 'Prosper',
+        'contenu' => 'Aubergiste.',
+    ];
+
+    $this->applier->appliquer($this->tour, ['journal' => [$entree]]);
+
+    Event::fake([JournalEnrichi::class]);
+
+    $this->applier->appliquer($this->tour, [
+        'journal' => [[...$entree, 'contenu' => 'Aubergiste, devenu méfiant.']],
+    ]);
+
+    Event::assertDispatched(
+        JournalEnrichi::class,
+        fn ($evenement): bool => $evenement->entrees[0]['nouvelle'] === false,
+    );
+});
+
+/** Un tour sans entree de journal ne diffuse rien, donc ne coute rien. */
+it('ne previent personne quand le journal ne bouge pas', function (): void {
+    Event::fake([JournalEnrichi::class]);
+
+    $this->applier->appliquer($this->tour, ['narration' => 'Rien ne bouge.']);
+
+    Event::assertNotDispatched(JournalEnrichi::class);
 });
 
 it('rejette une entree de journal mal formee', function (): void {

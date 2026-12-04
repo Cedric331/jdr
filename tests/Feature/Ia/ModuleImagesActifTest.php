@@ -7,6 +7,7 @@ use App\Enums\ImageStatus;
 use App\Jobs\GenererImageJob;
 use App\Models\AiCall;
 use App\Models\AiModel;
+use App\Models\AiPrice;
 use App\Models\Campaign;
 use App\Models\Character;
 use App\Models\Image;
@@ -38,6 +39,14 @@ beforeEach(function (): void {
 
     AiModel::factory()->pour(AiUsage::Image)->defautPour(AiUsage::Image)
         ->create(['provider' => 'openai', 'model_id' => 'image-test', 'actif' => true]);
+
+    AiPrice::factory()->create([
+        'provider' => 'openai',
+        'model' => 'image-test',
+        'input_usd_per_mtok' => 8.0,
+        'output_usd_per_mtok' => 30.0,
+        'image_usd_per_unit' => null,
+    ]);
 
     $this->joueur = User::factory()->create();
     $this->partie = Campaign::factory()->avecImages()->create([
@@ -172,6 +181,7 @@ it('stocke l image et mesure son cout', function (): void {
     Http::fake([
         'api.openai.com/*' => Http::response([
             'data' => [['b64_json' => base64_encode('image-binaire')]],
+            'usage' => ['input_tokens' => 120, 'output_tokens' => 272],
         ]),
     ]);
 
@@ -190,7 +200,69 @@ it('stocke l image et mesure son cout', function (): void {
     Storage::disk('images-test')->assertExists($image->path);
 
     // Le cout des images est mesure au meme endroit que le reste.
-    expect(AiCall::where('purpose', 'image')->count())->toBe(1);
+    $appel = AiCall::where('purpose', 'image')->sole();
+
+    // Douze images avaient ete produites en production pour 0,00 $ : le
+    // tarif etait cherche sous le modele du registre, qui n'etait pas celui
+    // qui repondait. Un cout NUL doit faire echouer ce test, parce qu'il
+    // rend muet le garde-fou du budget images, qui additionne ce chiffre.
+    $attendu = (120 * 8.0 + 272 * 30.0) / 1_000_000;
+
+    expect($appel->model)->toBe('image-test')
+        ->and($appel->input_tokens)->toBe(120)
+        ->and($appel->output_tokens)->toBe(272)
+        ->and((float) $appel->cost_usd)->toBe(round($attendu, 6))
+        ->and((float) $image->cost_usd)->toBeGreaterThan(0.0);
+});
+
+/**
+ * Un modele qui ne renvoie aucun compteur facturait a l'image : la grille
+ * garde un prix a l'unite pour lui, et il ne doit pas tomber a zero non
+ * plus.
+ */
+it('retombe sur le prix a l unite quand le fournisseur ne compte rien', function (): void {
+    AiPrice::where('model', 'image-test')->update(['image_usd_per_unit' => 0.04]);
+
+    Http::fake([
+        'api.openai.com/*' => Http::response([
+            'data' => [['b64_json' => base64_encode('image-binaire')]],
+        ]),
+    ]);
+
+    $image = app(ImageService::class)->demander($this->partie, 'A ford at dusk');
+
+    (new GenererImageJob($image->id))->handle(
+        app(ImageProvider::class),
+        app(CostCalculator::class),
+    );
+
+    expect((float) $image->fresh()->cost_usd)->toBe(0.04);
+});
+
+/**
+ * Le garde-fou du budget ne vaut que si le cout monte : a zero, il ne se
+ * declenche jamais, et seuls les quotas en nombre retiennent la depense.
+ */
+it('ferme le budget images des que le cout mesure l atteint', function (): void {
+    config()->set('jdr.images.budget_usd', 0.01);
+
+    Http::fake([
+        'api.openai.com/*' => Http::response([
+            'data' => [['b64_json' => base64_encode('image-binaire')]],
+            'usage' => ['input_tokens' => 120, 'output_tokens' => 2000],
+        ]),
+    ]);
+
+    $image = app(ImageService::class)->demander($this->partie, 'A ford at dusk');
+
+    (new GenererImageJob($image->id))->handle(
+        app(ImageProvider::class),
+        app(CostCalculator::class),
+    );
+
+    expect(app(ImageService::class)->budgetAtteint($this->partie))->toBeTrue()
+        ->and(app(ImageService::class)->refus($this->partie))
+        ->toBe('Budget des illustrations épuisé pour cette séance.');
 });
 
 /**

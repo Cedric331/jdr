@@ -29,21 +29,25 @@ restent en base locale : elles servent de matière de démonstration.
 ## Tâches, par ordre d'importance
 
 ### 1. Déployer (bloquant pour jouer en vrai)
-- [ ] Pousser, puis sur le VPS : `migrate`, **redémarrer queue et scheduler**
-      (processus longs, code chargé au démarrage), `make prod-build` si les
-      `VITE_` ou le domaine ont bougé.
-- [ ] Importer le pack D&D en production :
-      `php artisan regles:importer-pack docs/regles-dnd5e --slug=dnd5e-srd
-      --label="Donjons & Dragons 5e (SRD 5.1 FR)" --systeme=dnd5e
-      --core-prompt=database/data/core-prompt-dnd5e-srd.md --brouillon`,
-      puis publier depuis l'administration quand on veut l'ouvrir aux tables.
-- [ ] Nettoyer le `.env` de production : les trois `VOIX_GEMINI_*` sont
-      mortes (moteur retiré le 2 décembre), et `VOIX_MOTEUR` est absent.
+- [x] **Fait** : la production tourne sur `0ee6199`, et une séance de trois
+      heures y a été jouée dans la nuit du 3 au 4 décembre.
+- [x] **Pack D&D importé et publié en production** *(vérifié le 5 décembre)* :
+      `dnd5e-srd` v1 et `terre-du-milieu` v1 y sont tous deux publiés.
+- [x] **`.env` de production nettoyé** *(5 décembre)* : `GEMINI_API_KEY` et
+      les deux `VOIX_GEMINI_*` retirés, sauvegarde dans
+      `.env.avant-menage-gemini`. Prend effet au prochain
+      `up -d --force-recreate` puis `config:cache` : le `restart` ne relit
+      pas le `.env`. `VOIX_OPENAI_DEFAUT` n'y est pas, donc la nouvelle voix
+      par défaut (`cedar`) s'appliquera d'elle-même au déploiement.
 
 ### 2. Lot 0 — les trois signalements de production
-- [ ] **0.1 voix en 500** : non reproduit en local (vérifié navigateur :
-      200, WAV). Piste restante : `.env` prod incomplet ci-dessus. À
-      re-tester après nettoyage, avec le message exact si ça persiste.
+- [x] **0.1 voix en 500** *(expliqué le 5 décembre)* : ce n'était pas le
+      `.env`. Le service `tts` répondait, mais trop lentement : 26 s mesurées
+      pour une narration ordinaire avec `tom`, contre un délai fixé à 30 s,
+      sur une machine à **seize** cœurs quand le VPS en a bien moins. Le
+      journal de production ne montre que des cURL 28. Corrigé des deux
+      côtés : synthèse des phrases en parallèle, et délai proportionné au
+      texte.
 - [x] **0.2 invitation** *(traité le 3 décembre)* : la policy limitait déjà
       la fabrication au brouillon ; ce qui mentait, c'étaient les liens déjà
       distribués, affichés « Valides » après le lancement alors qu'ils ne
@@ -74,14 +78,37 @@ restent en base locale : elles servent de matière de démonstration.
       À observer en vraie séance : que le MJ emprunte bien ce chemin.
 
 ### 4. À observer sur une vraie séance (critères non mesurables en test)
-- [ ] B4 : « aucune recherche à l'aveugle » du MJ D&D sur une séance
-      longue ; surveiller `consulter_entree` introuvables dans les logs.
-- [ ] Taux de cache > 60 % sur une séance entière (59 % mesuré dès le
-      2e tour, la cible sera dépassée en régime réel).
-- [ ] Le récapitulatif en pleine partie (bouton hôte) : couvert par la
-      suite de tests, pas encore déclenché en réel.
+*Mesuré sur la séance du 3 au 4 décembre, 29 narrations, trois heures.*
+
+- [x] **Taux de cache : 78,9 %** de l'entrée servie depuis le cache
+      (2 302 704 lus, 471 527 d'entrée neuve, 144 914 écrits). La cible de
+      60 % est largement dépassée en régime réel, comme prévu.
+- [ ] B4 : indécidable en l'état. Le niveau de journalisation de production
+      ne garde ni `INFO` ni `DEBUG`, donc une consultation infructueuse ne
+      laisse aucune trace. À instrumenter si on veut vraiment le savoir :
+      un `warning` sur `consulter_entree` introuvable suffirait.
+- [ ] Le récapitulatif en pleine partie (bouton hôte) : toujours pas
+      déclenché en réel.
 - [ ] Infobulles du glossaire D&D : servies (testées côté serveur), pas
       encore survolées en navigateur.
+
+### 4 bis. Ce que la séance a révélé, et qui n'était pas prévu
+
+- [x] **La file reprenait un tour encore en cours** *(corrigé le
+      5 décembre)*. `retry_after` valait 90 secondes quand une narration
+      d'Opus en prend 60 à 85 : deux tours sur vingt-neuf ont été repris à
+      la quatre-vingt-dixième seconde, pendant que l'appel était en vol. La
+      reprise échouait aussitôt, rendait le verrou, et annonçait « Le MJ n'a
+      pas pu répondre » **quinze secondes avant que la narration n'arrive**.
+      C'est le garde-fou central du projet qui sautait : un tour payé une
+      seule fois. La création de fiche, qui n'a pas `$tries = 1`, pouvait
+      elle être payée trois fois.
+- [ ] **La sortie moyenne est de 4 123 tokens par narration**, pour un coût
+      de 5,41 $ de narration sur 6,12 $ de séance. C'est conforme au modèle
+      (la sortie fait 60 à 80 % du prix d'un tour), mais c'est beaucoup, et
+      `longueur_narration` est à `long`. À reconsidérer après la séance
+      suivante, maintenant que le MJ a interdiction de suggérer et de jouer
+      à la place : les deux produisaient du texte.
 
 ### 5. Confort, non bloquant
 - [ ] `resources/js/Systemes/terre-du-milieu/CreationDePersonnage.vue` :

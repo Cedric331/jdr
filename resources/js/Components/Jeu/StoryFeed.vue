@@ -7,7 +7,7 @@ import DeQuiRoule from '@/Components/Jeu/DeQuiRoule.vue';
 import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
 import { useConfirmation } from '@/Composables/useConfirmation';
 import { router } from '@inertiajs/vue3';
-import { nextTick, ref, watch } from 'vue';
+import { nextTick, onMounted, ref, watch } from 'vue';
 
 /**
  * Les récits repliés, par identifiant de message.
@@ -27,6 +27,52 @@ const basculerLeRecit = (id) => {
 
     copie.has(id) ? copie.delete(id) : copie.add(id);
     replies.value = copie;
+};
+
+/**
+ * Copier un récit.
+ *
+ * Un joueur tient ses notes ailleurs, veut garder une description de lieu,
+ * relire un passage hors de la salle. Sélectionner à la souris dans un fil
+ * qui défile et qui reçoit des messages en direct ne marche pas : la
+ * sélection saute au premier message qui arrive.
+ *
+ * L'identifiant du dernier copié sert à montrer que ça a marché : sans
+ * retour, on reclique, et on ne sait jamais si le presse-papiers a pris.
+ */
+const copie = ref(null);
+let minuterieCopie = null;
+
+const copier = async (id, texte) => {
+    try {
+        await navigator.clipboard.writeText(texte);
+    } catch {
+        // Presse-papiers refusé (page non sécurisée, permission) : on se
+        // rabat sur le vieux chemin, qui marche partout.
+        const champ = document.createElement('textarea');
+
+        champ.value = texte;
+        champ.setAttribute('readonly', '');
+        champ.style.position = 'fixed';
+        champ.style.opacity = '0';
+        document.body.appendChild(champ);
+        champ.select();
+
+        try {
+            document.execCommand('copy');
+        } catch {
+            // Rien n'a marché : mieux vaut ne rien promettre.
+            document.body.removeChild(champ);
+
+            return;
+        }
+
+        document.body.removeChild(champ);
+    }
+
+    copie.value = id;
+    clearTimeout(minuterieCopie);
+    minuterieCopie = setTimeout(() => (copie.value = null), 1600);
 };
 
 const props = defineProps({
@@ -143,6 +189,26 @@ const auBas = async () => {
 watch(() => props.entrees.length, auBas);
 watch(() => props.narrationEnCours, auBas);
 
+/**
+ * Au chargement, on arrive EN BAS.
+ *
+ * Le fil s'ouvrait en haut, sur l'ouverture de la scène, et il fallait
+ * faire défiler deux heures de partie pour retrouver le tour en cours.
+ * Recharger la page au milieu d'une séance est pourtant le geste le plus
+ * courant quand quelque chose coince.
+ *
+ * Saut sec et non `smooth` : animer la descente de vingt narrations ne
+ * montre rien d'utile, et laisse le fil défiler sous les yeux pendant une
+ * seconde.
+ */
+onMounted(async () => {
+    await nextTick();
+
+    const element = fil.value;
+
+    if (element) element.scrollTop = element.scrollHeight;
+});
+
 const heure = (iso) =>
     new Date(iso).toLocaleTimeString('fr-FR', {
         hour: '2-digit',
@@ -220,24 +286,54 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                             }}
                         </span>
 
-                        <button
+                        <!-- Toujours visibles, en retrait.
+                             Ils n'apparaissaient qu'au survol, et personne
+                             ne les a trouvés en trois heures de partie : un
+                             geste qu'il faut deviner n'existe pas. -->
+                        <span
                             v-if="estMj(entree.donnee)"
-                            type="button"
-                            class="ml-auto text-xs text-stone-400 opacity-0 transition hover:text-stone-700 group-hover:opacity-100 dark:text-stone-500 dark:hover:text-stone-300"
-                            :aria-expanded="!replies.has(entree.donnee.id)"
-                            :title="
-                                replies.has(entree.donnee.id)
-                                    ? 'Déplier ce récit'
-                                    : 'Replier ce récit'
-                            "
-                            @click="basculerLeRecit(entree.donnee.id)"
+                            class="ml-auto flex items-center gap-2"
                         >
-                            {{
-                                replies.has(entree.donnee.id)
-                                    ? 'Déplier'
-                                    : 'Replier'
-                            }}
-                        </button>
+                            <button
+                                type="button"
+                                class="text-xs text-stone-400/80 transition hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-300"
+                                :title="
+                                    copie === entree.donnee.id
+                                        ? 'Récit copié'
+                                        : 'Copier ce récit'
+                                "
+                                @click="
+                                    copier(
+                                        entree.donnee.id,
+                                        entree.donnee.contenu,
+                                    )
+                                "
+                            >
+                                {{
+                                    copie === entree.donnee.id
+                                        ? 'Copié'
+                                        : 'Copier'
+                                }}
+                            </button>
+
+                            <button
+                                type="button"
+                                class="text-xs text-stone-400/80 transition hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-300"
+                                :aria-expanded="!replies.has(entree.donnee.id)"
+                                :title="
+                                    replies.has(entree.donnee.id)
+                                        ? 'Déplier ce récit'
+                                        : 'Replier ce récit'
+                                "
+                                @click="basculerLeRecit(entree.donnee.id)"
+                            >
+                                {{
+                                    replies.has(entree.donnee.id)
+                                        ? 'Déplier'
+                                        : 'Replier'
+                                }}
+                            </button>
+                        </span>
 
                         <time
                             class="text-xs text-stone-400 opacity-0 transition group-hover:opacity-100 dark:text-stone-500"

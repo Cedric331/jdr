@@ -1,8 +1,10 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
 import { useDictee } from '@/Composables/useDictee';
 import DeQuiRoule from '@/Components/Jeu/DeQuiRoule.vue';
+import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
+import { useConfirmation } from '@/Composables/useConfirmation';
 
 const props = defineProps({
     partie: Object,
@@ -94,6 +96,31 @@ const form = useForm({
 
 const canalActif = computed(
     () => canaux.value.find((c) => c.valeur === form.canal) ?? canaux.value[0],
+);
+
+/**
+ * Un brouillon PAR CANAL.
+ *
+ * Le champ était unique : un texte commencé en public suivait le joueur
+ * dans le privé au MJ, et réciproquement. Ce n'est pas qu'une gêne, c'est
+ * le genre d'accident qu'on ne rattrape pas : une action qu'on voulait
+ * discrète part à toute la table, ou l'inverse, et il suffit d'avoir
+ * changé d'onglet avant d'appuyer sur Envoyer.
+ *
+ * Les trois canaux ne disent pas la même chose et n'ont pas le même
+ * destinataire. Ils n'ont donc pas à partager une feuille.
+ */
+const brouillons = reactive({});
+
+watch(
+    () => form.canal,
+    (nouveau, ancien) => {
+        if (ancien !== undefined && ancien !== nouveau) {
+            brouillons[ancien] = form.contenu;
+        }
+
+        form.contenu = brouillons[nouveau] ?? '';
+    },
 );
 
 /**
@@ -201,6 +228,9 @@ watch(transcriptionPartielle, (partiel) => {
  */
 const jAiEcritCeTour = ref(false);
 
+/** Idem, mais pour le seul canal public : les deux ne se valent pas. */
+const jAiEnvoyePublic = ref(false);
+
 /**
  * Ai-je parlé ce tour-ci ?
  *
@@ -214,7 +244,10 @@ const jAiParle = computed(
 
 watch(
     () => props.tour?.id,
-    () => (jAiEcritCeTour.value = false),
+    () => {
+        jAiEcritCeTour.value = false;
+        jAiEnvoyePublic.value = false;
+    },
 );
 
 const envoyer = () => {
@@ -224,7 +257,12 @@ const envoyer = () => {
         preserveScroll: true,
         onSuccess: () => {
             form.reset('contenu');
+            // Envoyé veut dire envoyé : le brouillon du canal part avec,
+            // sinon revenir dessus ressusciterait le texte déjà posté.
+            brouillons[form.canal] = '';
             jAiEcritCeTour.value = true;
+
+            if (form.canal === 'public') jAiEnvoyePublic.value = true;
         },
     });
 };
@@ -243,6 +281,46 @@ const action = (nom) =>
             onFinish: () => (envoiEnCours.value = false),
         },
     );
+
+const confirmation = useConfirmation();
+
+/**
+ * Ai-je agi DEVANT la table ?
+ *
+ * Avoir parlé n'est pas avoir agi en public : une question de règle au MJ
+ * compte comme un message, et validait le tour sans que personne ne voie
+ * rien venir.
+ */
+const jAiParlePublic = computed(
+    () => props.tour?.jAiParlePublic === true || jAiEnvoyePublic.value,
+);
+
+/**
+ * Valider sans avoir rien dit en public.
+ *
+ * Le cas le plus fréquent n'est pas le choix de se taire : c'est le texte
+ * resté dans le champ, écrit et jamais envoyé. Et valider est DÉFINITIF,
+ * le MJ peut déjà être en train de résoudre. Une question suffit à
+ * rattraper ce qu'aucun bouton ne rattrape après coup.
+ */
+const valider = async () => {
+    if (!jAiParlePublic.value) {
+        const brouillonEnAttente = form.contenu.trim() !== '';
+
+        const ok = await confirmation.demander({
+            titre: "Vous n'avez pas envoyé de message public.",
+            texte: brouillonEnAttente
+                ? 'Le texte que vous venez d’écrire est encore dans le champ : il n’a pas été envoyé, et le MJ ne le lira pas.'
+                : 'Votre personnage ne fera rien de visible pour la table pendant ce tour.',
+            detail: 'Valider est définitif : le MJ résout dès que tout le monde a validé.',
+            action: 'Terminer mon tour',
+        });
+
+        if (!ok) return;
+    }
+
+    action('valider');
+};
 
 const jAiJoue = computed(
     () =>
@@ -442,7 +520,7 @@ watch(jAiJoue, (fini) => {
                                 ? 'Le MJ résoudra le tour quand tout le monde aura validé'
                                 : 'Écrivez d\'abord ce que fait votre personnage'
                         "
-                        @click="action('valider')"
+                        @click="valider"
                     >
                         Valider mon tour
                     </button>
@@ -474,5 +552,11 @@ watch(jAiJoue, (fini) => {
                 </div>
             </form>
         </template>
+
+        <ModaleDeConfirmation
+            :ouverte="confirmation.ouverte.value"
+            v-bind="confirmation.options.value"
+            @repondre="confirmation.repondre"
+        />
     </div>
 </template>

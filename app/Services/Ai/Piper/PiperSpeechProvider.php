@@ -22,12 +22,28 @@ use Throwable;
 class PiperSpeechProvider implements SpeechProvider
 {
     /**
-     * La synthese tourne a plus de cinquante fois le temps reel, mais un
-     * long recit reste un long recit : on laisse de la marge. Le premier
-     * appel sur une voix encore jamais demandee paie en plus le chargement
-     * de son modele, environ une demi-seconde.
+     * De quoi joindre le service et charger un modele encore froid.
+     *
+     * C'est le plancher, pas le delai : ce qui suit s'y ajoute en fonction
+     * de la longueur du texte.
      */
-    private const DELAI = 30;
+    private const DELAI_PLANCHER = 15;
+
+    /**
+     * Caracteres synthetises par seconde, pris au plus lent.
+     *
+     * Un delai FIXE etait faux aux deux bouts, et il a lache en production :
+     * trente secondes, cURL 28, et le repli gratuit a disparu en silence.
+     * Mesure sur une narration ordinaire de 1 768 caracteres : 7 s avec
+     * `siwis`, 22 s avec `tom`, dont le modele echantillonne plus haut. Le
+     * VPS a moins de coeurs que la machine de mesure, d'ou un chiffre pris
+     * bas : mieux vaut attendre un peu trop qu'abandonner un son qui
+     * arrivait.
+     *
+     * Le texte reste borne par ailleurs (le service refuse au-dela de
+     * 20 000 caracteres), donc ce calcul ne peut pas s'emballer.
+     */
+    private const CARACTERES_PAR_SECONDE = 40;
 
     public function estActif(): bool
     {
@@ -50,11 +66,15 @@ class PiperSpeechProvider implements SpeechProvider
         }
 
         try {
-            $reponse = Http::timeout(self::DELAI)
+            $reponse = Http::timeout($this->delai($texte))
                 ->acceptJson()
                 ->post($base.'/synthese', $charge);
         } catch (Throwable $e) {
-            Log::warning('Service de voix injoignable', ['erreur' => $e->getMessage()]);
+            Log::warning('Service de voix injoignable', [
+                'erreur' => $e->getMessage(),
+                'caracteres' => mb_strlen($texte),
+                'delai' => $this->delai($texte),
+            ]);
 
             return null;
         }
@@ -69,6 +89,19 @@ class PiperSpeechProvider implements SpeechProvider
         }
 
         return $reponse->body();
+    }
+
+    /**
+     * Le delai accorde a CE texte.
+     *
+     * Une narration de deux pages ne se synthetise pas dans le temps d'un
+     * « bonjour », et un service tombe n'a pas a faire attendre deux
+     * minutes : le delai suit la seule grandeur qui decide du calcul.
+     */
+    public function delai(string $texte): int
+    {
+        return self::DELAI_PLANCHER
+            + (int) ceil(mb_strlen($texte) / self::CARACTERES_PAR_SECONDE);
     }
 
     /**
@@ -103,6 +136,12 @@ class PiperSpeechProvider implements SpeechProvider
                     ? ' (voix masculine)'
                     : ($genre === 'f' ? ' (voix féminine)' : '')),
                 'genre' => is_string($genre) ? $genre : '',
+                // Le catalogue francais de Piper s'arrete a `medium` : c'est
+                // un plafond du modele, pas un reglage, et aucune de ces
+                // voix n'egale une synthese payante. Elles ne coutent
+                // simplement rien, et le joueur doit pouvoir faire ce
+                // calcul lui-meme.
+                'qualite' => 'gratuite',
             ];
         }
 

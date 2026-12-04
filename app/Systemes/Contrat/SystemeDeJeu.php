@@ -202,6 +202,23 @@ interface SystemeDeJeu
     public function noticesDeFiche(array $fiche, int $rulesetId): array;
 
     /**
+     * Remet un inventaire d'accord avec les regles du jeu.
+     *
+     * Les objets ne sont pas que des noms : un de de degats, une
+     * protection et une solidite sont des CHIFFRES que le jeu fixe, et que
+     * le MJ ne devrait pas avoir a retenir. Il les inventait, et toujours
+     * vers le bas.
+     *
+     * Appele a la creation ET a chaque objet ramasse en jeu : une epee
+     * trouvee dans un coffre obeit aux memes tables que celle du depart.
+     *
+     * @param  array<int, mixed>  $inventaire
+     * @param  array<int, string>  $corrections  Ce qui a ete redresse, pour le journal
+     * @return array<int, mixed>
+     */
+    public function normaliserLInventaire(array $inventaire, array &$corrections): array;
+
+    /**
      * Ce qu'il faut rappeler au MJ quand une etape de l'histoire se ferme.
      *
      * Le moteur sait QUAND la question se pose, une scene venant de

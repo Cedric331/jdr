@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\AiUsage;
 use App\Models\AiModel;
+use App\Models\AiPrice;
 use App\Models\Campaign;
 use Database\Seeders\AiModelSeeder;
 use Database\Seeders\AiPriceSeeder;
@@ -138,8 +139,32 @@ it('porte le minimum cacheable propre a chaque modele', function (): void {
         ->and(AiModel::parIdentifiant('claude-haiku-4-5')->min_cacheable_tokens)->toBe(4096);
 });
 
-it('garde le modele d images eteint', function (): void {
+/**
+ * Le registre designait un gabarit nomme `image`, pose du temps ou le
+ * module etait eteint, pendant que le `.env` faisait appeler le vrai
+ * modele : le tarif etait cherche sous un identifiant qui n'avait jamais
+ * servi, et douze images de production se sont comptees a 0,00 $. Un
+ * modele sans tarif correspondant rend MUET le garde-fou du budget images,
+ * qui additionne ce meme chiffre.
+ *
+ * Ce que ce test protege, ce n'est donc pas un modele precis : c'est que le
+ * registre et la grille parlent du meme.
+ */
+it('chiffre le modele d images sous l identifiant qui sert vraiment', function (): void {
     $this->seed([AiPriceSeeder::class, AiModelSeeder::class]);
 
-    expect(AiModel::disponiblesPour(AiUsage::Image))->toBeEmpty();
+    $modele = AiModel::defautPour(AiUsage::Image);
+
+    expect($modele)->not->toBeNull()
+        ->and($modele->model_id)->toBe((string) config('jdr.images.modele'))
+        ->and($modele->model_id)->not->toBe('image');
+
+    $tarif = AiPrice::envigueur($modele->provider, $modele->model_id);
+
+    expect($tarif)->not->toBeNull()
+        ->and((float) $tarif->output_usd_per_mtok)->toBeGreaterThan(0.0);
+
+    // Les deux interrupteurs restent la seule chose qui allume le module :
+    // un modele present au registre n'a jamais suffi a generer une image.
+    expect(config('jdr.images.enabled'))->toBeFalse();
 });

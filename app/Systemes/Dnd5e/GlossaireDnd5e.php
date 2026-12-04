@@ -59,6 +59,57 @@ class GlossaireDnd5e
     ];
 
     /**
+     * Les termes cites depuis les CHAPITRES de regles du pack.
+     *
+     * `TERMES` ne couvre que les six caracteristiques, qui vivent dans une
+     * fiche de donnees. Tout le reste de ce qu'une fiche affiche vit dans
+     * les chapitres : l'initiative, les sauvegardes, le DD des sorts. Rien
+     * n'empechait de les citer, et il manquait donc des infobulles sur des
+     * lignes que le joueur regarde a chaque round.
+     *
+     * Meme discipline, meme garantie : chaque extrait est litteral, le
+     * fichier qui le porte est inscrit a cote, et un test le relit.
+     *
+     * @var array<string, array{titre: string, section: string, fichier: string, extraits: list<string>}>
+     */
+    public const REGLES = [
+        'initiative' => [
+            'titre' => 'Initiative',
+            'section' => 'Combat',
+            'fichier' => '01_regles/03_combat/01_l-ordre-du-combat.md',
+            'extraits' => [
+                'L’initiative détermine la séquence des tours durant un combat.',
+                'chaque participant effectue un test de Dextérité pour déterminer son rang dans l’ordre d’initiative',
+            ],
+        ],
+        'sauvegarde' => [
+            'titre' => 'Jets de sauvegarde',
+            'section' => 'Caractéristiques et tests',
+            'fichier' => '01_regles/01_caracteristiques_et_tests/06_jets-de-sauvegarde.md',
+            'extraits' => [
+                'représente une tentative de résister à un sort, un piège, un poison, une maladie ou une menace de cet ordre',
+                'Chaque classe octroie la maîtrise d’au moins deux jets de sauvegarde.',
+            ],
+        ],
+        'dd_sorts' => [
+            'titre' => 'DD de sauvegarde de vos sorts',
+            'section' => 'Magie',
+            'fichier' => '01_regles/04_magie/02_lancer-un-sort.md',
+            'extraits' => [
+                'Le DD à atteindre pour résister à vos sorts est égal à 8 + votre modificateur de caractéristique d’incantation + votre bonus de maîtrise',
+            ],
+        ],
+        'attaque_sort' => [
+            'titre' => 'Bonus d’attaque de sort',
+            'section' => 'Magie',
+            'fichier' => '01_regles/04_magie/02_lancer-un-sort.md',
+            'extraits' => [
+                'Le bonus d’attaque de vos attaques de sort est égal à votre modificateur de caractéristique d’incantation + votre bonus de maîtrise.',
+            ],
+        ],
+    ];
+
+    /**
      * Ce qui se CALCULE, et qu'aucune citation ne peut porter : le chiffre
      * depend du personnage.
      *
@@ -134,7 +185,7 @@ class GlossaireDnd5e
     {
         $glossaire = [];
 
-        foreach (self::TERMES as $cle => $terme) {
+        foreach ([...self::TERMES, ...self::REGLES] as $cle => $terme) {
             $glossaire[$cle] = [
                 'titre' => $terme['titre'],
                 'section' => $terme['section'],

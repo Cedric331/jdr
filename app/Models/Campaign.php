@@ -105,6 +105,17 @@ class Campaign extends Model
         // le permettent : l'hote la coupe s'il ne veut pas que sa table
         // l'utilise. Les illustrations, elles, sont un choix d'activation.
         'voix_openai_enabled' => true,
+        // Le MJ a-t-il le droit de souffler ? ETEINT par defaut : chercher
+        // quoi faire EST le jeu, et un MJ qui termine ses tours par « vous
+        // pourriez utiliser la corde » joue a la place de la table par un
+        // autre chemin que de lui prendre ses actions. Allume, il glisse
+        // une piste DANS la fiction, jamais un menu d'options.
+        //
+        // Ce reglage entre dans le bloc systeme, donc dans le prefixe mis
+        // en cache : le basculer en pleine seance fait sauter le cache une
+        // fois, au tour suivant. C'est le meme prix qu'une montee de
+        // version de regles, et il se paie une seule fois.
+        'indices_mj' => false,
     ];
 
     protected function casts(): array

@@ -6,16 +6,15 @@ namespace App\Jobs;
 
 use App\Enums\AiCallStatus;
 use App\Enums\AiPurpose;
-use App\Enums\AiUsage;
 use App\Enums\ImageStatus;
 use App\Events\ImageReady;
 use App\Models\AiCall;
-use App\Models\AiModel;
 use App\Models\Image;
 use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Ai\Pricing\CostCalculator;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Genere une illustration en arriere-plan.
@@ -53,24 +52,42 @@ class GenererImageJob implements ShouldQueue
             return;
         }
 
-        $chemin = $fournisseur->generer($campagne, $image->prompt);
+        $resultat = $fournisseur->generer($campagne, $image->prompt);
 
-        if ($chemin === null) {
+        if ($resultat === null) {
             $this->echouer($image);
 
             return;
         }
 
-        $modele = AiModel::defautPour(AiUsage::Image);
-
+        // Le modele est celui qui a REPONDU, pas celui que le registre
+        // designait : ils ont diverge en production, et le tarif cherche
+        // sous un identifiant qui n'avait pas servi ne pouvait rien
+        // trouver. Douze images ont ainsi ete comptees a zero.
         $cout = $calculateur->cout(
-            provider: $modele?->provider ?? 'openai',
-            modele: $modele?->model_id ?? 'image',
-            images: 1,
+            provider: $image->provider,
+            modele: $resultat->modele,
+            inputTokens: $resultat->inputTokens,
+            outputTokens: $resultat->outputTokens,
+            // Les modeles qui ne renvoient aucun compteur facturent a
+            // l'image : la grille garde un prix a l'unite pour eux.
+            images: $resultat->compteEnTokens() ? 0 : 1,
         );
 
+        if ($cout <= 0.0) {
+            // Un cout nul n'est pas une image gratuite, c'est un tarif
+            // manquant, et il rend MUET le garde-fou du budget images, qui
+            // additionne ce meme chiffre. Il doit se voir dans les
+            // journaux, pas seulement dans un total qui ne monte jamais.
+            Log::warning('Illustration chiffree a zero : tarif absent de ai_prices', [
+                'provider' => $image->provider,
+                'modele' => $resultat->modele,
+                'tokens_sortie' => $resultat->outputTokens,
+            ]);
+        }
+
         $image->update([
-            'path' => $chemin,
+            'path' => $resultat->chemin,
             'status' => ImageStatus::Generee,
             'cost_usd' => $cout,
         ]);
@@ -80,9 +97,11 @@ class GenererImageJob implements ShouldQueue
         AiCall::create([
             'campaign_id' => $campagne->id,
             'turn_id' => $image->turn_id,
-            'provider' => $modele?->provider ?? 'openai',
-            'model' => $modele?->model_id ?? 'image',
+            'provider' => $image->provider,
+            'model' => $resultat->modele,
             'purpose' => AiPurpose::Image,
+            'input_tokens' => $resultat->inputTokens,
+            'output_tokens' => $resultat->outputTokens,
             'images' => 1,
             'cost_usd' => $cout,
             'status' => AiCallStatus::Ok,

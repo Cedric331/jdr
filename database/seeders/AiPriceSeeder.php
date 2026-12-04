@@ -91,24 +91,26 @@ class AiPriceSeeder extends Seeder
             );
         }
 
-        // Le module images est eteint : la ligne existe pour que la grille
-        // soit complete le jour ou on l'allume, avec un prix volontairement
-        // nul tant qu'il n'a pas ete verifie chez OpenAI.
+        // Les images se facturent au TOKEN, comme la narration : la taille
+        // et la qualite ne sont pas un tarif a part, elles sont un nombre
+        // de tokens de sortie, et le fournisseur les renvoie. Une ligne
+        // ordinaire de la grille suffit donc, et `image_usd_per_unit` ne
+        // sert plus qu'aux modeles anciens, qui ne comptaient rien.
         AiPrice::updateOrCreate(
             [
                 'provider' => 'openai',
-                'model' => 'image',
-                'effective_from' => '2026-01-01',
+                'model' => (string) config('jdr.images.modele', 'gpt-image-2'),
+                'effective_from' => '2026-12-01',
             ],
             [
-                'input_usd_per_mtok' => 0,
-                'output_usd_per_mtok' => 0,
+                'input_usd_per_mtok' => 8.0000,
+                'output_usd_per_mtok' => 30.0000,
                 'cache_write_5m_usd_per_mtok' => 0,
                 'cache_write_1h_usd_per_mtok' => 0,
-                'cache_read_usd_per_mtok' => 0,
-                'image_usd_per_unit' => 0,
-                'batch_multiplier' => 1.00,
-                'note' => 'Module images eteint. Prix a renseigner chez OpenAI avant de l\'allumer.',
+                'cache_read_usd_per_mtok' => 2.0000,
+                'image_usd_per_unit' => null,
+                'batch_multiplier' => 0.50,
+                'note' => 'Tarifs publics OpenAI du 4 decembre 2026. A confronter a la facture reelle.',
             ],
         );
     }

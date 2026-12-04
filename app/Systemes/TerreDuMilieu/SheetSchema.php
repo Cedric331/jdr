@@ -26,6 +26,23 @@ class SheetSchema
     /** Emplacements portes avant tout bonus de Force (regles, section 7). */
     public const EMPLACEMENTS_DE_BASE = 5;
 
+    /**
+     * La colonne « Solidite » du tableau des armes (regles, section 7),
+     * lue par le de de degats, qui est la colonne d'a cote.
+     *
+     * Les deux dernieres lignes du tableau n'y figurent pas : le baton de
+     * mage (1d6, solidite 20) et l'arme legendaire (de propre, 30 ou plus)
+     * depassent leur classe, et c'est pour cela que la correction ne joue
+     * que vers le haut.
+     */
+    public const SOLIDITE_PAR_DE = [4 => 8, 6 => 10, 8 => 12, 10 => 14, 12 => 15];
+
+    /** Idem pour les armures, lues par leur protection. */
+    public const SOLIDITE_PAR_PROTECTION = [1 => 10, 2 => 15, 3 => 20];
+
+    /** Le bouclier n'a pas de protection : il donne +2 en Defense. */
+    public const SOLIDITE_BOUCLIER = 10;
+
     /** Les petits objets se rangent par lots (regles, section 7). */
     public const PETITS_OBJETS_PAR_EMPLACEMENT = 5;
 
@@ -702,11 +719,103 @@ class SheetSchema
 
         $fiche['niveau'] = max(1, (int) ($fiche['niveau'] ?? 1));
         $fiche['xp'] = max(0, (int) ($fiche['xp'] ?? 0));
-        $fiche['inventaire'] = array_values((array) ($fiche['inventaire'] ?? []));
+        $fiche['inventaire'] = self::solidiserLEquipement(
+            array_values((array) ($fiche['inventaire'] ?? [])),
+            $corrections,
+        );
         $fiche['etats'] = array_values((array) ($fiche['etats'] ?? []));
         $fiche['sequelles'] = array_values((array) ($fiche['sequelles'] ?? []));
 
         return [$fiche, $corrections];
+    }
+
+    /**
+     * La SOLIDITE d'une arme ou d'une armure, telle que la table la fixe.
+     *
+     * La section 7 ne donne pas un catalogue d'objets : elle donne des
+     * CLASSES, et chaque classe a son de de degats et sa solidite. Le MJ
+     * compose librement le nom (« hache d'armes a fer large », « couteau
+     * de cuisine a large lame »), mais le couple des deux chiffres, lui,
+     * est dans le tableau et ne se negocie pas.
+     *
+     * Il l'inventait, et toujours vers le bas : sur deux fiches reelles,
+     * SIX objets sur six portaient une solidite fausse, une hache 1d8 a 8
+     * au lieu de 12, un gilet de cuir a 5 au lieu de 10. Ce n'est pas un
+     * detail d'affichage : la solidite perd 1 point par echec critique,
+     * par coup critique recu et par coup de 10 degats, et a 0 l'objet est
+     * BRISE. Une armure a 5 au lieu de 10 se brise deux fois plus vite,
+     * et personne a la table n'avait de quoi s'en apercevoir.
+     *
+     * On ne corrige que vers le HAUT. Les deux dernieres lignes du tableau
+     * (baton de mage, arme et armure legendaires) portent des solidites
+     * superieures a leur classe : ecraser la valeur du MJ rendrait un
+     * objet exceptionnel ordinaire, ce qui serait une faute symetrique.
+     *
+     * @param  array<int, mixed>  $inventaire
+     * @param  array<int, string>  $corrections
+     * @return array<int, mixed>
+     */
+    public static function solidiserLEquipement(array $inventaire, array &$corrections): array
+    {
+        foreach ($inventaire as $i => $objet) {
+            if (! is_array($objet)) {
+                continue;
+            }
+
+            $attendue = self::soliditeDeLaTable($objet);
+
+            if ($attendue === null) {
+                continue;
+            }
+
+            $declaree = isset($objet['solidite']) ? (int) $objet['solidite'] : null;
+
+            if ($declaree !== null && $declaree >= $attendue) {
+                continue;
+            }
+
+            if ($declaree !== null) {
+                $corrections[] = sprintf(
+                    'Solidite de « %s » portee de %d a %d (section 7).',
+                    (string) ($objet['nom'] ?? 'objet'),
+                    $declaree,
+                    $attendue,
+                );
+            }
+
+            $inventaire[$i]['solidite'] = $attendue;
+        }
+
+        return $inventaire;
+    }
+
+    /**
+     * La ligne du tableau qui correspond a cet objet, s'il en a une.
+     *
+     * Une arme se reconnait a son de, une armure a sa protection : ce sont
+     * les deux colonnes du tableau, et la fiche les porte deja.
+     *
+     * @param  array<string, mixed>  $objet
+     */
+    private static function soliditeDeLaTable(array $objet): ?int
+    {
+        if (isset($objet['degats'])) {
+            $de = strtolower(trim((string) $objet['degats']));
+
+            // « 1d6 + pouvoirs » : on lit le de, le reste appartient au MJ.
+            preg_match('/\b1d(\d+)\b/', $de, $m);
+
+            return self::SOLIDITE_PAR_DE[(int) ($m[1] ?? 0)] ?? null;
+        }
+
+        if (isset($objet['protection'])) {
+            return self::SOLIDITE_PAR_PROTECTION[(int) $objet['protection']] ?? null;
+        }
+
+        // Le bouclier n'a ni de ni protection : il donne +2 en Defense.
+        $nom = mb_strtolower((string) ($objet['nom'] ?? ''));
+
+        return str_contains($nom, 'bouclier') ? self::SOLIDITE_BOUCLIER : null;
     }
 
     /**
@@ -913,7 +1022,29 @@ class SheetSchema
                 'inventaire' => [
                     'type' => 'array',
                     'description' => 'Arme principale, arme secondaire, armure adaptee au role, '
-                        .'rations pour 3 jours, et deux ou trois objets utiles.',
+                        .'rations pour 3 jours, et deux ou trois objets utiles. '
+                        // Ce jeu n'a pas de catalogue d'objets : la `note`
+                        // est la SEULE chose qui puisse expliquer un objet
+                        // au joueur. Sans elle, il demande au MJ en pleine
+                        // partie ce que fait son propre materiel, ce qui
+                        // coute un tour et des tokens pour une phrase qui
+                        // tenait ici, payee une fois.
+                        .'Donne une `note` courte a tout objet dont l\'usage n\'est pas '
+                        .'evident a la seule lecture de son nom : c\'est elle que le '
+                        .'joueur lit au survol, et sans elle il te posera la question '
+                        .'en pleine partie. '
+                        // Les regles ne donnent pas un catalogue mais des
+                        // CLASSES : le nom est libre, le couple de et
+                        // solidite vient du tableau. Le serveur corrige une
+                        // solidite trop basse, mais il ne peut pas deviner
+                        // la classe : « 1d8 » ou « 1d10 » pour une hache
+                        // reste le choix du MJ, et il doit le faire en
+                        // regardant le tableau.
+                        .'Toute arme et toute armure doivent se rattacher a une LIGNE '
+                        .'du tableau de la section 7 : tu composes le nom librement, '
+                        .'mais le de de degats et la protection sont ceux de sa classe. '
+                        .'Invente ce que l\'aventure demande, en l\'appuyant toujours '
+                        .'sur une ligne existante.',
                     'items' => ['type' => 'object'],
                 ],
                 'appearance' => [

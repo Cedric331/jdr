@@ -15,6 +15,7 @@ use App\Enums\SheetStatus;
 use App\Events\CharacterUpdated;
 use App\Events\DiceRolled;
 use App\Events\EtatDeJeuMisAJour;
+use App\Events\JournalEnrichi;
 use App\Events\PrivateMessage;
 use App\Models\Campaign;
 use App\Models\Character;
@@ -1038,6 +1039,26 @@ class TurnOutcomeApplier
             };
         }
 
+        // Une epee trouvee dans un coffre obeit aux memes tables que celle
+        // du depart. Sans ce passage, la creation corrigeait les chiffres
+        // et le jeu les laissait inventer : un butin de trois heures de
+        // seance echappait a la regle que la fiche initiale respectait.
+        if (isset($diff['inventaire_ajoute']) || isset($diff['inventaire_retire'])) {
+            $redresses = [];
+
+            $fiche['inventaire'] = $systeme->normaliserLInventaire(
+                (array) ($fiche['inventaire'] ?? []),
+                $redresses,
+            );
+
+            foreach ($redresses as $correction) {
+                Log::info('Equipement remis d\'accord avec les regles', [
+                    'personnage' => $personnage->id,
+                    'correction' => $correction,
+                ]);
+            }
+        }
+
         // Certaines fins ne dependent pas de la vigilance du MJ : 0 PV tue,
         // le fond de la barre d'Ombre fait passer a l'Ennemi. Lesquelles, et
         // a quelles conditions, c'est au jeu de le dire.
@@ -1214,6 +1235,11 @@ class TurnOutcomeApplier
     ): int {
         $compte = 0;
 
+        // Ce qui partira a la table une fois tout ecrit : le type et le
+        // titre, rien de plus. Un seul avis pour un tour qui pose un lieu
+        // et trois PNJ, plutot que quatre notifications a la file.
+        $annonces = [];
+
         foreach ($entrees as $entree) {
             $type = JournalType::tryFrom((string) ($entree['type'] ?? ''));
             $cle = trim((string) ($entree['cle'] ?? ''));
@@ -1272,7 +1298,21 @@ class TurnOutcomeApplier
                 ],
             );
 
+            $annonces[] = [
+                'type' => $type->value,
+                'libelle' => $type->libelle(),
+                'titre' => (string) ($entree['titre'] ?? $cle),
+                // Revoir un PNJ met a jour son entree : ce n'est pas une
+                // decouverte, et l'avis ne doit pas le presenter comme
+                // telle.
+                'nouvelle' => $existante === null,
+            ];
+
             $compte++;
+        }
+
+        if ($annonces !== []) {
+            JournalEnrichi::dispatch($campagne, $annonces);
         }
 
         return $compte;

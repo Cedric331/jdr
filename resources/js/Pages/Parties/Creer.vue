@@ -30,6 +30,8 @@ const form = useForm({
         images_quota_partie: props.defauts.images_quota_partie,
         style_visuel: '',
         voix_openai_enabled: true,
+        // Éteint par défaut : chercher quoi faire fait partie du jeu.
+        indices_mj: false,
     },
 });
 
@@ -245,6 +247,28 @@ const reglesChoisies = computed(() => jeuChoisi.value?.regles ?? null);
                                 </p>
                             </div>
                         </div>
+
+                        <label class="mt-6 flex items-start gap-2">
+                            <input
+                                type="checkbox"
+                                v-model="form.settings.indices_mj"
+                                class="mt-0.5 rounded border-parchemin-200 text-amber-600 focus:ring-amber-500 dark:border-encre-700"
+                            />
+                            <span
+                                class="text-sm text-stone-700 dark:text-stone-300"
+                            >
+                                Indices du MJ
+                                <span
+                                    class="block text-xs text-stone-500 dark:text-stone-400"
+                                >
+                                    Décochée, le MJ ne suggère jamais quoi faire
+                                    : chercher fait partie du jeu. Cochée, il
+                                    peut glisser une piste dans le récit quand
+                                    la table piétine, jamais une liste
+                                    d'options. Modifiable en cours de partie.
+                                </span>
+                            </span>
+                        </label>
 
                         <div class="mt-6 space-y-4">
                             <label class="flex items-start gap-2">

@@ -38,6 +38,14 @@ class NoticesDnd5e
     private const CATEGORIES = [
         'Aptitude de classe', 'Compétence', 'État', 'Sort',
         'Équipement', 'Arme', 'Armure', 'Objet magique', 'Outil', 'Don',
+        // Un trait racial n'a pas d'entree a lui : il vit SOUS sa race,
+        // et la fiche le nomme seul. « Vision dans le noir » n'avait donc
+        // aucune infobulle alors que le pack la decrit, parce que l'entree
+        // qui la porte est rangee en « Race ». Meme chose pour les
+        // aptitudes que le MJ rattache a une classe plutot qu'a leur
+        // propre entree.
+        'Race', 'Sous-race', 'Classe', 'Sous-classe', 'Historique',
+        'Règle', 'Monture/véhicule',
     ];
 
     /** De quoi comprendre, pas de quoi relire l'entree entiere. */
@@ -61,14 +69,28 @@ class NoticesDnd5e
             return [];
         }
 
+        $cles = [];
+        $noms = [];
+
+        foreach ($voulus as $affiche => $cle) {
+            foreach ($this->clesCandidates($cle) as $candidate) {
+                $cles[$candidate] = true;
+            }
+
+            foreach ($this->nomsCandidats((string) $affiche) as $candidat) {
+                $noms[$candidat] = true;
+            }
+        }
+
         $entrees = RuleSection::query()
             ->where('ruleset_id', $rulesetId)
             ->whereIn('categorie', self::CATEGORIES)
-            ->where(function ($q) use ($voulus): void {
-                $q->whereIn('nom_fr', array_keys($voulus))
-                    ->orWhereIn('cle', array_values(array_filter($voulus)));
+            ->where(function ($q) use ($cles, $noms): void {
+                $q->whereIn('nom_fr', array_keys($noms))
+                    ->orWhereIn('nom_en', array_keys($noms))
+                    ->orWhereIn('cle', array_keys($cles));
             })
-            ->get(['categorie', 'cle', 'nom_fr', 'content']);
+            ->get(['categorie', 'cle', 'nom_fr', 'nom_en', 'content']);
 
         if ($entrees->isEmpty()) {
             return [];
@@ -79,22 +101,51 @@ class NoticesDnd5e
 
         foreach ($entrees as $entree) {
             $parNom[$this->aplat((string) $entree->nom_fr)] ??= $entree;
+
+            if (filled($entree->nom_en)) {
+                $parNom[$this->aplat((string) $entree->nom_en)] ??= $entree;
+            }
+
             $parCle[(string) $entree->cle] ??= $entree;
         }
 
         $notices = [];
 
         foreach ($voulus as $affiche => $cle) {
-            $entree = ($cle !== null ? ($parCle[$cle] ?? null) : null)
-                ?? ($parNom[$this->aplat((string) $affiche)] ?? null);
+            $entree = null;
+
+            foreach ($this->clesCandidates($cle) as $candidate) {
+                $entree = $parCle[$candidate] ?? null;
+
+                if ($entree !== null) {
+                    break;
+                }
+            }
+
+            if ($entree === null) {
+                foreach ($this->nomsCandidats((string) $affiche) as $candidat) {
+                    $entree = $parNom[$this->aplat($candidat)] ?? null;
+
+                    if ($entree !== null) {
+                        break;
+                    }
+                }
+            }
 
             if ($entree === null) {
                 continue;
             }
 
+            // La ligne de la fiche nomme souvent quelque chose de PLUS
+            // PRECIS que l'entree trouvee : « Vision dans le noir » est un
+            // paragraphe sous « Nain ». Rendre l'ouverture de l'entree
+            // repondrait a cote, en parlant de l'age et de l'alignement
+            // des nains.
+            $precise = $this->sousSection((string) $entree->content, (string) $affiche);
+
             $texte = $this->extrait(
-                (string) $entree->content,
-                (string) $entree->nom_fr,
+                $precise ?? (string) $entree->content,
+                $precise !== null ? (string) $affiche : (string) $entree->nom_fr,
             );
 
             if ($texte === '') {
@@ -102,13 +153,132 @@ class NoticesDnd5e
             }
 
             $notices[(string) $affiche] = [
-                'titre' => (string) $entree->nom_fr,
+                // Le titre dit ce qu'on a survole, pas l'entree qui le
+                // contient : survoler « Robustesse naine » pour lire
+                // « Nain » en titre laisse croire a une erreur.
+                'titre' => $precise !== null
+                    ? (string) $affiche
+                    : (string) $entree->nom_fr,
                 'texte' => $texte,
-                'section' => (string) $entree->categorie,
+                // Et la source reste l'entree du pack, pour aller relire.
+                // Sauf quand elle porte le meme nom que ce qu'on survole :
+                // « Aptitude de classe · Second souffle » sous un titre
+                // « Second souffle » ne dit rien de plus.
+                'section' => $precise !== null
+                    && $this->aplat((string) $entree->nom_fr) !== $this->aplat((string) $affiche)
+                    ? $entree->categorie.' · '.$entree->nom_fr
+                    : (string) $entree->categorie,
             ];
         }
 
         return $notices;
+    }
+
+    /**
+     * Les adresses a essayer, de la plus sure a la plus large.
+     *
+     * Le SRD n'est pas regulier : `arcane-recovery` n'a pas de prefixe,
+     * `barbarian-unarmored-defense` en a un. Le MJ en invente donc un par
+     * symetrie, et `fighter-second-wind` ne designe rien alors que
+     * `second-wind` existe. Une adresse presque juste vaut mieux qu'aucune
+     * infobulle, et le prefixe retire est toujours un nom de classe, donc
+     * le risque de tomber sur une autre regle est nul.
+     *
+     * @return list<string>
+     */
+    private function clesCandidates(?string $cle): array
+    {
+        if ($cle === null || $cle === '') {
+            return [];
+        }
+
+        $candidates = [$cle];
+
+        if (str_contains($cle, '-')) {
+            $candidates[] = (string) explode('-', $cle, 2)[1];
+        }
+
+        return array_values(array_unique(array_filter($candidates)));
+    }
+
+    /**
+     * Les noms a essayer pour une ligne de fiche.
+     *
+     * « Style de combat : Defense » ne figure nulle part : le pack a une
+     * entree « Style de combat » qui decrit toutes ses variantes. Les deux
+     * moities sont donc essayees, la plus precise d'abord.
+     *
+     * @return list<string>
+     */
+    private function nomsCandidats(string $affiche): array
+    {
+        $candidats = [$affiche];
+
+        // Les deux-points francais prennent une espace insecable : on
+        // decoupe sur le signe, pas sur ce qui l'entoure.
+        foreach (preg_split('/\s*:\s*/u', $affiche) ?: [] as $morceau) {
+            $morceau = trim($morceau);
+
+            if ($morceau !== '' && $morceau !== $affiche) {
+                $candidats[] = $morceau;
+            }
+        }
+
+        // « Fougue (1 utilisation) » : le pack numerote, la fiche pas
+        // toujours.
+        $sansParenthese = trim((string) preg_replace('/\s*\([^)]*\)\s*$/u', '', $affiche));
+
+        if ($sansParenthese !== '' && $sansParenthese !== $affiche) {
+            $candidats[] = $sansParenthese;
+        }
+
+        return array_values(array_unique($candidats));
+    }
+
+    /**
+     * Le paragraphe d'une entree qui porte CE titre, s'il existe.
+     *
+     * Un trait racial n'a pas d'entree a lui : il est un `###` sous sa
+     * race. La coupe s'arrete au titre suivant de meme niveau ou plus
+     * haut, sinon « Vision dans le noir » entrainerait avec lui tous les
+     * traits qui le suivent.
+     */
+    private function sousSection(string $contenu, string $nom): ?string
+    {
+        $cherche = $this->aplat($nom);
+
+        if ($cherche === '') {
+            return null;
+        }
+
+        $lignes = preg_split('/\R/u', $contenu) ?: [];
+        $debut = null;
+        $niveau = 0;
+
+        foreach ($lignes as $i => $ligne) {
+            if (preg_match('/^(#{2,6})\s+(.+?)\s*$/u', trim($ligne), $m) !== 1) {
+                continue;
+            }
+
+            $titre = $this->titreNu((string) $m[2]);
+
+            if ($debut === null) {
+                if ($titre === $cherche) {
+                    $debut = $i;
+                    $niveau = mb_strlen($m[1]);
+                }
+
+                continue;
+            }
+
+            if (mb_strlen($m[1]) <= $niveau) {
+                return implode("\n", array_slice($lignes, $debut, $i - $debut));
+            }
+        }
+
+        return $debut === null
+            ? null
+            : implode("\n", array_slice($lignes, $debut));
     }
 
     /**
@@ -227,6 +397,21 @@ class NoticesDnd5e
         }
 
         return implode(', ', $paires);
+    }
+
+    /**
+     * Un titre du pack, debarrasse de ce qui n'est pas son nom.
+     *
+     * Le SRD annote ses titres : « Style de combat : Defense (niveau 1) »,
+     * « Nain (EN : Dwarf) ». La fiche, elle, porte le nom seul. Sans ce
+     * nettoyage, aucune sous-section d'aptitude de classe ne se retrouve,
+     * alors que le pack les decrit toutes.
+     */
+    private function titreNu(string $titre): string
+    {
+        $titre = (string) preg_replace('/\s*\(EN\s*:[^)]*\)/u', '', $titre);
+
+        return $this->aplat((string) preg_replace('/\s*\([^)]*\)\s*$/u', '', $titre));
     }
 
     /** Sans casse ni accents : le pack ecrit « Baton », la fiche « baton ». */

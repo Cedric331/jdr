@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\Ai\OpenAi;
 
+use App\Enums\AiUsage;
+use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Services\Ai\Contracts\ImageProvider;
+use App\Services\Ai\ImageResult;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -34,13 +37,13 @@ class OpenAiImageProvider implements ImageProvider
         return $campagne->imagesActivees() && $this->cle() !== null;
     }
 
-    public function generer(Campaign $campagne, string $prompt, array $options = []): ?string
+    public function generer(Campaign $campagne, string $prompt, array $options = []): ?ImageResult
     {
         if (! $this->estActif($campagne)) {
             return null;
         }
 
-        $modele = (string) ($options['model'] ?? config('jdr.images.modele', 'gpt-image-2'));
+        $modele = $this->modele($options);
 
         $charge = array_filter([
             'model' => $modele,
@@ -70,7 +73,47 @@ class OpenAiImageProvider implements ImageProvider
             return null;
         }
 
-        return $this->stocker($campagne, $reponse->json('data.0') ?? []);
+        $chemin = $this->stocker($campagne, $reponse->json('data.0') ?? []);
+
+        if ($chemin === null) {
+            return null;
+        }
+
+        // Les modeles d'image recents facturent en tokens et renvoient leurs
+        // compteurs, exactement comme la narration. On les reprend tels
+        // quels : deviner un prix a l'unite par taille et par qualite
+        // reviendrait a coder un tarif, ce que le projet s'interdit.
+        return new ImageResult(
+            chemin: $chemin,
+            modele: $modele,
+            inputTokens: (int) ($reponse->json('usage.input_tokens') ?? 0),
+            outputTokens: (int) ($reponse->json('usage.output_tokens') ?? 0),
+        );
+    }
+
+    /**
+     * Le modele qui sert, et dans cet ordre.
+     *
+     * Le registre `ai_models` passe AVANT le `.env` : changer de modele
+     * d'image est un geste d'administration, comme pour la narration. Le
+     * `.env` reste l'amorcage, et le seul recours tant qu'aucune ligne
+     * active ne porte cet usage.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    public function modele(array $options = []): string
+    {
+        if (isset($options['model'])) {
+            return (string) $options['model'];
+        }
+
+        $registre = AiModel::defautPour(AiUsage::Image);
+
+        if ($registre !== null && $registre->provider === 'openai') {
+            return $registre->model_id;
+        }
+
+        return (string) config('jdr.images.modele', 'gpt-image-2');
     }
 
     /**

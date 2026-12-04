@@ -12,7 +12,9 @@ use App\Services\Ai\Contracts\SpeechProvider;
 use App\Services\Ai\Null\NullSpeechProvider;
 use App\Services\Ai\Piper\PiperSpeechProvider;
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -223,9 +225,23 @@ it('annonce a la salle que le serveur sait parler, et avec quelles voix', functi
             ->where('partie.voixNom', 'siwis')
             // Le libelle est construit ici : le service de synthese
             // s'interdit les accents, l'affichage non.
+            // `qualite` part avec chaque voix : le catalogue francais de
+            // Piper plafonne a `medium`, c'est un plafond du modele et non
+            // un reglage, et le joueur doit pouvoir faire le calcul entre
+            // une voix gratuite et une voix jouee avant de choisir.
             ->where('partie.voixCatalogue', [
-                ['id' => 'siwis', 'libelle' => 'Siwis (voix féminine)', 'genre' => 'f'],
-                ['id' => 'tom', 'libelle' => 'Tom (voix masculine)', 'genre' => 'm'],
+                [
+                    'id' => 'siwis',
+                    'libelle' => 'Siwis (voix féminine)',
+                    'genre' => 'f',
+                    'qualite' => 'gratuite',
+                ],
+                [
+                    'id' => 'tom',
+                    'libelle' => 'Tom (voix masculine)',
+                    'genre' => 'm',
+                    'qualite' => 'gratuite',
+                ],
             ]));
 });
 
@@ -347,4 +363,50 @@ it('refuse l extrait a qui n est pas de la partie', function (): void {
     $this->actingAs(User::factory()->create())
         ->get(route('parties.voix.essai', $this->partie))
         ->assertForbidden();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Le delai accorde a la synthese
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Le repli gratuit est tombe en production, cURL 28, trente secondes
+ * depassees : le delai etait FIXE, et une vraie narration demande plus.
+ *
+ * Mesure sur 1 768 caracteres : 5 s avec `siwis`, 13 s avec `tom`, dont le
+ * modele echantillonne plus haut, sur une machine a seize coeurs. Le VPS en
+ * a moins. Un delai qui suit la longueur du texte attend juste assez des
+ * deux cotes : il ne coupe pas un long recit, et ne fait pas patienter deux
+ * minutes devant un service tombe.
+ */
+it('accorde a la synthese un delai proportionne au texte', function (): void {
+    $voix = new PiperSpeechProvider;
+
+    $court = $voix->delai('Bonjour.');
+    $narration = $voix->delai(str_repeat('a', 1768));
+
+    expect($court)->toBeLessThan(20)
+        ->and($narration)->toBeGreaterThan(55)
+        ->and($voix->delai(str_repeat('a', 20_000)))->toBeGreaterThan($narration);
+});
+
+/**
+ * Un service injoignable ne doit pas rester muet dans les journaux : c'est
+ * par eux qu'on a vu le repli gratuit disparaitre, et il faut y lire la
+ * longueur du texte pour savoir si le delai etait en cause.
+ */
+it('journalise la longueur du texte quand le service ne repond pas', function (): void {
+    Http::fake(fn () => throw new ConnectionException('cURL error 28'));
+
+    Log::shouldReceive('warning')
+        ->once()
+        ->withArgs(function (string $message, array $contexte): bool {
+            return $message === 'Service de voix injoignable'
+                && $contexte['caracteres'] === 8
+                && $contexte['delai'] > 0;
+        });
+
+    expect((new PiperSpeechProvider)->synthetiser('Bonjour.'))->toBeNull();
 });

@@ -6,6 +6,7 @@ namespace App\Services\Ai\Null;
 
 use App\Models\Campaign;
 use App\Services\Ai\Contracts\ImageProvider;
+use App\Services\Ai\ImageResult;
 
 /**
  * Implementation inerte, liee par defaut.
@@ -21,8 +22,13 @@ class NullImageProvider implements ImageProvider
         return false;
     }
 
-    public function generer(Campaign $campagne, string $prompt, array $options = []): ?string
+    public function generer(Campaign $campagne, string $prompt, array $options = []): ?ImageResult
     {
         return null;
+    }
+
+    public function modele(array $options = []): string
+    {
+        return 'aucun';
     }
 }

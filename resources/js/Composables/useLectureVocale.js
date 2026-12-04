@@ -213,10 +213,15 @@ export function useLectureVocale(options = {}) {
             ? voixServeur.map((v) => ({
                   name: v.id,
                   libelle: v.libelle ?? v.id,
+                  // Le niveau se dit AVANT l'écoute : essayer chaque voix
+                  // pour s'apercevoir qu'elle est d'une génération
+                  // précédente coûte une synthèse par essai.
+                  qualite: v.qualite ?? '',
               }))
             : voixNavigateur.value.map((v) => ({
                   name: v.name,
                   libelle: v.name,
+                  qualite: '',
               })),
     );
 

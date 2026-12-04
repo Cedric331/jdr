@@ -123,20 +123,22 @@ class AiModelSeeder extends Seeder
             ],
             [
                 'provider' => 'openai',
-                'model_id' => 'image',
+                'model_id' => (string) config('jdr.images.modele', 'gpt-image-2'),
                 'label' => 'Images OpenAI',
                 'usages' => [AiUsage::Image->value],
                 'defaut_pour' => [AiUsage::Image->value],
                 'ordre' => 10,
-                // Module images eteint : le modele existe pour que la grille
-                // soit complete, pas pour servir.
-                'actif' => false,
+                // Le registre porte l'identifiant REEL, et il prime sur le
+                // `.env` : un gabarit nomme `image` faisait chercher le
+                // tarif sous un modele qui n'avait jamais servi, et les
+                // images se chiffraient a zero.
+                'actif' => true,
                 'min_cacheable_tokens' => 0,
                 'supporte_cache' => false,
                 'supporte_reflexion' => false,
                 'supporte_temperature' => false,
-                'notes' => 'Module images eteint. Identifiant et tarif a verifier '
-                    .'chez OpenAI avant de l\'allumer.',
+                'notes' => 'Facture au token, comme la narration : les compteurs '
+                    .'reviennent avec l\'image. Taille et qualite viennent du .env.',
             ],
         ];
 

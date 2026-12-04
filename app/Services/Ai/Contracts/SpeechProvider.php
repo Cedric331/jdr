@@ -49,7 +49,12 @@ interface SpeechProvider
      * le meme pour toute la table, seul le timbre change. Une voix de
      * narration est affaire de gout, et aucune ne convient a tout le monde.
      *
-     * @return list<array{id: string, libelle: string, genre: string}>
+     * `qualite` dit au joueur ce qu'il va entendre AVANT de l'entendre :
+     * les moteurs melangent des voix recentes, qui prennent une direction
+     * de jeu, et des voix d'une generation precedente, qui la subissent.
+     * L'ecart s'entend, et choisir a l'oreille coute un essai par voix.
+     *
+     * @return list<array{id: string, libelle: string, genre: string, qualite: string}>
      */
     public function voixDisponibles(): array;
 }

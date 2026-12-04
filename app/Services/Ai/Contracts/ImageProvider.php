@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Ai\Contracts;
 
 use App\Models\Campaign;
+use App\Services\Ai\ImageResult;
 
 /**
  * Generation d'illustrations. Module OPTIONNEL, eteint par defaut.
@@ -25,11 +26,26 @@ interface ImageProvider
     public function estActif(Campaign $campagne): bool;
 
     /**
-     * Genere une illustration et renvoie le chemin de stockage.
+     * Genere une illustration.
+     *
+     * Le resultat porte le chemin de stockage, le modele qui a REELLEMENT
+     * repondu et ce qu'il a consomme : sans ces deux derniers, l'image ne
+     * peut pas etre chiffree, et un cout nul rendrait le garde-fou du
+     * budget muet.
      *
      * @param  array<string, mixed>  $options
-     * @return string|null Chemin relatif sur le disque, ou null si rien n'a
-     *                     ete genere (module eteint, quota atteint, echec).
+     * @return ImageResult|null Null si rien n'a ete genere (module eteint,
+     *                          quota atteint, echec).
      */
-    public function generer(Campaign $campagne, string $prompt, array $options = []): ?string;
+    public function generer(Campaign $campagne, string $prompt, array $options = []): ?ImageResult;
+
+    /**
+     * Le modele qui servirait maintenant.
+     *
+     * Rendu a part pour que l'administration puisse l'afficher sans
+     * declencher d'appel.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    public function modele(array $options = []): string;
 }

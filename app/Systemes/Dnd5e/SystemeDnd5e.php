@@ -192,6 +192,23 @@ class SystemeDnd5e implements SystemeDeJeu
         return $this->notices->pour($fiche, $rulesetId);
     }
 
+    /**
+     * Rien a redresser ici, et c'est une difference de FOND entre les deux
+     * jeux. Le SRD a un vrai catalogue d'objets, entree par entree, avec
+     * ses degats et ses proprietes : la fiche s'y rattache par le nom, et
+     * c'est l'infobulle qui va chercher les chiffres au lieu de les
+     * recopier. La Terre du Milieu, elle, ne donne que des classes, donc
+     * des chiffres a imposer.
+     *
+     * @param  array<int, mixed>  $inventaire
+     * @param  array<int, string>  $corrections
+     * @return array<int, mixed>
+     */
+    public function normaliserLInventaire(array $inventaire, array &$corrections): array
+    {
+        return $inventaire;
+    }
+
     public function prochainPalier(int $niveau): int
     {
         // Au niveau 20 il n'y a plus de palier suivant : on rend le dernier
@@ -470,6 +487,30 @@ class SystemeDnd5e implements SystemeDeJeu
         (par exemple « Aptitude de classe/barbarian-rage »), jamais son
         texte : le serveur sait aller le chercher, et le recopier ferait
         payer deux fois la meme chose.
+
+        Le NOM doit etre celui du pack, a la lettre. C'est par lui que la
+        fiche du joueur retrouve l'explication a afficher au survol, et un
+        nom approchant ne retrouve rien : le joueur doit alors demander au
+        MJ ce que fait sa propre aptitude, ce qui coute un tour et des
+        tokens pour une phrase deja ecrite. Dans le doute sur l'ADRESSE,
+        donne le nom seul plutot qu'une adresse inventee.
+
+        MEME REGLE POUR L'EQUIPEMENT. « Vetements courants » et « Sac
+        d'explorateur de donjon » ne retrouvent rien, quand le pack ecrit
+        « Vetements communs » et « Paquetage d'explorateur de donjon » :
+        deux objets de depart sans explication pour un synonyme.
+
+        Le pack porte un CATALOGUE complet : armes, armures, equipement,
+        outils, montures, objets magiques. Sers-t'en d'abord, et nomme a la
+        lettre ce que tu y prends. Tu gardes toute liberte d'inventer ce
+        que l'aventure demande, mais appuie l'invention sur ce qui existe :
+        une lame de garde des mines se chiffre comme l'arme du catalogue
+        dont elle est proche, et herite de son de de degats et de ses
+        proprietes. Un objet invente qui ne ressemble a rien oblige la
+        table a te demander ce qu'il fait, chaque fois qu'elle s'en sert.
+
+        Et tout objet invente, qui n'a donc aucune entree, doit porter une
+        `note` courte disant ce qu'il est ou ce qu'il permet.
 
         ### Ce que le joueur a repondu
 

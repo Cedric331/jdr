@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Enums\AiUsage;
 use App\Enums\CampaignStatus;
 use App\Enums\ImageStatus;
+use App\Enums\MessageChannel;
 use App\Enums\SheetStatus;
 use App\Jobs\RecapSeanceJob;
 use App\Models\AiModel;
@@ -133,6 +134,7 @@ class CampaignController extends Controller
             'settings.images_quota_partie' => ['nullable', 'integer', 'min:0', 'max:500'],
             'settings.style_visuel' => ['nullable', 'string', 'max:300'],
             'settings.voix_openai_enabled' => ['nullable', 'boolean'],
+            'settings.indices_mj' => ['nullable', 'boolean'],
         ]);
 
         $partie = $this->parties->creer(Auth::user(), $donnees);
@@ -256,6 +258,9 @@ class CampaignController extends Controller
                     // la voix payante n'est pas disponible, quel que soit le
                     // reglage de la partie.
                     'voixOpenaiDisponible' => app(SpeechProvider::class)->moteur() === 'openai',
+                    // Le MJ a-t-il le droit de souffler ? Eteint par
+                    // defaut : chercher quoi faire est le jeu.
+                    'indicesMj' => (bool) $partie->reglage('indices_mj', false),
                 ] : null,
             ],
 
@@ -321,6 +326,14 @@ class CampaignController extends Controller
                 // le bouton reste inerte tant qu'on n'a pas parle.
                 'jAiEcrit' => $tour->messages()
                     ->where('user_id', $utilisateur->id)
+                    ->exists(),
+                // Et avoir parle n'est pas avoir agi DEVANT la table.
+                // Valider est definitif : on confirme quand rien n'est
+                // parti en public, parce que le cas le plus frequent est
+                // un texte reste dans le champ, pas un choix de se taire.
+                'jAiParlePublic' => $tour->messages()
+                    ->where('user_id', $utilisateur->id)
+                    ->where('channel', MessageChannel::Public)
                     ->exists(),
             ],
             'joueurs' => $partie->members()
@@ -508,6 +521,11 @@ class CampaignController extends Controller
             // partie sans rien faire sauter.
             'style_visuel' => ['sometimes', 'nullable', 'string', 'max:300'],
             'voix_openai_enabled' => ['required', 'boolean'],
+            // Celui-la parle au MJ, donc il vit dans le bloc systeme : le
+            // basculer fait sauter le prefixe en cache UNE fois, au tour
+            // suivant. C'est le prix d'une montee de version de regles, et
+            // il se paie une seule fois.
+            'indices_mj' => ['sometimes', 'boolean'],
         ]);
 
         $partie->update([

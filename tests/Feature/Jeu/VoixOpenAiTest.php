@@ -36,7 +36,7 @@ beforeEach(function (): void {
         'jdr.voix.moteur' => 'openai',
         'jdr.voix.disque' => 'local',
         'jdr.voix.plafond_caracteres' => 1000000,
-        'jdr.voix.openai.defaut' => 'conteur',
+        'jdr.voix.openai.defaut' => 'cedar',
         'jdr.voix.openai.modele' => 'gpt-4o-mini-tts',
         'jdr.voix.openai.style_recit' => 'Conteur grave et pose.',
         'jdr.voix.openai.style_dialogue' => 'Replique incarnee.',
@@ -110,13 +110,13 @@ it('sert le timbre choisi sans demander de catalogue', function (): void {
     $message = narrationDuMj($this->partie, 'Un texte precis.');
 
     $this->actingAs($this->joueur)
-        ->get(route('parties.voix', [$this->partie, $message, 'voix' => 'oracle']))
+        ->get(route('parties.voix', [$this->partie, $message, 'voix' => 'marin']))
         ->assertOk();
 
     // Le catalogue est fige dans le code : contrairement au service local,
     // verifier une preference ne coute pas un aller-retour.
     Http::assertSentCount(1);
-    Http::assertSent(fn ($requete) => $requete->data()['voice'] === 'nova');
+    Http::assertSent(fn ($requete) => $requete->data()['voice'] === 'marin');
 });
 
 it('fait parler la voix par defaut quand la preference est inconnue', function (): void {
@@ -127,7 +127,7 @@ it('fait parler la voix par defaut quand la preference est inconnue', function (
     // Une preference perimee ne doit pas rendre la table muette.
     expect($service->synthetiser('Bonsoir.', 'timbre-disparu'))->toBe(AUDIO_FEINT);
 
-    Http::assertSent(fn ($requete) => $requete->data()['voice'] === 'onyx');
+    Http::assertSent(fn ($requete) => $requete->data()['voice'] === 'cedar');
 });
 
 /*
@@ -297,10 +297,37 @@ it('annonce a la salle quelle voix parle, et laquelle', function (): void {
             // d'une voix locale et d'une voix distante : il doit savoir
             // laquelle parle.
             ->where('partie.voixMoteur', 'openai')
-            ->where('partie.voixNom', 'conteur')
-            ->where('partie.voixCatalogue.0.id', 'conteur')
-            ->where('partie.voixCatalogue.0.libelle', 'Conteur (voix masculine, grave)')
-            // Quatre voix, pas onze : chaque timbre ecoute est une
-            // synthese de plus a payer pour le MEME texte.
+            ->where('partie.voixNom', 'cedar')
+            ->where('partie.voixCatalogue.0.id', 'cedar')
+            // Le NIVEAU part avec le catalogue : le joueur doit savoir ce
+            // qu'il va entendre avant de depenser un essai par voix, et une
+            // voix decevante doit pouvoir etre mise en cause, pas le
+            // service.
+            ->where('partie.voixCatalogue.0.qualite', 'superieure')
+            // Quatre voix sur treize : le catalogue d'OpenAI melange deux
+            // generations, et chaque timbre ecoute est une synthese de plus
+            // a payer pour le MEME texte.
             ->has('partie.voixCatalogue', 4));
+});
+
+/**
+ * Les onze voix de generation precedente recitent au lieu de jouer : la
+ * table en a essaye deux (`onyx`, `echo`) et a mis le service en cause.
+ * Celles qu'on garde sont donc annoncees pour ce qu'elles sont.
+ */
+it('annonce le niveau de chaque voix, et garde les recommandees en tete', function (): void {
+    $catalogue = collect((new OpenAiSpeechProvider)->voixDisponibles());
+
+    expect($catalogue)->toHaveCount(4)
+        // Les deux seules que la documentation recommande, et elles
+        // passent devant : c'est la premiere qu'on entend sans choisir.
+        ->and($catalogue->take(2)->pluck('id')->all())->toBe(['cedar', 'marin'])
+        ->and($catalogue->where('qualite', 'superieure'))->toHaveCount(2)
+        ->and($catalogue->where('qualite', 'moyenne'))->toHaveCount(2)
+        // Chaque voix dit son niveau : sans lui, le panneau ne peut pas
+        // l'afficher, et le joueur choisit a l'aveugle.
+        ->and($catalogue->whereNull('qualite'))->toBeEmpty()
+        // Plus un seul nom de role herite du fournisseur retire.
+        ->and($catalogue->pluck('id')->all())
+        ->not->toContain('conteur', 'barde', 'conteuse', 'oracle');
 });

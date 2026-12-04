@@ -48,9 +48,9 @@ it('importe une entree par chose, pas une par fichier', function (): void {
 
     $entrees = RuleSection::where('ruleset_id', $regles->id)->get();
 
-    expect($entrees)->toHaveCount(7)
+    expect($entrees)->toHaveCount(10)
         ->and($entrees->pluck('categorie')->unique()->sort()->values()->all())
-        ->toBe(['Arme', 'Règle', 'Sort', 'État']);
+        ->toBe(['Aptitude de classe', 'Arme', 'Race', 'Règle', 'Sort', 'État']);
 });
 
 it('adresse chaque entree par sa categorie et sa cle', function (): void {
@@ -157,8 +157,8 @@ it('cree une nouvelle version a chaque import, sans toucher la precedente', func
 
     expect($v2->version)->toBe($v1->version + 1)
         ->and($v2->parent_id)->toBe($v1->id)
-        ->and(RuleSection::where('ruleset_id', $v1->id)->count())->toBe(7)
-        ->and(RuleSection::where('ruleset_id', $v2->id)->count())->toBe(7);
+        ->and(RuleSection::where('ruleset_id', $v1->id)->count())->toBe(10)
+        ->and(RuleSection::where('ruleset_id', $v2->id)->count())->toBe(10);
 });
 
 /**
@@ -252,7 +252,7 @@ it('importe un pack livre en archive', function (): void {
         systeme: 'dnd5e',
     );
 
-    expect(RuleSection::where('ruleset_id', $regles->id)->count())->toBe(7);
+    expect(RuleSection::where('ruleset_id', $regles->id)->count())->toBe(10);
 });
 
 /**
@@ -268,7 +268,7 @@ it('retrouve la racine d un pack enveloppe dans un dossier', function (): void {
         systeme: 'dnd5e',
     );
 
-    expect(RuleSection::where('ruleset_id', $regles->id)->count())->toBe(7);
+    expect(RuleSection::where('ruleset_id', $regles->id)->count())->toBe(10);
 });
 
 /**

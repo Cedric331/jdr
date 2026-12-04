@@ -193,8 +193,11 @@ return [
             // d'une narration recitee.
             'modele' => env('VOIX_OPENAI_MODELE', 'gpt-4o-mini-tts'),
 
-            // La voix servie a qui n'a rien choisi.
-            'defaut' => env('VOIX_OPENAI_DEFAUT', 'conteur'),
+            // La voix servie a qui n'a rien choisi. `cedar` et `marin`
+            // sont les deux seules que la documentation recommande : les
+            // onze autres viennent des modeles `tts-1` et recitent au lieu
+            // de jouer, ce que la table a entendu avant qu'on le sache.
+            'defaut' => env('VOIX_OPENAI_DEFAUT', 'cedar'),
 
             // La direction de jeu. C'est elle, bien plus que le timbre, qui
             // separe une narration recitee d'une narration jouee : le meme

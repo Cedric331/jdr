@@ -137,6 +137,38 @@ it('dit a l ecran si le joueur a deja ecrit ce tour', function (): void {
         ->assertInertia(fn ($page) => $page->where('tour.jAiEcrit', false));
 });
 
+/**
+ * Avoir parle n'est pas avoir agi DEVANT la table.
+ *
+ * Valider est definitif, et le cas le plus frequent n'est pas le choix de
+ * se taire : c'est le texte reste dans le champ, ecrit et jamais envoye.
+ * La salle demande alors confirmation, et il lui faut ce drapeau pour
+ * savoir quand se taire.
+ */
+it('distingue avoir parle d avoir parle en public', function (): void {
+    // Celui-ci a poste en public : rien a lui demander.
+    $this->actingAs($this->joueur)
+        ->get(route('parties.show', $this->partie))
+        ->assertInertia(fn ($page) => $page
+            ->where('tour.jAiEcrit', true)
+            ->where('tour.jAiParlePublic', true));
+
+    // Une question de regle au MJ compte comme un message du tour, et
+    // validait donc sans que personne ne voie rien venir.
+    app(MessageService::class)->poster(
+        $this->partie,
+        $this->tiers,
+        'Est-ce que la surcharge se cumule ?',
+        MessageChannel::PriveMj,
+    );
+
+    $this->actingAs($this->tiers)
+        ->get(route('parties.show', $this->partie))
+        ->assertInertia(fn ($page) => $page
+            ->where('tour.jAiEcrit', true)
+            ->where('tour.jAiParlePublic', false));
+});
+
 it('ne compte pas le hors-jeu comme une action du tour', function (): void {
     // Le hors-jeu n'appartient a aucun tour : le temps du jeu ne bouge pas.
     app(MessageService::class)->poster(

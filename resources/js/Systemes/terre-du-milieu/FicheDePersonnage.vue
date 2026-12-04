@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import Compagnons from '@/Components/Jeu/Compagnons.vue';
 
 import Infobulle from '@/Components/Jeu/Infobulle.vue';
+import SectionRepliable from '@/Components/Jeu/SectionRepliable.vue';
 import Barre from '@/Components/Jeu/Barre.vue';
 
 const props = defineProps({
@@ -283,11 +284,11 @@ const gloseObjet = (objet) => {
              C'est ce qu'un joueur consulte le plus souvent en jeu : il
              cherche ce qu'il a sur lui pour décider de son action. Les
              caractéristiques, elles, ne changent pour ainsi dire jamais. -->
-        <section
-            class="border-t border-parchemin-200 pt-4 dark:border-encre-700"
-        >
-            <h4 class="mention flex items-baseline justify-between gap-2">
-                <span>Équipement</span>
+        <SectionRepliable titre="Équipement" cle="tdm-equipement">
+            <!-- La charge reste lisible meme section repliee : elle decide
+                 d'un -3 a tous les jets, on ne doit pas avoir a deplier
+                 pour savoir qu'on est en surcharge. -->
+            <template v-if="sheet.charge && glose('charge')" #resume>
                 <Infobulle
                     v-if="sheet.charge && glose('charge')"
                     :titre="glose('charge').titre"
@@ -302,7 +303,7 @@ const gloseObjet = (objet) => {
                 >
                     {{ sheet.charge.occupes }}/{{ sheet.charge.max }} empl.
                 </Infobulle>
-            </h4>
+            </template>
 
             <!-- La charge décide d'un −3 à tous les jets : elle se voit
                  d'un coup d'œil, comme les points de vie, et pas au prix
@@ -424,14 +425,27 @@ const gloseObjet = (objet) => {
                 Armes, protections et objets encombrants occupent un emplacement
                 chacun ; les petits objets se rangent par cinq.
             </p>
-        </section>
+        </SectionRepliable>
 
-        <section
+        <SectionRepliable
             v-if="sheet.talents?.length"
-            class="border-t border-parchemin-200 pt-4 dark:border-encre-700"
+            titre="Talents"
+            cle="tdm-talents"
         >
-            <h4 class="mention">Talents</h4>
-            <ul class="mt-1.5 space-y-0.5">
+            <!-- Le « +3 » en bout de ligne ne dit ni quand il s'applique,
+                 ni qu'un talent de combat ne vaut que pour un type d'arme,
+                 ni qu'on en gagne un tous les deux niveaux. -->
+            <p v-if="glose('talent')" class="mb-1">
+                <Infobulle
+                    :titre="glose('talent').titre"
+                    :texte="glose('talent').texte"
+                    :source="glose('talent').section"
+                    class="text-stone-400 dark:text-stone-500"
+                >
+                    Ce que vaut un talent
+                </Infobulle>
+            </p>
+            <ul class="space-y-0.5">
                 <li
                     v-for="t in sheet.talents"
                     :key="t"
@@ -443,18 +457,18 @@ const gloseObjet = (objet) => {
                     <span class="text-stone-400 dark:text-stone-500">+3</span>
                 </li>
             </ul>
-        </section>
+        </SectionRepliable>
 
         <!-- La suite, sous les talents : on la consulte en voyage et en
              combat, plus souvent que les caracteristiques. -->
         <Compagnons :compagnons="compagnons" />
 
-        <section
+        <SectionRepliable
             v-if="langues.length"
-            class="border-t border-parchemin-200 pt-4 dark:border-encre-700"
+            titre="Langues"
+            cle="tdm-langues"
         >
-            <h4 class="mention">Langues</h4>
-            <ul class="mt-1.5 space-y-0.5">
+            <ul class="space-y-0.5">
                 <li
                     v-for="l in langues"
                     :key="l.nom"
@@ -464,7 +478,8 @@ const gloseObjet = (objet) => {
                         {{ l.nom }}
                     </span>
                     <!-- Le niveau n'est pas un ornement : il décide d'un
-                         −5 ou d'un +2 au Charisme dans cette langue. -->
+                         −5 ou d'un +2 au Charisme dans cette langue, et
+                         rien à l'écran ne le disait. -->
                     <span
                         class="text-xs"
                         :class="
@@ -473,11 +488,21 @@ const gloseObjet = (objet) => {
                                 : 'text-stone-500 dark:text-stone-400'
                         "
                     >
-                        {{ NIVEAUX[l.niveau] ?? l.niveau }}
+                        <Infobulle
+                            v-if="glose('langue')"
+                            :titre="glose('langue').titre"
+                            :texte="glose('langue').texte"
+                            :source="glose('langue').section"
+                        >
+                            {{ NIVEAUX[l.niveau] ?? l.niveau }}
+                        </Infobulle>
+                        <template v-else>
+                            {{ NIVEAUX[l.niveau] ?? l.niveau }}
+                        </template>
                     </span>
                 </li>
             </ul>
-        </section>
+        </SectionRepliable>
 
         <!-- La barre d'âme. Elle décide de bonus et de malus au Charisme,
              donc elle se voit, comme les PV et la charge. -->
@@ -486,7 +511,18 @@ const gloseObjet = (objet) => {
             class="border-t border-parchemin-200 pt-4 dark:border-encre-700"
         >
             <h4 class="mention flex items-baseline justify-between gap-2">
-                <span>Ombre et Lumière</span>
+                <!-- Le palier décide de bonus et de malus au Charisme, et
+                     −10 n'est pas un chiffre bas : c'est la fin du
+                     personnage. -->
+                <Infobulle
+                    v-if="glose('ombre')"
+                    :titre="glose('ombre').titre"
+                    :texte="glose('ombre').texte"
+                    :source="glose('ombre').section"
+                >
+                    Ombre et Lumière
+                </Infobulle>
+                <span v-else>Ombre et Lumière</span>
                 <span class="text-stone-500 dark:text-stone-400">
                     {{ ombre > 0 ? '+' : '' }}{{ ombre }} · {{ paliergDAme }}
                 </span>
@@ -502,16 +538,12 @@ const gloseObjet = (objet) => {
             />
         </section>
 
-        <section
-            class="border-t border-parchemin-200 pt-4 dark:border-encre-700"
-        >
-            <h4 class="mention">Caractéristiques</h4>
-
+        <SectionRepliable titre="Caractéristiques" cle="tdm-caracs">
             <!-- `auto-fit` plutôt qu'un nombre de colonnes figé : le panneau
                  se redimensionne, la grille doit suivre sans qu'on lui dise
                  à quelle largeur changer d'avis. -->
             <dl
-                class="mt-2 grid gap-x-4 gap-y-1"
+                class="grid gap-x-4 gap-y-1"
                 style="
                     grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
                 "
@@ -537,11 +569,9 @@ const gloseObjet = (objet) => {
                     </dd>
                 </div>
             </dl>
-        </section>
+        </SectionRepliable>
 
-        <section
-            class="border-t border-parchemin-200 pt-4 dark:border-encre-700"
-        >
+        <SectionRepliable titre="Progression" cle="tdm-progression">
             <dl
                 class="grid gap-x-4 gap-y-1"
                 style="
@@ -569,19 +599,29 @@ const gloseObjet = (objet) => {
                     </dd>
                 </div>
             </dl>
-        </section>
+        </SectionRepliable>
 
-        <section
+        <SectionRepliable
             v-if="sheet.sequelles?.length"
-            class="border-t border-parchemin-200 pt-4 dark:border-encre-700"
+            titre="Séquelles"
+            cle="tdm-sequelles"
         >
-            <h4 class="mention">Séquelles</h4>
+            <p v-if="glose('sequelle')" class="mb-1">
+                <Infobulle
+                    :titre="glose('sequelle').titre"
+                    :texte="glose('sequelle').texte"
+                    :source="glose('sequelle').section"
+                    class="text-stone-400 dark:text-stone-500"
+                >
+                    D'où elles viennent
+                </Infobulle>
+            </p>
             <ul
-                class="mt-1 list-inside list-disc text-stone-700 dark:text-stone-300"
+                class="list-inside list-disc text-stone-700 dark:text-stone-300"
             >
                 <li v-for="(s, i) in sheet.sequelles" :key="i">{{ s }}</li>
             </ul>
-        </section>
+        </SectionRepliable>
     </div>
 
     <div

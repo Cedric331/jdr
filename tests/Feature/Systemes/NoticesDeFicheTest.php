@@ -116,3 +116,90 @@ it('ne promet aucune notice au jeu qui n en a pas', function (): void {
         (int) $partie->ruleset_id,
     ))->toBe([]);
 });
+
+/*
+|--------------------------------------------------------------------------
+| Retrouver l'entree, meme quand la fiche ne la nomme pas exactement
+|--------------------------------------------------------------------------
+|
+| Une fiche est ecrite par le MJ, pas par le pack : il approche les noms,
+| invente des adresses par symetrie, et nomme des choses plus precises que
+| les entrees qui les portent. Chaque ecart laissait une ligne sans
+| infobulle, et le joueur devait demander au MJ ce que faisait sa propre
+| fiche : un tour de table et des tokens, pour une phrase deja ecrite.
+*/
+
+/**
+ * Un trait racial n'a pas d'entree a lui : il vit SOUS sa race. Rendre
+ * l'ouverture de l'entree repondrait a cote, en parlant de la taille et de
+ * l'age des nains.
+ */
+it('va chercher le paragraphe exact sous une entree plus large', function (): void {
+    $notices = $this->systeme->noticesDeFiche(
+        ['aptitudes' => [['nom' => 'Vision dans le noir', 'source' => 'Race/dwarf']]],
+        $this->regles->id,
+    );
+
+    expect($notices)->toHaveKey('Vision dans le noir');
+
+    $notice = $notices['Vision dans le noir'];
+
+    expect($notice['titre'])->toBe('Vision dans le noir')
+        ->and($notice['texte'])->toContain('vision supérieure dans l’obscurité')
+        // Et PAS le reste de l'entree : la coupe s'arrete au titre suivant.
+        ->and($notice['texte'])->not->toContain('Résistance naine')
+        ->and($notice['texte'])->not->toContain('Robustes et endurants')
+        // La source reste l'entree qui porte le paragraphe, pour aller
+        // relire a cote.
+        ->and($notice['section'])->toContain('Nain');
+});
+
+/**
+ * Le SRD n'est pas regulier : certaines adresses portent un nom de classe,
+ * d'autres non. Le MJ en invente donc un par symetrie, et une adresse
+ * presque juste ne designait rien.
+ */
+it('retrouve une entree malgre un prefixe de classe invente', function (): void {
+    $notices = $this->systeme->noticesDeFiche(
+        ['aptitudes' => [[
+            'nom' => 'Second souffle',
+            'source' => 'Aptitude de classe/fighter-second-wind',
+        ]]],
+        $this->regles->id,
+    );
+
+    expect($notices['Second souffle']['texte'])->toContain('réserve limitée d’endurance');
+});
+
+/**
+ * « Style de combat : Defense » ne figure nulle part comme entree : le pack
+ * a « Style de combat », qui decrit toutes ses variantes en sous-titres,
+ * annotes du niveau. La fiche, elle, porte le nom seul.
+ */
+it('retrouve la variante choisie, pas le chapitre qui la contient', function (): void {
+    $notices = $this->systeme->noticesDeFiche(
+        ['aptitudes' => [['nom' => 'Style de combat : Défense']]],
+        $this->regles->id,
+    );
+
+    expect($notices)->toHaveKey('Style de combat : Défense');
+
+    $notice = $notices['Style de combat : Défense'];
+
+    expect($notice['texte'])->toContain('bonus de +1 en CA')
+        ->and($notice['texte'])->not->toContain('vous spécialiser');
+});
+
+/**
+ * La tolerance a des bornes : ce que le pack ne porte pas ne recoit AUCUNE
+ * infobulle, et surtout pas celle d'une entree voisine. Mieux vaut rien
+ * qu'une regle qui n'est pas la bonne.
+ */
+it('ne rapproche pas une ligne d une entree qui n a rien a voir', function (): void {
+    $notices = $this->systeme->noticesDeFiche(
+        ['inventaire' => [['nom' => 'Insigne de grade de la garde des mines']]],
+        $this->regles->id,
+    );
+
+    expect($notices)->not->toHaveKey('Insigne de grade de la garde des mines');
+});

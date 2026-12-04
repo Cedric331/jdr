@@ -6,10 +6,12 @@ import PremierePartie from '@/Components/Jeu/PremierePartie.vue';
 import ReglagesPartie from '@/Components/Jeu/ReglagesPartie.vue';
 import ReglagesVoix from '@/Components/Jeu/ReglagesVoix.vue';
 import JournalPanel from '@/Components/Jeu/JournalPanel.vue';
+import AvisJournal from '@/Components/Jeu/AvisJournal.vue';
 import BlocNotes from '@/Components/Jeu/BlocNotes.vue';
 import BandeauRecap from '@/Components/Jeu/BandeauRecap.vue';
 import MessageriePrivee from '@/Components/Jeu/MessageriePrivee.vue';
 import PlanDeCombat from '@/Components/Jeu/PlanDeCombat.vue';
+import ColonneDeCombat from '@/Components/Jeu/ColonneDeCombat.vue';
 import EtatDeLaTable from '@/Components/Jeu/EtatDeLaTable.vue';
 import FinDePartie from '@/Components/Jeu/FinDePartie.vue';
 import MiseEnPlace from '@/Components/Jeu/MiseEnPlace.vue';
@@ -362,6 +364,46 @@ watch(
 );
 const tiroirOuvert = ref(false);
 
+/**
+ * Les deux colonnes se replient, et le choix est GARDÉ.
+ *
+ * Comme la taille du texte ou le timbre de la voix : une préférence de
+ * lecture propre à chacun, pas un état de la partie. Un joueur qui joue
+ * sur un portable de treize pouces veut le récit en entier ; un autre
+ * garde sa fiche sous les yeux. Ils jouent la même partie.
+ *
+ * Le combat s'ouvre par défaut : quand il apparaît, c'est qu'il se passe
+ * quelque chose, et on ne replie pas ce qu'on vient de demander.
+ */
+const RANGEMENT_COLONNES = 'jdr.salle.colonnes';
+
+const lireLesColonnes = () => {
+    try {
+        return JSON.parse(localStorage.getItem(RANGEMENT_COLONNES) ?? '{}');
+    } catch {
+        // Préférence illisible : on repart des deux colonnes ouvertes,
+        // plutôt que d'empêcher d'entrer dans la salle.
+        return {};
+    }
+};
+
+const prefsColonnes = lireLesColonnes();
+
+const combatOuvert = ref(prefsColonnes.combat !== false);
+const panneauOuvert = ref(prefsColonnes.panneau !== false);
+
+watch([combatOuvert, panneauOuvert], ([combat, panneau]) => {
+    try {
+        localStorage.setItem(
+            RANGEMENT_COLONNES,
+            JSON.stringify({ combat, panneau }),
+        );
+    } catch {
+        // Stockage refusé (navigation privée) : le pli vaut pour la
+        // séance, et c'est déjà l'essentiel.
+    }
+});
+
 // Le tiroir mobile se ferme aussi au clavier : un réglage de confort qui
 // n'existe qu'au doigt exclut ceux qui en ont le plus besoin.
 const surEchap = (e) => {
@@ -651,23 +693,50 @@ const copier = async () => {
         </div>
 
         <div class="flex flex-1 overflow-hidden">
-            <!-- Le plan tactique, pendant un combat et pas une minute de
-                 plus. Une colonne a part : superpose au fil, il pousserait
-                 la narration hors de l'ecran a chaque round.
+            <!-- Le combat, pendant un combat et pas une minute de plus.
+                 Une colonne a part : superpose au fil, il pousserait la
+                 narration hors de l'ecran a chaque round.
 
                  En dessous de 1280 px il n'y a pas la place d'une
                  troisieme colonne : le plan passe alors au-dessus du fil,
                  ou il reste consultable sans ecraser le recit. -->
             <aside
-                v-if="store.combat?.plan"
-                class="hidden shrink-0 overflow-y-auto border-r border-parchemin-200 bg-parchemin-100/40 p-2 dark:border-encre-700 dark:bg-encre-950/30 xl:block xl:w-72"
-                aria-label="Plan du combat"
+                v-if="store.combat && combatOuvert"
+                class="hidden shrink-0 overflow-hidden border-r border-parchemin-200 bg-parchemin-100/40 dark:border-encre-700 dark:bg-encre-950/30 xl:flex xl:w-72 xl:flex-col"
+                aria-label="Combat en cours"
             >
-                <PlanDeCombat
+                <ColonneDeCombat
                     :combat="store.combat"
                     :mon-personnage="maFicheVive?.name ?? null"
                 />
+
+                <button
+                    type="button"
+                    class="shrink-0 border-t border-parchemin-200 px-3 py-1.5 text-left text-xs text-stone-500 transition hover:bg-parchemin-100 hover:text-stone-800 dark:border-encre-700 dark:text-stone-400 dark:hover:bg-encre-800 dark:hover:text-stone-200"
+                    title="Replier la colonne de combat"
+                    @click="combatOuvert = false"
+                >
+                    ‹ Replier le combat
+                </button>
             </aside>
+
+            <!-- Repliée, elle laisse une tranche : sans elle, rien ne
+                 dirait qu'il y a une colonne à rouvrir, et un combat se
+                 jouerait sans que la table sache qu'elle a ses chiffres. -->
+            <button
+                v-else-if="store.combat"
+                type="button"
+                class="hidden shrink-0 border-r border-parchemin-200 bg-parchemin-100/40 px-1.5 text-xs text-stone-500 transition hover:bg-parchemin-100 hover:text-stone-800 dark:border-encre-700 dark:bg-encre-950/30 dark:text-stone-400 dark:hover:bg-encre-800 dark:hover:text-stone-200 xl:block"
+                title="Afficher le combat"
+                @click="combatOuvert = true"
+            >
+                <span
+                    class="mention"
+                    style="writing-mode: vertical-rl; text-orientation: mixed"
+                >
+                    Combat ›
+                </span>
+            </button>
 
             <!-- Fil de l'aventure -->
             <main
@@ -706,6 +775,7 @@ const copier = async () => {
                     <EtatDeLaTable
                         :combat="store.combat"
                         :temps="store.temps"
+                        :colonne-de-combat="combatOuvert"
                     />
 
                     <!-- Une illustration ratée : elle se dit une fois, et
@@ -727,10 +797,11 @@ const copier = async () => {
                     </p>
 
                     <!-- Le meme plan, pour les ecrans trop etroits pour
-                         une troisieme colonne. -->
+                         une troisieme colonne, et pour la colonne
+                         repliee. -->
                     <PlanDeCombat
                         v-if="store.combat?.plan"
-                        class="xl:hidden"
+                        :class="combatOuvert ? 'xl:hidden' : ''"
                         :combat="store.combat"
                         :mon-personnage="maFicheVive?.name ?? null"
                     />
@@ -763,13 +834,34 @@ const copier = async () => {
             </main>
 
             <!-- La barre qui règle la largeur du panneau. Invisible sur
-                 mobile, où le panneau est un tiroir plein écran. -->
+                 mobile, où le panneau est un tiroir plein écran, et
+                 inutile quand le panneau est masqué : une poignée qui ne
+                 tient rien se saisit quand même, et ne fait rien. -->
             <PoigneeDeColonne
+                v-if="panneauOuvert"
                 v-model="confort.largeurPanneau.value"
                 :min="PANNEAU_MIN"
                 :max="PANNEAU_MAX"
                 :defaut="PANNEAU_DEFAUT"
             />
+
+            <!-- Masqué, le panneau laisse une tranche pour revenir. Sans
+                 elle, le masquer serait sans retour : le bouton des
+                 onglets vit DANS le panneau. -->
+            <button
+                v-if="!panneauOuvert"
+                type="button"
+                class="hidden shrink-0 border-l border-parchemin-200 bg-parchemin-100/40 px-1.5 text-xs text-stone-500 transition hover:bg-parchemin-100 hover:text-stone-800 dark:border-encre-700 dark:bg-encre-950/30 dark:text-stone-400 dark:hover:bg-encre-800 dark:hover:text-stone-200 lg:block"
+                title="Afficher le panneau"
+                @click="panneauOuvert = true"
+            >
+                <span
+                    class="mention"
+                    style="writing-mode: vertical-rl; text-orientation: mixed"
+                >
+                    ‹ Fiche
+                </span>
+            </button>
 
             <!-- Fond assombri du tiroir mobile : cliquer à côté ferme,
                  comme Escape. Sans lui, le tiroir semblait faire partie de
@@ -786,9 +878,14 @@ const copier = async () => {
                  Colonne en `flex` : la barre d'onglets reste en place et
                  seul le contenu défile, sinon on perd les onglets dès qu'on
                  descend dans une fiche un peu fournie. -->
+            <!-- Masqué sur grand écran uniquement : sur mobile il EST le
+                 tiroir, et le masquer reviendrait à supprimer la fiche. -->
             <aside
                 class="police-panneau grain-papier fixed inset-y-0 right-0 z-20 flex w-80 transform flex-col border-l border-parchemin-200 bg-parchemin-50 transition-transform dark:border-encre-700 dark:bg-encre-900 lg:static lg:z-auto lg:w-[var(--jdr-largeur-panneau)] lg:translate-x-0"
-                :class="tiroirOuvert ? 'translate-x-0' : 'translate-x-full'"
+                :class="[
+                    tiroirOuvert ? 'translate-x-0' : 'translate-x-full',
+                    panneauOuvert ? '' : 'lg:hidden',
+                ]"
             >
                 <div
                     class="defilement-discret flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-parchemin-200 bg-parchemin-100/70 px-2 dark:border-encre-700 dark:bg-encre-950/50"
@@ -831,6 +928,31 @@ const copier = async () => {
                             aria-hidden="true"
                         >
                             <path d="M5 5l10 10M15 5L5 15" />
+                        </svg>
+                    </button>
+
+                    <!-- Masquer tout le panneau, sur grand écran : rendre
+                         au récit la place qu'il prend. La tranche de
+                         gauche le ramène. -->
+                    <button
+                        type="button"
+                        class="sticky right-0 ml-auto hidden rounded px-2 py-1 text-stone-400 transition hover:text-stone-700 dark:text-stone-600 dark:hover:text-stone-300 lg:block"
+                        aria-label="Masquer le panneau"
+                        title="Masquer le panneau"
+                        @click="panneauOuvert = false"
+                    >
+                        <svg
+                            class="h-4 w-4"
+                            viewBox="0 0 20 20"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.5"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M8 4l6 6-6 6" />
+                            <path d="M4 4v12" />
                         </svg>
                     </button>
                 </div>
@@ -944,6 +1066,10 @@ const copier = async () => {
                 </div>
             </aside>
         </div>
+
+        <!-- Le journal s'enrichit sans rien dire : le MJ y inscrit les PNJ,
+             les lieux et les quêtes pendant qu'on lit le récit. -->
+        <AvisJournal :avis="store.journalRecu" @vu="store.journalRecu = null" />
 
         <ModaleDeConfirmation
             :ouverte="confirmation.ouverte.value"

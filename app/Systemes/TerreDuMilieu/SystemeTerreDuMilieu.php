@@ -286,6 +286,19 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
     }
 
     /**
+     * La section 7 donne des CLASSES d'armes et d'armures, pas un
+     * catalogue : le MJ compose le nom, le tableau fixe les chiffres.
+     *
+     * @param  array<int, mixed>  $inventaire
+     * @param  array<int, string>  $corrections
+     * @return array<int, mixed>
+     */
+    public function normaliserLInventaire(array $inventaire, array &$corrections): array
+    {
+        return SheetSchema::solidiserLEquipement($inventaire, $corrections);
+    }
+
+    /**
      * Rien : ici l'experience se compte (section 8), et les paliers
      * tombent d'eux-memes. Rappeler une montee « aux grandes etapes »
      * ferait monter une table en dehors de ses propres regles.

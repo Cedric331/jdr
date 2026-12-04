@@ -127,6 +127,39 @@ class SheetGlossaire
                 'dé de l\'arme, +2 au corps à corps si la Force est de 15 ou plus, moins la protection de l\'armure de la cible (minimum 1)',
             ],
         ],
+        'talent' => [
+            'titre' => 'Talents',
+            'section' => '18. Talents et métiers',
+            'extraits' => [
+                'Chaque personnage a des talents qui le rendent unique, et certains peuvent devenir un métier pour gagner sa vie.',
+                '+3 aux jets où le talent s\'applique. Un talent de combat ne concerne qu\'un type d\'arme.',
+                'Tous les deux niveaux, le personnage peut acquérir un nouveau talent, à condition de l\'avoir pratiqué ou étudié en jeu',
+            ],
+        ],
+        'langue' => [
+            'titre' => 'Langues',
+            'section' => '19. Langues',
+            'extraits' => [
+                'Un personnage ne comprend que les langues qu\'il connaît. Les autres s\'apprennent avec le temps.',
+                'Phrases simples comprises ; −5 aux jets de Charisme dans cette langue',
+                'Comme un natif ; +2 au Charisme avec les natifs, qui apprécient.',
+            ],
+        ],
+        'ombre' => [
+            'titre' => 'Ombre et Lumière',
+            'section' => '20. Ombre et Lumière',
+            'extraits' => [
+                'Une barre, de −10 (Ombre) à +10 (Lumière), indique vers quel côté penche l\'âme du personnage.',
+                'À −10, le personnage est perdu : il devient un PNJ au service de l\'Ennemi, et le joueur en crée un nouveau.',
+            ],
+        ],
+        'sequelle' => [
+            'titre' => 'Séquelles',
+            'section' => '5. Santé, survie et mort',
+            'extraits' => [
+                'Un coup critique reçu peut laisser une séquelle durable (cicatrice, boiterie, œil perdu) notée sur la fiche.',
+            ],
+        ],
         'protection' => [
             'titre' => 'Protection',
             'section' => '4. Combat',

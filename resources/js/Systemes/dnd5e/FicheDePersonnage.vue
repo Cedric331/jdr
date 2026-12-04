@@ -138,39 +138,100 @@ const sorts = computed(() =>
 );
 
 const desDeVie = computed(() => sheet.value.des_de_vie ?? null);
+
+/** Ce que la section des compétences annonce une fois repliée. */
+const competencesMaitrisees = computed(
+    () => competences.value.filter((c) => c.maitrisee).length,
+);
+
+/**
+ * Les trois scores qu'on relit à chaque round.
+ *
+ * En tuiles et non en lignes : une liste « étiquette : valeur » se lit mot
+ * à mot, une tuile se reconnaît à sa place et à la taille de son chiffre.
+ * C'est toute la différence entre une fiche qu'on consulte et une fiche
+ * qu'on déchiffre.
+ *
+ * La clé est celle du glossaire : la tuile va y chercher son explication
+ * sans qu'on ait à la nommer deux fois.
+ */
+const tuilesDeCombat = computed(() => [
+    { cle: 'ca', libelle: 'Défense', valeur: sheet.value.ca ?? 10 },
+    {
+        cle: 'initiative',
+        libelle: 'Initiative',
+        valeur: signe(deduit.value.initiative ?? 0),
+    },
+    {
+        cle: 'perception_passive',
+        libelle: 'Perception',
+        valeur: deduit.value.perception_passive ?? 10,
+    },
+]);
 const etats = computed(() => sheet.value.etats ?? []);
 const aptitudes = computed(() => sheet.value.aptitudes ?? []);
 
 /**
  * L'inventaire, rangé comme un sac l'est vraiment.
  *
- * Une liste à plat ne se lit pas en pleine partie, et un sac de D&D est
- * justement le plus fourni des deux jeux : on y cherche une arme et on
- * relit trois fois une torche. Même regroupement que l'autre fiche :
- * armes, protections, puis le reste.
+ * Une liste à plat ne se lit pas en pleine partie, et le sac de D&D est le
+ * plus fourni des deux jeux : on y cherche une arme et on relit trois fois
+ * une torche.
  *
- * Les objets sont des objets libres du document : on groupe sur les
- * champs quand le MJ les a donnés (`degats`, `ca`), et une entrée en
- * simple texte ou sans détail reste lisible dans le sac.
+ * Le classement se fait sur la CATÉGORIE DU PACK, pas sur les champs de
+ * la fiche. Le MJ n'écrit que des noms — « Cotte de mailles », « Hache
+ * d'armes », rien de plus — et un classement qui cherchait `degats` ou
+ * `ca` ne trouvait donc jamais rien : les neuf objets d'une fiche réelle
+ * tombaient tous dans « Sac », armure et arbalète comprises.
+ *
+ * Or le pack sait ce qu'est chaque objet, et la notice le dit déjà. Les
+ * champs restent un repli, pour une fiche où le MJ les aurait donnés.
  */
+const RANGEMENT = [
+    { cle: 'armes', titre: 'Armes', categories: ['Arme'] },
+    { cle: 'protections', titre: 'Protections', categories: ['Armure'] },
+    {
+        cle: 'magiques',
+        titre: 'Objets magiques',
+        categories: ['Objet magique'],
+    },
+    { cle: 'outils', titre: 'Outils', categories: ['Outil'] },
+    { cle: 'objets', titre: 'Sac', categories: [] },
+];
+
 const groupes = computed(() => {
-    const armes = [];
-    const protections = [];
-    const objets = [];
+    const paniers = Object.fromEntries(RANGEMENT.map((r) => [r.cle, []]));
 
     for (const brut of sheet.value.inventaire ?? []) {
         const objet = typeof brut === 'string' ? { nom: brut } : (brut ?? {});
 
-        if (objet.degats != null && objet.degats !== '') armes.push(objet);
-        else if (objet.ca != null && objet.ca !== '') protections.push(objet);
-        else objets.push(objet);
+        // La catégorie du pack vient de la notice, qui porte déjà la
+        // source de l'entrée. Elle peut être « Arme » ou, pour un
+        // paragraphe pris sous une entrée plus large, « Arme · Hache ».
+        const categorie = (notice(objet.nom)?.section ?? '').split(' · ')[0];
+
+        const range = RANGEMENT.find((r) => r.categories.includes(categorie));
+
+        if (range) {
+            paniers[range.cle].push(objet);
+
+            continue;
+        }
+
+        // Repli sur les champs : une fiche ancienne, ou un objet inventé
+        // que le MJ a pris la peine de chiffrer.
+        if (objet.degats != null && objet.degats !== '') {
+            paniers.armes.push(objet);
+        } else if (objet.ca != null && objet.ca !== '') {
+            paniers.protections.push(objet);
+        } else {
+            paniers.objets.push(objet);
+        }
     }
 
-    return [
-        { cle: 'armes', titre: 'Armes', objets: armes },
-        { cle: 'protections', titre: 'Protections', objets: protections },
-        { cle: 'objets', titre: 'Sac', objets: objets },
-    ].filter((groupe) => groupe.objets.length > 0);
+    return RANGEMENT.map((r) => ({ ...r, objets: paniers[r.cle] })).filter(
+        (groupe) => groupe.objets.length > 0,
+    );
 });
 
 const sacVide = computed(() => groupes.value.length === 0);
@@ -200,81 +261,145 @@ const sacVide = computed(() => groupes.value.length === 0);
             </p>
         </div>
 
-        <!-- Les deux chiffres qu'on regarde à chaque round, côte à côte :
-             ce qu'il reste à encaisser, et ce qu'il faut toucher. -->
-        <div>
-            <div class="flex items-baseline justify-between gap-3">
+        <!-- LE BANDEAU VITAL.
+
+             Ce qu'on relit à chaque round, en tuiles plutôt qu'en lignes.
+             Une liste « étiquette : valeur » se lit mot à mot ; une tuile
+             se reconnaît à sa place et à la taille de son chiffre, et
+             c'est ce qu'on veut d'une fiche qu'on consulte en jouant.
+
+             Les trois scores d'abord, puis les deux RÉSERVES, qui ne se
+             lisent pas de la même façon : un score est un nombre, une
+             réserve est une proportion, et elle a donc une barre. -->
+        <div class="grid grid-cols-3 gap-2">
+            <div
+                v-for="tuile in tuilesDeCombat"
+                :key="tuile.cle"
+                class="rounded-md border border-parchemin-200 bg-parchemin-100/50 px-2 py-1.5 text-center dark:border-encre-700 dark:bg-encre-800/50"
+            >
                 <Infobulle
-                    v-if="glose('pv')"
-                    :titre="glose('pv').titre"
-                    :texte="glose('pv').texte"
-                    :source="glose('pv').section"
-                    class="text-stone-600 dark:text-stone-400"
+                    v-if="glose(tuile.cle)"
+                    :titre="glose(tuile.cle).titre"
+                    :texte="glose(tuile.cle).texte"
+                    :source="glose(tuile.cle).section"
+                    class="mention block"
                 >
-                    Points de vie
+                    {{ tuile.libelle }}
                 </Infobulle>
-                <span v-else class="text-stone-600 dark:text-stone-400">
-                    Points de vie
+                <span v-else class="mention block">
+                    {{ tuile.libelle }}
                 </span>
                 <span
-                    class="tabular-nums"
-                    :class="
-                        mourant
-                            ? 'text-red-700 dark:text-red-300'
-                            : 'text-stone-800 dark:text-stone-200'
-                    "
+                    class="block font-mono text-xl tabular-nums leading-tight text-stone-900 dark:text-stone-100"
                 >
-                    {{ pv.actuels }} / {{ pv.max }}
-                    <template v-if="pv.temporaires > 0">
-                        +{{ pv.temporaires }}</template
+                    {{ tuile.valeur }}
+                </span>
+            </div>
+        </div>
+
+        <div class="space-y-2">
+            <!-- Les points de vie, et le seul endroit de la fiche où un
+                 chiffre vire au rouge : à 0 on tombe, et le compte des
+                 sauvegardes passe devant tout le reste. -->
+            <div>
+                <div class="flex items-baseline justify-between gap-3">
+                    <Infobulle
+                        v-if="glose('pv')"
+                        :titre="glose('pv').titre"
+                        :texte="glose('pv').texte"
+                        :source="glose('pv').section"
+                        class="mention"
                     >
-                </span>
-            </div>
-            <Barre
-                class="mt-1"
-                hauteur="h-2"
-                :pourcentage="pourcentage(pv.actuels, pv.max)"
-                :couleur="gravementBlesse ? 'bg-red-600' : 'bg-emerald-600'"
-                :libelle="`${pv.actuels} points de vie sur ${pv.max}`"
-            />
+                        Points de vie
+                    </Infobulle>
+                    <span v-else class="mention"> Points de vie </span>
+                    <span
+                        class="font-mono tabular-nums"
+                        :class="
+                            mourant
+                                ? 'text-red-700 dark:text-red-300'
+                                : 'text-stone-800 dark:text-stone-200'
+                        "
+                    >
+                        {{ pv.actuels
+                        }}<span class="text-stone-400 dark:text-stone-500"
+                            >/{{ pv.max }}</span
+                        >
+                        <!-- Ils absorbent avant les PV et ne se soignent
+                             pas : un « +7 » sans explication se lit comme
+                             un bonus ordinaire. -->
+                        <template v-if="pv.temporaires > 0">
+                            <Infobulle
+                                v-if="glose('pv_temporaires')"
+                                :titre="glose('pv_temporaires').titre"
+                                :texte="glose('pv_temporaires').texte"
+                                :source="glose('pv_temporaires').section"
+                                class="text-emerald-700 dark:text-emerald-400"
+                                >+{{ pv.temporaires }}</Infobulle
+                            ><span
+                                v-else
+                                class="text-emerald-700 dark:text-emerald-400"
+                            >
+                                +{{ pv.temporaires }}</span
+                            ></template
+                        >
+                    </span>
+                </div>
+                <Barre
+                    class="mt-1"
+                    hauteur="h-2"
+                    :pourcentage="pourcentage(pv.actuels, pv.max)"
+                    :couleur="gravementBlesse ? 'bg-red-600' : 'bg-emerald-600'"
+                    :libelle="`${pv.actuels} points de vie sur ${pv.max}`"
+                />
 
-            <!-- À 0 PV, c'est le compte des sauvegardes qui décide de tout :
-                 il passe devant le reste. -->
-            <p
-                v-if="mourant"
-                class="mt-1 text-red-700 dark:text-red-300"
-                role="status"
-            >
-                Inconscient et mourant : {{ jetsDeMort.succes }} réussite(s),
-                {{ jetsDeMort.echecs }} échec(s) sur trois.
-            </p>
-
-            <div class="mt-2 flex items-baseline justify-between gap-3">
-                <Infobulle
-                    v-if="glose('ca')"
-                    :titre="glose('ca').titre"
-                    :texte="glose('ca').texte"
-                    :source="glose('ca').section"
-                    class="text-stone-600 dark:text-stone-400"
+                <!-- À 0 PV, c'est le compte des sauvegardes qui décide de
+                     tout : il passe devant le reste. -->
+                <p
+                    v-if="mourant"
+                    class="mt-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+                    role="status"
                 >
-                    Classe d’armure
-                </Infobulle>
-                <span v-else class="text-stone-600 dark:text-stone-400">
-                    Classe d’armure
-                </span>
-                <span class="tabular-nums text-stone-800 dark:text-stone-200">
-                    {{ sheet.ca ?? 10 }}
-                </span>
+                    Inconscient et mourant :
+                    {{ jetsDeMort.succes }} réussite(s),
+                    {{ jetsDeMort.echecs }} échec(s) sur trois.
+                </p>
             </div>
 
-            <div
-                class="mt-1 flex items-baseline justify-between gap-3 text-stone-500 dark:text-stone-400"
-            >
-                <span>Initiative · Perception passive</span>
-                <span class="tabular-nums">
-                    {{ signe(deduit.initiative ?? 0) }} ·
-                    {{ deduit.perception_passive ?? 10 }}
-                </span>
+            <!-- L'autre réserve, et elle se lit comme la première : c'est
+                 ce qu'un repos court permet de récupérer. Elle vivait tout
+                 en bas de la fiche, entre les caractéristiques et les
+                 aptitudes, loin de ce à quoi elle sert. -->
+            <div v-if="desDeVie && desDeVie.total">
+                <div class="flex items-baseline justify-between gap-3">
+                    <Infobulle
+                        v-if="glose('des_de_vie')"
+                        :titre="glose('des_de_vie').titre"
+                        :texte="glose('des_de_vie').texte"
+                        :source="glose('des_de_vie').section"
+                        class="mention"
+                    >
+                        Dés de vie
+                    </Infobulle>
+                    <span v-else class="mention"> Dés de vie </span>
+                    <span
+                        class="font-mono tabular-nums text-stone-800 dark:text-stone-200"
+                    >
+                        {{ desDeVie.restants
+                        }}<span class="text-stone-400 dark:text-stone-500"
+                            >/{{ desDeVie.total }}</span
+                        >
+                        d{{ desDeVie.face }}
+                    </span>
+                </div>
+                <Barre
+                    class="mt-1"
+                    :pourcentage="
+                        pourcentage(desDeVie.restants, desDeVie.total)
+                    "
+                    couleur="bg-stone-400 dark:bg-stone-500"
+                    :libelle="`${desDeVie.restants} dés de vie sur ${desDeVie.total}`"
+                />
             </div>
         </div>
 
@@ -299,11 +424,23 @@ const sacVide = computed(() => groupes.value.length === 0);
                     </Infobulle>
                     <template v-else>{{ etat }}</template>
                 </li>
+                <!-- Six niveaux cumulatifs, du desavantage a la mort :
+                     un « épuisement 3 » nu ne dit pas ce qu'il coute. -->
                 <li
                     v-if="(sheet.epuisement ?? 0) > 0"
                     class="rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
                 >
-                    épuisement {{ sheet.epuisement }}
+                    <Infobulle
+                        v-if="glose('epuisement')"
+                        :titre="glose('epuisement').titre"
+                        :texte="glose('epuisement').texte"
+                        :source="glose('epuisement').section"
+                    >
+                        épuisement {{ sheet.epuisement }}
+                    </Infobulle>
+                    <template v-else>
+                        épuisement {{ sheet.epuisement }}
+                    </template>
                 </li>
             </ul>
         </section>
@@ -390,9 +527,33 @@ const sacVide = computed(() => groupes.value.length === 0);
             cle="dnd-magie"
         >
             <template v-if="sheet.sorts?.dd_sauvegarde" #resume>
+                <!-- Deux chiffres qu'on relit a chaque sort, et dont rien
+                     ne disait d'ou ils venaient ni contre quoi ils se
+                     jouent. -->
                 <span class="text-stone-500 dark:text-stone-400">
-                    DD {{ sheet.sorts.dd_sauvegarde }} ·
-                    {{ signe(sheet.sorts.bonus_attaque ?? 0) }} à l’attaque
+                    <Infobulle
+                        v-if="glose('dd_sorts')"
+                        :titre="glose('dd_sorts').titre"
+                        :texte="glose('dd_sorts').texte"
+                        :source="glose('dd_sorts').section"
+                    >
+                        DD {{ sheet.sorts.dd_sauvegarde }}
+                    </Infobulle>
+                    <template v-else>
+                        DD {{ sheet.sorts.dd_sauvegarde }}
+                    </template>
+                    ·
+                    <Infobulle
+                        v-if="glose('attaque_sort')"
+                        :titre="glose('attaque_sort').titre"
+                        :texte="glose('attaque_sort').texte"
+                        :source="glose('attaque_sort').section"
+                    >
+                        {{ signe(sheet.sorts.bonus_attaque ?? 0) }} à l’attaque
+                    </Infobulle>
+                    <template v-else>
+                        {{ signe(sheet.sorts.bonus_attaque ?? 0) }} à l’attaque
+                    </template>
                 </span>
             </template>
 
@@ -400,7 +561,18 @@ const sacVide = computed(() => groupes.value.length === 0);
                 v-if="sheet.concentration?.sort"
                 class="mt-1 text-stone-700 dark:text-stone-300"
             >
-                Concentré sur <em>{{ sheet.concentration.sort }}</em>
+                <!-- Un seul sort a la fois, et chaque coup recu menace de
+                     le rompre : la regle qui coute le plus cher a oublier. -->
+                <Infobulle
+                    v-if="glose('concentration')"
+                    :titre="glose('concentration').titre"
+                    :texte="glose('concentration').texte"
+                    :source="glose('concentration').section"
+                >
+                    Concentré
+                </Infobulle>
+                <template v-else>Concentré</template>
+                sur <em>{{ sheet.concentration.sort }}</em>
             </p>
 
             <div v-for="rangee in sorts" :key="rangee.cle" class="mt-1.5">
@@ -438,7 +610,15 @@ const sacVide = computed(() => groupes.value.length === 0);
                     <span
                         class="w-14 shrink-0 text-stone-500 dark:text-stone-400"
                     >
-                        Rang {{ e.rang }}
+                        <Infobulle
+                            v-if="glose('emplacements')"
+                            :titre="glose('emplacements').titre"
+                            :texte="glose('emplacements').texte"
+                            :source="glose('emplacements').section"
+                        >
+                            Rang {{ e.rang }}
+                        </Infobulle>
+                        <template v-else>Rang {{ e.rang }}</template>
                     </span>
                     <Barre
                         class="flex-1"
@@ -457,6 +637,17 @@ const sacVide = computed(() => groupes.value.length === 0);
              utilise, et le joueur ne doit pas les chercher dans dix-huit
              lignes. -->
         <SectionRepliable titre="Compétences" cle="dnd-competences">
+            <!-- Repliée, une section doit encore dire quelque chose :
+                 sinon le pli se paie d'un aller-retour pour savoir ce
+                 qu'il cache, et personne ne replie plus rien. -->
+            <template v-if="competencesMaitrisees" #resume>
+                <span class="text-stone-500 dark:text-stone-400">
+                    {{ competencesMaitrisees }} maîtrisée{{
+                        competencesMaitrisees > 1 ? 's' : ''
+                    }}
+                </span>
+            </template>
+
             <div
                 class="mt-1 grid gap-x-4 gap-y-0.5"
                 style="
@@ -473,12 +664,26 @@ const sacVide = computed(() => groupes.value.length === 0);
                             : 'text-stone-500 dark:text-stone-400'
                     "
                 >
-                    <span>
-                        <span v-if="c.expertise" aria-label="expertise">◆</span>
-                        <span v-else-if="c.maitrisee" aria-label="maîtrisée"
-                            >●</span
+                    <span class="flex items-baseline gap-1.5">
+                        <!-- Une colonne fixe pour la marque : sans elle,
+                             les compétences maîtrisées commencent un cran
+                             plus à gauche que les autres, et la liste perd
+                             l'alignement qui la rend lisible d'un coup. -->
+                        <span
+                            class="w-2 shrink-0 text-center text-[10px] leading-none"
+                            :class="
+                                c.expertise
+                                    ? 'text-laiton-600 dark:text-laiton-400'
+                                    : ''
+                            "
                         >
-                        <span v-else class="opacity-0">○</span>
+                            <template v-if="c.expertise"
+                                ><span aria-label="expertise">◆</span></template
+                            >
+                            <template v-else-if="c.maitrisee"
+                                ><span aria-label="maîtrisée">●</span></template
+                            >
+                        </span>
                         <Infobulle
                             v-if="notice(c.libelle)"
                             :titre="notice(c.libelle).titre"
@@ -494,9 +699,18 @@ const sacVide = computed(() => groupes.value.length === 0);
             </div>
         </SectionRepliable>
 
-        <section>
-            <h4 class="mention flex items-baseline justify-between gap-2">
-                <span>Caractéristiques</span>
+        <!-- LES SIX CARACTÉRISTIQUES, en blocs.
+
+             Elles se lisaient en prose : « Force 16 (+3) sauv. +5 », une
+             ligne par caractéristique, à chercher mot à mot. C'est le bloc
+             le plus reconnaissable d'une fiche de D&D, et celui qui se
+             prête le mieux à une lecture d'un coup d'œil.
+
+             Le MODIFICATEUR passe devant le score, parce que c'est lui
+             qu'on ajoute à un jet : le score, on ne s'en sert presque
+             jamais directement. -->
+        <SectionRepliable titre="Caractéristiques" cle="dnd-caracs">
+            <template #resume>
                 <Infobulle
                     v-if="glose('bonus_maitrise')"
                     :titre="glose('bonus_maitrise').titre"
@@ -506,81 +720,95 @@ const sacVide = computed(() => groupes.value.length === 0);
                 >
                     maîtrise {{ signe(deduit.bonus_maitrise ?? 2) }}
                 </Infobulle>
-            </h4>
+                <span v-else class="text-stone-500 dark:text-stone-400">
+                    maîtrise {{ signe(deduit.bonus_maitrise ?? 2) }}
+                </span>
+            </template>
+
             <div
-                class="mt-1 grid gap-x-4 gap-y-0.5"
+                class="grid gap-1.5"
                 style="
-                    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+                    grid-template-columns: repeat(
+                        auto-fit,
+                        minmax(5.5rem, 1fr)
+                    );
                 "
             >
                 <div
                     v-for="c in caracteristiques"
                     :key="c.cle"
-                    class="flex items-baseline justify-between gap-2"
+                    class="rounded-md border border-parchemin-200 px-1.5 py-1 text-center dark:border-encre-700"
                 >
                     <Infobulle
                         v-if="glose(c.cle)"
                         :titre="glose(c.cle).titre"
                         :texte="glose(c.cle).texte"
                         :source="glose(c.cle).section"
-                        class="text-stone-600 dark:text-stone-400"
+                        class="mention block"
                     >
-                        {{ c.libelle }}
+                        {{ c.abreviation }}
                     </Infobulle>
-                    <span v-else class="text-stone-600 dark:text-stone-400">
-                        {{ c.libelle }}
+                    <span v-else class="mention block">
+                        {{ c.abreviation }}
                     </span>
-                    <span class="tabular-nums">
+
+                    <!-- Le modificateur, en grand : c'est lui qu'on ajoute
+                         au dé. Le score brut suit, en petit. -->
+                    <span
+                        class="block font-mono text-lg tabular-nums leading-tight text-stone-900 dark:text-stone-100"
+                    >
+                        {{ signe(c.modificateur) }}
+                    </span>
+                    <span
+                        class="block font-mono text-[11px] tabular-nums leading-tight text-stone-400 dark:text-stone-500"
+                    >
                         {{ c.valeur }}
-                        <span class="text-stone-500 dark:text-stone-400">
-                            ({{ signe(c.modificateur) }})
-                        </span>
-                        <span
-                            class="ml-1"
-                            :class="
-                                c.maitrisee
-                                    ? 'text-stone-800 dark:text-stone-200'
-                                    : 'text-stone-400 dark:text-stone-500'
-                            "
-                            :title="`Sauvegarde de ${c.libelle}`"
+                    </span>
+
+                    <!-- La sauvegarde, détachée par un filet : c'est un
+                         autre jet, pas une variante du premier. Le point
+                         marque la maîtrise, comme pour les compétences. -->
+                    <span
+                        class="mt-1 block border-t border-parchemin-200 pt-0.5 font-mono text-[11px] tabular-nums dark:border-encre-700"
+                        :class="
+                            c.maitrisee
+                                ? 'text-stone-700 dark:text-stone-300'
+                                : 'text-stone-400 dark:text-stone-500'
+                        "
+                    >
+                        <Infobulle
+                            v-if="glose('sauvegarde')"
+                            :titre="`Sauvegarde de ${c.libelle}`"
+                            :texte="glose('sauvegarde').texte"
+                            :source="glose('sauvegarde').section"
                         >
-                            sauv. {{ signe(c.sauvegarde) }}
-                        </span>
+                            <span v-if="c.maitrisee" aria-label="maîtrisée"
+                                >●</span
+                            >
+                            {{ signe(c.sauvegarde) }}
+                        </Infobulle>
+                        <template v-else>
+                            <span v-if="c.maitrisee" aria-label="maîtrisée"
+                                >●</span
+                            >
+                            {{ signe(c.sauvegarde) }}
+                        </template>
                     </span>
                 </div>
             </div>
-        </section>
-
-        <section v-if="desDeVie && desDeVie.total">
-            <h4 class="mention flex items-baseline justify-between gap-2">
-                <Infobulle
-                    v-if="glose('des_de_vie')"
-                    :titre="glose('des_de_vie').titre"
-                    :texte="glose('des_de_vie').texte"
-                    :source="glose('des_de_vie').section"
-                >
-                    Dés de vie
-                </Infobulle>
-                <span v-else>Dés de vie</span>
-                <span class="tabular-nums text-stone-500 dark:text-stone-400">
-                    {{ desDeVie.restants }}/{{ desDeVie.total }} d{{
-                        desDeVie.face
-                    }}
-                </span>
-            </h4>
-            <Barre
-                class="mt-1.5"
-                :pourcentage="pourcentage(desDeVie.restants, desDeVie.total)"
-                couleur="bg-stone-400 dark:bg-stone-500"
-                :libelle="`${desDeVie.restants} dés de vie sur ${desDeVie.total}`"
-            />
-        </section>
+        </SectionRepliable>
 
         <SectionRepliable
             v-if="aptitudes.length"
             titre="Aptitudes"
             cle="dnd-aptitudes"
         >
+            <template #resume>
+                <span class="text-stone-500 dark:text-stone-400">
+                    {{ aptitudes.length }}
+                </span>
+            </template>
+
             <ul class="mt-1 space-y-0.5">
                 <li v-for="a in aptitudes" :key="a.nom">
                     <Infobulle

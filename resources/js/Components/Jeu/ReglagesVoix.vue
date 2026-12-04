@@ -17,6 +17,21 @@ onUnmounted(() => window.removeEventListener('keydown', surEchap));
 const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
 
 /**
+ * Le niveau d'une voix, écrit à côté de son nom.
+ *
+ * Sans lui, le joueur essaie, trouve le résultat médiocre et met en cause
+ * le service. L'écart vient de la voix : le catalogue d'OpenAI mélange
+ * deux générations, et une seule prend vraiment la direction de jeu.
+ */
+const NIVEAUX = {
+    superieure: ' — qualité supérieure',
+    moyenne: ' — qualité moyenne',
+    gratuite: ' — gratuite',
+};
+
+const niveau = (qualite) => NIVEAUX[qualite] ?? '';
+
+/**
  * Une voix distante ne peut pas promettre ce qu'une voix locale promet.
  *
  * Le texte du récit sort alors de la machine, et chaque timbre écouté est
@@ -139,7 +154,7 @@ const distante = computed(
                         :key="v.name"
                         :value="v.name"
                     >
-                        {{ v.libelle }}
+                        {{ v.libelle }}{{ niveau(v.qualite) }}
                     </option>
                 </select>
             </div>
@@ -153,8 +168,10 @@ const distante = computed(
                 v-if="distante"
                 class="mt-1 text-xs text-stone-500 dark:text-stone-400"
             >
-                Quatre voix seulement, et c'est voulu : chaque timbre écouté est
-                une synthèse de plus à payer pour le même texte.
+                Quatre voix sur treize : le catalogue mélange deux générations,
+                et seules les voix supérieures jouent vraiment le récit, les
+                autres le récitent. Chaque timbre écouté est en outre une
+                synthèse de plus à payer pour le même texte.
             </p>
             <p
                 v-else-if="voix.serveur.value"

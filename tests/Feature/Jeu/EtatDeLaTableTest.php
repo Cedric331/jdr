@@ -334,7 +334,11 @@ it('nomme les joueurs qui n ont rien dit', function (): void {
     expect($contenu)
         ->toContain('<silencieux>')
         ->toContain('Taciturne')
-        ->toContain('ne font donc RIEN');
+        // Nommer les actes plutot que de dire « ils ne font rien » : c'est
+        // sur un objet ramasse que la consigne generale avait cede.
+        ->toContain('AUCUN acte')
+        ->toContain('ne ramassent rien')
+        ->toContain('Rien n\'entre dans leur inventaire');
 });
 
 /** Tous ont parle : pas une ligne, donc pas un token. */
@@ -358,6 +362,73 @@ it('interdit au MJ de jouer a la place des joueurs', function (): void {
         // Le cas le plus frequent, et celui qui a ete constate en partie.
         ->toContain('aucun bonus d\'aide')
         ->and($systeme->cachable)->toBeTrue();
+});
+
+/**
+ * Un panier de vivres pose dans une salle, que personne n'avait dit
+ * ramasser, s'est retrouve dans un inventaire : le MJ l'avait decide.
+ *
+ * La consigne qui existait interdisait AUSSI de faire parler ou se
+ * deplacer un personnage, ce qui est le liant ordinaire du recit : trop
+ * large, elle se faisait enfreindre partout, et plus rien ne la tenait la
+ * ou elle comptait. Elle passe donc par une ligne nette : le liant au MJ,
+ * l'ACTE au joueur, et le test de l'acte est qu'il changerait une fiche.
+ */
+it('separe le liant du recit, qui appartient au MJ, de l acte, qui ne lui appartient pas', function (): void {
+    $systeme = collect(app(ContextBuilder::class)->construire($this->tour)->blocs)
+        ->firstWhere('nom', 'systeme')->contenu;
+
+    expect($systeme)
+        // Les actes nommes un par un : une liste se suit mieux qu'un
+        // principe, et c'est elle qui manquait.
+        ->toContain('ramasser')
+        ->toContain('utiliser')
+        ->toContain('ouvrir')
+        // Le critere, pour tout ce que la liste n'a pas prevu.
+        ->toContain('changerait-il sa fiche')
+        // Et le liant, explicitement RENDU au MJ : sans cela, la consigne
+        // interdit aussi de faire marcher un personnage sur le chemin
+        // qu'il vient de prendre.
+        ->toContain('LE LIANT DU RECIT t\'appartient');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Les indices, eteints par defaut
+|--------------------------------------------------------------------------
+|
+| Le MJ terminait ses tours en indiquant quoi faire (« pour passer, vous
+| pouvez utiliser tel objet »). Chercher EST le jeu : le souffler, c'est
+| jouer a la place de la table par un autre chemin que de lui prendre ses
+| actions. L'aide garde sa place a certaines tables, d'ou un reglage.
+*/
+it('interdit au MJ de souffler la solution par defaut', function (): void {
+    $systeme = collect(app(ContextBuilder::class)->construire($this->tour)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    expect($systeme->contenu)
+        ->toContain('Tu ne souffles pas la solution')
+        ->toContain('AUCUNE action')
+        ->not->toContain('Les indices sont ouverts')
+        // La consigne vit dans le prefixe mis en cache : elle ne coute son
+        // plein tarif qu'une fois.
+        ->and($systeme->cachable)->toBeTrue();
+});
+
+it('autorise une piste quand l hote a ouvert les indices', function (): void {
+    $this->partie->forceFill([
+        'settings' => [...$this->partie->settings, 'indices_mj' => true],
+    ])->save();
+
+    $systeme = collect(app(ContextBuilder::class)->construire($this->tour->fresh())->blocs)
+        ->firstWhere('nom', 'systeme')->contenu;
+
+    expect($systeme)
+        ->toContain('Les indices sont ouverts')
+        ->not->toContain('Tu ne souffles pas la solution')
+        // Une piste se montre, elle ne s'execute pas : ouvrir les indices
+        // ne rouvre pas le droit d'agir a la place des joueurs.
+        ->toContain('Montrer la corde n\'est pas la nouer');
 });
 
 /*

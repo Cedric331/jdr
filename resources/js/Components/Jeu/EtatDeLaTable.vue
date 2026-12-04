@@ -15,6 +15,17 @@ import { computed } from 'vue';
 const props = defineProps({
     combat: { type: Object, default: null },
     temps: { type: Object, default: null },
+
+    /**
+     * La colonne de combat est-elle dépliée ?
+     *
+     * Elle dit les mêmes choses, en mieux et à hauteur d'œil. Les répéter
+     * ici prendrait trois lignes au-dessus du récit pour rien, et deux
+     * listes d'ennemis côte à côte invitent à chercher laquelle est à
+     * jour. Le bandeau reste complet partout où la colonne n'existe pas :
+     * sous 1280 px, et quand elle est repliée.
+     */
+    colonneDeCombat: { type: Boolean, default: false },
 });
 
 const dateLisible = computed(() => {
@@ -98,6 +109,7 @@ const rien = computed(() => !dateLisible.value && !props.combat);
         <ul
             v-if="adversaires.length"
             class="mt-2 flex flex-wrap gap-x-5 gap-y-1.5"
+            :class="colonneDeCombat ? 'xl:hidden' : ''"
         >
             <li
                 v-for="adversaire in adversaires"
@@ -151,6 +163,7 @@ const rien = computed(() => !dateLisible.value && !props.combat);
             v-for="cible in encercles"
             :key="cible.nom"
             class="texte-fiche mt-1 text-red-700 dark:text-red-300"
+            :class="colonneDeCombat ? 'xl:hidden' : ''"
         >
             {{ cible.nom }} est encerclé : −{{ cible.malus }} en Défense.
         </p>
