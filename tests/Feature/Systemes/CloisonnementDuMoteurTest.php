@@ -94,6 +94,28 @@ it('ne dit pas un mot de Tolkien dans un prompt de creation D&D', function (): v
         ->not->toContain('barre');
 });
 
+/**
+ * Une fiche reelle d'occultiste portait trois sorts inventes sur cinq :
+ * aucun n'avait d'infobulle, et le joueur jouait des noms muets. La regle
+ * des noms exacts couvrait les aptitudes et l'equipement, pas les sorts.
+ */
+it('exige des sorts du pack, nommes a la lettre', function (): void {
+    $partie = partieDe('dnd5e', $this->reglesDnd);
+
+    $personnage = Character::factory()->enAttente()->create([
+        'campaign_id' => $partie->id,
+        'creation_answers' => ['race' => 'Humain', 'classe' => 'Occultiste'],
+        'creation_roll' => ['valeurs' => [15, 14, 13, 12, 10, 8]],
+    ]);
+
+    $contexte = app(SheetPromptBuilder::class)->construire($personnage);
+
+    $prompt = collect($contexte->blocs)->map(fn ($b) => $b->contenu)->implode("\n");
+
+    expect($prompt)->toContain('MEME REGLE POUR LES SORTS')
+        ->and(json_encode($contexte->outils))->toContain('Noms EXACTS de sorts du pack');
+});
+
 it('garde a la Terre du Milieu toute sa consigne de creation', function (): void {
     $partie = partieDe('terre-du-milieu');
 

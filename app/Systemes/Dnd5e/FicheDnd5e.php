@@ -469,8 +469,18 @@ class FicheDnd5e
                             'description' => 'Celle qui porte la magie de la classe : '
                                 .'« intelligence », « sagesse » ou « charisme ».',
                         ],
-                        'mineurs' => ['type' => 'array', 'items' => ['type' => 'string']],
-                        'prepares' => ['type' => 'array', 'items' => ['type' => 'string']],
+                        'mineurs' => [
+                            'type' => 'array',
+                            'items' => ['type' => 'string'],
+                            'description' => 'Noms EXACTS de sorts du pack, '
+                                .'jamais inventes.',
+                        ],
+                        'prepares' => [
+                            'type' => 'array',
+                            'items' => ['type' => 'string'],
+                            'description' => 'Noms EXACTS de sorts du pack, '
+                                .'jamais inventes.',
+                        ],
                         'emplacements' => [
                             'type' => 'object',
                             'description' => 'Emplacements MAXIMUM par rang, pour le '

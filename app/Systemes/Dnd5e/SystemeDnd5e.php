@@ -512,6 +512,14 @@ class SystemeDnd5e implements SystemeDeJeu
         Et tout objet invente, qui n'a donc aucune entree, doit porter une
         `note` courte disant ce qu'il est ou ce qu'il permet.
 
+        MEME REGLE POUR LES SORTS, en plus stricte : tu n'en inventes
+        aucun. Un sort est un paquet de regles chiffrees, portee, des,
+        duree, concentration, qu'un nom invente n'a pas : le joueur
+        survole un nom muet, et toi-meme n'as aucune regle a appliquer au
+        premier lancer. Choisis les sorts mineurs et prepares DANS le
+        pack, qui porte tous ceux du SRD, et nomme-les a la lettre :
+        « Decharge occulte », pas « Explosion du pacte ».
+
         ### Ce que le joueur a repondu
 
         Il a repondu a la race, a la sous-race, a la classe, et peut-etre a

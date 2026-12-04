@@ -9,6 +9,7 @@ use App\Services\Ai\Contracts\NarrationProvider;
 use App\Services\Ai\NarrationInterrompue;
 use App\Services\Ai\NarrationResult;
 use App\Services\Ai\PromptContext;
+use App\Services\Ai\ReparationDesChamps;
 use RuntimeException;
 use Throwable;
 
@@ -178,10 +179,15 @@ class AnthropicNarrationProvider implements NarrationProvider
             }
 
             if ($type === 'tool_use') {
+                // Le modele laisse parfois fuir sa syntaxe d'appel d'outil
+                // DANS une valeur (« </resume> <parameter name="traits"> »),
+                // et ces balises partaient telles quelles jusqu'a la fiche
+                // du joueur. Repare ici, au seul point par ou passent toutes
+                // les reponses reelles.
                 $demandes[] = [
                     'id' => $bloc->id,
                     'nom' => $bloc->name,
-                    'entree' => (array) $bloc->input,
+                    'entree' => ReparationDesChamps::reparer((array) $bloc->input),
                 ];
 
                 continue;
