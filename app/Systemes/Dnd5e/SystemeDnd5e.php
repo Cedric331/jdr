@@ -495,10 +495,19 @@ class SystemeDnd5e implements SystemeDeJeu
         tokens pour une phrase deja ecrite. Dans le doute sur l'ADRESSE,
         donne le nom seul plutot qu'une adresse inventee.
 
+        Une aptitude de race, de sous-classe ou de patron n'a souvent PAS
+        d'entree a elle : elle vit dans l'entree qui la contient. Donne
+        alors l'adresse du CONTENANT, « Race/dwarf » pour « Vision dans le
+        noir », « Sous-classe/fiend » pour « Benediction du Tenebreux » :
+        le serveur sait en extraire le paragraphe qui porte le nom exact.
+
         MEME REGLE POUR L'EQUIPEMENT. « Vetements courants » et « Sac
         d'explorateur de donjon » ne retrouvent rien, quand le pack ecrit
         « Vetements communs » et « Paquetage d'explorateur de donjon » :
-        deux objets de depart sans explication pour un synonyme.
+        deux objets de depart sans explication pour un synonyme. Et nomme
+        l'objet ENTIER, tel que le pack l'ecrit : « Carreaux d'arbalete »,
+        pas « Carreaux » ; « Plume a ecrire », pas « Plume ». Un raccourci
+        ne retrouve rien non plus.
 
         Le pack porte un CATALOGUE complet : armes, armures, equipement,
         outils, montures, objets magiques. Sers-t'en d'abord, et nomme a la
@@ -509,8 +518,10 @@ class SystemeDnd5e implements SystemeDeJeu
         proprietes. Un objet invente qui ne ressemble a rien oblige la
         table a te demander ce qu'il fait, chaque fois qu'elle s'en sert.
 
-        Et tout objet invente, qui n'a donc aucune entree, doit porter une
-        `note` courte disant ce qu'il est ou ce qu'il permet.
+        Et tout objet SANS ENTREE au pack, qu'il soit invente ou
+        simplement absent du SRD, un focaliseur arcanique par exemple,
+        doit porter une `note` courte disant ce qu'il est ou ce qu'il
+        permet.
 
         MEME REGLE POUR LES SORTS, en plus stricte : tu n'en inventes
         aucun. Un sort est un paquet de regles chiffrees, portee, des,
@@ -518,7 +529,10 @@ class SystemeDnd5e implements SystemeDeJeu
         survole un nom muet, et toi-meme n'as aucune regle a appliquer au
         premier lancer. Choisis les sorts mineurs et prepares DANS le
         pack, qui porte tous ceux du SRD, et nomme-les a la lettre :
-        « Decharge occulte », pas « Explosion du pacte ».
+        « Decharge occulte », pas « Explosion du pacte ». Attention, le
+        SRD ne porte PAS tous les sorts du jeu : si celui que tu voulais
+        n'y est pas, « Malefice » par exemple, prends-en un du pack a
+        l'effet proche au lieu d'ecrire un nom que le pack ignore.
 
         ### Ce que le joueur a repondu
 
