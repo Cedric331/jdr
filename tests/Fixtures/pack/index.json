@@ -68,5 +68,19 @@
     "nom_en": "Fighting Style",
     "fichier": "02_personnages/aptitudes.md",
     "info": "Guerrier"
+  },
+  {
+    "categorie": "Sort",
+    "nom_fr": "Main du mage",
+    "nom_en": "Mage Hand",
+    "fichier": "03_sorts/mage-hand.md",
+    "info": "Sort mineur"
+  },
+  {
+    "categorie": "Aptitude de classe",
+    "nom_fr": "Sorts : Magicien",
+    "nom_en": "Spellcasting: Wizard",
+    "fichier": "02_personnages/spellcasting.md",
+    "info": "Magicien"
   }
 ]

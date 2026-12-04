@@ -261,6 +261,23 @@ class CampaignController extends Controller
                     // Le MJ a-t-il le droit de souffler ? Eteint par
                     // defaut : chercher quoi faire est le jeu.
                     'indicesMj' => (bool) $partie->reglage('indices_mj', false),
+                    // Les deux vrais leviers de cout et de plaisir. Ils
+                    // n'existaient qu'a la creation : une table decouvre
+                    // pourtant au bout d'une heure que la narration est
+                    // trop longue, ou qu'elle veut un modele plus fin, et
+                    // elle n'allait pas recreer la partie pour cela.
+                    'longueurNarration' => (string) $partie->reglage('longueur_narration', 'long'),
+                    'modeleNarration' => $partie->reglage('modele_narration'),
+                    'modeles' => AiModel::disponiblesPour(AiUsage::Narration)
+                        ->map(fn (AiModel $m) => [
+                            'id' => $m->model_id,
+                            'nom' => $m->label,
+                            'defaut' => in_array(
+                                AiUsage::Narration->value,
+                                $m->defaut_pour ?? [],
+                                true,
+                            ),
+                        ])->values(),
                 ] : null,
             ],
 
@@ -526,6 +543,11 @@ class CampaignController extends Controller
             // suivant. C'est le prix d'une montee de version de regles, et
             // il se paie une seule fois.
             'indices_mj' => ['sometimes', 'boolean'],
+            // Le registre tranche quels modeles existent : une valeur
+            // libre ferait partir un tour vers un modele retire, et
+            // l'appel echouerait au moment de le payer.
+            'longueur_narration' => ['sometimes', 'in:court,moyen,long'],
+            'modele_narration' => ['sometimes', 'nullable', 'string', 'exists:ai_models,model_id'],
         ]);
 
         $partie->update([

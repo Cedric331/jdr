@@ -390,6 +390,14 @@ const lireLesColonnes = () => {
 const prefsColonnes = lireLesColonnes();
 
 const combatOuvert = ref(prefsColonnes.combat !== false);
+
+/** Ce que le rail annonce une fois la colonne repliée. */
+const adversairesDebout = computed(
+    () =>
+        (store.combat?.adversaires ?? []).filter(
+            (a) => a.pv == null || a.pv > 0,
+        ).length,
+);
 const panneauOuvert = ref(prefsColonnes.panneau !== false);
 
 watch([combatOuvert, panneauOuvert], ([combat, panneau]) => {
@@ -708,33 +716,53 @@ const copier = async () => {
                 <ColonneDeCombat
                     :combat="store.combat"
                     :mon-personnage="maFicheVive?.name ?? null"
+                    @replier="combatOuvert = false"
                 />
-
-                <button
-                    type="button"
-                    class="shrink-0 border-t border-parchemin-200 px-3 py-1.5 text-left text-xs text-stone-500 transition hover:bg-parchemin-100 hover:text-stone-800 dark:border-encre-700 dark:text-stone-400 dark:hover:bg-encre-800 dark:hover:text-stone-200"
-                    title="Replier la colonne de combat"
-                    @click="combatOuvert = false"
-                >
-                    ‹ Replier le combat
-                </button>
             </aside>
 
-            <!-- Repliée, elle laisse une tranche : sans elle, rien ne
-                 dirait qu'il y a une colonne à rouvrir, et un combat se
-                 jouerait sans que la table sache qu'elle a ses chiffres. -->
+            <!-- Repliée, il reste un RAIL, comme le menu latéral d'un site.
+                 Assez large pour qu'on le voie et qu'on clique dessus, assez
+                 étroit pour rendre sa place au récit. Sans lui, replier
+                 serait sans retour : le bouton vit dans la colonne.
+
+                 Il disparaît avec le combat : hors combat, rien. -->
             <button
                 v-else-if="store.combat"
                 type="button"
-                class="hidden shrink-0 border-r border-parchemin-200 bg-parchemin-100/40 px-1.5 text-xs text-stone-500 transition hover:bg-parchemin-100 hover:text-stone-800 dark:border-encre-700 dark:bg-encre-950/30 dark:text-stone-400 dark:hover:bg-encre-800 dark:hover:text-stone-200 xl:block"
-                title="Afficher le combat"
+                class="group hidden w-9 shrink-0 flex-col items-center gap-3 border-r border-parchemin-200 bg-parchemin-100/40 py-3 transition hover:bg-parchemin-100 dark:border-encre-700 dark:bg-encre-950/30 dark:hover:bg-encre-800 xl:flex"
+                title="Afficher la colonne de combat"
+                aria-label="Afficher la colonne de combat"
+                :aria-expanded="false"
                 @click="combatOuvert = true"
             >
+                <svg
+                    class="h-4 w-4 shrink-0 text-stone-400 transition group-hover:text-stone-700 dark:text-stone-500 dark:group-hover:text-stone-200"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M8 4l5 6-5 6" />
+                </svg>
+
                 <span
-                    class="mention"
+                    class="mention whitespace-nowrap"
                     style="writing-mode: vertical-rl; text-orientation: mixed"
                 >
-                    Combat ›
+                    Combat
+                </span>
+
+                <!-- Le nombre d'adversaires debout : replié, le rail doit
+                     encore dire si quelque chose se passe. -->
+                <span
+                    v-if="adversairesDebout"
+                    class="mt-auto flex h-5 w-5 items-center justify-center rounded-full bg-red-700/90 font-mono text-[10px] text-white"
+                    :aria-label="`${adversairesDebout} adversaire(s) debout`"
+                >
+                    {{ adversairesDebout }}
                 </span>
             </button>
 

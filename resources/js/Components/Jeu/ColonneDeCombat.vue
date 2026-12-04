@@ -16,6 +16,8 @@ import PlanDeCombat from '@/Components/Jeu/PlanDeCombat.vue';
  * Elle n'existe QUE pendant un combat : hors combat, pas une ligne, pas un
  * pixel de largeur pris au récit.
  */
+defineEmits(['replier']);
+
 const props = defineProps({
     combat: { type: Object, default: null },
 
@@ -92,20 +94,50 @@ const surMoi = computed(() => {
 
 <template>
     <div class="police-panneau flex h-full flex-col">
+        <!-- Le bouton de repli est EN TÊTE, pas en pied : une mêlée à
+             douze allonge la colonne, et un bouton qu'il faut aller
+             chercher en bas n'est pas un bouton. -->
         <header
-            class="flex shrink-0 items-baseline justify-between gap-2 border-b border-parchemin-200 px-3 py-2 dark:border-encre-700"
+            class="flex shrink-0 items-center gap-2 border-b border-parchemin-200 px-2 py-2 dark:border-encre-700"
         >
-            <h2 class="mention text-stone-700 dark:text-stone-300">Combat</h2>
+            <button
+                type="button"
+                class="shrink-0 rounded p-0.5 text-stone-400 transition hover:bg-parchemin-200/60 hover:text-stone-800 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-200"
+                title="Replier la colonne de combat"
+                aria-label="Replier la colonne de combat"
+                :aria-expanded="true"
+                @click="$emit('replier')"
+            >
+                <svg
+                    class="h-4 w-4"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M12 4l-5 6 5 6" />
+                </svg>
+            </button>
+
+            <h2 class="mention">Combat</h2>
+
             <span
                 v-if="debout.length"
-                class="texte-fiche text-stone-500 dark:text-stone-400"
+                class="texte-fiche ml-auto text-stone-500 dark:text-stone-400"
             >
                 {{ debout.length }}
                 {{ debout.length > 1 ? 'adversaires' : 'adversaire' }}
             </span>
         </header>
 
-        <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+        <!-- `defilement-discret` : la barre grise épaisse du système coupe
+             la colonne en deux, comme elle coupait déjà le fil. -->
+        <div
+            class="defilement-discret min-h-0 flex-1 space-y-3 overflow-y-auto p-3"
+        >
             <!-- Ce qui me concerne en premier. Dans une mêlée à douze, le
                  nom de ceux qui me frappent se perdait dans la liste. -->
             <p

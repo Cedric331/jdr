@@ -121,7 +121,7 @@ it('rend des noms et des adresses, jamais le texte', function (): void {
     );
 
     expect($resultat['trouve'])->toBeTrue()
-        ->and($resultat['total'])->toBe(2);
+        ->and($resultat['total'])->toBe(3);
 
     foreach ($resultat['entrees'] as $entree) {
         expect($entree)->toHaveKeys(['adresse', 'nom', 'nom_en'])
@@ -145,7 +145,10 @@ it('rend la carte des categories quand on ne lui en donne aucune', function (): 
     $resultat = app(ListerLesEntrees::class)->executer([], $this->partie);
 
     expect($resultat['categories']->all())
-        ->toMatchArray(['Sort' => 2, 'Arme' => 2, 'État' => 2, 'Règle' => 1]);
+        ->toMatchArray([
+            'Sort' => 3, 'Arme' => 2, 'État' => 2, 'Règle' => 1,
+            'Race' => 1, 'Aptitude de classe' => 3,
+        ]);
 });
 
 /*

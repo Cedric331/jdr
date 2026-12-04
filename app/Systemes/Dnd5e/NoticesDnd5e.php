@@ -92,15 +92,16 @@ class NoticesDnd5e
             })
             ->get(['categorie', 'cle', 'nom_fr', 'nom_en', 'content']);
 
-        if ($entrees->isEmpty()) {
-            return [];
-        }
-
+        // Pas de sortie anticipee sur une premiere passe bredouille : le
+        // rattrapage par article vit APRES, et une fiche dont aucun nom ne
+        // correspond exactement est precisement celle qui en a besoin.
         $parNom = [];
+        $parNomReduit = [];
         $parCle = [];
 
         foreach ($entrees as $entree) {
             $parNom[$this->aplat((string) $entree->nom_fr)] ??= $entree;
+            $parNomReduit[$this->motsPleins((string) $entree->nom_fr)] ??= $entree;
 
             if (filled($entree->nom_en)) {
                 $parNom[$this->aplat((string) $entree->nom_en)] ??= $entree;
@@ -110,6 +111,11 @@ class NoticesDnd5e
         }
 
         $notices = [];
+
+        // Ce que la premiere passe n'a pas su placer. Les articles ne se
+        // replient pas en SQL : si rien ne reste, on s'arrete la et le cas
+        // courant ne paie aucune requete de plus.
+        $restants = [];
 
         foreach ($voulus as $affiche => $cle) {
             $entree = null;
@@ -132,7 +138,21 @@ class NoticesDnd5e
                 }
             }
 
+            // Dernier recours, et seulement celui-la : le nom reduit a ses
+            // mots pleins. Il ne sert qu'a rattraper un article.
             if ($entree === null) {
+                foreach ($this->nomsCandidats((string) $affiche) as $candidat) {
+                    $entree = $parNomReduit[$this->motsPleins($candidat)] ?? null;
+
+                    if ($entree !== null) {
+                        break;
+                    }
+                }
+            }
+
+            if ($entree === null) {
+                $restants[] = (string) $affiche;
+
                 continue;
             }
 
@@ -171,6 +191,76 @@ class NoticesDnd5e
             ];
         }
 
+        return $restants === []
+            ? $notices
+            : [...$notices, ...$this->parArticlePres($restants, $rulesetId)];
+    }
+
+    /**
+     * Le rattrapage par ARTICLE, en deux requetes legeres.
+     *
+     * « Main de mage » et « Main du mage » sont le meme sort, et aucune
+     * clause SQL ne replie un article. On relit donc les NOMS du pack,
+     * sans leur contenu, on les reduit a leurs mots pleins, et on ne va
+     * chercher le texte que des rares entrees qui correspondent.
+     *
+     * Ne tourne que s'il reste quelque chose a placer, ce qui est rare :
+     * une fiche dont tout se resout ne paie pas un aller de plus.
+     *
+     * @param  list<string>  $restants
+     * @return array<string, array{titre: string, texte: string, section: string}>
+     */
+    private function parArticlePres(array $restants, int $rulesetId): array
+    {
+        $cherches = [];
+
+        foreach ($restants as $affiche) {
+            foreach ($this->nomsCandidats($affiche) as $candidat) {
+                $cherches[$this->motsPleins($candidat)][] = $affiche;
+            }
+        }
+
+        $trouves = [];
+
+        foreach (
+            RuleSection::query()
+                ->where('ruleset_id', $rulesetId)
+                ->whereIn('categorie', self::CATEGORIES)
+                ->pluck('nom_fr', 'id') as $id => $nom
+        ) {
+            $reduit = $this->motsPleins((string) $nom);
+
+            if (isset($cherches[$reduit])) {
+                $trouves[$id] = $cherches[$reduit];
+            }
+        }
+
+        if ($trouves === []) {
+            return [];
+        }
+
+        $notices = [];
+
+        foreach (
+            RuleSection::query()
+                ->whereKey(array_keys($trouves))
+                ->get(['id', 'categorie', 'nom_fr', 'content']) as $entree
+        ) {
+            $texte = $this->extrait((string) $entree->content, (string) $entree->nom_fr);
+
+            if ($texte === '') {
+                continue;
+            }
+
+            foreach ($trouves[$entree->id] as $affiche) {
+                $notices[$affiche] = [
+                    'titre' => (string) $entree->nom_fr,
+                    'texte' => $texte,
+                    'section' => (string) $entree->categorie,
+                ];
+            }
+        }
+
         return $notices;
     }
 
@@ -195,7 +285,15 @@ class NoticesDnd5e
         $candidates = [$cle];
 
         if (str_contains($cle, '-')) {
-            $candidates[] = (string) explode('-', $cle, 2)[1];
+            [$tete, $reste] = explode('-', $cle, 2);
+
+            $candidates[] = $reste;
+
+            // Le MJ compose aussi dans l'autre sens. Le SRD ecrit
+            // `spellcasting-wizard` et il a envoye `wizard-spellcasting` :
+            // les deux memes mots, dans l'ordre inverse. Permuter ne peut
+            // pas tomber sur une autre regle, ce sont les memes jetons.
+            $candidates[] = $reste.'-'.$tete;
         }
 
         return array_values(array_unique(array_filter($candidates)));
@@ -414,6 +512,30 @@ class NoticesDnd5e
         return $this->aplat((string) preg_replace('/\s*\([^)]*\)\s*$/u', '', $titre));
     }
 
+    /**
+     * Le nom reduit a ses mots PLEINS.
+     *
+     * « Main de mage » et « Main du mage » designent le meme sort, et un
+     * joueur a passe une seance sans savoir ce que faisait le sien pour
+     * une lettre. Les articles et les prepositions sautent, le reste est
+     * deja sans casse ni accents.
+     *
+     * Mesure avant d'y toucher : sur les 1 502 entrees du pack, cette
+     * reduction ne fait se rencontrer AUCUNE paire d'entrees distinctes.
+     * Deux noms qui ne different que par un article designent la meme
+     * chose, et c'est pour cela que ce dernier recours est sans danger.
+     */
+    private function motsPleins(string $texte): string
+    {
+        $sans = (string) preg_replace(
+            '/\b(de|du|des|le|la|les|au|aux|un|une|d|l)\b/u',
+            ' ',
+            $this->aplat($texte),
+        );
+
+        return trim((string) preg_replace('/[^a-z0-9]+/', ' ', $sans));
+    }
+
     /** Sans casse ni accents : le pack ecrit « Baton », la fiche « baton ». */
     private function aplat(string $texte): string
     {
@@ -437,7 +559,14 @@ class NoticesDnd5e
         // Le nom anglais, pose par l'import pour s'y retrouver dans le SRD.
         // Meme raison que la colonne « EN » des tableaux : il n'apprend
         // rien a qui joue, et mange la place d'une phrase de regle.
+        //
+        // Il se presente sous deux formes selon le chapitre : entre
+        // parentheses sur les titres, derriere un tiret dans la ligne de
+        // chapeau d'un sort. Seule la premiere etait retiree, et chaque
+        // infobulle de sort perdait une quinzaine de signes a dire son
+        // nom anglais.
         $contenu = (string) preg_replace('/\s*\(EN\s*:[^)]*\)/u', '', $contenu);
+        $contenu = (string) preg_replace('/\s*[—–-]\s*EN\s*:[^\n•]*/u', '', $contenu);
 
         $morceaux = [];
         $tableau = [];

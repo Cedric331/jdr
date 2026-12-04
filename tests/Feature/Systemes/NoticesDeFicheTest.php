@@ -203,3 +203,61 @@ it('ne rapproche pas une ligne d une entree qui n a rien a voir', function (): v
 
     expect($notices)->not->toHaveKey('Insigne de grade de la garde des mines');
 });
+
+/**
+ * Un article de difference, et le sort n'avait plus d'explication.
+ *
+ * Le pack ecrit « Main du mage », le MJ a ecrit « Main de mage » : un
+ * joueur a passe une seance sans savoir ce que faisait son propre sort
+ * mineur, pour une lettre.
+ *
+ * Mesure avant d'ouvrir cette tolerance : sur les 1 502 entrees du vrai
+ * pack, reduire les noms a leurs mots pleins ne fait se rencontrer AUCUNE
+ * paire d'entrees distinctes. Deux noms qui ne different que par un
+ * article designent la meme chose.
+ */
+it('retrouve une entree malgre un article different', function (): void {
+    $notices = $this->systeme->noticesDeFiche(
+        ['sorts' => ['mineurs' => ['Main de mage']]],
+        $this->regles->id,
+    );
+
+    expect($notices)->toHaveKey('Main de mage')
+        ->and($notices['Main de mage']['titre'])->toBe('Main du mage')
+        ->and($notices['Main de mage']['texte'])->toContain('main spectrale');
+});
+
+/**
+ * Le SRD adresse ses aptitudes de lancement `spellcasting-<classe>`. Le MJ
+ * a compose dans l'autre sens, `wizard-spellcasting` : les deux memes
+ * mots, dans l'ordre inverse. Permuter ne peut pas tomber sur une autre
+ * regle, ce sont les memes jetons.
+ */
+it('retrouve une entree malgre une adresse composee a l envers', function (): void {
+    $notices = $this->systeme->noticesDeFiche(
+        ['aptitudes' => [[
+            'nom' => 'Incantation',
+            'source' => 'Aptitude de classe/wizard-spellcasting',
+        ]]],
+        $this->regles->id,
+    );
+
+    expect($notices['Incantation']['texte'])->toContain('magie arcanique');
+});
+
+/**
+ * Le nom anglais se presente sous deux formes selon le chapitre : entre
+ * parentheses sur un titre, derriere un tiret dans la ligne de chapeau
+ * d'un sort. Seule la premiere etait retiree, et chaque infobulle de sort
+ * perdait une quinzaine de signes a dire son nom anglais.
+ */
+it('ne fait pas dire son nom anglais a une infobulle', function (): void {
+    $notices = $this->systeme->noticesDeFiche(
+        ['sorts' => ['prepares' => ['Boule de feu']]],
+        $this->regles->id,
+    );
+
+    expect($notices['Boule de feu']['texte'])
+        ->not->toContain('EN :')
+        ->not->toContain('Fireball');
+});

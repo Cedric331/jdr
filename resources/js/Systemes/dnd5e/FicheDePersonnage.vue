@@ -366,6 +366,44 @@ const sacVide = computed(() => groupes.value.length === 0);
                 </p>
             </div>
 
+            <!-- Les emplacements de sorts, pour qui en a : c'est une
+                 réserve au même titre que les points de vie, elle se vide
+                 au cours de la séance et décide de ce qu'on peut encore
+                 faire. Elle vivait repliée sous « Magie », alors qu'un
+                 lanceur la consulte plus souvent que sa liste de sorts.
+                 Vide, pas une ligne : un guerrier ne la voit jamais. -->
+            <div
+                v-for="e in emplacements"
+                :key="`rang-${e.rang}`"
+                class="flex items-baseline gap-2"
+            >
+                <span class="mention w-16 shrink-0">
+                    <Infobulle
+                        v-if="glose('emplacements')"
+                        :titre="glose('emplacements').titre"
+                        :texte="glose('emplacements').texte"
+                        :source="glose('emplacements').section"
+                    >
+                        Rang {{ e.rang }}
+                    </Infobulle>
+                    <template v-else>Rang {{ e.rang }}</template>
+                </span>
+                <Barre
+                    class="flex-1"
+                    :pourcentage="pourcentage(e.restants, e.max)"
+                    couleur="bg-indigo-500"
+                    :libelle="`${e.restants} emplacements de rang ${e.rang} sur ${e.max}`"
+                />
+                <span
+                    class="w-10 shrink-0 text-right font-mono tabular-nums text-stone-800 dark:text-stone-200"
+                >
+                    {{ e.restants
+                    }}<span class="text-stone-400 dark:text-stone-500"
+                        >/{{ e.max }}</span
+                    >
+                </span>
+            </div>
+
             <!-- L'autre réserve, et elle se lit comme la première : c'est
                  ce qu'un repos court permet de récupérer. Elle vivait tout
                  en bas de la fiche, entre les caractéristiques et les
@@ -522,7 +560,7 @@ const sacVide = computed(() => groupes.value.length === 0);
         <!-- La magie, quand il y en a. Les emplacements se consultent à
              chaque sort lancé : ils viennent avant les compétences. -->
         <SectionRepliable
-            v-if="emplacements.length || sorts.length || sheet.concentration"
+            v-if="sorts.length || sheet.concentration"
             titre="Magie"
             cle="dnd-magie"
         >
@@ -600,37 +638,6 @@ const sacVide = computed(() => groupes.value.length === 0);
                     </li>
                 </ul>
             </div>
-
-            <ul class="mt-1.5 space-y-1">
-                <li
-                    v-for="e in emplacements"
-                    :key="e.rang"
-                    class="flex items-baseline gap-2"
-                >
-                    <span
-                        class="w-14 shrink-0 text-stone-500 dark:text-stone-400"
-                    >
-                        <Infobulle
-                            v-if="glose('emplacements')"
-                            :titre="glose('emplacements').titre"
-                            :texte="glose('emplacements').texte"
-                            :source="glose('emplacements').section"
-                        >
-                            Rang {{ e.rang }}
-                        </Infobulle>
-                        <template v-else>Rang {{ e.rang }}</template>
-                    </span>
-                    <Barre
-                        class="flex-1"
-                        :pourcentage="pourcentage(e.restants, e.max)"
-                        couleur="bg-indigo-500"
-                        :libelle="`${e.restants} emplacements de rang ${e.rang} sur ${e.max}`"
-                    />
-                    <span class="w-10 shrink-0 text-right tabular-nums">
-                        {{ e.restants }}/{{ e.max }}
-                    </span>
-                </li>
-            </ul>
         </SectionRepliable>
 
         <!-- Les compétences maîtrisées en tête : ce sont celles qu'on

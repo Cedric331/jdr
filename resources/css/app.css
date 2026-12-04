@@ -144,30 +144,58 @@
     }
 
     /* Barres de défilement discrètes dans les panneaux : la barre grise
-       épaisse de Windows coupe le fil en deux. */
+       épaisse de Windows coupe le fil en deux.
+
+       Le gris neutre ne faisait pas davantage partie du décor : une
+       verticale froide au bord d'une page de parchemin, c'est la seule
+       chose de l'écran qui vienne du système d'exploitation. Le curseur
+       prend donc le laiton des étiquettes, assourdi, et le rail une teinte
+       du papier plutôt que du vide : sans rail, on ne voit plus où saisir,
+       et une barre qu'on ne trouve pas vaut une barre absente. */
     .defilement-discret {
         scrollbar-width: thin;
-        scrollbar-color: theme('colors.stone.300') transparent;
+        scrollbar-color: theme('colors.laiton.600 / 45%')
+            theme('colors.parchemin.200 / 60%');
     }
 
     .dark .defilement-discret {
-        scrollbar-color: theme('colors.stone.700') transparent;
-    }
-
-    .dark .defilement-discret::-webkit-scrollbar-thumb {
-        @apply bg-stone-700;
+        scrollbar-color: theme('colors.laiton.400 / 30%')
+            theme('colors.encre.800 / 80%');
     }
 
     .defilement-discret::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
-    }
-
-    .defilement-discret::-webkit-scrollbar-thumb {
-        @apply rounded-full bg-stone-300;
+        width: 9px;
+        height: 9px;
     }
 
     .defilement-discret::-webkit-scrollbar-track {
-        background: transparent;
+        @apply bg-parchemin-200/60;
+    }
+
+    .dark .defilement-discret::-webkit-scrollbar-track {
+        @apply bg-encre-800/80;
+    }
+
+    /* La bordure transparente amincit le curseur sans toucher à la zone
+       cliquable : on garde neuf pixels pour l'attraper, trois pour le
+       voir. */
+    .defilement-discret::-webkit-scrollbar-thumb {
+        @apply rounded-full bg-laiton-600/45;
+        border: 3px solid transparent;
+        background-clip: content-box;
+    }
+
+    .defilement-discret::-webkit-scrollbar-thumb:hover {
+        @apply bg-laiton-600/75;
+    }
+
+    .dark .defilement-discret::-webkit-scrollbar-thumb {
+        @apply bg-laiton-400/30;
+        border: 3px solid transparent;
+        background-clip: content-box;
+    }
+
+    .dark .defilement-discret::-webkit-scrollbar-thumb:hover {
+        @apply bg-laiton-400/60;
     }
 }
