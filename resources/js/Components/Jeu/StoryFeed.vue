@@ -333,15 +333,25 @@ const estSysteme = (m) => m.auteurType === 'systeme';
             class="sticky top-0 z-10 float-right -mr-1 ml-4 hidden lg:block"
             aria-label="Aller à un tour"
         >
-            <ul class="space-y-0.5 text-right">
+            <!-- Un en-tête, parce qu'une colonne de nombres nus ne dit pas
+                 ce qu'elle fait : on la prend pour un décompte avant de
+                 penser à cliquer. Et le mot « Tour » devant chacun, pour
+                 la même raison. -->
+            <p
+                class="mention border-b border-parchemin-200 pb-1 text-right text-stone-400 dark:border-encre-700 dark:text-stone-600"
+            >
+                Aller à
+            </p>
+
+            <ul class="mt-1 space-y-0.5 text-right">
                 <li v-for="t in tours" :key="t.cle">
                     <button
                         type="button"
-                        class="mention rounded px-1.5 py-0.5 text-stone-400 transition hover:bg-parchemin-100 hover:text-stone-800 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-200"
+                        class="mention whitespace-nowrap rounded px-1.5 py-0.5 text-stone-400 transition hover:bg-parchemin-100 hover:text-stone-800 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-200"
                         :title="`Aller au tour ${t.numero}`"
                         @click="allerAuTour(t.cle)"
                     >
-                        {{ t.numero }}
+                        Tour {{ t.numero }}
                     </button>
                 </li>
             </ul>

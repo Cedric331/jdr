@@ -764,7 +764,10 @@ reçoit pas : un séparateur ouvre une section, il ne précède pas le début
 d'un texte.
 
 Une **table des tours** vit en marge, collée à la fenêtre : les **dix
-derniers**, le plus récent en tête, et un clic y défile. Dix et pas tous,
+derniers**, le plus récent en tête, et un clic y défile. Elle porte un
+en-tête (« Aller à ») et le mot « Tour » devant chaque numéro : une colonne
+de nombres nus se lit comme un décompte, et on ne pense pas à cliquer
+dessus. Dix et pas tous,
 parce qu'au millième tour la liste serait plus longue que le récit, et que
 ce qu'on cherche en jouant est « le tour d'avant ». Elle disparaît sous
 1024 px, où le récit a déjà toute la largeur et n'a pas une marge à donner.
@@ -930,12 +933,27 @@ Repliée, chacune **laisse une tranche** portant son nom. Sans elle, masquer
 le panneau serait sans retour : le bouton des onglets vit dedans.
 
 **Les deux colonnes se replient par une languette à MI-HAUTEUR de leur
-bord**, à cheval sur la bordure, comme la prise d'un volet. Le bouton était
+bord**, comme la prise d'un volet. Le bouton était
 en tête de colonne et il s'y perdait : le panneau défile, les sections
 défilent, et il finissait caché derrière ce qu'on venait de lire. À
 mi-hauteur, sa position ne dépend plus de ce que la colonne contient, et
 c'est la convention des panneaux latéraux rétractables, que les joueurs
 connaissent sans qu'on la leur explique.
+
+Elle se pose **du côté où il n'y a pas de barre de défilement**, et cela se
+mesure, cela ne se devine pas : la colonne de combat a la sienne sur son
+bord droit, donc sa languette va **dehors**, au-dessus du récit ; le
+panneau de droite a la sienne tout à droite, mais c'est la barre du
+**récit** qui longe son bord gauche, donc sa languette va **dedans**, dans
+la marge du panneau. Deux décalages opposés pour une seule règle. Elle
+porte le **laiton** du jeu et non le gris du décor : de la teinte des
+bordures, on ne la voyait qu'en la cherchant.
+
+**La consigne d'une illustration est repliée par défaut.** Le serveur
+ajoute au texte du MJ le style visuel de la partie et l'apparence des
+personnages : ce qui part au fournisseur fait dix lignes d'anglais et
+prenait plus de place que l'image. Repliée, elle garde son début, parce que
+« Consigne » tout seul n'apprend pas s'il vaut la peine d'ouvrir.
 
 **La colonne de combat n'existe que pendant un combat.** Hors combat, pas
 une ligne, pas un pixel pris au récit. Elle porte ce que le bandeau du haut

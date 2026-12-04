@@ -938,8 +938,11 @@ const copier = async () => {
                     panneauOuvert ? '' : 'lg:hidden',
                 ]"
             >
+                <!-- DEDANS : c'est la barre du récit qui longe le bord
+                     gauche du panneau, pas la sienne. -->
                 <PoigneeDeRepli
                     cote="gauche"
+                    place="dedans"
                     :ouvert="true"
                     libelle="le panneau"
                     @basculer="panneauOuvert = false"
