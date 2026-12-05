@@ -73,7 +73,16 @@ class CreerFicheJob implements ShouldQueue
             // qu'une fois complete, et aucun outil de lecture n'est ouvert
             // ici, l'IA n'a rien a consulter pour creer un personnage.
             // Le modele decide par le garde est celui qui repond.
-            $resultat = $narrateur->narrer($contexte->avecModele($decision->modele));
+            $resultat = $narrateur->narrer(
+                $contexte->avecModele($decision->modele),
+                // Une fiche qui viole une exigence que le serveur ne sait
+                // pas corriger, les deux talents de depart par exemple,
+                // revient au MJ en resultat d'outil : il corrige dans la
+                // meme boucle, au prix d'un aller-retour, pas d'un appel.
+                validerCloture: fn (array $fiche): array => $systemes
+                    ->pourLaPartie($campagne)
+                    ->refusDeFiche($fiche, (array) $personnage->creation_answers),
+            );
 
             $garde->enregistrer($decision->trace, $resultat);
 

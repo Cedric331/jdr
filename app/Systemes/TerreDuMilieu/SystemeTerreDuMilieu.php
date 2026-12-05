@@ -269,6 +269,48 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
     }
 
     /**
+     * Les deux talents de depart (section 18) sont la seule exigence que le
+     * serveur ne sait pas corriger : quand le joueur les a repondus, ils
+     * s'imposent et rien n'est a refuser ; quand il ne les a pas donnes,
+     * c'est au MJ de les choisir, et une fiche qui n'en porte pas deux est
+     * refusee pour qu'il corrige dans la meme boucle. Constate sur le banc
+     * du 6 decembre 2026 : Opus comme Sonnet 5.5 rendaient des fiches sans
+     * talents, et personne ne le voyait avant la premiere seance.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $reponses
+     * @return array<int, string>
+     */
+    public function refusDeFiche(array $fiche, array $reponses): array
+    {
+        $duJoueur = array_filter(
+            array_map('trim', array_map('strval', (array) ($reponses['talents'] ?? []))),
+            static fn (string $t): bool => $t !== '',
+        );
+
+        if (count($duJoueur) >= SheetSchema::TALENTS_A_LA_CREATION) {
+            return [];
+        }
+
+        $rendus = array_filter(
+            array_map('trim', array_map('strval', (array) ($fiche['talents'] ?? []))),
+            static fn (string $t): bool => $t !== '',
+        );
+
+        if (count($rendus) >= SheetSchema::TALENTS_A_LA_CREATION) {
+            return [];
+        }
+
+        return [sprintf(
+            'La fiche doit porter %d talents de depart (section 18 des regles, +3 '
+            .'aux jets concernes). Le joueur n\'en a pas choisi : choisis-en %d, '
+            .'coherents avec son role, et renvoie-les dans le champ `talents`.',
+            SheetSchema::TALENTS_A_LA_CREATION,
+            SheetSchema::TALENTS_A_LA_CREATION,
+        )];
+    }
+
+    /**
      * La charge n'est JAMAIS ecrite en base : un total stocke deviendrait
      * faux au premier objet ramasse. Elle se deduit a chaque lecture.
      *
@@ -532,6 +574,12 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
         ce que tu ecris : un Nain de 210 ans ne se presente pas comme un
         jeune homme, et ses deux talents transparaissent dans son
         equipement et dans son `resume`.
+
+        Une seule exception : si les reponses du joueur ne donnent PAS ses
+        deux talents, c'est a toi de les choisir, deux exactement, coherents
+        avec son role (section 18), et de les renvoyer dans le champ
+        `talents`. Un personnage sans ses deux talents de depart est une
+        fiche incomplete.
 
         S'il n'a pas donne de nom, propose-en un adapte a son peuple et a sa
         langue, sindarin, rohirrique, khuzdul, Noir Parler.

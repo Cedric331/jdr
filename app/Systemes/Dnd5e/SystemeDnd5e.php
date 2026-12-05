@@ -163,6 +163,19 @@ class SystemeDnd5e implements SystemeDeJeu
     }
 
     /**
+     * Rien a refuser ici : D&D n'a pas de talents de depart a la §18, et
+     * tout ce que ce jeu exige d'une fiche se corrige par `normaliser()`.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $reponses
+     * @return array<int, string>
+     */
+    public function refusDeFiche(array $fiche, array $reponses): array
+    {
+        return [];
+    }
+
+    /**
      * Ce que la fiche permet de CALCULER : modificateurs, sauvegardes,
      * competences, perception passive. Jamais ecrit en base, sinon chaque
      * point de caracteristique gagne ferait diverger la copie de sa source.

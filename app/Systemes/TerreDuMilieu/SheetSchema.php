@@ -1047,6 +1047,18 @@ class SheetSchema
                         .'sur une ligne existante.',
                     'items' => ['type' => 'object'],
                 ],
+                'talents' => [
+                    'type' => 'array',
+                    // Le serveur impose ceux que le joueur a repondus ; ce
+                    // champ n'existe que pour le cas ou il n'en a pas donne,
+                    // constate sur les fiches creees hors formulaire guide :
+                    // sans lui, personne ne posait les talents, et le +3 de
+                    // la section 18 n'existait pour aucun jet.
+                    'description' => 'Les deux talents de depart (section 18, +3 aux jets '
+                        .'concernes). Reprends EXACTEMENT ceux que le joueur a choisis ; '
+                        .'s\'il n\'en a pas donne, choisis-en deux coherents avec son role.',
+                    'items' => ['type' => 'string'],
+                ],
                 'appearance' => [
                     'type' => 'string',
                     'description' => 'Description physique en ANGLAIS, une phrase, pour la '

@@ -180,6 +180,22 @@ interface SystemeDeJeu
     public function normaliser(array $fiche, array $tirage, array $reponses): array;
 
     /**
+     * Refuse une fiche rendue qui viole une regle que le serveur ne sait
+     * pas corriger lui-meme.
+     *
+     * `normaliser()` redresse les chiffres ; ici, c'est ce qui demande un
+     * CHOIX que seul le MJ peut faire, les deux talents de depart de la
+     * section 18 par exemple. Le refus revient au modele en resultat
+     * d'outil, comme la garde des acquisitions : il corrige dans la meme
+     * boucle, sans payer un second appel complet.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $reponses
+     * @return array<int, string> Motifs de refus, vide si la fiche passe
+     */
+    public function refusDeFiche(array $fiche, array $reponses): array;
+
+    /**
      * La fiche telle que l'ecran la lit, avec ce qui se DEDUIT d'elle.
      *
      * Ces valeurs ne sont jamais ecrites en base : un total calcule et

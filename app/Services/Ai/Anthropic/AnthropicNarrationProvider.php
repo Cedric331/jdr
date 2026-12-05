@@ -156,11 +156,12 @@ class AnthropicNarrationProvider implements NarrationProvider
             }
 
             if ($demandes === []) {
-                // Tour rendu en texte seul : le filet relance une fois, avec
-                // le recit deja paye dans l'historique. La relance devient le
-                // dernier aller-retour, cloture forcee pour les modeles qui
-                // acceptent `tool_choice`, consigne seule pour les autres.
-                if ($cloture === [] && ! $relanceFaite) {
+                // Tour rendu en texte seul, donc sans cloture : le filet
+                // relance une fois, avec le recit deja paye dans
+                // l'historique. La relance devient le dernier aller-retour,
+                // cloture forcee pour les modeles qui acceptent
+                // `tool_choice`, consigne seule pour les autres.
+                if (! $relanceFaite) {
                     $relanceFaite = true;
                     $historique[] = ['role' => 'assistant', 'content' => $reponse->content];
                     $historique[] = ['role' => 'user', 'content' => self::CONSIGNE_DE_RELANCE];
