@@ -223,6 +223,13 @@ class ContextBuilder
         seule : un marchand qui s'ecrie qu'on l'a vole, pas le nom de la main
         qui a plonge dans sa bourse.
 
+        Meme regle pour les des : un jet qui sert une action privee se
+        lance avec `cache`. Un jet visible affiche sa raison a toute la
+        table, et « fouiller les sacoches sans etre vue » dirait tout.
+        Et il ne se revele par `jets_reveles` que le jour ou l'action
+        elle-meme est devenue publique dans la fiction, jamais parce que
+        son effet, lui, est arrive : reveler, c'est afficher.
+
         L'INVERSE est tout aussi vrai, et c'est l'erreur la plus facile a
         commettre : ce que tu ecris dans `messages_prives` ne doit paraitre
         NULLE PART dans `narration`. Ni repete, ni resume, ni laisse

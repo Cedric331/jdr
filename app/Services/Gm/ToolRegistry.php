@@ -363,7 +363,10 @@ class ToolRegistry
                     .'dans le jeu. Tu les reveles au moment ou la verite eclate, '
                     .'meme si cela arrive des scenes ou des jours plus tard, pour '
                     .'que les joueurs puissent verifier ton honnetete. Un jet qui '
-                    .'ne produit aucun effet visible peut rester secret.',
+                    .'ne produit aucun effet visible peut rester secret. Et un jet '
+                    .'qui servait une action PRIVEE ne se revele que le jour ou '
+                    .'l\'action elle-meme est devenue publique dans la fiction : '
+                    .'revele avant, sa raison raconte le secret a toute la table.',
                 'items' => ['type' => 'integer'],
             ],
 

@@ -86,7 +86,9 @@ class LancerDes implements OutilDeLecture
                             .'rien, sinon un jet annonce un danger a coup sur. Tu le '
                             .'reveles par `jets_reveles` dans `cloturer_tour` au moment '
                             .'ou il PRODUIT un effet, meme des scenes ou des jours plus '
-                            .'tard. Un jet sans effet visible peut rester secret.',
+                            .'tard. Un jet sans effet visible peut rester secret. Et tout '
+                            .'jet qui sert une action PRIVEE d\'un joueur est cache lui '
+                            .'aussi : un jet visible affiche sa raison a toute la table.',
                     ],
                 ],
                 // Rien n'est requis : une expression brute OU une demande

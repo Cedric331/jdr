@@ -191,6 +191,34 @@ it('demande au MJ de raconter en maitre du jeu, pas en ecrivain', function (): v
         ->toContain('que fais-tu ?');
 });
 
+/*
+ * Vu sur un essai reel : l'action privee d'une joueuse etait bien narree en
+ * prive, mais le MJ avait lance le de EN VISIBLE, et la raison du jet
+ * (« fouiller les sacoches sans etre vue ») s'affichait a toute la table.
+ * GardeDuSecret filtre la narration, pas la raison d'un jet : c'est donc
+ * une consigne, posee dans le bloc systeme ET sur l'outil lancer_des.
+ */
+it('exige un jet cache pour toute action privee', function (): void {
+    $courant = tourAvec([['texte' => 'Maintenant.']]);
+
+    $systeme = collect($this->builder->construire($courant)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    $lancerDes = collect($this->builder->construire($courant)->outils)
+        ->firstWhere('name', 'lancer_des');
+
+    $cloture = collect($this->builder->construire($courant)->outils)
+        ->firstWhere('name', 'cloturer_tour');
+
+    expect($systeme->contenu)
+        ->toContain('jet qui sert une action privee se')
+        ->toContain('que le jour ou l\'action')
+        ->and($lancerDes['input_schema']['properties']['cache']['description'])
+        ->toContain('action PRIVEE')
+        ->and($cloture['input_schema']['properties']['jets_reveles']['description'])
+        ->toContain('action PRIVEE');
+});
+
 it('pose le dernier point de cache sur le dernier tour deja resolu', function (): void {
     tourAvec([['texte' => 'Tour un.']], TurnStatus::Resolu->value);
     tourAvec([['texte' => 'Tour deux.']], TurnStatus::Resolu->value);
