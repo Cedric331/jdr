@@ -23,6 +23,9 @@ enum AiPurpose: string
     case RecapSeance = 'recap_seance';
     case Image = 'image';
 
+    /** Une synthese vocale OpenAI, comptee en signes et non en tokens. */
+    case Voix = 'voix';
+
     /** Le recap de fin de seance n'est pas urgent : il part en lot. */
     public function passeParLot(): bool
     {
@@ -40,6 +43,7 @@ enum AiPurpose: string
             self::ResumeScene => 'Résumé de scène',
             self::RecapSeance => 'Récapitulatif de séance',
             self::Image => 'Image',
+            self::Voix => 'Synthèse vocale',
         };
     }
 }

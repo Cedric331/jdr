@@ -233,6 +233,10 @@ it('laisse en paix un verrou encore frais', function (): void {
  * s'interdit.
  */
 it('fait repondre le modele retrograde, pas le modele cher', function (): void {
+    // Les modeles sedimentes par les migrations (Haiku 5.5 en tete)
+    // fausseraient la bascule : seuls les gabarits du test comptent.
+    AiModel::query()->update(['actif' => false]);
+
     AiModel::factory()->pour(AiUsage::Narration)->avecPrix(1, 5)
         ->create(['model_id' => 'modele-economique', 'min_cacheable_tokens' => 10]);
 

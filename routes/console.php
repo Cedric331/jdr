@@ -26,6 +26,14 @@ Schedule::command('jdr:purger-voix')
     ->dailyAt('04:30')
     ->withoutOverlapping();
 
+// La facture reelle d'Anthropic contre notre estimation, chaque matin :
+// un tarif mal recopie dans `ai_prices` fausserait toute la rentabilite en
+// silence, et c'est exactement arrive avec Sonnet 5. Sans
+// ANTHROPIC_ADMIN_KEY, la commande le dit et sort sans bruit.
+Schedule::command('jdr:rapprocher-depense')
+    ->dailyAt('07:00')
+    ->withoutOverlapping();
+
 // La sauvegarde de la base N'EST PAS ici, et ce n'est pas un oubli : le
 // client MySQL d'Alpine est celui de MariaDB, qui ne sait pas s'authentifier
 // aupres de MySQL 8. Le dump part donc du conteneur mysql lui-meme, appele

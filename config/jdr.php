@@ -54,6 +54,11 @@ return [
         // fouille, sortie geante), et c'est la rentabilite par client qui
         // se joue. Zero eteint l'alerte.
         'alerte_tour_usd' => (float) env('AI_ALERTE_TOUR_USD', 0.30),
+
+        // Le rapprochement quotidien avec la facture Anthropic alerte
+        // au-dela de cet ecart relatif, en pourcent. Un tarif mal recopie
+        // dans `ai_prices` fausserait tout en silence : c'est arrive.
+        'ecart_alerte_pourcent' => (float) env('AI_ECART_ALERTE_POURCENT', 10),
     ],
 
     /*

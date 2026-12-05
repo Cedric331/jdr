@@ -222,6 +222,10 @@ it('ne compte que la depense de la seance en cours', function (): void {
 */
 
 it('bascule sur un modele moins cher quand l alerte est franchie', function (): void {
+    // Les modeles sedimentes par les migrations (Haiku 5.5 en tete)
+    // fausseraient la bascule : seuls les gabarits du test comptent.
+    AiModel::query()->update(['actif' => false]);
+
     AiModel::factory()->pour(AiUsage::Narration)->avecPrix(1, 5)
         ->create(['model_id' => 'modele-economique']);
 

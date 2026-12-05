@@ -55,6 +55,11 @@ it('retombe sur le premier modele quand aucun defaut n est designe', function ()
 });
 
 it('designe le modele actif le moins cher d un usage', function (): void {
+    // Les modeles sedimentes par les migrations (Haiku 5.5 en tete, le
+    // moins cher du vrai registre) fausseraient le classement : ce test ne
+    // juge que ses propres gabarits.
+    AiModel::query()->update(['actif' => false]);
+
     AiModel::factory()->pour(AiUsage::Narration)->avecPrix(3, 15)->create(['label' => 'Cher']);
     AiModel::factory()->pour(AiUsage::Narration)->avecPrix(1, 5)->create(['label' => 'Economique']);
     AiModel::factory()->pour(AiUsage::Narration)->avecPrix(0.1, 0.5)->inactif()->create(['label' => 'Eteint']);
@@ -67,6 +72,11 @@ it('designe le modele actif le moins cher d un usage', function (): void {
  * cher » : on ne sait pas ce qu'il coute.
  */
 it('relegue un modele sans tarif connu', function (): void {
+    // Les modeles sedimentes par les migrations (Haiku 5.5 en tete, le
+    // moins cher du vrai registre) fausseraient le classement : ce test ne
+    // juge que ses propres gabarits.
+    AiModel::query()->update(['actif' => false]);
+
     AiModel::factory()->pour(AiUsage::Narration)->avecPrix(3, 15)->create(['label' => 'Tarife']);
     AiModel::factory()->pour(AiUsage::Narration)->create(['label' => 'Sans tarif']);
 

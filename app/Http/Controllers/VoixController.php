@@ -8,6 +8,8 @@ use App\Enums\MessageChannel;
 use App\Models\Campaign;
 use App\Models\Message;
 use App\Services\Ai\Contracts\SpeechProvider;
+use App\Services\Ai\OpenAi\OpenAiSpeechProvider;
+use App\Services\Voix\ComptabiliteVoix;
 use App\Services\Voix\CreditVoixEpuise;
 use App\Services\Voix\VoixDeLaPartie;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -47,6 +49,7 @@ class VoixController extends Controller
 
     public function __construct(
         private readonly VoixDeLaPartie $voixParPartie,
+        private readonly ComptabiliteVoix $comptabilite,
     ) {}
 
     public function message(Request $requete, Campaign $partie, Message $message): Response
@@ -122,7 +125,7 @@ class VoixController extends Controller
 
         if (! $disque->exists($chemin)) {
             $this->fabriquerUneSeuleFois(
-                $voix, $disque, $chemin, $texte, $choisie,
+                $partie, $voix, $disque, $chemin, $texte, $choisie,
             );
         }
 
@@ -166,6 +169,7 @@ class VoixController extends Controller
      * @param  Filesystem  $disque
      */
     private function fabriquerUneSeuleFois(
+        Campaign $partie,
         SpeechProvider $voix,
         $disque,
         string $chemin,
@@ -183,7 +187,7 @@ class VoixController extends Controller
 
         try {
             if (! $disque->exists($chemin)) {
-                $this->fabriquer($voix, $disque, $chemin, $texte, $choisie);
+                $this->fabriquer($partie, $voix, $disque, $chemin, $texte, $choisie);
             }
         } finally {
             $verrou->release();
@@ -196,6 +200,7 @@ class VoixController extends Controller
      * @param  Filesystem  $disque
      */
     private function fabriquer(
+        Campaign $partie,
         SpeechProvider $voix,
         $disque,
         string $chemin,
@@ -216,6 +221,13 @@ class VoixController extends Controller
         }
 
         $disque->put($chemin, $audio);
+
+        // La synthese vient d'etre PAYEE : c'est le seul endroit qui le
+        // sait, les relectures du cache disque ne passant jamais ici. Seul
+        // le moteur OpenAI facture ; Piper et le navigateur sont gratuits.
+        if ($voix instanceof OpenAiSpeechProvider) {
+            $this->comptabilite->enregistrer($partie, $texte);
+        }
     }
 
     /**
