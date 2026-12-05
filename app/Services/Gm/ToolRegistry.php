@@ -9,7 +9,6 @@ use App\Models\Campaign;
 use App\Models\Turn;
 use App\Services\Gm\Tools\OutilDeLecture;
 use App\Systemes\Registre;
-use RuntimeException;
 
 /**
  * Les outils mis a la disposition du MJ.
@@ -97,7 +96,27 @@ class ToolRegistry
             }
         }
 
-        throw new RuntimeException("Outil inconnu : {$nom}");
+        // Un nom d'outil invente ne tue pas le tour : les allers-retours
+        // deja servis sont factures, et jeter ici les perdait tous.
+        // Constate sur Sonnet 5 (banc du 5 decembre 2026) : le modele a
+        // appele « messages_prives », un CHAMP de la cloture pris pour un
+        // outil. On lui rend l'erreur, avec le chemin correct : c'est la
+        // reponse d'outil standard, et le modele se corrige au tour
+        // suivant de la boucle.
+        $connus = [];
+
+        foreach ($this->outils as $outil) {
+            $connus[] = $outil->nom();
+        }
+
+        sort($connus);
+
+        return [
+            'erreur' => "Outil inconnu : {$nom}. Tes outils de lecture : "
+                .implode(', ', $connus).'. Tout le reste (messages prives, '
+                .'modifications, journal...) passe par les CHAMPS de `'
+                .self::CLOTURE.'`, qui n\'est pas un outil de lecture.',
+        ];
     }
 
     /**
