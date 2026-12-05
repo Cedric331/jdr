@@ -48,6 +48,12 @@ return [
         // Bascule automatique vers le modele actif le moins cher du
         // registre quand le seuil d'alerte est franchi.
         'bascule_modele_moins_cher' => (bool) env('AI_BASCULE_MODELE', false),
+
+        // Au-dessus de ce cout REEL pour un seul tour, on journalise une
+        // alerte : c'est le signe d'un tour anormal (boucle d'outils qui
+        // fouille, sortie geante), et c'est la rentabilite par client qui
+        // se joue. Zero eteint l'alerte.
+        'alerte_tour_usd' => (float) env('AI_ALERTE_TOUR_USD', 0.30),
     ],
 
     /*

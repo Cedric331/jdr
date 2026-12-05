@@ -125,7 +125,7 @@ class CampaignController extends Controller
             'systeme' => ['nullable', 'string', 'max:64'],
             'ruleset_id' => ['nullable', 'integer', 'exists:rulesets,id'],
             'world_prompt' => ['nullable', 'string', 'max:4000'],
-            'settings.longueur_narration' => ['nullable', 'in:court,moyen,long'],
+            'settings.longueur_narration' => ['nullable', 'in:sobre,court,moyen,long'],
             // Pas de `max_tokens` ici : c'est un garde-fou technique contre
             // l'emballement, pas un reglage de table. Le baisser n'economise
             // rien, cela coupe la reponse et le tour est paye pour rien.
@@ -573,7 +573,7 @@ class CampaignController extends Controller
             // Le registre tranche quels modeles existent : une valeur
             // libre ferait partir un tour vers un modele retire, et
             // l'appel echouerait au moment de le payer.
-            'longueur_narration' => ['sometimes', 'in:court,moyen,long'],
+            'longueur_narration' => ['sometimes', 'in:sobre,court,moyen,long'],
             'modele_narration' => ['sometimes', 'nullable', 'string', 'exists:ai_models,model_id'],
             // Le nom entre dans un chemin de fichier : il est verifie une
             // seconde fois a la lecture, contre le catalogue du moteur en

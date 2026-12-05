@@ -86,9 +86,14 @@ const coutParTour = computed(() => {
 
 const LONGUEURS = [
     {
+        valeur: 'sobre',
+        libelle: 'Sobre',
+        aide: 'Trois à six phrases, l’essentiel seulement. Le réglage le moins cher.',
+    },
+    {
         valeur: 'court',
         libelle: 'Courte',
-        aide: 'Ce qu’il faut pour agir, et rien de plus. La table joue vite, et c’est le réglage le moins cher.',
+        aide: 'Ce qu’il faut pour agir, et rien de plus. La table joue vite.',
     },
     {
         valeur: 'moyen',
@@ -105,7 +110,7 @@ const LONGUEURS = [
 const longueurChoisie = computed(
     () =>
         LONGUEURS.find((l) => l.valeur === form.longueur_narration) ??
-        LONGUEURS[2],
+        LONGUEURS.find((l) => l.valeur === 'long'),
 );
 
 const enregistrer = () => {

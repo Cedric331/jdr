@@ -193,6 +193,27 @@ it('demande au MJ de raconter en maitre du jeu, pas en ecrivain', function (): v
 });
 
 /*
+ * La narration sobre est le reglage de l'offre economique : la sortie pese
+ * 60 a 80 % du cout d'un tour, et c'est elle qu'on raccourcit. Mais
+ * l'arbitrage ne se resume jamais : la consigne le dit dans la meme
+ * phrase, sinon la sobriete mangerait les regles.
+ */
+it('sert la consigne sobre quand la partie la demande', function (): void {
+    $this->partie->update([
+        'settings' => [...$this->partie->settings, 'longueur_narration' => 'sobre'],
+    ]);
+
+    $courant = tourAvec([['texte' => 'Maintenant.']]);
+
+    $systeme = collect($this->builder->construire($courant)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    expect($systeme->contenu)
+        ->toContain('SOBRE : 3 a 6 phrases')
+        ->toContain('L\'arbitrage, lui, ne se resume');
+});
+
+/*
  * Chaque lecture d'outil est un aller-retour HTTP qui relit tout le prefixe
  * en cache : quatre par tour mesures sur une vraie partie. Les modeles
  * savent demander plusieurs outils dans une meme reponse, mais rien ne le

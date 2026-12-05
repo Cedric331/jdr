@@ -69,7 +69,7 @@ class Campaign extends Model
         // par defaut : la difference avec « court » est d'environ cinq
         // dollars par mois a raison de dix seances, ce qui ne justifie pas
         // de brider le recit.
-        'longueur_narration' => 'long',   // court | moyen | long
+        'longueur_narration' => 'long',   // sobre | court | moyen | long
         // PLAFOND, pas quota : on ne paie que ce que le MJ ecrit vraiment.
         //
         // UNE NARRATION NE SE TRONQUE JAMAIS, decision actee : si le MJ

@@ -41,6 +41,7 @@ use Illuminate\Support\Carbon;
  * @property bool $supporte_effort
  * @property bool $prompt_prescriptif
  * @property bool $cloture_allegee
+ * @property int $allers_retours_max
  * @property ?string $notes
  * @property ?Carbon $created_at
  * @property ?Carbon $updated_at
@@ -50,7 +51,7 @@ use Illuminate\Support\Carbon;
     'context_window', 'max_output_default', 'min_cacheable_tokens',
     'supporte_cache', 'reflexion_active_par_defaut', 'supporte_reflexion', 'mode_reflexion',
     'supporte_temperature', 'supporte_effort', 'prompt_prescriptif',
-    'cloture_allegee', 'notes',
+    'cloture_allegee', 'allers_retours_max', 'notes',
 ])]
 class AiModel extends Model
 {

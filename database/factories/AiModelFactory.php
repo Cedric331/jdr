@@ -37,6 +37,7 @@ class AiModelFactory extends Factory
             'supporte_effort' => true,
             'prompt_prescriptif' => false,
             'cloture_allegee' => false,
+            'allers_retours_max' => 8,
         ];
     }
 

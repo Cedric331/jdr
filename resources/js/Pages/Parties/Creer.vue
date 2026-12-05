@@ -171,6 +171,7 @@ const reglesChoisies = computed(() => jeuChoisi.value?.regles ?? null);
                                     v-model="form.settings.longueur_narration"
                                     class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                                 >
+                                    <option value="sobre">Sobre</option>
                                     <option value="court">Court</option>
                                     <option value="moyen">Moyen</option>
                                     <option value="long">Long</option>

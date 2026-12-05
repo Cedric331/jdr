@@ -17,6 +17,7 @@ use App\Services\Ai\NarrationResult;
 use App\Services\Ai\Pricing\CostCalculator;
 use App\Services\Ai\PromptContext;
 use App\Services\Ai\TokenEstimator;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Le garde-fou de cout.
@@ -282,6 +283,23 @@ class CostGuard
             // pas arrivee, donc le tour n'a rien applique.
             'stop_reason' => $resultat->stopReason,
         ])->save();
+
+        // Un tour anormalement cher se SIGNALE : boucle d'outils qui
+        // fouille, sortie geante. C'est la rentabilite par client qui se
+        // joue, et une derive silencieuse ne se decouvre qu'a la facture.
+        $seuil = (float) config('jdr.budget.alerte_tour_usd', 0);
+
+        if ($seuil > 0 && $cout > $seuil) {
+            Log::warning('Tour au-dessus du seuil de cout', [
+                'campagne' => $trace->campaign_id,
+                'tour' => $trace->turn_id,
+                'modele' => $trace->model,
+                'cout_usd' => $cout,
+                'seuil_usd' => $seuil,
+                'allers_retours' => $resultat->allersRetours,
+                'output_tokens' => $resultat->outputTokens,
+            ]);
+        }
 
         return $trace;
     }

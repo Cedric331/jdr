@@ -65,6 +65,7 @@ class DiagnosticCoutCommand extends Command
         ));
 
         $alertes = [
+            ...$this->toursChers($appels),
             ...$this->cache($appels),
             ...$this->sortie($appels),
             ...$this->allersRetours($appels),
@@ -85,6 +86,37 @@ class DiagnosticCoutCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Les tours qui depassent le seuil d'alerte.
+     *
+     * C'est la rentabilite par client qui se joue : un abonnement vend un
+     * nombre de tours, et un tour hors norme les mange par cinq.
+     *
+     * @param  Collection<int, AiCall>  $appels
+     * @return array<int, string>
+     */
+    private function toursChers(Collection $appels): array
+    {
+        $seuil = (float) config('jdr.budget.alerte_tour_usd', 0);
+
+        if ($seuil <= 0) {
+            return [];
+        }
+
+        $chers = $appels->filter(fn (AiCall $a) => (float) $a->cost_usd > $seuil);
+
+        if ($chers->isEmpty()) {
+            return [];
+        }
+
+        return [sprintf(
+            '%d tour(s) au-dessus du seuil de %s par tour, le pire a %s : chercher la boucle d\'outils ou la sortie geante dans le journal.',
+            $chers->count(),
+            $this->dollars($seuil),
+            $this->dollars((float) $chers->max('cost_usd')),
+        )];
     }
 
     /**

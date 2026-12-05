@@ -70,6 +70,7 @@ class CampaignForm
                         Select::make('settings.longueur_narration')
                             ->label('Longueur des narrations')
                             ->options([
+                                'sobre' => 'Sobre, 3 à 6 phrases, le réglage le moins cher',
                                 'court' => 'Court, trois à cinq phrases',
                                 'moyen' => 'Moyen, un à deux paragraphes',
                                 'long' => 'Long, trois à quatre paragraphes',

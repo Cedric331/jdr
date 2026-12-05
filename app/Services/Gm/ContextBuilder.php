@@ -256,6 +256,14 @@ class ContextBuilder
         // scene qui justifie d'en sortir. Les bornes viennent du modele de
         // consigne fourni par la table (4 decembre 2026).
         $longueurs = [
+            // La narration la plus econome : la sortie pese 60 a 80 % du
+            // cout d'un tour, et c'est l'offre d'entree de gamme qui parle.
+            'sobre' => 'SOBRE : 3 a 6 phrases, va a l\'essentiel. Ne decris '
+                .'que ce qui sert l\'action ou la decision des joueurs : '
+                .'« il y a une chaise en bois » vaut mieux que trois lignes '
+                .'sur ses ornements. L\'arbitrage, lui, ne se resume '
+                .'jamais : la regle appliquee, le resultat, ce qui change, '
+                .'tout y est, en peu de mots.',
             'court' => 'Resserree, une centaine de mots. Donne ce qu\'il '
                 .'faut pour agir, et rien de plus. La table joue vite.',
             'moyen' => 'En general 150 a 300 mots. Plus long seulement '

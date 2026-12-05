@@ -31,7 +31,15 @@ use Throwable;
  */
 class AnthropicNarrationProvider implements NarrationProvider
 {
-    /** Garde-fou : une boucle d'outils qui s'emballe coute cher. */
+    /**
+     * Garde-fou : une boucle d'outils qui s'emballe coute cher.
+     *
+     * C'est le plafond ABSOLU ; chaque modele peut porter le sien, plus
+     * bas, dans le registre (`allers_retours_max`). Mesure sur la partie
+     * longue du 5 decembre 2026 : sous `tool_choice: any`, Sonnet fouille
+     * jusqu'au plafond sur les tours charges, et chaque aller relit tout
+     * le prefixe. Opus ne depasse jamais 3.
+     */
     private const MAX_ALLERS_RETOURS = 8;
 
     /** Taille des morceaux diffuses aux joueurs. */
@@ -61,7 +69,12 @@ class AnthropicNarrationProvider implements NarrationProvider
         $stopReason = null;
         $modeleServi = null;
 
-        for ($tour = 0; $tour < self::MAX_ALLERS_RETOURS; $tour++) {
+        $plafond = min(
+            self::MAX_ALLERS_RETOURS,
+            max(2, (int) ($contexte->modele->allers_retours_max ?: self::MAX_ALLERS_RETOURS)),
+        );
+
+        for ($tour = 0; $tour < $plafond; $tour++) {
             try {
                 $reponse = $this->client->messages->create(
                     ...$this->payloads->construire(
@@ -71,7 +84,7 @@ class AnthropicNarrationProvider implements NarrationProvider
                         // verrou, un modele force d'appeler un outil a
                         // chaque tour peut enchainer les lectures jusqu'au
                         // plafond et rendre un tour muet.
-                        forcerLaCloture: $tour === self::MAX_ALLERS_RETOURS - 1,
+                        forcerLaCloture: $tour === $plafond - 1,
                     ),
                 );
             } catch (Throwable $e) {
@@ -140,7 +153,7 @@ class AnthropicNarrationProvider implements NarrationProvider
                     // dernier aller-retour, plus de seconde chance : la
                     // cloture est prise telle quelle, et l'application
                     // finale retirera ce qui reste illegitime.
-                    $refusDeCloture = ($validerCloture !== null && $tour < self::MAX_ALLERS_RETOURS - 1)
+                    $refusDeCloture = ($validerCloture !== null && $tour < $plafond - 1)
                         ? $validerCloture($demande['entree'])
                         : [];
 
