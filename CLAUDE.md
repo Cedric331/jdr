@@ -432,6 +432,33 @@ Même leçon pour **`supporte_effort`** : Haiku 4.5 rejette
 effort incapable de narrer, alors que le registre lui donnait l'usage.
 `PayloadBuilder` tait le paramètre quand le modèle ne le comprend pas.
 
+Le banc d'essai du 5 décembre (six tours pièges puis quarante tours par
+modèle, contre la vraie API) a montré que **les fautes des modèles sous
+Opus sont des fautes de discipline, pas de style**, et que la consigne ne
+suffit pas : il a fallu des verrous. Le registre porte donc aussi :
+
+- **`prompt_prescriptif`** : le bloc système ajoute des règles impératives
+  (appliquer à la fiche ce que la narration inflige, ne jamais agir à la
+  place d'un joueur, toujours clôturer, aucune coulisse dans la narration,
+  tous les accents). Opus n'en reçoit pas : les principes lui suffisent,
+  et le sur-script le dégrade.
+- **`cloture_allegee`** : le schéma de `cloturer_tour` perd ses sections
+  les plus complexes (menaces, compagnons, jets révélés, plan tactique)
+  pour les petits modèles, qui les remplissent mal jusqu'à oublier la
+  clôture entière.
+- **`allers_retours_max`** : sous `tool_choice: any`, Sonnet fouille
+  jusqu'au plafond de la boucle (un tour à 8 allers coûte cinq fois le
+  même tour à 2). Plafond à 5 pour Sonnet et Haiku, 8 pour Opus qui ne
+  dépasse jamais 3 de lui-même.
+
+Et deux verrous dans le code, parce qu'une règle qui dépend de la
+vigilance du modèle n'est pas une règle : **la réponse en texte seul est
+impossible** pour un modèle prescriptif (`tool_choice: any`, et la clôture
+est forcée au dernier aller-retour, sinon la boucle pouvait s'épuiser en
+lectures et rendre un tour muet), et **un outil halluciné revient en
+erreur** au lieu de tuer le tour payé (Sonnet a appelé `messages_prives`,
+un champ de la clôture pris pour un outil).
+
 `AiModel::moinsCherPour()` permet à `CostGuard` de basculer automatiquement vers
 un modèle moins cher quand le budget approche. Option **éteinte par défaut** :
 changer de modèle change aussi le ton du récit.
@@ -1375,6 +1402,21 @@ couperait des tournures ordinaires. Et il faut dire ce qu'il n'attrape
 pas, la **paraphrase** : aucune comparaison de texte ne la voit, et un
 garde qui prétendrait le faire couperait des narrations innocentes. La
 consigne du prompt reste donc, pour ce qu'elle seule peut couvrir.
+
+**`GardeDesAcquisitions` : rien n'entre dans une fiche sans source.**
+Constaté sur le banc du 5 décembre 2026 : « je ramasse la bourse tombée
+près du sentier », et la bourse, jamais posée dans la fiction, finissait
+dans l'inventaire, parfois garnie de trente pièces. Pour un produit payant,
+c'est une triche à un message. Un principe, du code, pour tous les
+modèles : toute acquisition passe par le **journal** (l'acte délibéré et
+visible du MJ) ou par un **échange traçable** (achat dont l'argent baisse,
+transfert dont l'autre se défait). Un jet de dés ne légitime **rien** : le
+MJ lançait justement un dé pour ramasser l'objet inventé. Trois étages :
+la description du champ prévient (cachée), la clôture est vérifiée **dans
+la boucle** et le refus revient au MJ pour qu'il corrige, et l'application
+finale retire ce qui reste. Ce que la garde ne prétend pas faire : empêcher
+le MJ de journaliser l'objet soufflé, elle convertit la triche silencieuse
+en entrée de journal que toute la table voit. Opus, lui, refuse d'instinct.
 
 **Le secret des messages privés se joue à quatre endroits** : qui peut lire
   en base, ce qu'on envoie au navigateur, sur quel canal Reverb, et ce que le
