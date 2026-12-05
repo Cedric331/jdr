@@ -272,6 +272,10 @@ class CostGuard
             'reflexion_signes' => $resultat->reflexionSignes,
             'outils_signes' => $resultat->outilsSignes,
             'allers_retours' => $resultat->allersRetours,
+            // Un tour sans cloture est paye pour rien : le diagnostic doit
+            // pouvoir le compter, et dire si le filet de relance a tire.
+            'cloture_rendue' => $resultat->clotureRendue,
+            'cloture_relancee' => $resultat->clotureRelancee,
             'cost_usd' => $cout,
             'latency_ms' => $resultat->latenceMs,
             'batched' => $enLot,

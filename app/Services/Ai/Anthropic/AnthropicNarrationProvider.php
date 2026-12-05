@@ -45,6 +45,22 @@ class AnthropicNarrationProvider implements NarrationProvider
     /** Taille des morceaux diffuses aux joueurs. */
     private const TAILLE_MORCEAU = 60;
 
+    /**
+     * Le filet de cloture : un tour rendu sans `cloturer_tour` n'applique
+     * rien, il est paye pour rien. La generation 5.5 refuse `tool_choice`
+     * par une 400, le verrou mecanique ne la couvre donc pas, et une regle
+     * qui depend de la vigilance du modele n'est pas une regle : quand la
+     * boucle s'acheve sans cloture, UNE relance repart avec cette consigne,
+     * et la narration deja payee est conservee. La consigne interdit de
+     * reecrire le recit : le champ `narration` de la cloture prime sur le
+     * texte libre a l'application, et une redite doublerait le tour.
+     */
+    private const CONSIGNE_DE_RELANCE = 'Tu n\'as pas appelé `cloturer_tour` : '
+        .'tant que ce n\'est pas fait, RIEN de ce tour n\'est appliqué et les '
+        .'joueurs ne reçoivent rien. Appelle `cloturer_tour` maintenant. Si ta '
+        .'narration est déjà écrite plus haut, ne la répète pas : laisse le '
+        .'champ `narration` vide et remplis les autres champs du tour.';
+
     public function __construct(
         private readonly Client $client,
         private readonly PayloadBuilder $payloads,
@@ -74,19 +90,19 @@ class AnthropicNarrationProvider implements NarrationProvider
             max(2, (int) ($contexte->modele->allers_retours_max ?: self::MAX_ALLERS_RETOURS)),
         );
 
+        $relanceFaite = false;
+
         for ($tour = 0; $tour < $plafond; $tour++) {
             try {
-                $reponse = $this->client->messages->create(
-                    ...$this->payloads->construire(
-                        $contexte,
-                        $historique,
-                        // Dernier aller-retour : la cloture ou rien. Sans ce
-                        // verrou, un modele force d'appeler un outil a
-                        // chaque tour peut enchainer les lectures jusqu'au
-                        // plafond et rendre un tour muet.
-                        forcerLaCloture: $tour === $plafond - 1,
-                    ),
-                );
+                $reponse = $this->appeler($this->payloads->construire(
+                    $contexte,
+                    $historique,
+                    // Dernier aller-retour : la cloture ou rien. Sans ce
+                    // verrou, un modele force d'appeler un outil a
+                    // chaque tour peut enchainer les lectures jusqu'au
+                    // plafond et rendre un tour muet.
+                    forcerLaCloture: $tour === $plafond - 1,
+                ));
             } catch (Throwable $e) {
                 // Les allers-retours deja servis ont ete factures : les
                 // compteurs partent avec l'exception, pour que CostGuard
@@ -140,6 +156,19 @@ class AnthropicNarrationProvider implements NarrationProvider
             }
 
             if ($demandes === []) {
+                // Tour rendu en texte seul : le filet relance une fois, avec
+                // le recit deja paye dans l'historique. La relance devient le
+                // dernier aller-retour, cloture forcee pour les modeles qui
+                // acceptent `tool_choice`, consigne seule pour les autres.
+                if ($cloture === [] && ! $relanceFaite) {
+                    $relanceFaite = true;
+                    $historique[] = ['role' => 'assistant', 'content' => $reponse->content];
+                    $historique[] = ['role' => 'user', 'content' => self::CONSIGNE_DE_RELANCE];
+                    $plafond = $tour + 2;
+
+                    continue;
+                }
+
                 break;
             }
 
@@ -186,6 +215,16 @@ class AnthropicNarrationProvider implements NarrationProvider
             }
 
             $historique[] = ['role' => 'assistant', 'content' => $reponse->content];
+
+            // Dernier aller-retour consomme en lectures, toujours pas de
+            // cloture : le meme filet, glisse dans le message des resultats
+            // (deux messages utilisateur de suite seraient refuses).
+            if ($cloture === [] && $tour === $plafond - 1 && ! $relanceFaite) {
+                $relanceFaite = true;
+                $resultats[] = ['type' => 'text', 'text' => self::CONSIGNE_DE_RELANCE];
+                $plafond++;
+            }
+
             $historique[] = ['role' => 'user', 'content' => $resultats];
 
             if ($cloture !== []) {
@@ -208,7 +247,23 @@ class AnthropicNarrationProvider implements NarrationProvider
             reflexionSignes: $reflexionSignes,
             outilsSignes: $outilsSignes,
             allersRetours: $allersRetours,
+            clotureRendue: $cloture !== [],
+            clotureRelancee: $relanceFaite,
         );
+    }
+
+    /**
+     * L'unique point de sortie vers le reseau.
+     *
+     * Isole pour que la boucle d'outils, et surtout son filet de cloture,
+     * se testent sans cle : le SDK rend ses services finals, impossibles a
+     * doubler, alors que cette couture se remplace d'une ligne.
+     *
+     * @param  array<string, mixed>  $corps
+     */
+    protected function appeler(array $corps): mixed
+    {
+        return $this->client->messages->create(...$corps);
     }
 
     /**

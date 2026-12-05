@@ -38,6 +38,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $reflexion_signes
  * @property int|null $outils_signes
  * @property int|null $allers_retours
+ * @property bool|null $cloture_rendue
+ * @property bool|null $cloture_relancee
  * @property string|null $stop_reason
  * @property int $images
  * @property float $estimated_cost_usd
@@ -54,7 +56,8 @@ use Illuminate\Support\Carbon;
     'campaign_id', 'turn_id', 'ruleset_id', 'provider', 'model', 'served_model', 'purpose',
     'prompt_version', 'input_tokens', 'cache_write_tokens',
     'cache_read_tokens', 'output_tokens', 'recit_signes', 'reflexion_signes',
-    'outils_signes', 'allers_retours', 'stop_reason', 'images', 'estimated_cost_usd',
+    'outils_signes', 'allers_retours', 'cloture_rendue', 'cloture_relancee',
+    'stop_reason', 'images', 'estimated_cost_usd',
     'cost_usd', 'latency_ms', 'cache_ttl', 'batched', 'status',
     'error_payload',
 ])]
@@ -70,6 +73,8 @@ class AiCall extends Model
             'status' => AiCallStatus::class,
             'error_payload' => 'array',
             'batched' => 'boolean',
+            'cloture_rendue' => 'boolean',
+            'cloture_relancee' => 'boolean',
             'estimated_cost_usd' => 'decimal:6',
             'cost_usd' => 'decimal:6',
         ];

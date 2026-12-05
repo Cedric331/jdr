@@ -66,6 +66,7 @@ class DiagnosticCoutCommand extends Command
 
         $alertes = [
             ...$this->toursChers($appels),
+            ...$this->cloture($appels),
             ...$this->cache($appels),
             ...$this->sortie($appels),
             ...$this->allersRetours($appels),
@@ -117,6 +118,48 @@ class DiagnosticCoutCommand extends Command
             $this->dollars($seuil),
             $this->dollars((float) $chers->max('cost_usd')),
         )];
+    }
+
+    /**
+     * Les tours rendus sans `cloturer_tour`, et ceux que le filet a sauves.
+     *
+     * Un tour sans cloture n'applique rien : il est paye pour rien, et la
+     * generation 5.5, qui refuse le verrou `tool_choice`, n'a que la
+     * consigne et le filet de relance pour le garantir. Un filet qui tire
+     * souvent dit que la discipline du modele se degrade.
+     *
+     * @param  Collection<int, AiCall>  $appels
+     * @return array<int, string>
+     */
+    private function cloture(Collection $appels): array
+    {
+        $mesures = $appels->whereNotNull('cloture_rendue');
+
+        if ($mesures->isEmpty()) {
+            return [];
+        }
+
+        $muets = $mesures->where('cloture_rendue', false)->count();
+        $relances = $mesures->where('cloture_relancee', true)->count();
+
+        $alertes = [];
+
+        if ($muets > 0) {
+            $alertes[] = sprintf(
+                '%d tour(s) rendu(s) SANS cloture malgre le filet de relance : payes pour rien, le modele n\'ecoute plus la consigne.',
+                $muets,
+            );
+        }
+
+        if ($relances > 0) {
+            $alertes[] = sprintf(
+                'Le filet de cloture a tire %d fois sur %d tours : chaque relance est un aller-retour paye en plus, surveiller la discipline du modele.',
+                $relances,
+                $mesures->count(),
+            );
+        }
+
+        return $alertes;
     }
 
     /**

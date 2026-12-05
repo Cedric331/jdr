@@ -40,6 +40,13 @@ final readonly class NarrationResult
         // appels anterieurs a la mesure) : zero se lirait comme un tour
         // gratuit.
         public ?int $allersRetours = null,
+        // Le MJ a-t-il rendu `cloturer_tour` ? Null quand le chemin ne sait
+        // pas le dire (resume, image) : un faux se lirait comme un tour muet.
+        public ?bool $clotureRendue = null,
+        // Le filet a-t-il du relancer pour l'obtenir ? S'il se met a tirer
+        // souvent, c'est la discipline du modele qui se degrade, et c'est
+        // une ligne de `jdr:diagnostic`, pas une devinette.
+        public bool $clotureRelancee = false,
     ) {}
 
     /**
