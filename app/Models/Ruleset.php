@@ -75,6 +75,35 @@ class Ruleset extends Model
     }
 
     /**
+     * Une version CREUSE ne se publie pas.
+     *
+     * Constate en local le 5 decembre 2026 : deux versions sans la moindre
+     * section, nees d'essais, etaient publiees et donc proposees aux
+     * nouvelles parties. Une table qui s'y epingle joue sans regles : le MJ
+     * improvise les difficultes, `consulter_regle` ne repond rien, et rien
+     * ne le signale. Les importeurs refusent deja de fabriquer une telle
+     * version ; ce garde couvre les autres chemins, seeders et bricolages
+     * compris, au moment ou la coquille deviendrait dangereuse.
+     */
+    public function estPubliable(): bool
+    {
+        return $this->motifDeNonPublication() === null;
+    }
+
+    public function motifDeNonPublication(): ?string
+    {
+        if (trim((string) $this->core_prompt) === '') {
+            return 'Le prompt condensé est vide : une version sans règles ne se publie pas.';
+        }
+
+        if (! $this->sections()->exists()) {
+            return 'Aucune section : consulter_regle ne répondrait rien, la version ne se publie pas.';
+        }
+
+        return null;
+    }
+
+    /**
      * Derniere version publiee d'un systeme.
      */
     public static function derniereVersion(string $slug): ?self

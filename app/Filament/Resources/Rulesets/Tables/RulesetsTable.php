@@ -110,6 +110,19 @@ class RulesetsTable
                         : 'Les parties déjà épinglées à cette version ne sont pas '
                             .'touchées : elles continuent de l\'utiliser.')
                     ->action(function (Ruleset $record): void {
+                        // Une version creuse publiee serait proposee aux
+                        // nouvelles parties, qui joueraient sans regles.
+                        // Depublier, en revanche, reste toujours permis.
+                        if ($record->published_at === null && ! $record->estPubliable()) {
+                            Notification::make()
+                                ->title('Publication refusée')
+                                ->body((string) $record->motifDeNonPublication())
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
                         $record->update([
                             'published_at' => $record->published_at === null ? now() : null,
                         ]);
