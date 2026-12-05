@@ -57,6 +57,12 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/personnage', [CharacterController::class, 'store'])
             ->middleware('throttle:messages')
             ->name('parties.personnage.store');
+        // La deuxieme marche des jeux a repartition libre : les des sont
+        // tires, le joueur place son capital de points ou le delegue au MJ,
+        // et c'est seulement la que la generation part en file.
+        Route::post('/personnage/repartir', [CharacterController::class, 'repartir'])
+            ->middleware('throttle:messages')
+            ->name('parties.personnage.repartir');
         Route::post('/personnage/retoucher', [CharacterController::class, 'retoucher'])
             ->middleware('throttle:messages')
             ->name('parties.personnage.retoucher');

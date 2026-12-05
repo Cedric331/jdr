@@ -124,6 +124,23 @@ interface SystemeDeJeu
     public function tirageAffiche(array $tirage, array $reponses): array;
 
     /**
+     * Les bornes de la repartition libre, ou null si ce jeu ne la permet pas.
+     *
+     * Quand un jeu les donne, le tirage devient un CAPITAL : la somme des
+     * des, que le joueur repartit lui-meme entre les caracteristiques avant
+     * l'envoi au MJ, ou que le MJ repartit a sa place s'il prefere deleguer.
+     * Chaque caracteristique reste entre min et max.
+     *
+     * La Terre du Milieu rend null, et ce n'est pas un retard : ses regles
+     * ecrites (section 2) placent les six d20 tels quels, et elles ne se
+     * reinterpretent pas. Elle basculera le jour ou elles seront amendees,
+     * comme il a ete decide pour l'age.
+     *
+     * @return array{min: int, max: int, caracteristiques: list<string>}|null
+     */
+    public function bornesDeRepartition(): ?array;
+
+    /**
      * Ne garde des reponses que ce que ce jeu attend, et coupe le reste.
      *
      * Ces reponses partent dans le prompt a chaque generation de fiche : un

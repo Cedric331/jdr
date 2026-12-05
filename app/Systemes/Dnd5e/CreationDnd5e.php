@@ -26,6 +26,17 @@ class CreationDnd5e
     /** L'expression du tirage : quatre des, on garde les trois meilleurs. */
     public const EXPRESSION = '4d6dl1';
 
+    /*
+     * Le tirage est un CAPITAL (decision du 5 decembre 2026) : la somme des
+     * six jets, que le joueur repartit lui-meme avant l'envoi au MJ, ou que
+     * le MJ repartit s'il delegue. Les bornes sont celles de 4d6 dont on
+     * retire le moindre : rien sous 3, rien au-dela de 18 avant le bonus de
+     * race, sinon la somme n'aurait plus le sens d'un tirage.
+     */
+    public const REPARTITION_MIN = 3;
+
+    public const REPARTITION_MAX = 18;
+
     /** Les champs de reponse gardes, et leur longueur maximale. */
     public const CHAMPS = [
         'race' => 60,
@@ -187,9 +198,21 @@ class CreationDnd5e
                 'expression' => self::EXPRESSION,
                 'jets' => self::JETS,
                 'explication' => 'Six fois quatre dés à six faces, dont on retire '
-                    .'le plus faible. Les dés sont lancés par le serveur, une '
-                    .'seule fois : une retouche rejoue l\'interprétation sur les '
-                    .'mêmes valeurs.',
+                    .'le plus faible. La somme fait votre capital de points, à '
+                    .'répartir comme bon vous semble entre les caractéristiques, '
+                    .'ou à confier au maître du jeu. Les dés sont lancés par le '
+                    .'serveur, une seule fois : il n\'y a pas de relance.',
+            ],
+            // Ce qu'il faut a l'ecran de repartition : les bornes, et les
+            // libelles accentues des six caracteristiques, que le navigateur
+            // ne doit pas recopier.
+            'repartition' => [
+                'min' => self::REPARTITION_MIN,
+                'max' => self::REPARTITION_MAX,
+                'caracteristiques' => array_intersect_key(
+                    FicheDnd5e::LIBELLES,
+                    array_flip(FicheDnd5e::CARACTERISTIQUES),
+                ),
             ],
         ];
     }
@@ -341,13 +364,24 @@ class CreationDnd5e
      */
     public function tirageAffiche(array $tirage, array $reponses): array
     {
+        $valeurs = array_map('intval', (array) data_get($tirage, 'valeurs', []));
+
         return [
-            'valeurs' => array_map('intval', (array) data_get($tirage, 'valeurs', [])),
+            'valeurs' => $valeurs,
             'jets' => array_values((array) data_get($tirage, 'jets', [])),
             'expression' => self::EXPRESSION,
+            // La somme des jets : c'est elle que le joueur repartit, les
+            // valeurs une a une ne sont plus que le detail verifiable.
+            'capital' => array_sum($valeurs),
             'bonusRace' => self::bonusLisible(
                 (array) data_get($tirage, 'bonus_race', []),
             ),
+            // Le meme bonus, caracteristique par caracteristique : l'ecran
+            // de repartition l'affiche a cote de chaque ligne, pour qu'on
+            // place ses points en voyant ou la race ajoute les siens.
+            'bonusParCarac' => array_map('intval', (array) data_get($tirage, 'bonus_race', [])),
+            // La repartition deja envoyee, pour la reafficher telle quelle.
+            'repartition' => (array) ($reponses['repartition'] ?? []) ?: null,
         ];
     }
 

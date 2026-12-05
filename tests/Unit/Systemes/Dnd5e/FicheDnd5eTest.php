@@ -117,16 +117,22 @@ it('double le bonus de maitrise sur une expertise', function (): void {
 |--------------------------------------------------------------------------
 */
 
-it('impose les valeurs tirees, quelle que soit la repartition rendue', function (): void {
+/*
+ * Depuis le 5 decembre 2026, le tirage est un CAPITAL : la somme des six
+ * jets. Une repartition qui la depasse est ramenee au capital exact, dans
+ * les bornes, et non plus remise sur les six valeurs une a une.
+ */
+it('impose le capital tire, quelle que soit la repartition rendue', function (): void {
     [$fiche, $corrections] = $this->normaliseur->normaliser(
         ficheBrute(['caracteristiques' => array_fill_keys(FicheDnd5e::CARACTERISTIQUES, 18)]),
         tirageBrut(),
         [],
     );
 
-    expect(array_values($fiche['caracteristiques']))
-        ->toEqualCanonicalizing([15, 14, 13, 12, 10, 8])
-        ->and($corrections)->toContain('Repartition remise sur les valeurs tirees.');
+    expect(array_sum($fiche['caracteristiques']))->toBe(15 + 14 + 13 + 12 + 10 + 8)
+        ->and(max($fiche['caracteristiques']))->toBeLessThanOrEqual(18)
+        ->and(min($fiche['caracteristiques']))->toBeGreaterThanOrEqual(3)
+        ->and(implode(' ', $corrections))->toContain('capital');
 });
 
 it('laisse passer une repartition valable sans la corriger', function (): void {

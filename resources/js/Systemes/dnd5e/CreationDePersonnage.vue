@@ -14,6 +14,7 @@ import { computed, ref } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import IndicateurAttente from '@/Components/Jeu/IndicateurAttente.vue';
 import MjAuTravail from './Creation/MjAuTravail.vue';
+import RepartitionDesPoints from './Creation/RepartitionDesPoints.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
@@ -102,9 +103,19 @@ const choisirClasse = (nom) => {
 
 const precisions = ref('');
 
+/**
+ * Pendant la répartition, le joueur peut rouvrir ses réponses : les dés ne
+ * bougent pas, mais la race ou la classe peuvent encore changer, et le
+ * bonus affiché sur l'écran de placement suit.
+ */
+const modifierReponses = ref(false);
+
 const envoyer = () =>
     form.post(route('parties.personnage.store', props.partie.slug), {
         preserveScroll: true,
+        onSuccess: () => {
+            modifierReponses.value = false;
+        },
     });
 
 const retoucher = () =>
@@ -136,6 +147,17 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
             </p>
         </template>
     </IndicateurAttente>
+
+    <!-- Les dés sont tirés : le joueur place son capital de points, ou le
+         délègue au MJ. Rien n'est encore parti, cet écran ne coûte rien. -->
+    <RepartitionDesPoints
+        v-else-if="etat === 'repartition' && !modifierReponses"
+        class="mx-auto w-full max-w-3xl 2xl:mx-0"
+        :partie="partie"
+        :tirage="tirage"
+        :reglage="choix.repartition"
+        @modifier="modifierReponses = true"
+    />
 
     <!-- L'écran d'attente : dès l'envoi, le formulaire a cédé la place.
          Il restait affiché sous un petit bloc d'attente, et le joueur ne
@@ -247,6 +269,14 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                 </span>
             </li>
         </ul>
+        <p
+            v-if="tirage.capital"
+            class="mt-2 border-t border-parchemin-200 pt-2 text-sm dark:border-encre-700"
+        >
+            Capital :
+            <strong class="tabular-nums">{{ tirage.capital }}</strong> points à
+            répartir.
+        </p>
         <p class="mt-2 text-xs text-stone-500 dark:text-stone-400">
             Lancés une seule fois par le serveur. Une retouche rejoue
             l’interprétation sur ces mêmes valeurs.
@@ -280,7 +310,11 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
          nouveaux joueurs : un menu déroulant la cachait, la galerie invite
          à lire les douze avant de s'engager. -->
     <form
-        v-if="etat === null || etat === 'echec'"
+        v-if="
+            etat === null ||
+            etat === 'echec' ||
+            (etat === 'repartition' && modifierReponses)
+        "
         class="grid items-start gap-6 2xl:grid-cols-[minmax(0,48rem)_minmax(0,1fr)]"
         @submit.prevent="envoyer"
     >
@@ -551,13 +585,17 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
             </p>
 
             <div class="flex justify-end">
+                <!-- Pendant la répartition, renvoyer le formulaire ne paie
+                     rien : les dés sont gardés, on revient placer. -->
                 <PrimaryButton
                     :disabled="form.processing || etat === 'en_attente'"
                 >
                     {{
-                        tirage?.jets?.length
-                            ? 'Relancer la fiche'
-                            : 'Lancer les dés'
+                        etat === 'repartition'
+                            ? 'Mettre à jour et replacer mes points'
+                            : tirage?.jets?.length
+                              ? 'Relancer la fiche'
+                              : 'Lancer les dés'
                     }}
                 </PrimaryButton>
             </div>

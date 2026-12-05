@@ -52,6 +52,7 @@ const prets = computed(() => table.value.filter((j) => j.pret).length);
 /** Mon propre état, qui décide du seul geste qu'on me propose. */
 const monEtat = computed(() => {
     if (props.maFiche) return 'pret';
+    if (props.partie.ficheARepartir) return 'a_repartir';
 
     return props.partie.ficheEnAttente ? 'en_cours' : 'aucun';
 });
@@ -136,6 +137,21 @@ const copier = async () => {
                         class="mt-3 inline-block rounded-md border border-parchemin-200 px-3 py-1.5 text-xs text-stone-700 transition hover:bg-parchemin-100 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     >
                         Relire sa fiche
+                    </a>
+                </template>
+
+                <template v-else-if="monEtat === 'a_repartir'">
+                    <p
+                        class="texte-fiche mt-1 text-stone-600 dark:text-stone-400"
+                    >
+                        Vos dés sont tirés : il reste à placer vos points, ou à
+                        les confier au maître du jeu.
+                    </p>
+                    <a
+                        :href="partie.lienPersonnage"
+                        class="mt-3 inline-block rounded-md bg-stone-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-stone-700 dark:bg-parchemin-100 dark:text-encre-900 dark:hover:bg-parchemin-50"
+                    >
+                        Placer mes points
                     </a>
                 </template>
 

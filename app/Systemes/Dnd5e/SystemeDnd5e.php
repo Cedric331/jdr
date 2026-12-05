@@ -121,6 +121,22 @@ class SystemeDnd5e implements SystemeDeJeu
         return $this->creation->nettoyer($reponses);
     }
 
+    /**
+     * Les bornes naturelles de 4d6 dont on retire le moindre : de 3 a 18
+     * avant bonus de race. Decision du 5 decembre 2026 : le tirage est un
+     * capital, pas six valeurs a placer telles quelles.
+     *
+     * @return array{min: int, max: int, caracteristiques: list<string>}
+     */
+    public function bornesDeRepartition(): ?array
+    {
+        return [
+            'min' => CreationDnd5e::REPARTITION_MIN,
+            'max' => CreationDnd5e::REPARTITION_MAX,
+            'caracteristiques' => FicheDnd5e::CARACTERISTIQUES,
+        ];
+    }
+
     /*
     |---------------------------------------------------------------------
     | Phase C : la fiche (lot C1)
@@ -448,13 +464,22 @@ class SystemeDnd5e implements SystemeDeJeu
     public function consignesDeCreation(): string
     {
         return <<<'TXT'
-        ### Les valeurs sont deja tirees
+        ### Les points sont deja tires
 
-        Le serveur a lance six fois 4d6 en retirant le plus faible de chaque
-        jet. Ces six nombres te sont donnes. Tu les REPARTIS entre les six
-        caracteristiques selon le concept du joueur, la plus forte valeur sur
-        ce qui definit le personnage, mais tu n'en changes aucun, tu n'en
-        ajoutes aucun, tu n'en retires aucun. Il n'existe pas de relance.
+        Le serveur a lance six fois 4d6 en retirant le plus faible, et la
+        somme de ces jets fait le CAPITAL du personnage. Le brief te dit
+        lequel des deux cas s'applique :
+
+        - les caracteristiques sont DEJA PLACEES par le joueur : tu les
+          recopies telles quelles, sans en bouger une seule, meme si sa
+          repartition te semble malavisee, c'est son personnage ;
+        - ou le brief donne un capital : tu le repartis librement entre
+          les six caracteristiques selon le concept du joueur, la plus
+          dotee sur ce qui le definit, de 3 a 18 par caracteristique, et
+          la somme des six fait EXACTEMENT le capital.
+
+        Il n'existe pas de relance : tu n'ajoutes ni ne retires aucun
+        point.
 
         N'applique pas toi-meme le bonus de race : le serveur s'en charge
         apres ta repartition. Donne les six valeurs brutes, telles qu'elles
@@ -589,12 +614,28 @@ class SystemeDnd5e implements SystemeDeJeu
             $lignes[] = 'Nom voulu : aucun, propose-en un adapte a sa race.';
         }
 
-        // L'en-tete est rendu MEME sans reponse structuree : les six jets
-        // sont ce que l'IA ne doit en aucun cas inventer.
-        $valeurs = implode(', ', array_map('intval', (array) data_get($tirage, 'valeurs', [])));
+        // L'en-tete est rendu MEME sans reponse structuree : les points
+        // tires sont ce que l'IA ne doit en aucun cas inventer.
+        $valeurs = array_map('intval', (array) data_get($tirage, 'valeurs', []));
+        $capital = array_sum($valeurs);
+        $placees = array_map('intval', (array) ($reponses['repartition'] ?? []));
 
-        $entete = 'Valeurs tirees par le serveur (4d6 dont on retire le moindre), '
-            ."a repartir sans les modifier : {$valeurs}";
+        if ($placees !== []) {
+            $detail = implode(', ', array_map(
+                static fn (string $carac, int $v): string => "{$carac} {$v}",
+                array_keys($placees),
+                array_values($placees),
+            ));
+
+            $entete = 'Caracteristiques DEJA PLACEES par le joueur, a recopier '
+                ."telles quelles, bonus de race NON inclus : {$detail}";
+        } else {
+            $entete = 'Capital tire par le serveur : '.$capital.' points, somme de '
+                .'six 4d6 dont on retire le moindre ('.implode(', ', $valeurs).'). '
+                .'A repartir librement entre les six caracteristiques, de '
+                .CreationDnd5e::REPARTITION_MIN.' a '.CreationDnd5e::REPARTITION_MAX
+                ." chacune, pour une somme faisant exactement {$capital}";
+        }
 
         $classe = (array) data_get($tirage, 'classe', []);
 

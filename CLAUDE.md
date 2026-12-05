@@ -1522,6 +1522,15 @@ tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
    librement : il peut inventer un peuple qui n'existe pas. Le MJ tranche
    au plus proche, puis le **dit** dans `message_au_joueur` ; le va-et-vient
    est conservé dans `creation_echanges`.
+
+   **En D&D, le tirage est un capital** (décision du 5 décembre 2026) : la
+   somme des six 4d6, que le joueur répartit **lui-même** entre 3 et 18 par
+   caractéristique avant l'envoi au MJ, ou qu'il lui délègue. Rien ne part à
+   l'API tant qu'il n'a pas tranché (`sheet_status: repartition`). Le serveur
+   impose la répartition du joueur à ce que rend l'IA, et ramène celle du MJ
+   au capital exact dans les bornes. La Terre du Milieu, elle, garde ses six
+   d20 placés tels quels : sa §2 l'écrit, et les règles ne se réinterprètent
+   pas ; elle basculera si elles sont amendées, comme pour l'âge.
 3. L'hôte lance la partie quand toutes les fiches sont prêtes.
    L'ouverture reçoit, pour chaque PJ, **la motivation et le passé répondus
    à la création** (`creation_answers`), pas seulement le résumé de fiche,

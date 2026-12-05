@@ -188,6 +188,16 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
     }
 
     /**
+     * Pas de repartition libre ici : la section 2 des regles place les six
+     * d20 tels quels, et les regles ne se reinterpretent pas. Le jour ou
+     * elles seront amendees, comme pour l'age, ce `null` sautera.
+     */
+    public function bornesDeRepartition(): ?array
+    {
+        return null;
+    }
+
+    /**
      * @param  array<string, mixed>  $reponses
      * @return array<string, mixed>
      */

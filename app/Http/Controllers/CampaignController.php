@@ -227,6 +227,12 @@ class CampaignController extends Controller
                     ->where('user_id', $utilisateur->id)
                     ->where('sheet_status', SheetStatus::EnAttente)
                     ->exists(),
+                // Des tires mais points pas encore places : le geste attendu
+                // est de retourner les repartir, pas de creer une fiche.
+                'ficheARepartir' => $partie->characters()
+                    ->where('user_id', $utilisateur->id)
+                    ->where('sheet_status', SheetStatus::Repartition)
+                    ->exists(),
                 // L'histoire est finie : plus de composeur, plus de tour, et
                 // chacun se voit proposer son entree de Chronique.
                 'terminee' => $partie->status === CampaignStatus::Terminee,

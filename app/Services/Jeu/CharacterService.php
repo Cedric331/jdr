@@ -79,7 +79,14 @@ class CharacterService
                 : $systeme->tirageDeDepart($reponses);
 
             $attributs = [
-                'sheet_status' => SheetStatus::EnAttente,
+                // Quand le jeu permet la repartition libre, rien ne part au
+                // MJ ici : le joueur voit d'abord ses des, place ses points
+                // ou les delegue, et c'est `repartir()` qui met en file. Un
+                // renvoi du formulaire efface une repartition anterieure :
+                // les reponses ont pu changer, le joueur replace.
+                'sheet_status' => $systeme->bornesDeRepartition() !== null
+                    ? SheetStatus::Repartition
+                    : SheetStatus::EnAttente,
                 'creation_answers' => $reponses,
                 'creation_brief' => (string) ($reponses['description'] ?? ''),
                 'creation_roll' => $tirage,
@@ -102,6 +109,43 @@ class CharacterService
                 'sheet' => ['caracteristiques' => []],
             ]);
         });
+
+        if ($personnage->sheet_status === SheetStatus::EnAttente) {
+            CreerFicheJob::dispatch($personnage->id);
+        }
+
+        return $personnage;
+    }
+
+    /**
+     * Le joueur a vu ses des : il place ses points, ou les delegue au MJ.
+     *
+     * C'est ICI que la generation part en file, plus dans `demander()`,
+     * pour les jeux a repartition libre. `$placees` est deja validee par le
+     * controleur (bornes et capital) ; null veut dire « le MJ placera ».
+     *
+     * @param  array<string, int>|null  $placees
+     */
+    public function repartir(Character $personnage, ?array $placees): Character
+    {
+        if ($personnage->sheet_status !== SheetStatus::Repartition) {
+            throw new RuntimeException(
+                'Les points de cette fiche ne sont pas en attente de repartition.'
+            );
+        }
+
+        $reponses = $personnage->creation_answers ?? [];
+
+        if ($placees !== null) {
+            $reponses['repartition'] = array_map('intval', $placees);
+        } else {
+            unset($reponses['repartition']);
+        }
+
+        $personnage->update([
+            'sheet_status' => SheetStatus::EnAttente,
+            'creation_answers' => $reponses,
+        ]);
 
         CreerFicheJob::dispatch($personnage->id);
 

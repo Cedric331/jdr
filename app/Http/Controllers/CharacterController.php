@@ -96,10 +96,83 @@ class CharacterController extends Controller
             return back()->withErrors(['peuple' => $e->getMessage()]);
         }
 
-        return back()->with(
-            'succes',
-            'Le MJ prépare votre personnage. Les dés sont déjà lancés : ils ne changeront plus.',
-        );
+        // Deux chemins selon le jeu : repartition libre, rien n'est encore
+        // parti au MJ ; sinon la generation est deja en file.
+        return back()->with('succes', $systeme->bornesDeRepartition() !== null
+            ? 'Les dés sont lancés, ils ne changeront plus : placez vos points, ou confiez-les au maître du jeu.'
+            : 'Le MJ prépare votre personnage. Les dés sont déjà lancés : ils ne changeront plus.');
+    }
+
+    /**
+     * Le joueur place ses points, ou les delegue au MJ.
+     *
+     * C'est la deuxieme marche de la creation pour les jeux a repartition
+     * libre : les des sont tires, rien n'est encore parti au MJ. La somme
+     * placee doit faire EXACTEMENT le capital des des : en dessous, des
+     * points se perdraient en silence ; au-dessus, ce serait une relance.
+     */
+    public function repartir(Request $request, Campaign $partie): RedirectResponse
+    {
+        $personnage = $this->sien($partie);
+
+        if ($personnage === null) {
+            return back()->withErrors(['caracteristiques' => 'Aucun personnage en création.']);
+        }
+
+        $this->authorize('update', $personnage);
+
+        $bornes = $this->systemes->pourLaPartie($partie)->bornesDeRepartition();
+
+        if ($bornes === null) {
+            return back()->withErrors(['caracteristiques' => 'Ce jeu ne répartit pas librement.']);
+        }
+
+        $donnees = $request->validate([
+            'deleguer' => ['sometimes', 'boolean'],
+            'caracteristiques' => ['required_without:deleguer', 'array'],
+            'caracteristiques.*' => ['integer', "min:{$bornes['min']}", "max:{$bornes['max']}"],
+        ]);
+
+        $placees = null;
+
+        if (! ($donnees['deleguer'] ?? false)) {
+            // Les caracteristiques attendues viennent du JEU : ce
+            // controleur ne connait ni la Force ni la Dexterite.
+            $brutes = (array) ($donnees['caracteristiques'] ?? []);
+            $placees = [];
+
+            foreach ($bornes['caracteristiques'] as $carac) {
+                if (! isset($brutes[$carac])) {
+                    return back()->withErrors([
+                        'caracteristiques' => 'Toutes les caractéristiques doivent être placées.',
+                    ]);
+                }
+
+                $placees[$carac] = (int) $brutes[$carac];
+            }
+
+            $capital = array_sum(array_map(
+                'intval',
+                (array) data_get($personnage->creation_roll, 'valeurs', []),
+            ));
+
+            if (array_sum($placees) !== $capital) {
+                return back()->withErrors([
+                    'caracteristiques' => 'La somme placée doit faire exactement '
+                        .$capital.' points : vous en avez placé '.array_sum($placees).'.',
+                ]);
+            }
+        }
+
+        try {
+            $this->personnages->repartir($personnage, $placees);
+        } catch (RuntimeException $e) {
+            return back()->withErrors(['caracteristiques' => $e->getMessage()]);
+        }
+
+        return back()->with('succes', $placees === null
+            ? 'Le maître du jeu placera vos points. Il prépare votre fiche.'
+            : 'Vos points sont placés. Le maître du jeu prépare votre fiche.');
     }
 
     /**

@@ -39,7 +39,7 @@ class NormaliseurDnd5e
             }
         }
 
-        $fiche['caracteristiques'] = $this->caracteristiques($fiche, $tirage, $corrections);
+        $fiche['caracteristiques'] = $this->caracteristiques($fiche, $tirage, $reponses, $corrections);
         $deduit = FicheDnd5e::deduit($fiche);
 
         $fiche = $this->pointsDeVie($fiche, $deduit, $corrections);
@@ -76,21 +76,25 @@ class NormaliseurDnd5e
     }
 
     /**
-     * Impose les six valeurs tirees, puis ajoute le bonus de race.
+     * Impose le capital tire, puis ajoute le bonus de race.
      *
-     * L'IA choisit OU les placer, selon le concept du joueur. Elle ne
-     * choisit pas lesquelles : un personnage ne gagne pas trois points
+     * Le tirage est un CAPITAL, la somme des six jets (decision du
+     * 5 decembre 2026). Si le joueur a place ses points lui-meme, sa
+     * repartition fait foi, comme sa race : elle a ete validee aux bornes
+     * et au capital avant l'envoi. Sinon l'IA place, mais le total et les
+     * bornes restent au serveur : un personnage ne gagne pas trois points
      * parce que le MJ a ete genereux. Et le bonus de race est ajoute ICI,
      * pas par elle : il vient du tirage, que le serveur a fige.
      *
      * @param  array<string, mixed>  $fiche
      * @param  array<string, mixed>  $tirage
+     * @param  array<string, mixed>  $reponses
      * @param  array<int, string>  $corrections
      * @return array<string, int>
      */
-    private function caracteristiques(array $fiche, array $tirage, array &$corrections): array
+    private function caracteristiques(array $fiche, array $tirage, array $reponses, array &$corrections): array
     {
-        $tirees = array_map('intval', (array) data_get($tirage, 'valeurs', []));
+        $capital = array_sum(array_map('intval', (array) data_get($tirage, 'valeurs', [])));
 
         $proposee = [];
 
@@ -98,23 +102,22 @@ class NormaliseurDnd5e
             $proposee[$carac] = (int) data_get($fiche, "caracteristiques.{$carac}", 0);
         }
 
-        // Une repartition valable est une PERMUTATION des valeurs tirees :
-        // mêmes nombres, ordre libre.
-        $rendues = array_values($proposee);
-        $attendues = $tirees;
-        sort($rendues);
-        sort($attendues);
+        $placees = array_map('intval', (array) ($reponses['repartition'] ?? []));
 
-        if ($rendues !== $attendues) {
-            $corrections[] = 'Repartition remise sur les valeurs tirees.';
+        if ($placees !== []) {
+            $imposee = [];
 
-            // On range les valeurs tirees de la plus haute a la plus basse
-            // dans l'ordre ou l'IA a classe les caracteristiques : son
-            // intention de priorite est conservee, ses nombres non.
-            arsort($proposee);
-            rsort($tirees);
+            foreach (FicheDnd5e::CARACTERISTIQUES as $carac) {
+                $imposee[$carac] = $placees[$carac] ?? CreationDnd5e::REPARTITION_MIN;
+            }
 
-            $proposee = array_combine(array_keys($proposee), $tirees);
+            if ($proposee !== $imposee) {
+                $corrections[] = 'Caracteristiques remises sur la repartition du joueur.';
+            }
+
+            $proposee = $imposee;
+        } else {
+            $proposee = $this->ramenerAuCapital($proposee, $capital, $corrections);
         }
 
         foreach ((array) data_get($tirage, 'bonus_race', []) as $carac => $bonus) {
@@ -139,6 +142,67 @@ class NormaliseurDnd5e
         }
 
         return $ordonnees;
+    }
+
+    /**
+     * Ramene une repartition de l'IA aux bornes et au capital exact.
+     *
+     * L'ecart se rend ou se reprend point par point, en commencant par les
+     * caracteristiques les plus dotees : c'est la que l'IA a mis ses
+     * priorites quand il manque, et c'est la que loge l'exces quand il
+     * deborde. Son classement est ainsi conserve, ses nombres non.
+     *
+     * @param  array<string, int>  $proposee
+     * @param  array<int, string>  $corrections
+     * @return array<string, int>
+     */
+    private function ramenerAuCapital(array $proposee, int $capital, array &$corrections): array
+    {
+        $avant = $proposee;
+
+        foreach ($proposee as $carac => $valeur) {
+            $proposee[$carac] = max(
+                CreationDnd5e::REPARTITION_MIN,
+                min(CreationDnd5e::REPARTITION_MAX, $valeur),
+            );
+        }
+
+        $ecart = $capital - array_sum($proposee);
+
+        while ($ecart !== 0) {
+            $bouge = false;
+
+            $ordre = $proposee;
+            arsort($ordre);
+
+            foreach (array_keys($ordre) as $carac) {
+                if ($ecart > 0 && $proposee[$carac] < CreationDnd5e::REPARTITION_MAX) {
+                    $proposee[$carac]++;
+                    $ecart--;
+                    $bouge = true;
+                } elseif ($ecart < 0 && $proposee[$carac] > CreationDnd5e::REPARTITION_MIN) {
+                    $proposee[$carac]--;
+                    $ecart++;
+                    $bouge = true;
+                }
+
+                if ($ecart === 0) {
+                    break;
+                }
+            }
+
+            // Capital hors de portee des bornes : impossible avec 6 fois
+            // 4d6, mais une boucle sans garde-fou reste une boucle.
+            if (! $bouge) {
+                break;
+            }
+        }
+
+        if ($proposee !== $avant) {
+            $corrections[] = "Repartition ramenee au capital de {$capital} points.";
+        }
+
+        return $proposee;
     }
 
     /**
