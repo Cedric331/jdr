@@ -56,6 +56,7 @@ class AnthropicNarrationProvider implements NarrationProvider
 
         $input = $cacheWrite = $cacheRead = $output = 0;
         $recitSignes = $reflexionSignes = $outilsSignes = 0;
+        $allersRetours = 0;
         $stopReason = null;
         $modeleServi = null;
 
@@ -73,7 +74,10 @@ class AnthropicNarrationProvider implements NarrationProvider
 
             // Les compteurs s'additionnent sur tous les allers-retours : le
             // prompt est relu depuis le cache a chaque fois, donc ils sont
-            // bon marche, mais ils ne sont pas gratuits.
+            // bon marche, mais ils ne sont pas gratuits. On compte aussi les
+            // allers-retours eux-memes : CostGuard en estime quatre par
+            // tour, et seule la mesure dira si c'est encore vrai.
+            $allersRetours++;
             $usage = $reponse->usage ?? null;
             $input += (int) ($usage->inputTokens ?? 0);
             $cacheWrite += (int) ($usage->cacheCreationInputTokens ?? 0);
@@ -150,6 +154,7 @@ class AnthropicNarrationProvider implements NarrationProvider
             recitSignes: $recitSignes,
             reflexionSignes: $reflexionSignes,
             outilsSignes: $outilsSignes,
+            allersRetours: $allersRetours,
         );
     }
 

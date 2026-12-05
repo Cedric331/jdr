@@ -270,6 +270,7 @@ class CostGuard
             'recit_signes' => $resultat->recitSignes,
             'reflexion_signes' => $resultat->reflexionSignes,
             'outils_signes' => $resultat->outilsSignes,
+            'allers_retours' => $resultat->allersRetours,
             'cost_usd' => $cout,
             'latency_ms' => $resultat->latenceMs,
             'batched' => $enLot,

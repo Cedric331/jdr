@@ -34,6 +34,12 @@ final readonly class NarrationResult
         public int $recitSignes = 0,
         public int $reflexionSignes = 0,
         public int $outilsSignes = 0,
+        // Nombre de requetes HTTP que ce tour a reellement coute : chaque
+        // lecture d'outil en ajoute une, et chacune relit tout le prefixe.
+        // Null quand le chemin ne sait pas compter (faux fournisseur,
+        // appels anterieurs a la mesure) : zero se lirait comme un tour
+        // gratuit.
+        public ?int $allersRetours = null,
     ) {}
 
     /**

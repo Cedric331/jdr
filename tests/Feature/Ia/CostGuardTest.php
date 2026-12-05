@@ -291,6 +291,7 @@ it('ecrit les compteurs reels apres l appel', function (): void {
         outputTokens: 640,
         latenceMs: 4200,
         modele: 'modele-cher',
+        allersRetours: 3,
     ));
 
     $trace = $decision->trace->fresh();
@@ -300,7 +301,10 @@ it('ecrit les compteurs reels apres l appel', function (): void {
         ->and($trace->latency_ms)->toBe(4200)
         ->and((float) $trace->cost_usd)->toBeGreaterThan(0)
         // L'indicateur principal du projet : plus de 60 % de l'entree relue.
-        ->and($trace->tauxCacheLecture())->toBeGreaterThan(0.6);
+        ->and($trace->tauxCacheLecture())->toBeGreaterThan(0.6)
+        // Le compte reel des allers-retours, pour confronter l'estimation
+        // de CostGuard a la mesure apres chaque seance.
+        ->and($trace->allers_retours)->toBe(3);
 });
 
 it('garde l estimation a cote du reel pour verifier qu elle ne sous-evalue pas', function (): void {

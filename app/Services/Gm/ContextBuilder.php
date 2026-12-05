@@ -199,6 +199,13 @@ class ContextBuilder
         journal, fin de scene. Le serveur applique ces changements sans te
         rappeler.
 
+        GROUPE tes lectures : quand tu sais avoir besoin de plusieurs
+        outils, fiches, des, regle, journal, demande-les TOUS dans la meme
+        reponse plutot qu'un par un. Les resultats te reviennent ensemble.
+        Ne garde l'enchainement un par un que lorsqu'une lecture depend
+        vraiment du resultat d'une autre, comme un second jet que seul un
+        echec au premier justifie.
+
         N'oublie jamais la narration. Un tour resolu sans elle laisse les
         joueurs devant un ecran muet, alors qu'ils ont ecrit et attendu.
 
