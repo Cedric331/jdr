@@ -35,6 +35,7 @@ class AiModelFactory extends Factory
             'supporte_reflexion' => true,
             'supporte_temperature' => false,
             'supporte_effort' => true,
+            'supporte_tool_choice' => true,
             'prompt_prescriptif' => false,
             'cloture_allegee' => false,
             'allers_retours_max' => 8,

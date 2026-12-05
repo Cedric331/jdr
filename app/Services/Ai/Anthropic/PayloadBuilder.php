@@ -56,7 +56,13 @@ class PayloadBuilder
         // enchainer les lectures jusqu'au plafond de la boucle sans jamais
         // cloturer, et le tour se resout muet. Au dernier aller-retour, on
         // ne lui laisse donc plus que la cloture.
-        if ($modele->prompt_prescriptif) {
+        //
+        // Et la generation 5.5 refuse `tool_choice` force par une 400
+        // (constate le 6 decembre 2026) : pour elle, pas de verrou, la
+        // discipline repose sur le bloc prescriptif et sur sa reflexion
+        // adaptative, celle dont l'absence faisait justement perdre la
+        // cloture a Sonnet 5.
+        if ($modele->prompt_prescriptif && $modele->supporte_tool_choice) {
             $corps['toolChoice'] = $forcerLaCloture
                 ? ['type' => 'tool', 'name' => $contexte->sortie]
                 : ['type' => 'any'];

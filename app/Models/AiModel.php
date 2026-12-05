@@ -39,6 +39,7 @@ use Illuminate\Support\Carbon;
  * @property string $mode_reflexion
  * @property bool $supporte_temperature
  * @property bool $supporte_effort
+ * @property bool $supporte_tool_choice
  * @property bool $prompt_prescriptif
  * @property bool $cloture_allegee
  * @property int $allers_retours_max
@@ -50,7 +51,7 @@ use Illuminate\Support\Carbon;
     'provider', 'model_id', 'label', 'usages', 'defaut_pour', 'actif', 'ordre',
     'context_window', 'max_output_default', 'min_cacheable_tokens',
     'supporte_cache', 'reflexion_active_par_defaut', 'supporte_reflexion', 'mode_reflexion',
-    'supporte_temperature', 'supporte_effort', 'prompt_prescriptif',
+    'supporte_temperature', 'supporte_effort', 'supporte_tool_choice', 'prompt_prescriptif',
     'cloture_allegee', 'allers_retours_max', 'notes',
 ])]
 class AiModel extends Model
@@ -71,6 +72,7 @@ class AiModel extends Model
             'supporte_reflexion' => 'boolean',
             'supporte_temperature' => 'boolean',
             'supporte_effort' => 'boolean',
+            'supporte_tool_choice' => 'boolean',
             'prompt_prescriptif' => 'boolean',
             'cloture_allegee' => 'boolean',
         ];

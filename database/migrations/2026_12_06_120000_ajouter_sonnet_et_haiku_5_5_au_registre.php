@@ -98,7 +98,7 @@ return new class extends Migration
                 'cache_read_usd_per_mtok' => 0.10,
                 'image_usd_per_unit' => null,
                 'batch_multiplier' => 0.50,
-                'effective_from' => '2026-12-06',
+                'effective_from' => '2026-12-01',
                 'note' => 'Verifie contre la doc officielle le 6 decembre 2026. '
                     .'Lecture de cache a 0,05x du prix d\'entree.',
                 'created_at' => now(),
@@ -114,7 +114,7 @@ return new class extends Migration
                 'cache_read_usd_per_mtok' => 0.01,
                 'image_usd_per_unit' => null,
                 'batch_multiplier' => 0.50,
-                'effective_from' => '2026-12-06',
+                'effective_from' => '2026-12-01',
                 'note' => 'PALIER BAS (prompt sous 100k tokens), verifie le 6 decembre '
                     .'2026. Au-dela de 100k le tarif quintuple : le compacteur nous '
                     .'en tient tres loin, et le rapprochement avec la facture le '
