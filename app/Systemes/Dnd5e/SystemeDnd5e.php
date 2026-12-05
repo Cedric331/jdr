@@ -163,16 +163,53 @@ class SystemeDnd5e implements SystemeDeJeu
     }
 
     /**
-     * Rien a refuser ici : D&D n'a pas de talents de depart a la §18, et
-     * tout ce que ce jeu exige d'une fiche se corrige par `normaliser()`.
+     * Quand le joueur delegue la repartition, une copie des jets bruts
+     * n'est pas une repartition.
+     *
+     * Constate en partie de test le 6 decembre 2026 : le MJ recopiait les
+     * six 4d6 dans l'ordre du tirage, et la validation laissait passer,
+     * puisque la copie somme exactement au capital. Le refus ne vise que
+     * la copie A L'IDENTIQUE, dans l'ordre : toute autre repartition est
+     * legale au regard des regles, meme plate, et la juger serait du
+     * style, pas de la regle.
      *
      * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $tirage
      * @param  array<string, mixed>  $reponses
      * @return array<int, string>
      */
-    public function refusDeFiche(array $fiche, array $reponses): array
+    public function refusDeFiche(array $fiche, array $tirage, array $reponses): array
     {
-        return [];
+        // Le joueur a place lui-meme : le serveur imposera sa repartition,
+        // rien a verifier ici.
+        if ((array) ($reponses['repartition'] ?? []) !== []) {
+            return [];
+        }
+
+        $jets = array_map('intval', (array) data_get($tirage, 'valeurs', []));
+
+        if (count($jets) !== 6 || count(array_unique($jets)) === 1) {
+            // Sans tirage lisible, ou avec six jets identiques, la copie
+            // est indistinguable d'un choix : on ne refuse pas au hasard.
+            return [];
+        }
+
+        $rendues = [];
+
+        foreach (FicheDnd5e::CARACTERISTIQUES as $carac) {
+            $rendues[] = (int) data_get($fiche, "caracteristiques.{$carac}", -1);
+        }
+
+        if ($rendues !== $jets) {
+            return [];
+        }
+
+        return ['Les caracteristiques recopient les six jets du tirage dans leur '
+            .'ordre : ce n\'est pas une repartition. Le capital de '.array_sum($jets)
+            .' points se COMPOSE librement, de '.CreationDnd5e::REPARTITION_MIN
+            .' a '.CreationDnd5e::REPARTITION_MAX.' par caracteristique : la '
+            .'caracteristique de classe au plus haut, une vraie faiblesse, un '
+            .'profil qui raconte le personnage.'];
     }
 
     /**
@@ -486,17 +523,20 @@ class SystemeDnd5e implements SystemeDeJeu
         - les caracteristiques sont DEJA PLACEES par le joueur : tu les
           recopies telles quelles, sans en bouger une seule, meme si sa
           repartition te semble malavisee, c'est son personnage ;
-        - ou le brief donne un capital : tu le repartis librement entre
-          les six caracteristiques selon le concept du joueur, la plus
-          dotee sur ce qui le definit, de 3 a 18 par caracteristique, et
-          la somme des six fait EXACTEMENT le capital.
+        - ou le brief donne un capital : tu COMPOSES toi-meme six valeurs,
+          de 3 a 18 chacune, dont la somme fait EXACTEMENT le capital. Les
+          jets listes dans le brief ne sont que l'origine de cette somme :
+          NE LES RECOPIE PAS, ni dans leur ordre ni dans un autre. Construis
+          un profil qui raconte le personnage : sa caracteristique de classe
+          au plus haut que le capital permet, une ou deux valeurs solides
+          sur ce qui soutient son concept, et au moins une vraie faiblesse,
+          un heros sans defaut est un personnage sans histoire.
 
         Il n'existe pas de relance : tu n'ajoutes ni ne retires aucun
         point.
 
         N'applique pas toi-meme le bonus de race : le serveur s'en charge
-        apres ta repartition. Donne les six valeurs brutes, telles qu'elles
-        ont ete tirees.
+        apres ta repartition. Rends les valeurs AVANT bonus de race.
 
         Ne calcule ni les points de vie, ni la classe d'armure, ni les
         modificateurs, ni le bonus de maitrise, ni le degre de difficulte
@@ -643,11 +683,16 @@ class SystemeDnd5e implements SystemeDeJeu
             $entete = 'Caracteristiques DEJA PLACEES par le joueur, a recopier '
                 ."telles quelles, bonus de race NON inclus : {$detail}";
         } else {
-            $entete = 'Capital tire par le serveur : '.$capital.' points, somme de '
-                .'six 4d6 dont on retire le moindre ('.implode(', ', $valeurs).'). '
-                .'A repartir librement entre les six caracteristiques, de '
+            // Le detail des jets reste a l'ecran du joueur, mais il ne
+            // part PAS au MJ : le lui montrer l'invitait a recopier les
+            // six valeurs telles quelles au lieu de composer un profil
+            // depuis le capital, et c'est exactement ce qu'il faisait.
+            $entete = 'Le joueur te delegue la repartition. Capital tire par le '
+                .'serveur : '.$capital.' points, somme de six 4d6 dont on retire '
+                .'le moindre. Compose six valeurs de '
                 .CreationDnd5e::REPARTITION_MIN.' a '.CreationDnd5e::REPARTITION_MAX
-                ." chacune, pour une somme faisant exactement {$capital}";
+                ." chacune, somme faisant exactement {$capital}, selon le concept "
+                .'du personnage';
         }
 
         $classe = (array) data_get($tirage, 'classe', []);

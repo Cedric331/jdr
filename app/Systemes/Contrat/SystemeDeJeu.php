@@ -190,10 +190,11 @@ interface SystemeDeJeu
      * boucle, sans payer un second appel complet.
      *
      * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $tirage
      * @param  array<string, mixed>  $reponses
      * @return array<int, string> Motifs de refus, vide si la fiche passe
      */
-    public function refusDeFiche(array $fiche, array $reponses): array;
+    public function refusDeFiche(array $fiche, array $tirage, array $reponses): array;
 
     /**
      * La fiche telle que l'ecran la lit, avec ce qui se DEDUIT d'elle.

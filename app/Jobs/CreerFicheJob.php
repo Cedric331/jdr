@@ -81,7 +81,11 @@ class CreerFicheJob implements ShouldQueue
                 // meme boucle, au prix d'un aller-retour, pas d'un appel.
                 validerCloture: fn (array $fiche): array => $systemes
                     ->pourLaPartie($campagne)
-                    ->refusDeFiche($fiche, (array) $personnage->creation_answers),
+                    ->refusDeFiche(
+                        $fiche,
+                        (array) $personnage->creation_roll,
+                        (array) $personnage->creation_answers,
+                    ),
             );
 
             $garde->enregistrer($decision->trace, $resultat);

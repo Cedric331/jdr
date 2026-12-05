@@ -278,10 +278,11 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
      * talents, et personne ne le voyait avant la premiere seance.
      *
      * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $tirage
      * @param  array<string, mixed>  $reponses
      * @return array<int, string>
      */
-    public function refusDeFiche(array $fiche, array $reponses): array
+    public function refusDeFiche(array $fiche, array $tirage, array $reponses): array
     {
         $duJoueur = array_filter(
             array_map('trim', array_map('strval', (array) ($reponses['talents'] ?? []))),

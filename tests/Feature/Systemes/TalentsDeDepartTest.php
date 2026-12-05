@@ -22,6 +22,7 @@ beforeEach(function (): void {
 it('refuse une fiche sans talents quand le joueur n en a pas choisi', function (): void {
     $refus = $this->tdm->refusDeFiche(
         fiche: ['nom' => 'Aldric', 'talents' => []],
+        tirage: [],
         reponses: ['peuple' => 'Homme', 'role' => 'Chasseur'],
     );
 
@@ -33,6 +34,7 @@ it('refuse une fiche sans talents quand le joueur n en a pas choisi', function (
 it('accepte une fiche ou le MJ a choisi les deux talents', function (): void {
     $refus = $this->tdm->refusDeFiche(
         fiche: ['nom' => 'Aldric', 'talents' => ['Pistage', 'Tir a l\'arc']],
+        tirage: [],
         reponses: ['peuple' => 'Homme', 'role' => 'Chasseur'],
     );
 
@@ -44,6 +46,7 @@ it('ne refuse rien quand le joueur a repondu ses talents : le serveur les impose
     // avec la reponse du joueur avant la normalisation.
     $refus = $this->tdm->refusDeFiche(
         fiche: ['nom' => 'Aldric'],
+        tirage: [],
         reponses: ['talents' => ['Discretion', 'Herboristerie']],
     );
 
@@ -53,6 +56,7 @@ it('ne refuse rien quand le joueur a repondu ses talents : le serveur les impose
 it('ignore les talents vides ou blancs dans le compte', function (): void {
     $refus = $this->tdm->refusDeFiche(
         fiche: ['talents' => ['Pistage', '   ']],
+        tirage: [],
         reponses: [],
     );
 
@@ -62,5 +66,48 @@ it('ignore les talents vides ou blancs dans le compte', function (): void {
 it('ne refuse jamais une fiche de D&D pour ses talents', function (): void {
     // La section 18 est une regle de la Terre du Milieu : D&D n'a rien a
     // refuser, tout ce qu'il exige d'une fiche se corrige en normalisation.
-    expect(app(Registre::class)->pour('dnd5e')->refusDeFiche([], []))->toBe([]);
+    expect(app(Registre::class)->pour('dnd5e')->refusDeFiche([], [], []))->toBe([]);
+});
+
+/*
+ * La repartition DELEGUEE de D&D : une copie des jets bruts n'est pas une
+ * repartition. Constate en partie de test le 6 decembre 2026 : le MJ
+ * recopiait les six 4d6 dans l'ordre, et la validation laissait passer,
+ * la copie sommant exactement au capital.
+ */
+it('refuse la copie des jets bruts quand la repartition est deleguee en D&D', function (): void {
+    $dnd = app(Registre::class)->pour('dnd5e');
+    $tirage = ['valeurs' => [8, 10, 10, 10, 10, 10]];
+
+    $copie = $dnd->refusDeFiche(
+        ['caracteristiques' => ['force' => 8, 'dexterite' => 10, 'constitution' => 10,
+            'intelligence' => 10, 'sagesse' => 10, 'charisme' => 10]],
+        $tirage,
+        [],
+    );
+
+    $composee = $dnd->refusDeFiche(
+        ['caracteristiques' => ['force' => 16, 'dexterite' => 12, 'constitution' => 12,
+            'intelligence' => 6, 'sagesse' => 6, 'charisme' => 6]],
+        $tirage,
+        [],
+    );
+
+    expect($copie)->toHaveCount(1)
+        ->and($copie[0])->toContain('recopient')
+        ->and($composee)->toBe([]);
+});
+
+it('ne refuse pas la copie quand le joueur a place lui-meme', function (): void {
+    // Le serveur imposera la repartition du joueur de toute facon : si elle
+    // coincide avec les jets, c'est SON choix.
+    $refus = app(Registre::class)->pour('dnd5e')->refusDeFiche(
+        ['caracteristiques' => ['force' => 8, 'dexterite' => 10, 'constitution' => 10,
+            'intelligence' => 10, 'sagesse' => 10, 'charisme' => 10]],
+        ['valeurs' => [8, 10, 10, 10, 10, 10]],
+        ['repartition' => ['force' => 8, 'dexterite' => 10, 'constitution' => 10,
+            'intelligence' => 10, 'sagesse' => 10, 'charisme' => 10]],
+    );
+
+    expect($refus)->toBe([]);
 });
