@@ -63,7 +63,15 @@ class AnthropicNarrationProvider implements NarrationProvider
         for ($tour = 0; $tour < self::MAX_ALLERS_RETOURS; $tour++) {
             try {
                 $reponse = $this->client->messages->create(
-                    ...$this->payloads->construire($contexte, $historique),
+                    ...$this->payloads->construire(
+                        $contexte,
+                        $historique,
+                        // Dernier aller-retour : la cloture ou rien. Sans ce
+                        // verrou, un modele force d'appeler un outil a
+                        // chaque tour peut enchainer les lectures jusqu'au
+                        // plafond et rendre un tour muet.
+                        forcerLaCloture: $tour === self::MAX_ALLERS_RETOURS - 1,
+                    ),
                 );
             } catch (Throwable $e) {
                 // Les allers-retours deja servis ont ete factures : les

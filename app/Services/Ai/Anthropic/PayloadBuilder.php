@@ -24,10 +24,14 @@ class PayloadBuilder
 {
     /**
      * @param  array<int, array<string, mixed>>  $historique  Tours d'outils deja joues
+     * @param  bool  $forcerLaCloture  Dernier aller-retour : seule la cloture est permise
      * @return array<string, mixed>
      */
-    public function construire(PromptContext $contexte, array $historique = []): array
-    {
+    public function construire(
+        PromptContext $contexte,
+        array $historique = [],
+        bool $forcerLaCloture = false,
+    ): array {
         $modele = $contexte->modele;
 
         $corps = [
@@ -37,6 +41,26 @@ class PayloadBuilder
             'messages' => [...$this->messages($contexte), ...$historique],
             'tools' => $this->outils($contexte),
         ];
+
+        // Les modeles prescriptifs rendent parfois un tour en texte seul,
+        // sans jamais appeler `cloturer_tour` : rien n'est applique, le
+        // tour est paye pour rien. Constate sur Sonnet 5 (banc du
+        // 5 decembre 2026), et la consigne, meme repetee en tete et en
+        // pied de bloc, n'a pas suffi. Une regle qui depend de la
+        // vigilance du modele n'est pas une regle : `any` rend la reponse
+        // en texte seul impossible cote API. Le texte libre reste permis
+        // AVANT l'appel, rien ne change pour la narration.
+        //
+        // Mais `any` a son propre piege, constate dans la foulee : force
+        // d'appeler UN outil a chaque aller-retour, le modele peut
+        // enchainer les lectures jusqu'au plafond de la boucle sans jamais
+        // cloturer, et le tour se resout muet. Au dernier aller-retour, on
+        // ne lui laisse donc plus que la cloture.
+        if ($modele->prompt_prescriptif) {
+            $corps['toolChoice'] = $forcerLaCloture
+                ? ['type' => 'tool', 'name' => $contexte->sortie]
+                : ['type' => 'any'];
+        }
 
         // Le piege n'est pas d'activer la reflexion, c'est de l'OUBLIER :
         // sur les modeles concernes, omettre le parametre l'active, et ses

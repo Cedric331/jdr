@@ -106,6 +106,58 @@ it('precise l effort pour ne pas subir le defaut de l API', function (): void {
 });
 
 /*
+ * Un modele prescriptif rendait parfois un tour en TEXTE SEUL, sans jamais
+ * appeler `cloturer_tour` : rien n'etait applique, le tour etait paye pour
+ * rien (constate sur Sonnet 5, banc du 5 decembre 2026, et la consigne
+ * repetee n'a pas suffi). `tool_choice: any` rend cette reponse impossible
+ * cote API. Les modeles complets gardent le choix libre : Opus cloture
+ * toujours, et forcer changerait son comportement pour rien.
+ */
+it('force un appel d outil pour un modele prescriptif', function (): void {
+    $prescriptif = AiModel::factory()->pour(AiUsage::Narration)
+        ->create(['prompt_prescriptif' => true]);
+    $complet = AiModel::factory()->pour(AiUsage::Narration)->create();
+
+    expect($this->payloads->construire(contextePour($prescriptif))['toolChoice'])
+        ->toBe(['type' => 'any'])
+        ->and($this->payloads->construire(contextePour($complet)))
+        ->not->toHaveKey('toolChoice');
+});
+
+/*
+ * Le piege de `any` : force d'appeler UN outil a chaque aller-retour, le
+ * modele peut enchainer les lectures jusqu'au plafond de la boucle sans
+ * jamais cloturer, et le tour se resout muet (constate sur Sonnet 5 au
+ * tour 6 du banc). Au dernier aller-retour, seule la cloture est permise.
+ */
+it('ne laisse que la cloture au dernier aller-retour d un modele prescriptif', function (): void {
+    $prescriptif = AiModel::factory()->pour(AiUsage::Narration)
+        ->create(['prompt_prescriptif' => true]);
+
+    $corps = $this->payloads->construire(
+        contextePour($prescriptif), [], forcerLaCloture: true,
+    );
+
+    expect($corps['toolChoice'])->toBe(['type' => 'tool', 'name' => 'cloturer_tour']);
+});
+
+/*
+ * Constate contre l'API vivante le 5 decembre 2026 : Haiku 4.5 rejette
+ * `output_config.effort` par une 400, et l'envoyer sans condition rendait
+ * tout modele sans effort incapable de narrer. Le registre tranche, comme
+ * pour `mode_reflexion`.
+ */
+it('tait l effort aupres d un modele qui ne le comprend pas', function (): void {
+    config()->set('jdr.prompt.effort', 'high');
+
+    $modele = AiModel::factory()->pour(AiUsage::Narration)
+        ->create(['supporte_effort' => false]);
+
+    expect($this->payloads->construire(contextePour($modele)))
+        ->not->toHaveKey('outputConfig');
+});
+
+/*
 |--------------------------------------------------------------------------
 | Points de cache
 |--------------------------------------------------------------------------
