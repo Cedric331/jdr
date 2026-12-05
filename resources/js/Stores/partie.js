@@ -1,3 +1,4 @@
+import { router } from '@inertiajs/vue3';
 import { defineStore } from 'pinia';
 
 // Gestionnaire d'état de connexion, hors du store : une fonction n'a rien à
@@ -270,6 +271,13 @@ export const usePartieStore = defineStore('partie', {
             if (!entrees?.length) return;
 
             this.journalRecu = { entrees, recuA: Date.now() };
+
+            // L'événement ne porte que le type et le titre, assez pour
+            // l'avis en bas d'écran : le contenu se redemande au serveur.
+            // Sans ce rechargement, l'onglet Journal restait figé sur
+            // l'état du chargement de la page, et l'avis annonçait des
+            // entrées introuvables avant de recharger soi-même.
+            router.reload({ only: ['journal'], preserveScroll: true });
         },
 
         majEtatDeJeu({ combat, temps }) {
