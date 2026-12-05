@@ -46,6 +46,20 @@ class AiModelForm
                     ->required(),
                 Toggle::make('supporte_temperature')
                     ->required(),
+                Toggle::make('supporte_effort')
+                    ->label('Comprend le parametre effort')
+                    ->helperText('Haiku 4.5 le rejette par une erreur 400 : eteindre pour ces modeles.')
+                    ->required(),
+                Toggle::make('prompt_prescriptif')
+                    ->label('Prompt prescriptif')
+                    ->helperText('Ajoute les regles de discipline imperatives au bloc systeme. '
+                        .'Pour les modeles sous Opus, qui ratent les nuances.')
+                    ->required(),
+                Toggle::make('cloture_allegee')
+                    ->label('Cloture allegee')
+                    ->helperText('Retire du schema de cloturer_tour les sections complexes '
+                        .'(menaces, compagnons, jets reveles, plan tactique). Pour Haiku.')
+                    ->required(),
                 Textarea::make('notes')
                     ->columnSpanFull(),
             ]);

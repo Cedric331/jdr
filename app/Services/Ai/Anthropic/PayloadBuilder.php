@@ -57,9 +57,14 @@ class PayloadBuilder
 
         $effort = config('jdr.prompt.effort');
 
-        if (is_string($effort) && $effort !== '') {
-            // Non precise, l'API retient `high`, qui coute plus cher sans
-            // servir la narration.
+        // Toujours explicite quand le modele le comprend : un defaut d'API
+        // peut changer d'un modele a l'autre, et la table a constate que
+        // descendre l'effort degrade la narration. Mais tous ne le
+        // comprennent pas : Haiku 4.5 rejette le parametre par une 400
+        // (constate contre l'API vivante), et l'envoyer sans condition
+        // rendait tout modele sans effort incapable de narrer. Le registre
+        // tranche, comme pour `mode_reflexion`.
+        if ($modele->supporte_effort && is_string($effort) && $effort !== '') {
             $corps['outputConfig'] = ['effort' => $effort];
         }
 

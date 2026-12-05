@@ -34,6 +34,9 @@ class AiModelFactory extends Factory
             'reflexion_active_par_defaut' => false,
             'supporte_reflexion' => true,
             'supporte_temperature' => false,
+            'supporte_effort' => true,
+            'prompt_prescriptif' => false,
+            'cloture_allegee' => false,
         ];
     }
 
