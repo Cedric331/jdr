@@ -48,7 +48,7 @@ beforeEach(function (): void {
 it('refuse l objet que rien n etablit', function (): void {
     $refus = $this->garde->refus($this->tour, [
         'modifications_personnages' => [
-            ['personnage' => 'Aldric', 'inventaire_ajoute' => [['nom' => 'Bourse de cuir']]],
+            ['personnage' => 'Aldric', 'inventaire_ajoute' => [['nom' => 'Bourse de cuir', 'note' => 'Petite bourse usee.']]],
         ],
     ]);
 
@@ -63,7 +63,7 @@ it('refuse l objet que rien n etablit', function (): void {
 it('accepte l objet que le journal etablit, meme dans la meme cloture', function (): void {
     $memeCloture = $this->garde->refus($this->tour, [
         'modifications_personnages' => [
-            ['personnage' => 'Aldric', 'inventaire_ajoute' => [['nom' => 'Clef rouillee']]],
+            ['personnage' => 'Aldric', 'inventaire_ajoute' => [['nom' => 'Clef rouillee', 'note' => 'Clef du moulin, rouillee.']]],
         ],
         'journal' => [
             ['type' => 'objet', 'cle' => 'clef-moulin', 'titre' => 'Clef rouillee', 'contenu' => 'Trouvee sous la meule.'],
@@ -80,7 +80,7 @@ it('accepte l objet que le journal etablit, meme dans la meme cloture', function
 
     $dejaEtabli = $this->garde->refus($this->tour, [
         'modifications_personnages' => [
-            ['personnage' => 'Aldric', 'inventaire_ajoute' => [['nom' => 'Gant de Tobin']]],
+            ['personnage' => 'Aldric', 'inventaire_ajoute' => [['nom' => 'Gant de Tobin', 'note' => 'Gant de cuir use.']]],
         ],
     ]);
 
@@ -98,7 +98,7 @@ it('accepte le transfert et l achat', function (): void {
     $transfert = $this->garde->refus($this->tour, [
         'modifications_personnages' => [
             ['personnage' => 'Berwen', 'inventaire_retire' => ['Epee']],
-            ['personnage' => 'Aldric', 'inventaire_ajoute' => [['nom' => 'Epee']]],
+            ['personnage' => 'Aldric', 'inventaire_ajoute' => [['nom' => 'Epee', 'degats' => '1d8', 'solidite' => 12]]],
         ],
     ]);
 
@@ -108,7 +108,7 @@ it('accepte le transfert et l achat', function (): void {
         'modifications_personnages' => [
             [
                 'personnage' => 'Aldric',
-                'inventaire_ajoute' => [['nom' => 'Lanterne sourde']],
+                'inventaire_ajoute' => [['nom' => 'Lanterne sourde', 'note' => 'Lanterne a volet.']],
                 'argent_pa' => max(0, $argentActuel - 5),
             ],
         ],
@@ -176,7 +176,7 @@ it('retire l acquisition sans source a l application, et garde le reste', functi
             [
                 'personnage' => 'Aldric',
                 'pv' => $pvAvant - 2,
-                'inventaire_ajoute' => [['nom' => 'Bourse fantome']],
+                'inventaire_ajoute' => [['nom' => 'Bourse fantome', 'note' => 'Une bourse de cuir.']],
                 'raison' => 'Coup recu, et butin conteste',
             ],
         ],
@@ -200,7 +200,7 @@ it('fait verifier la cloture par la boucle de narration', function (): void {
         cloture: [
             'narration' => 'Il ramasse la bourse.',
             'modifications_personnages' => [
-                ['personnage' => 'Aldric', 'inventaire_ajoute' => [['nom' => 'Bourse de cuir']]],
+                ['personnage' => 'Aldric', 'inventaire_ajoute' => [['nom' => 'Bourse de cuir', 'note' => 'Petite bourse usee.']]],
             ],
         ],
     );
@@ -219,4 +219,44 @@ it('fait verifier la cloture par la boucle de narration', function (): void {
 
     expect($mj->refusDeCloture)->toHaveCount(1)
         ->and($mj->refusDeCloture[0])->toContain('Bourse de cuir');
+});
+
+/*
+ * UN OBJET AJOUTE DOIT PARLER AU SURVOL : nom exact d'une entree des
+ * regles, ou note du MJ. Constate en partie de test le 6 decembre 2026 :
+ * « Piege de chasseur » ne resolvait rien, et le joueur ne savait ni ce
+ * que c'etait ni comment s'en servir. Le refus ne vaut qu'en boucle : a
+ * l'application finale, un objet legitime mais muet passe quand meme,
+ * mieux vaut une ligne sans infobulle qu'un butin perdu.
+ */
+it('refuse en boucle l objet ajoute sans description', function (): void {
+    $refus = $this->garde->refus($this->tour, [
+        'modifications_personnages' => [
+            ['personnage' => 'Aldric', 'inventaire_ajoute' => [['nom' => 'Breloque etrange']]],
+        ],
+        'journal' => [
+            ['type' => 'objet', 'cle' => 'breloque', 'titre' => 'Breloque etrange', 'contenu' => 'Posee sur l\'autel.'],
+        ],
+    ]);
+
+    // La source est etablie par le journal : seul le silence est refuse.
+    expect($refus)->toHaveCount(1)
+        ->and($refus[0])->toContain('Breloque etrange')
+        ->and($refus[0])->toContain('note');
+});
+
+it('ne retire pas a l application finale un objet legitime mais muet', function (): void {
+    $rejets = [];
+
+    $cloture = $this->garde->filtrer($this->tour, [
+        'modifications_personnages' => [
+            ['personnage' => 'Aldric', 'inventaire_ajoute' => [['nom' => 'Breloque etrange']]],
+        ],
+        'journal' => [
+            ['type' => 'objet', 'cle' => 'breloque', 'titre' => 'Breloque etrange', 'contenu' => 'Posee sur l\'autel.'],
+        ],
+    ], $rejets);
+
+    expect($cloture['modifications_personnages'][0]['inventaire_ajoute'])->toHaveCount(1)
+        ->and($rejets)->toBe([]);
 });

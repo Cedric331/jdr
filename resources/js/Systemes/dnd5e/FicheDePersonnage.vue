@@ -826,7 +826,24 @@ const sacVide = computed(() => groupes.value.length === 0);
                     >
                         {{ a.nom }}
                     </Infobulle>
+                    <!-- Une aptitude hors pack parle par la note du MJ,
+                         comme un objet inventé. -->
+                    <Infobulle
+                        v-else-if="a.note"
+                        :titre="a.nom"
+                        :texte="a.note"
+                    >
+                        {{ a.nom }}
+                    </Infobulle>
                     <template v-else>{{ a.nom }}</template>
+                    <!-- Le choix fait à la création (type d'ennemi juré,
+                         environnement) se lit sans survoler. -->
+                    <span
+                        v-if="a.note && notice(a.nom)"
+                        class="text-xs text-stone-400 dark:text-stone-500"
+                    >
+                        · {{ a.note }}
+                    </span>
                 </li>
             </ul>
         </SectionRepliable>

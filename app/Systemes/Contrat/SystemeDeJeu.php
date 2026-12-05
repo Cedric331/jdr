@@ -189,12 +189,30 @@ interface SystemeDeJeu
      * d'outil, comme la garde des acquisitions : il corrige dans la meme
      * boucle, sans payer un second appel complet.
      *
+     * Le ruleset sert a verifier que ce que la fiche nomme EXISTE : une
+     * aptitude ou un objet qui ne resout aucune entree du pack et ne porte
+     * aucune note est une ligne muette au survol, et le joueur paiera un
+     * tour pour demander ce que fait son propre materiel.
+     *
      * @param  array<string, mixed>  $fiche
      * @param  array<string, mixed>  $tirage
      * @param  array<string, mixed>  $reponses
      * @return array<int, string> Motifs de refus, vide si la fiche passe
      */
-    public function refusDeFiche(array $fiche, array $tirage, array $reponses): array;
+    public function refusDeFiche(array $fiche, array $tirage, array $reponses, int $rulesetId): array;
+
+    /**
+     * Un objet est MUET quand rien ne pourra l'expliquer au survol.
+     *
+     * Chaque jeu a sa voix : en D&D, l'entree du pack ou la note du MJ ;
+     * en Terre du Milieu, qui n'a pas de catalogue, la note ou les
+     * chiffres de la section 7. Sert a refuser, en boucle de cloture, un
+     * ajout d'inventaire sans description : le joueur paierait un tour
+     * pour demander ce que fait son propre materiel.
+     *
+     * @param  array<string, mixed>|string  $objet
+     */
+    public function objetEstMuet(array|string $objet, int $rulesetId): bool;
 
     /**
      * La fiche telle que l'ecran la lit, avec ce qui se DEDUIT d'elle.

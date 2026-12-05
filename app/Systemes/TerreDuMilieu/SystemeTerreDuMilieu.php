@@ -282,7 +282,79 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
      * @param  array<string, mixed>  $reponses
      * @return array<int, string>
      */
-    public function refusDeFiche(array $fiche, array $tirage, array $reponses): array
+    public function refusDeFiche(array $fiche, array $tirage, array $reponses, int $rulesetId): array
+    {
+        return [
+            ...$this->refusDeTalents($fiche, $reponses),
+            ...$this->refusDObjetsMuets($fiche),
+        ];
+    }
+
+    /**
+     * Ce jeu n'a pas de catalogue : la seule description d'un objet est la
+     * note du MJ, et un objet sans note ni solidite n'a pas d'infobulle du
+     * tout. Les armes et armures parlent par leurs chiffres de la
+     * section 7 ; tout le reste doit porter sa note.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @return array<int, string>
+     */
+    private function refusDObjetsMuets(array $fiche): array
+    {
+        $muets = [];
+
+        foreach ((array) ($fiche['inventaire'] ?? []) as $objet) {
+            if (! is_array($objet)) {
+                continue;
+            }
+
+            $nom = trim((string) ($objet['nom'] ?? ''));
+            $note = trim((string) ($objet['note'] ?? ''));
+            $chiffre = isset($objet['solidite']) || isset($objet['degats']) || isset($objet['protection']);
+
+            if ($nom !== '' && $note === '' && ! $chiffre) {
+                $muets[] = "« {$nom} »";
+            }
+        }
+
+        if ($muets === []) {
+            return [];
+        }
+
+        return [sprintf(
+            'Ces objets n\'ont ni note ni chiffres de la section 7 : %s. Donne '
+            .'a chacun une `note` courte disant ce que c\'est, a quoi il sert, '
+            .'et son prix si l\'objet a une valeur : sans elle, la ligne reste '
+            .'muette au survol de la fiche.',
+            implode(', ', $muets),
+        )];
+    }
+
+    /**
+     * Pas de catalogue ici : un objet parle par sa note, ou par les
+     * chiffres de la section 7 quand c'est une arme ou une armure.
+     *
+     * @param  array<string, mixed>|string  $objet
+     */
+    public function objetEstMuet(array|string $objet, int $rulesetId): bool
+    {
+        if (! is_array($objet)) {
+            // Un nom nu, sans note ni chiffres : rien ne l'expliquera.
+            return trim((string) $objet) !== '';
+        }
+
+        $note = trim((string) ($objet['note'] ?? ''));
+        $chiffre = isset($objet['solidite']) || isset($objet['degats']) || isset($objet['protection']);
+
+        return $note === '' && ! $chiffre;
+    }
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $reponses
+     * @return array<int, string>
+     */
+    private function refusDeTalents(array $fiche, array $reponses): array
     {
         $duJoueur = array_filter(
             array_map('trim', array_map('strval', (array) ($reponses['talents'] ?? []))),

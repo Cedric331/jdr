@@ -464,6 +464,16 @@ class FicheDnd5e
                                 'description' => 'L\'adresse de l\'entree, par exemple '
                                     .'« Aptitude de classe/barbarian-rage ».',
                             ],
+                            'note' => [
+                                'type' => 'string',
+                                'description' => 'Deux usages. Le CHOIX que l\'aptitude '
+                                    .'demande, quand elle en demande un : type d\'ennemi '
+                                    .'jure, environnement privilegie, style de combat. '
+                                    .'Et la DESCRIPTION complete (effet en jeu) pour '
+                                    .'toute aptitude qui n\'est pas une entree du pack : '
+                                    .'sans elle, la ligne est muette au survol et sera '
+                                    .'refusee.',
+                            ],
                         ],
                         'required' => ['nom'],
                     ],

@@ -190,7 +190,10 @@ class ToolRegistry
                                 .'(un autre personnage le perd), ou une trouvaille que '
                                 .'TU as posee, inscrite au journal (type objet). Un '
                                 .'objet seulement mentionne par un joueur n\'existe pas '
-                                .'et sera refuse par le serveur.',
+                                .'et sera refuse par le serveur. Et chaque objet doit '
+                                .'parler au survol : le nom EXACT d\'une entree des '
+                                .'regles, ou une `note` disant ce que c\'est, son '
+                                .'effet, et son prix s\'il a une valeur.',
                             'items' => ['type' => 'object'],
                         ],
                         'inventaire_retire' => ['type' => 'array', 'items' => ['type' => 'string']],

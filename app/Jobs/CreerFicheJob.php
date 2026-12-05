@@ -85,6 +85,7 @@ class CreerFicheJob implements ShouldQueue
                         $fiche,
                         (array) $personnage->creation_roll,
                         (array) $personnage->creation_answers,
+                        (int) $campagne->ruleset_id,
                     ),
             );
 

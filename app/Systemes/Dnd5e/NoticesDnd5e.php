@@ -223,16 +223,39 @@ class NoticesDnd5e
 
         $trouves = [];
 
+        // Une meme ligne de fiche ne doit etre servie que par UNE entree :
+        // « Ennemi jure » du pack existe en trois variantes parenthesees,
+        // et sans cette garde la derniere lue ecraserait la premiere.
+        $places = [];
+
         foreach (
             RuleSection::query()
                 ->where('ruleset_id', $rulesetId)
                 ->whereIn('categorie', self::CATEGORIES)
+                ->orderBy('order')
                 ->pluck('nom_fr', 'id') as $id => $nom
         ) {
-            $reduit = $this->motsPleins((string) $nom);
+            // Le pack qualifie entre parentheses la ou la fiche nomme nu :
+            // « Ennemi jure (1 ennemi) » pour « Ennemi jure ». La forme
+            // reduite ET la forme sans parenthese sont donc essayees, et
+            // c'est la premiere entree du pack qui sert, celle du rang le
+            // plus bas, donc du niveau 1.
+            $formes = [$this->motsPleins((string) $nom)];
+            $nu = $this->motsPleins(
+                (string) preg_replace('/\s*\([^)]*\)/u', ' ', (string) $nom),
+            );
 
-            if (isset($cherches[$reduit])) {
-                $trouves[$id] = $cherches[$reduit];
+            if ($nu !== '' && $nu !== $formes[0]) {
+                $formes[] = $nu;
+            }
+
+            foreach ($formes as $forme) {
+                foreach ($cherches[$forme] ?? [] as $affiche) {
+                    if (! isset($places[$affiche])) {
+                        $places[$affiche] = true;
+                        $trouves[$id][] = $affiche;
+                    }
+                }
             }
         }
 

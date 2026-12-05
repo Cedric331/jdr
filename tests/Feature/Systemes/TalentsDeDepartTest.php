@@ -23,6 +23,7 @@ it('refuse une fiche sans talents quand le joueur n en a pas choisi', function (
     $refus = $this->tdm->refusDeFiche(
         fiche: ['nom' => 'Aldric', 'talents' => []],
         tirage: [],
+        rulesetId: 1,
         reponses: ['peuple' => 'Homme', 'role' => 'Chasseur'],
     );
 
@@ -35,6 +36,7 @@ it('accepte une fiche ou le MJ a choisi les deux talents', function (): void {
     $refus = $this->tdm->refusDeFiche(
         fiche: ['nom' => 'Aldric', 'talents' => ['Pistage', 'Tir a l\'arc']],
         tirage: [],
+        rulesetId: 1,
         reponses: ['peuple' => 'Homme', 'role' => 'Chasseur'],
     );
 
@@ -47,6 +49,7 @@ it('ne refuse rien quand le joueur a repondu ses talents : le serveur les impose
     $refus = $this->tdm->refusDeFiche(
         fiche: ['nom' => 'Aldric'],
         tirage: [],
+        rulesetId: 1,
         reponses: ['talents' => ['Discretion', 'Herboristerie']],
     );
 
@@ -57,6 +60,7 @@ it('ignore les talents vides ou blancs dans le compte', function (): void {
     $refus = $this->tdm->refusDeFiche(
         fiche: ['talents' => ['Pistage', '   ']],
         tirage: [],
+        rulesetId: 1,
         reponses: [],
     );
 
@@ -66,7 +70,7 @@ it('ignore les talents vides ou blancs dans le compte', function (): void {
 it('ne refuse jamais une fiche de D&D pour ses talents', function (): void {
     // La section 18 est une regle de la Terre du Milieu : D&D n'a rien a
     // refuser, tout ce qu'il exige d'une fiche se corrige en normalisation.
-    expect(app(Registre::class)->pour('dnd5e')->refusDeFiche([], [], []))->toBe([]);
+    expect(app(Registre::class)->pour('dnd5e')->refusDeFiche([], [], [], 1))->toBe([]);
 });
 
 /*
@@ -84,6 +88,7 @@ it('refuse la copie des jets bruts quand la repartition est deleguee en D&D', fu
             'intelligence' => 10, 'sagesse' => 10, 'charisme' => 10]],
         $tirage,
         [],
+        1,
     );
 
     $composee = $dnd->refusDeFiche(
@@ -91,6 +96,7 @@ it('refuse la copie des jets bruts quand la repartition est deleguee en D&D', fu
             'intelligence' => 6, 'sagesse' => 6, 'charisme' => 6]],
         $tirage,
         [],
+        1,
     );
 
     expect($copie)->toHaveCount(1)
@@ -107,6 +113,7 @@ it('ne refuse pas la copie quand le joueur a place lui-meme', function (): void 
         ['valeurs' => [8, 10, 10, 10, 10, 10]],
         ['repartition' => ['force' => 8, 'dexterite' => 10, 'constitution' => 10,
             'intelligence' => 10, 'sagesse' => 10, 'charisme' => 10]],
+        1,
     );
 
     expect($refus)->toBe([]);

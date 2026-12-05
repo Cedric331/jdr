@@ -178,7 +178,21 @@ class SystemeDnd5e implements SystemeDeJeu
      * @param  array<string, mixed>  $reponses
      * @return array<int, string>
      */
-    public function refusDeFiche(array $fiche, array $tirage, array $reponses): array
+    public function refusDeFiche(array $fiche, array $tirage, array $reponses, int $rulesetId): array
+    {
+        return [
+            ...$this->refusDeCopieDesJets($fiche, $tirage, $reponses),
+            ...$this->refusDesLignesMuettes($fiche, $rulesetId),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $tirage
+     * @param  array<string, mixed>  $reponses
+     * @return array<int, string>
+     */
+    private function refusDeCopieDesJets(array $fiche, array $tirage, array $reponses): array
     {
         // Le joueur a place lui-meme : le serveur imposera sa repartition,
         // rien a verifier ici.
@@ -210,6 +224,82 @@ class SystemeDnd5e implements SystemeDeJeu
             .' a '.CreationDnd5e::REPARTITION_MAX.' par caracteristique : la '
             .'caracteristique de classe au plus haut, une vraie faiblesse, un '
             .'profil qui raconte le personnage.'];
+    }
+
+    /**
+     * Un objet parle par son entree au pack, ou par la note du MJ.
+     *
+     * @param  array<string, mixed>|string  $objet
+     */
+    public function objetEstMuet(array|string $objet, int $rulesetId): bool
+    {
+        $nom = trim((string) (is_array($objet) ? ($objet['nom'] ?? '') : $objet));
+
+        if ($nom === '') {
+            return false;
+        }
+
+        if (is_array($objet) && trim((string) ($objet['note'] ?? '')) !== '') {
+            return false;
+        }
+
+        return ! isset($this->notices->pour(
+            ['inventaire' => [['nom' => $nom]]],
+            $rulesetId,
+        )[$nom]);
+    }
+
+    /**
+     * Rien de MUET sur une fiche : chaque aptitude et chaque objet doit
+     * repondre au survol.
+     *
+     * Constate en partie de test le 6 decembre 2026 : « Ennemi favori »,
+     * « Explorateur ne » et « Piege de chasseur » ne resolvaient aucune
+     * entree, et le joueur ne savait ni ce que faisait son aptitude ni a
+     * quoi servait son piege. La resolution tolere l'approximation quand
+     * elle est sans risque ; ce qui reste introuvable doit porter le nom
+     * EXACT du pack, ou une note du MJ.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @return array<int, string>
+     */
+    private function refusDesLignesMuettes(array $fiche, int $rulesetId): array
+    {
+        $notices = $this->notices->pour($fiche, $rulesetId);
+        $muettes = [];
+
+        foreach ((array) ($fiche['aptitudes'] ?? []) as $aptitude) {
+            $nom = trim((string) (is_array($aptitude) ? ($aptitude['nom'] ?? '') : $aptitude));
+            $note = trim((string) (is_array($aptitude) ? ($aptitude['note'] ?? '') : ''));
+
+            if ($nom !== '' && $note === '' && ! isset($notices[$nom])) {
+                $muettes[] = "l'aptitude « {$nom} »";
+            }
+        }
+
+        foreach ((array) ($fiche['inventaire'] ?? []) as $objet) {
+            $nom = trim((string) (is_array($objet) ? ($objet['nom'] ?? '') : $objet));
+            $note = trim((string) (is_array($objet) ? ($objet['note'] ?? '') : ''));
+
+            if ($nom !== '' && $note === '' && ! isset($notices[$nom])) {
+                $muettes[] = "l'objet « {$nom} »";
+            }
+        }
+
+        if ($muettes === []) {
+            return [];
+        }
+
+        return [sprintf(
+            'Ces lignes ne correspondent a AUCUNE entree du pack et ne portent '
+            .'aucune note : %s. Pour chacune, soit tu reprends le nom EXACT du '
+            .'pack (verifie l\'orthographe et la traduction du SRD), soit tu '
+            .'fournis une `note` qui dit ce que c\'est, son effet en jeu, et '
+            .'son prix si l\'objet a une valeur. Sans cela, la ligne reste '
+            .'muette au survol et le joueur devra te demander en pleine partie '
+            .'ce que fait son propre materiel.',
+            implode(', ', $muettes),
+        )];
     }
 
     /**
@@ -579,6 +669,16 @@ class SystemeDnd5e implements SystemeDeJeu
         noir », « Sous-classe/fiend » pour « Benediction du Tenebreux » :
         le serveur sait en extraire le paragraphe qui porte le nom exact.
 
+        CERTAINES APTITUDES DEMANDENT UN CHOIX : le type d'ennemi jure du
+        rodeur, son environnement privilegie, le style de combat du
+        guerrier, le domaine du clerc. Quand le joueur ne l'a pas dit,
+        c'est toi qui tranches, en cohérence avec son concept, et tu poses
+        le choix dans la `note` de l'aptitude (« Ennemi jure (1 ennemi) »,
+        note : « morts-vivants »). Puis tu LISTES ces choix dans
+        `message_au_joueur`, en invitant le joueur a les changer s'ils ne
+        lui conviennent pas : il peut te repondre, et tu reprendras la
+        fiche.
+
         MEME REGLE POUR L'EQUIPEMENT. « Vetements courants » et « Sac
         d'explorateur de donjon » ne retrouvent rien, quand le pack ecrit
         « Vetements communs » et « Paquetage d'explorateur de donjon » :
@@ -598,8 +698,10 @@ class SystemeDnd5e implements SystemeDeJeu
 
         Et tout objet SANS ENTREE au pack, qu'il soit invente ou
         simplement absent du SRD, un focaliseur arcanique par exemple,
-        doit porter une `note` courte disant ce qu'il est ou ce qu'il
-        permet.
+        doit porter une `note` courte disant ce qu'il est, ce qu'il
+        permet, et son prix s'il a une valeur. Le serveur REFUSE une
+        fiche dont un objet ou une aptitude ne resout aucune entree et ne
+        porte aucune note : la ligne serait muette au survol.
 
         MEME REGLE POUR LES SORTS, en plus stricte : tu n'en inventes
         aucun. Un sort est un paquet de regles chiffrees, portee, des,

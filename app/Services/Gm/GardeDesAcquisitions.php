@@ -53,10 +53,65 @@ class GardeDesAcquisitions
      */
     public function refus(Turn $tour, array $cloture): array
     {
-        return array_map(
-            fn (array $faute) => $faute['message'],
-            $this->analyser($tour, $cloture),
-        );
+        return [
+            ...array_map(
+                fn (array $faute) => $faute['message'],
+                $this->analyser($tour, $cloture),
+            ),
+            ...$this->objetsMuets($tour, $cloture),
+        ];
+    }
+
+    /**
+     * Un objet ajoute SANS description revient au MJ pour correction.
+     *
+     * En boucle seulement : a l'application finale, un objet legitime mais
+     * muet passe quand meme, mieux vaut une ligne sans infobulle qu'un
+     * butin perdu. Le MJ a eu sa chance de corriger.
+     *
+     * @param  array<string, mixed>  $cloture
+     * @return array<int, string>
+     */
+    private function objetsMuets(Turn $tour, array $cloture): array
+    {
+        $modifications = $cloture['modifications_personnages'] ?? null;
+
+        if (! is_array($modifications) || $modifications === []) {
+            return [];
+        }
+
+        $campagne = $tour->campaign;
+        $jeu = $this->systemes->pourLaPartie($campagne);
+        $rulesetId = (int) $campagne->ruleset_id;
+        $muets = [];
+
+        foreach ($modifications as $modification) {
+            if (! is_array($modification)) {
+                continue;
+            }
+
+            foreach ((array) ($modification['inventaire_ajoute'] ?? []) as $objet) {
+                $nom = is_array($objet)
+                    ? trim((string) ($objet['nom'] ?? ''))
+                    : trim((string) $objet);
+
+                if ($nom !== '' && $jeu->objetEstMuet($objet, $rulesetId)) {
+                    $muets[] = $nom;
+                }
+            }
+        }
+
+        if ($muets === []) {
+            return [];
+        }
+
+        return [sprintf(
+            'Objet(s) ajoute(s) sans description : %s. Chaque objet doit, soit '
+            .'porter le nom EXACT d\'une entree des regles, soit porter une '
+            .'`note` disant ce que c\'est, son effet, et son prix s\'il a une '
+            .'valeur : sans cela la ligne restera muette au survol de la fiche.',
+            '« '.implode(' », « ', $muets).' »',
+        )];
     }
 
     /**
