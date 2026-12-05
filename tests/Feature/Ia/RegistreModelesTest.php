@@ -48,6 +48,11 @@ it('distingue le defaut de chaque usage', function (): void {
 });
 
 it('retombe sur le premier modele quand aucun defaut n est designe', function (): void {
+    // Les modeles sedimentes par les migrations portent desormais de vrais
+    // defauts (Sonnet 5.5 en narration) : ce test parle du REPLI, il les
+    // ecarte pour n'observer que les siens.
+    AiModel::query()->update(['actif' => false]);
+
     $premier = AiModel::factory()->pour(AiUsage::Narration)->create(['ordre' => 1]);
     AiModel::factory()->pour(AiUsage::Narration)->create(['ordre' => 2]);
 
