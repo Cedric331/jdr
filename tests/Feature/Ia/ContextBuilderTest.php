@@ -17,6 +17,7 @@ use App\Models\Scene;
 use App\Models\Turn;
 use App\Models\User;
 use App\Services\Gm\ContextBuilder;
+use App\Services\Gm\ToolRegistry;
 
 /**
  * Toute la discipline de cout du projet tient dans ces tests.
@@ -189,6 +190,117 @@ it('demande au MJ de raconter en maitre du jeu, pas en ecrivain', function (): v
         ->toContain('ce que ton texte veut dire')
         ->toContain('150 a 300 mots')
         ->toContain('que fais-tu ?');
+});
+
+/*
+ * Chaque lecture d'outil est un aller-retour HTTP qui relit tout le prefixe
+ * en cache : quatre par tour mesures sur une vraie partie. Les modeles
+ * savent demander plusieurs outils dans une meme reponse, mais rien ne le
+ * leur disait. La consigne vit dans le bloc systeme, donc dans le prefixe :
+ * elle ne coute son plein tarif qu'une fois, et peut economiser un ou deux
+ * allers-retours par tour sans rien changer au jeu.
+ */
+it('demande au MJ de grouper ses lectures d outils', function (): void {
+    $courant = tourAvec([['texte' => 'Maintenant.']]);
+
+    $systeme = collect($this->builder->construire($courant)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    expect($systeme->contenu)
+        ->toContain('GROUPE tes lectures')
+        ->toContain('demande-les TOUS dans la meme')
+        // L'exception reste dite : un jet conditionne par un autre ne se
+        // groupe pas, sinon la consigne casserait les resolutions en deux
+        // temps.
+        ->toContain('vraiment du resultat d\'une autre');
+});
+
+/*
+ * Le prompt est un artefact PAR CLASSE DE MODELE. Banc d'essai du
+ * 5 decembre 2026, six tours identiques par modele contre la vraie API :
+ * les fautes des modeles sous Opus sont des fautes de DISCIPLINE (degats
+ * lances mais jamais appliques, joueuse jouee a sa place, cloture oubliee,
+ * objets inventes par les joueurs acceptes, meta dans la narration, tours
+ * sans accents). Le bloc de discipline les martele, et seulement pour les
+ * modeles que le registre designe : Opus, lui, souffre du sur-script.
+ */
+it('ajoute les regles de discipline pour un modele prescriptif', function (): void {
+    $this->modele->update(['prompt_prescriptif' => true]);
+
+    $courant = tourAvec([['texte' => 'Maintenant.']]);
+
+    $systeme = collect($this->builder->construire($courant)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    expect($systeme->contenu)
+        ->toContain('## Discipline de cloture, regles ABSOLUES')
+        ->toContain('se retranchent des PV')
+        ->toContain('Une question hors-fiction n\'est PAS une action')
+        ->toContain('inventes jamais le decor')
+        ->toContain('JAMAIS de coulisses dans `narration`')
+        ->toContain('TOUS ses accents');
+});
+
+it('epargne les regles de discipline a un modele complet', function (): void {
+    $courant = tourAvec([['texte' => 'Maintenant.']]);
+
+    $systeme = collect($this->builder->construire($courant)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    expect($systeme->contenu)->not->toContain('Discipline de cloture');
+});
+
+/*
+ * Les petits modeles remplissent mal les gros formulaires, jusqu'a oublier
+ * la cloture entiere (constate sur Haiku, banc du 5 decembre 2026). Le
+ * schema allege retire les sections les plus complexes et garde tout
+ * l'essentiel : la narration, les prives, les fiches, le journal, le
+ * combat sans son plan tactique, le temps.
+ */
+it('allege la cloture pour un modele qui la demande', function (): void {
+    $this->modele->update(['cloture_allegee' => true]);
+
+    $courant = tourAvec([['texte' => 'Maintenant.']]);
+
+    $cloture = collect($this->builder->construire($courant)->outils)
+        ->firstWhere('name', 'cloturer_tour');
+
+    $champs = array_keys($cloture['input_schema']['properties']);
+
+    expect($champs)->toContain('narration', 'messages_prives', 'modifications_personnages', 'journal', 'combat', 'temps', 'fin_de_scene')
+        ->not->toContain('menaces')
+        ->not->toContain('compagnons')
+        ->not->toContain('jets_reveles')
+        ->and(array_keys($cloture['input_schema']['properties']['combat']['properties']))
+        ->not->toContain('plan')
+        ->not->toContain('positions');
+});
+
+it('sert la cloture entiere a un modele complet', function (): void {
+    $courant = tourAvec([['texte' => 'Maintenant.']]);
+
+    $cloture = collect($this->builder->construire($courant)->outils)
+        ->firstWhere('name', 'cloturer_tour');
+
+    expect(array_keys($cloture['input_schema']['properties']))
+        ->toContain('menaces', 'compagnons', 'jets_reveles');
+});
+
+/*
+ * Un nom d'outil invente ne tue pas le tour. Constate sur Sonnet 5 (banc
+ * du 5 decembre 2026) : le MJ a appele « messages_prives », un CHAMP de la
+ * cloture pris pour un outil, et l'exception perdait tous les
+ * allers-retours deja factures. L'erreur lui revient en resultat d'outil,
+ * avec le chemin correct, et il se corrige dans la meme boucle.
+ */
+it('rend l erreur au MJ pour un outil invente au lieu de tuer le tour', function (): void {
+    $resultat = app(ToolRegistry::class)->executer(
+        'messages_prives', [], $this->partie,
+    );
+
+    expect($resultat)->toHaveKey('erreur')
+        ->and($resultat['erreur'])->toContain('Outil inconnu : messages_prives')
+        ->toContain('cloturer_tour');
 });
 
 /*

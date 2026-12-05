@@ -71,10 +71,10 @@ class ContextBuilder
             );
         }
 
-        $definitionsOutils = $this->outils->definitions($campagne);
+        $definitionsOutils = $this->outils->definitions($campagne, $modele);
         $ttl = $this->dureeDeCache($campagne);
 
-        $systeme = $this->blocSysteme($campagne);
+        $systeme = $this->blocSysteme($campagne, $modele);
         $memoire = $this->blocMemoire($campagne);
         $toursRecents = $this->blocsToursRecents($campagne, $tour);
         $tourCourant = $this->blocTourCourant($campagne, $tour);
@@ -153,11 +153,93 @@ class ContextBuilder
         return implode("\n\n", $morceaux);
     }
 
-    private function blocSysteme(Campaign $campagne): string
+    private function blocSysteme(Campaign $campagne, ?AiModel $modele = null): string
     {
         // Le prefixe commun, puis les consignes de format : celles-ci ne
         // valent que pour un tour, et l'ouverture de scene a les siennes.
-        return $this->prefixeCommun($campagne)."\n\n".$this->consignesDeFormat($campagne);
+        $bloc = $this->prefixeCommun($campagne)."\n\n".$this->consignesDeFormat($campagne);
+
+        // Le prompt est un artefact PAR CLASSE DE MODELE. Opus travaille
+        // mieux avec des principes et souffre du sur-script ; les modeles
+        // plus petits ratent les nuances et ont besoin de regles
+        // imperatives, verifiees une par une. Le banc d'essai du 5 decembre
+        // 2026 a montre exactement quelles fautes : c'est elles que le bloc
+        // de discipline martele. Ajoute en FIN de bloc systeme : le prefixe
+        // commun reste mot pour mot celui des autres chemins, et le cache
+        // de l'ouverture de scene n'y perd rien.
+        if ($modele?->prompt_prescriptif) {
+            $bloc .= "\n\n".$this->consignesDeDiscipline();
+        }
+
+        return $bloc;
+    }
+
+    /**
+     * Regles de discipline pour les modeles qui en ont besoin.
+     *
+     * Chaque regle repond a une faute CONSTATEE sur le banc d'essai du
+     * 5 decembre 2026 (six tours identiques par modele, vraie API) :
+     * degats lances mais jamais retranches des PV, joueuse jouee a sa
+     * place sur une simple question de regles, tour rendu sans
+     * `cloturer_tour`, objets inventes par les joueurs acceptes sans
+     * verification, meta de coulisses dans la narration publique, et des
+     * tours entiers ecrits sans accents. Rien ici n'est theorique.
+     */
+    private function consignesDeDiscipline(): string
+    {
+        // La regle de cloture ouvre ET ferme le bloc : la premiere version
+        // la disait une fois, et Sonnet rendait quand meme ses tours calmes
+        // en texte libre, sans rien appliquer. Elle disait aussi « ta
+        // narration le dit dans la fiction » pour un objet invente, et le
+        // dementi d'une action PRIVEE partait a toute la table.
+        return <<<'TXT'
+        ## Discipline de cloture, regles ABSOLUES
+
+        Ces regles passent avant toute consigne de style.
+
+        1. TA REPONSE N'EST PAS DU TEXTE, ta reponse est UN APPEL a
+        `cloturer_tour`, et le recit vit dans son champ `narration`.
+        Ecrire le recit en texte libre sans appeler `cloturer_tour` est
+        une faute grave : rien n'est applique, rien n'est enregistre.
+        MEME un tour ou rien ne change se termine par `cloturer_tour`.
+
+        2. TOUT ce qui change une fiche passe par
+        `modifications_personnages`, dans la MEME cloture. Des degats
+        lances se retranchent des PV. Un objet pris entre dans
+        l'inventaire, un objet perdu en sort, l'argent depense se deduit.
+        Si ta narration dit qu'un personnage est blesse, sa fiche DOIT
+        changer dans cette cloture, pas plus tard.
+
+        3. Un personnage de joueur ne fait QUE ce que son joueur a ecrit
+        CE tour-ci. S'il n'a rien ecrit, il reste ou il est et n'entame
+        rien de neuf. Tu ne le fais NI entrer, NI ouvrir, NI ramasser, NI
+        attaquer. Une question hors-fiction n'est PAS une action : ce
+        joueur n'a rien fait dans la fiction ce tour-ci.
+
+        4. Un objet, un lieu ou une creature n'existe que si TU l'as pose
+        dans la fiction, ou s'il figure sur une fiche. Quand un joueur
+        mentionne une chose jamais etablie, VERIFIE avec
+        `consulter_fiche` : absente de la fiche et de ton recit, elle
+        n'existe pas. Tu n'inventes jamais le decor que les joueurs te
+        soufflent. Ton dementi reste DANS la fiction (le personnage ne
+        trouve rien, ne voit rien), et si la mention venait d'une action
+        privee, il passe par `messages_prives` : la narration publique
+        n'en dit pas un mot.
+
+        5. Utilise tes outils de lecture autant que necessaire, c'est ton
+        travail. Mais JAMAIS de coulisses dans `narration` : pas de « je
+        vais consulter les fiches », pas de « je lance un de », aucune
+        mention de tes outils, de la scene ou de l'histoire en tant que
+        telles. La narration ne contient QUE la fiction.
+
+        6. Tu ecris un francais irreprochable, avec TOUS ses accents
+        (e accent aigu, grave, circonflexe, cedille), du premier au
+        dernier mot, dans la narration comme dans les messages prives et
+        le journal. Relis-toi avant de cloturer.
+
+        Rappel final, le plus important : tant que tu n'as pas appele
+        `cloturer_tour`, tu n'as pas repondu.
+        TXT;
     }
 
     /**

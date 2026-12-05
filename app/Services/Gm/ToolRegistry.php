@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Gm;
 
 use App\Enums\JournalType;
+use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Turn;
 use App\Services\Gm\Tools\OutilDeLecture;
@@ -49,7 +50,7 @@ class ToolRegistry
      *
      * @return array<int, array<string, mixed>>
      */
-    public function definitions(Campaign $campagne): array
+    public function definitions(Campaign $campagne, ?AiModel $modele = null): array
     {
         $definitions = [];
 
@@ -59,7 +60,7 @@ class ToolRegistry
 
         ksort($definitions);
 
-        $definitions[self::CLOTURE] = $this->definitionCloture($campagne);
+        $definitions[self::CLOTURE] = $this->definitionCloture($campagne, $modele);
 
         return array_values($definitions);
     }
@@ -129,9 +130,16 @@ class ToolRegistry
      * Le champ `demande_image` n'apparait QUE si le module images est
      * allume. Eteint, il n'ajoute pas un seul token au prompt.
      *
+     * Un modele a `cloture_allegee` recoit un schema REDUIT : les sections
+     * les plus complexes disparaissent (menaces, compagnons, jets reveles,
+     * plan tactique du combat). Le banc d'essai du 5 decembre 2026 a montre
+     * que les petits modeles remplissent mal les gros formulaires, jusqu'a
+     * oublier la cloture entiere : moins de champs simultanes, c'est une
+     * cloture qui arrive, et des champs essentiels mieux remplis.
+     *
      * @return array<string, mixed>
      */
-    public function definitionCloture(Campaign $campagne): array
+    public function definitionCloture(Campaign $campagne, ?AiModel $modele = null): array
     {
         $proprietes = [
             // La narration vit DANS la sortie, et non en texte libre a cote.
@@ -546,6 +554,17 @@ class ToolRegistry
                     .'« dark fantasy painting, cinematic lighting ». Uniquement aux '
                     .'moments forts : nouveau lieu, rencontre importante, boss.',
             ];
+        }
+
+        if ($modele?->cloture_allegee) {
+            // Les sections retirees ne cassent rien cote serveur :
+            // TurnOutcomeApplier traite chaque cle comme optionnelle, une
+            // cle absente est simplement un aspect du jeu que ce modele ne
+            // pilote pas. Les jauges, compagnons et jets caches poses par
+            // un modele complet restent en base et reapparaitront si la
+            // partie remonte de gamme.
+            unset($proprietes['menaces'], $proprietes['compagnons'], $proprietes['jets_reveles']);
+            unset($proprietes['combat']['properties']['plan'], $proprietes['combat']['properties']['positions']);
         }
 
         return [
