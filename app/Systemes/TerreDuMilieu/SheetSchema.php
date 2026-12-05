@@ -1047,6 +1047,12 @@ class SheetSchema
                         .'sur une ligne existante.',
                     'items' => ['type' => 'object'],
                 ],
+                'passe' => [
+                    'type' => 'string',
+                    'description' => 'Le passe du personnage en trois a cinq phrases : '
+                        .'d\'ou il vient, ce qu\'il a vecu, ce qui l\'a mis sur la route. '
+                        .'Appuie-toi sur les reponses du joueur sans les contredire.',
+                ],
                 'talents' => [
                     'type' => 'array',
                     // Le serveur impose ceux que le joueur a repondus ; ce

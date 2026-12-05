@@ -380,6 +380,14 @@ class FicheDnd5e
                 'sous_race' => ['type' => 'string'],
                 'classe' => ['type' => 'string'],
                 'historique' => ['type' => 'string'],
+                // A ne pas confondre avec `historique`, qui est le
+                // background du jeu (acolyte, soldat) : ici c'est le recit.
+                'passe' => [
+                    'type' => 'string',
+                    'description' => 'Le passe du personnage en trois a cinq phrases : '
+                        .'d\'ou il vient, ce qu\'il a vecu, ce qui l\'a mis sur la route. '
+                        .'Appuie-toi sur les reponses du joueur sans les contredire.',
+                ],
                 'alignement' => [
                     'type' => 'string',
                     'description' => 'Par exemple « Chaotique Bon », « Loyal Neutre ».',

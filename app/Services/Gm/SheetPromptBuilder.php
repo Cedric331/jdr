@@ -153,6 +153,14 @@ class SheetPromptBuilder
         aucune question : ta reponse est unique et ce qu'elle contient
         devient le personnage.
 
+        Remplis toujours le champ `passe` : trois a cinq phrases qui disent
+        d'ou vient le personnage, ce qu'il a vecu et ce qui l'a mis sur la
+        route. C'est ce passe qui servira a ouvrir la partie et a expliquer
+        pourquoi les personnages se retrouvent ensemble : donne-lui au moins
+        une attache concrete, un lieu quitte, une dette, une personne
+        perdue ou cherchee. Appuie-toi sur ce que le joueur a repondu, sans
+        le contredire ni le repeter mot pour mot.
+
         N'emploie jamais le tiret cadratin. Une virgule, deux points ou une
         parenthese font le meme travail.
         TXT;

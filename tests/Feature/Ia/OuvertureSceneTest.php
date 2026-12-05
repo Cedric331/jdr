@@ -316,6 +316,32 @@ it('donne au MJ les motivations et les passes repondus a la creation', function 
         ->toContain('POURQUOI ILS SONT ENSEMBLE');
 });
 
+/*
+ * L'introduction est OBLIGATOIRE et unique : un paragraphe pour toute la
+ * table, adapte a la configuration du groupe. Constate en partie de test :
+ * la partie demarrait sur « vous etes ici, que faites-vous ? » sans aucun
+ * contexte, et le passe ecrit dans la fiche n'arrivait pas a l'ouverture.
+ */
+it('exige une introduction unique et donne au MJ le passe de la fiche', function (): void {
+    $this->pj->update(['sheet' => [
+        ...$this->pj->sheet,
+        'passe' => 'Il a quitte la ferme familiale apres l\'incendie, une dette au dos.',
+    ]]);
+
+    $this->mj->repondra(narration: 'Il pleut sur Bree.', cloture: ouverture());
+
+    lancerOuverture($this->partie->id);
+
+    $blocs = collect($this->mj->dernierContexte()->blocs)->keyBy(fn ($b) => $b->nom);
+
+    expect($blocs['systeme']->contenu)
+        ->toContain('UN SEUL')
+        ->toContain('cinq lignes au plus, pour toute la table')
+        ->toContain('configuration du groupe')
+        ->and($blocs['demande']->contenu)
+        ->toContain('Il a quitte la ferme familiale');
+});
+
 /** Une reponse vide ne doit pas produire une ligne « Son passe : ». */
 it('ne presente pas de rubrique vide au MJ', function (): void {
     $this->pj->update(['creation_answers' => ['motivation' => '  ']]);

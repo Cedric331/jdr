@@ -831,6 +831,19 @@ const sacVide = computed(() => groupes.value.length === 0);
             </ul>
         </SectionRepliable>
 
+        <!-- Le passé se lit entre les séances, pas en plein combat :
+             replié par défaut. -->
+        <SectionRepliable
+            v-if="sheet.passe"
+            titre="Passé"
+            cle="dnd-passe"
+            :replie-par-defaut="true"
+        >
+            <p class="whitespace-pre-line text-stone-700 dark:text-stone-300">
+                {{ sheet.passe }}
+            </p>
+        </SectionRepliable>
+
         <Compagnons v-if="compagnons.length" :compagnons="compagnons" />
     </div>
 

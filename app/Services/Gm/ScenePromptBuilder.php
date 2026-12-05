@@ -156,10 +156,25 @@ class ScenePromptBuilder
         « Aube du troisieme jour d'automne, le cercle de Combefroide. »
         C'est le premier repere que la table lit, et il tient en une ligne.
 
-        Pose un lieu precis, un moment, une raison d'etre la. Mets en scene
-        au moins un personnage non joueur avec qui parler, et une accroche a
-        laquelle les joueurs puissent repondre des leur premier tour. Ne
-        resous rien : tu installes, ils agissent.
+        VIENT ENSUITE L'INTRODUCTION, et elle est obligatoire : UN SEUL
+        paragraphe, cinq lignes au plus, pour toute la table, jamais un
+        paragraphe par joueur. Il dit qui sont les personnages, s'ils se
+        connaissent et depuis quand, et ce qui les a menes a cet endroit.
+        Adapte-le a la configuration du groupe : un personnage seul et son
+        chemin ; un duo qui voyage deja ensemble, avec la petite usure et
+        les habitudes que donne la route ; un groupe constitue et ce qui le
+        soude ; ou des inconnus reunis par un meme appel, une quete, une
+        recompense, une promesse. Exemple du ton attendu, pour deux
+        vagabonds : « Vous vous etes rencontres il y a quelques mois sur la
+        route de l'Ouestfolde, et depuis vous allez de bourg en bourg, vous
+        chamaillant sur tout mais travaillant ensemble. Ce matin, c'est
+        l'ecurie du Cheval Pie que vous nettoyez pour quelques pieces. »
+        On n'y attarde pas : le contexte, puis le jeu.
+
+        Pose ensuite un lieu precis, un moment, une raison d'etre la. Mets
+        en scene au moins un personnage non joueur avec qui parler, et une
+        accroche a laquelle les joueurs puissent repondre des leur premier
+        tour. Ne resous rien : tu installes, ils agissent.
 
         COMMENCE AU MOMENT PRESENT : rien n'a encore ete joue. Tu peux dire
         d'ou chacun arrive et pourquoi, en une ou deux phrases simples, mais
@@ -213,6 +228,7 @@ class ScenePromptBuilder
             ->map(function (Character $pj) use ($jeu): string {
                 $fiche = $pj->sheet;
                 $resume = trim((string) ($fiche['resume'] ?? ''));
+                $passe = trim((string) ($fiche['passe'] ?? ''));
 
                 // La presentation vient du JEU : ecrite ici, elle parlait
                 // de peuple et d'origine, et sortait vide sur une fiche de
@@ -230,9 +246,16 @@ class ScenePromptBuilder
                 // jusqu'a l'ouverture : le MJ posait des inconnus cote a
                 // cote. Appel unique par partie, quelques centaines de
                 // tokens : le lien du groupe les vaut.
+                // Le passe ecrit DANS la fiche a la creation : c'est lui
+                // qui porte les attaches concretes dont l'introduction a
+                // besoin, un lieu quitte, une dette, une personne cherchee.
+                if ($passe !== '') {
+                    $ligne .= "\n  Son passe : ".$passe;
+                }
+
                 foreach ([
                     'motivation' => 'Ce qui le pousse',
-                    'historique' => 'Son passe',
+                    'historique' => $passe === '' ? 'Son passe' : 'Son historique',
                     'description' => 'Son histoire',
                 ] as $cle => $titre) {
                     $valeur = trim((string) ($pj->creation_answers[$cle] ?? ''));

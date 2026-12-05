@@ -622,6 +622,19 @@ const gloseObjet = (objet) => {
                 <li v-for="(s, i) in sheet.sequelles" :key="i">{{ s }}</li>
             </ul>
         </SectionRepliable>
+
+        <!-- Le passé se lit entre les séances, pas en plein combat :
+             replié par défaut. -->
+        <SectionRepliable
+            v-if="sheet.passe"
+            titre="Passé"
+            cle="tdm-passe"
+            :replie-par-defaut="true"
+        >
+            <p class="whitespace-pre-line text-stone-700 dark:text-stone-300">
+                {{ sheet.passe }}
+            </p>
+        </SectionRepliable>
     </div>
 
     <div
