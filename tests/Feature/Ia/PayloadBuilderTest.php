@@ -147,6 +147,24 @@ it('ne laisse que la cloture au dernier aller-retour d un modele prescriptif', f
  * tout modele sans effort incapable de narrer. Le registre tranche, comme
  * pour `mode_reflexion`.
  */
+/*
+ * L'effort du registre prime sur le reglage global : high convient a la
+ * narration d'Opus et de Sonnet mais faisait mettre 36 s par tour a
+ * Haiku 5.5, choisi precisement pour sa vitesse. Nul, le champ s'efface
+ * derriere le global, et rien ne change pour les autres modeles.
+ */
+it('laisse l effort du registre primer sur le reglage global', function (): void {
+    config()->set('jdr.prompt.effort', 'high');
+
+    $rapide = AiModel::factory()->pour(AiUsage::Narration)->create(['effort' => 'medium']);
+    $ordinaire = AiModel::factory()->pour(AiUsage::Narration)->create();
+
+    expect($this->payloads->construire(contextePour($rapide))['outputConfig'])
+        ->toBe(['effort' => 'medium'])
+        ->and($this->payloads->construire(contextePour($ordinaire))['outputConfig'])
+        ->toBe(['effort' => 'high']);
+});
+
 it('tait l effort aupres d un modele qui ne le comprend pas', function (): void {
     config()->set('jdr.prompt.effort', 'high');
 
@@ -311,6 +329,27 @@ it('eteint la reflexion des resumes avec le mot que le modele accepte', function
     expect($resumeur->corps('Resume.', 'La matiere.', $modele)['thinking'])
         ->toBe(['type' => $mode]);
 })->with(['disabled', 'adaptive']);
+
+/*
+ * Un modele en reflexion adaptative sans consigne d'effort refléchit au
+ * defaut du serveur, high, et paie cette profondeur au prix de sortie pour
+ * un simple resume. Le resumeur applique la meme resolution que la
+ * narration : l'effort du registre d'abord, le reglage global sinon, et le
+ * silence pour un modele qui rejette le parametre.
+ */
+it('regle l effort des resumes depuis le registre', function (): void {
+    config()->set('jdr.prompt.effort', 'high');
+
+    $resumeur = new AnthropicSummaryProvider(new Client(apiKey: 'test'));
+
+    $rapide = AiModel::factory()->pour(AiUsage::Resume)->create(['effort' => 'medium']);
+    $ancien = AiModel::factory()->pour(AiUsage::Resume)->create(['supporte_effort' => false]);
+
+    expect($resumeur->corps('Resume.', 'La matiere.', $rapide)['outputConfig'])
+        ->toBe(['effort' => 'medium'])
+        ->and($resumeur->corps('Resume.', 'La matiere.', $ancien))
+        ->not->toHaveKey('outputConfig');
+});
 
 it('ne parle pas de reflexion a un modele qui n en a pas', function (): void {
     $modele = AiModel::factory()->pour(AiUsage::Resume)->create([

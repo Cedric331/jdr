@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\AiModels\Schemas;
 
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -50,6 +51,28 @@ class AiModelForm
                     ->label('Comprend le parametre effort')
                     ->helperText('Haiku 4.5 le rejette par une erreur 400 : eteindre pour ces modeles.')
                     ->required(),
+                Select::make('effort')
+                    ->label('Effort de reflexion du modele')
+                    ->options([
+                        'low' => 'low',
+                        'medium' => 'medium',
+                        'high' => 'high',
+                    ])
+                    ->placeholder('Reglage global (AI_EFFORT)')
+                    ->helperText('Vide, le modele suit le reglage global. Medium pour Haiku 5.5 : '
+                        .'a high, il met 36 s par tour a trop refléchir.'),
+                Toggle::make('supporte_tool_choice')
+                    ->label('Comprend tool_choice force')
+                    ->helperText('La generation 5.5 le rejette par une erreur 400 : eteindre pour '
+                        .'ces modeles, leur discipline de cloture passe par le filet de relance.')
+                    ->required(),
+                TextInput::make('allers_retours_max')
+                    ->label('Allers-retours maximum par tour')
+                    ->numeric()
+                    ->minValue(2)
+                    ->maxValue(8)
+                    ->helperText('Chaque aller-retour relit tout le prefixe en cache. 5 suffit '
+                        .'aux modeles prescriptifs, 8 laisse Opus consulter a sa guise.'),
                 Toggle::make('prompt_prescriptif')
                     ->label('Prompt prescriptif')
                     ->helperText('Ajoute les regles de discipline imperatives au bloc systeme. '

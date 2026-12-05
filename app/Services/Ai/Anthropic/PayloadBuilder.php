@@ -85,7 +85,12 @@ class PayloadBuilder
         // s'en sert pas : la variete vient du prompt, pas du tirage.
         // On ne l'envoie donc jamais, meme quand le modele l'accepte.
 
-        $effort = config('jdr.prompt.effort');
+        // L'effort du registre prime sur le reglage global : high est le
+        // bon niveau pour la narration d'Opus et de Sonnet, mais il faisait
+        // trop refléchir Haiku 5.5 (36 s par tour mesurees), et un modele
+        // choisi pour sa vitesse ne doit pas la perdre a un reglage pense
+        // pour un autre. Nul, le champ s'efface derriere le global.
+        $effort = $modele->effort ?: config('jdr.prompt.effort');
 
         // Toujours explicite quand le modele le comprend : un defaut d'API
         // peut changer d'un modele a l'autre, et la table a constate que

@@ -66,6 +66,17 @@ class AnthropicSummaryProvider implements SummaryProvider
             $corps['thinking'] = ['type' => $modele->mode_reflexion ?: 'disabled'];
         }
 
+        // Un modele en reflexion adaptative sans consigne d'effort refléchit
+        // au defaut du serveur, high, et un resume n'a rien a faire de cette
+        // profondeur : ses tokens de reflexion se paient au prix de sortie.
+        // Meme resolution que la narration : l'effort du registre d'abord,
+        // le reglage global sinon.
+        $effort = $modele->effort ?: config('jdr.prompt.effort');
+
+        if ($modele->supporte_effort && is_string($effort) && $effort !== '') {
+            $corps['outputConfig'] = ['effort' => $effort];
+        }
+
         return $corps;
     }
 
