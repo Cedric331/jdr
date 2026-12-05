@@ -432,6 +432,14 @@ Même leçon pour **`supporte_effort`** : Haiku 4.5 rejette
 effort incapable de narrer, alors que le registre lui donnait l'usage.
 `PayloadBuilder` tait le paramètre quand le modèle ne le comprend pas.
 
+L'**effort est aussi un réglage PAR MODÈLE** (`ai_models.effort`, nul =
+réglage global `AI_EFFORT`, high) : high est le bon niveau pour la
+narration d'Opus et de Sonnet, mais il faisait mettre 36 s par tour à
+Haiku 5.5, choisi précisément pour sa vitesse ; à medium il tombe à
+10-14 s. Le résumeur applique la même résolution : en réflexion adaptative
+sans consigne d'effort, un simple résumé réfléchissait au défaut du
+serveur, high, payé au prix de sortie.
+
 Le banc d'essai du 5 décembre (six tours pièges puis quarante tours par
 modèle, contre la vraie API) a montré que **les fautes des modèles sous
 Opus sont des fautes de discipline, pas de style**, et que la consigne ne
@@ -451,13 +459,19 @@ suffit pas : il a fallu des verrous. Le registre porte donc aussi :
   même tour à 2). Plafond à 5 pour Sonnet et Haiku, 8 pour Opus qui ne
   dépasse jamais 3 de lui-même.
 
-Et deux verrous dans le code, parce qu'une règle qui dépend de la
+Et trois verrous dans le code, parce qu'une règle qui dépend de la
 vigilance du modèle n'est pas une règle : **la réponse en texte seul est
 impossible** pour un modèle prescriptif (`tool_choice: any`, et la clôture
 est forcée au dernier aller-retour, sinon la boucle pouvait s'épuiser en
-lectures et rendre un tour muet), et **un outil halluciné revient en
+lectures et rendre un tour muet), **un outil halluciné revient en
 erreur** au lieu de tuer le tour payé (Sonnet a appelé `messages_prives`,
-un champ de la clôture pris pour un outil).
+un champ de la clôture pris pour un outil), et **un tour fini sans clôture
+est relancé une fois** avec la consigne, narration payée conservée. Ce
+filet existe parce que la génération 5.5 refuse `tool_choice` par une 400
+(`supporte_tool_choice` au registre) : pour elle, le verrou mécanique est
+muet, et sans filet un oubli du modèle était un tour payé pour rien.
+`ai_calls.cloture_rendue` et `cloture_relancee` disent où on en est, et
+`jdr:diagnostic` signale les tours muets comme les relances.
 
 `AiModel::moinsCherPour()` permet à `CostGuard` de basculer automatiquement vers
 un modèle moins cher quand le budget approche. Option **éteinte par défaut** :
