@@ -96,8 +96,19 @@ class AnthropicNarrationProvider implements NarrationProvider
             $reflexionSignes += $reflexion;
 
             foreach ($demandes as $demande) {
+                $entree = $demande['entree'];
+
+                // La narration ecrite DANS la cloture est du recit, pas du
+                // formulaire : certains modeles n'ecrivent jamais de bloc
+                // de texte libre, et tout leur recit passait pour des
+                // formulaires d'outils, ce qui faussait le diagnostic.
+                if ($demande['nom'] === $contexte->sortie && is_string($entree['narration'] ?? null)) {
+                    $recitSignes += mb_strlen($entree['narration']);
+                    $entree['narration'] = '';
+                }
+
                 $outilsSignes += mb_strlen(
-                    (string) json_encode($demande['entree'], JSON_UNESCAPED_UNICODE)
+                    (string) json_encode($entree, JSON_UNESCAPED_UNICODE)
                 );
             }
 
