@@ -13,6 +13,7 @@
 import { computed, ref } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import IndicateurAttente from '@/Components/Jeu/IndicateurAttente.vue';
+import MjAuTravail from './Creation/MjAuTravail.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
@@ -136,16 +137,20 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
         </template>
     </IndicateurAttente>
 
-    <IndicateurAttente
+    <!-- L'écran d'attente : dès l'envoi, le formulaire a cédé la place.
+         Il restait affiché sous un petit bloc d'attente, et le joueur ne
+         savait plus ce qui comptait encore. Ici tout le dit : le MJ
+         travaille, voilà vos dés, et de quoi relire en attendant. -->
+    <MjAuTravail
         v-else-if="etat === 'en_attente'"
         class="mx-auto w-full max-w-3xl 2xl:mx-0"
-        titre="Le maître du jeu écrit votre fiche"
-        texte="Quelques secondes. Vos dés sont déjà tirés."
+        :reponses="personnage?.reponses ?? {}"
+        :choix="choix"
     />
 
     <!-- La fiche rendue, et le dialogue avec le MJ. -->
     <div
-        v-if="fiche"
+        v-if="etat === 'prete' && fiche"
         class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:mx-0"
     >
         <h3 class="titre-ouvrage text-xl">{{ personnage.nom }}</h3>
@@ -266,14 +271,16 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
         </ul>
     </div>
 
-    <!-- Les questions, tant qu'il n'y a pas de fiche prête.
+    <!-- Les questions, tant que rien n'est lancé : dès la soumission, le
+         formulaire cède la place à l'écran d'attente, comme en Terre du
+         Milieu.
 
          Deux colonnes : à gauche qui l'on incarne, à droite la classe. La
          classe est le choix qui pèse le plus lourd et le moins connu des
          nouveaux joueurs : un menu déroulant la cachait, la galerie invite
          à lire les douze avant de s'engager. -->
     <form
-        v-if="etat !== 'prete'"
+        v-if="etat === null || etat === 'echec'"
         class="grid items-start gap-6 2xl:grid-cols-[minmax(0,48rem)_minmax(0,1fr)]"
         @submit.prevent="envoyer"
     >
@@ -472,11 +479,12 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
 
         <!-- La galerie des classes : toutes visibles, toutes comparables.
 
-             Le volet reste en vue pendant qu'on remplit le formulaire, et
-             c'est SA liste qui défile, pas la page : les douze classes
-             obligeaient sinon à descendre loin sous le bouton d'envoi. -->
+             Le volet a été collant le temps d'un essai : il suivait le
+             défilement et donnait l'impression d'un panneau détraqué. Il
+             défile désormais avec la page, comme le reste, et un test
+             d'interface interdit le retour de la classe utilitaire. -->
         <section
-            class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:sticky 2xl:top-8"
+            class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
         >
             <h3 class="titre-ouvrage text-lg">Choisissez votre classe</h3>
             <p class="mt-1 text-stone-600 dark:text-stone-400">
@@ -485,12 +493,11 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
             </p>
             <InputError class="mt-2" :message="form.errors.classe" />
 
-            <!-- Deux colonnes : six rangées plutôt que douze. La hauteur
-                 suit l'écran, donc un grand écran les montre toutes et un
-                 portable fait défiler, au lieu d'une hauteur fixe qui
-                 couperait les deux cas. -->
+            <!-- Deux colonnes sur grand écran : six rangées plutôt que
+                 douze, et la liste défile avec la page, sans ascenseur
+                 interne. -->
             <div
-                class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:max-h-[calc(100vh-16rem)] 2xl:grid-cols-2 2xl:overflow-y-auto 2xl:pr-1"
+                class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-2"
             >
                 <button
                     v-for="c in choix.classes"
