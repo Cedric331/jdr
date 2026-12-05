@@ -67,8 +67,12 @@ return [
         // le registre `ai_models` (`mode_reflexion`), modele par modele,
         // parce que les modeles recents ne parlent pas tous le meme dialecte.
 
-        // low | medium | high. Non precise, l'API retient `high`.
-        'effort' => env('AI_EFFORT', 'low'),
+        // low | medium | high. `low` a ete essaye en vraie partie et rejete :
+        // la narration y perd trop, et la qualite du MJ prime sur son cout
+        // (decision du 5 decembre 2026). On reste donc a `high`, et on
+        // l'envoie explicitement plutot que de subir un defaut d'API qui
+        // pourrait changer sous nos pieds.
+        'effort' => env('AI_EFFORT', 'high'),
 
         'cibles_tokens' => [
             'outils' => 800,
