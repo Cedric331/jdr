@@ -93,17 +93,17 @@ const LONGUEURS = [
     {
         valeur: 'court',
         libelle: 'Courte',
-        aide: 'Ce qu’il faut pour agir, et rien de plus. La table joue vite.',
+        aide: 'Autour de 100 mots : ce qu’il faut pour agir, et rien de plus. La table joue vite.',
     },
     {
         valeur: 'moyen',
         libelle: 'Moyenne',
-        aide: 'Ce que la scène demande, sans s’y attarder.',
+        aide: 'Autour de 200 mots : l’action d’abord, le décor ensuite.',
     },
     {
         valeur: 'long',
         libelle: 'Longue',
-        aide: 'Ce que la scène demande, et rien d’autre : trois phrases pour une porte, dix fois plus pour une veillée.',
+        aide: 'Autour de 400 mots, davantage quand la scène est pleine : ambiances, sensations, répliques.',
     },
 ];
 

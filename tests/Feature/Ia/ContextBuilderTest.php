@@ -188,8 +188,32 @@ it('demande au MJ de raconter en maitre du jeu, pas en ecrivain', function (): v
         ->toContain('parait pour la premiere fois, dis en une ligne')
         ->toContain('Ce que vous savez')
         ->toContain('ce que ton texte veut dire')
-        ->toContain('150 a 300 mots')
+        ->toContain('300 a 450 mots')
         ->toContain('que fais-tu ?');
+});
+
+/*
+ * Les trois gammes sont DISJOINTES, et c'est le point : elles partageaient
+ * la meme base de 150 a 300 mots, et la table ne voyait aucune difference
+ * entre courte, moyenne et longue (constate en partie de test).
+ */
+it('rend les trois longueurs nettement distinctes', function (): void {
+    $attendues = [
+        'court' => '60 a 120 mots',
+        'moyen' => '150 a 250 mots',
+        'long' => '300 a 450 mots',
+    ];
+
+    foreach ($attendues as $reglage => $jauge) {
+        $this->partie->update([
+            'settings' => [...$this->partie->settings, 'longueur_narration' => $reglage],
+        ]);
+
+        $systeme = collect($this->builder->construire(tourAvec([['texte' => 'Allons-y.']]))->blocs)
+            ->firstWhere('nom', 'systeme');
+
+        expect($systeme->contenu)->toContain($jauge);
+    }
 });
 
 /*

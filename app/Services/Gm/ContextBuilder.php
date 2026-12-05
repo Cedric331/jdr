@@ -264,14 +264,20 @@ class ContextBuilder
                 .'sur ses ornements. L\'arbitrage, lui, ne se resume '
                 .'jamais : la regle appliquee, le resultat, ce qui change, '
                 .'tout y est, en peu de mots.',
-            'court' => 'Resserree, une centaine de mots. Donne ce qu\'il '
-                .'faut pour agir, et rien de plus. La table joue vite.',
-            'moyen' => 'En general 150 a 300 mots. Plus long seulement '
-                .'pour une grande scene.',
-            'long' => 'En general 150 a 300 mots, et jusqu\'au double quand '
+            // Les trois gammes sont DISJOINTES, et c'est le point : elles
+            // partageaient la meme base de 150 a 300 mots, et la table ne
+            // voyait aucune difference entre les trois reglages.
+            'court' => 'COURTE : 60 a 120 mots, jamais plus. Donne ce qu\'il '
+                .'faut pour agir, une touche de decor au plus, et rien '
+                .'d\'autre. La table joue vite.',
+            'moyen' => 'MOYENNE : 150 a 250 mots, jusqu\'a 350 pour une '
+                .'grande scene. L\'action d\'abord, le decor ensuite, '
+                .'une replique quand elle fait avancer.',
+            'long' => 'LONGUE : 300 a 450 mots, et jusqu\'au double quand '
                 .'la scene est pleine : une veillee, un retour charge de '
-                .'nouvelles, une revelation. N\'etire pas un moment vide, '
-                .'ne resume pas un moment plein.',
+                .'nouvelles, une revelation. Deploie l\'ambiance, les '
+                .'sensations, les repliques des personnages. N\'etire pas '
+                .'un moment vide, ne resume pas un moment plein.',
         ];
 
         $longueur = $longueurs[$campagne->reglage('longueur_narration', 'moyen')]
