@@ -142,6 +142,37 @@ it('laisse le MJ placer quand le joueur delegue', function (): void {
     Queue::assertPushed(CreerFicheJob::class, 1);
 });
 
+/*
+ * L'ecran de repartition permet de rouvrir ses reponses, et c'est le seul
+ * moment ou l'on peut renvoyer le formulaire a volonte : si ce renvoi
+ * retirait les des, ce serait une relance deguisee, celle que les deux jeux
+ * interdisent. Changer de race change le bonus, jamais les des.
+ */
+it('ne retire jamais les des, meme en modifiant ses reponses pendant la repartition', function (): void {
+    demanderUnOccultiste($this);
+
+    $premierTirage = $this->partie->characters()->sole()->creation_roll;
+
+    $this->actingAs($this->joueur)
+        ->post(route('parties.personnage.store', $this->partie->slug), [
+            'race' => 'Nain',
+            'sous_race' => 'Nain des collines',
+            'classe' => 'Magicien',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $personnage = $this->partie->characters()->sole();
+
+    expect($personnage->sheet_status)->toBe(SheetStatus::Repartition)
+        ->and($personnage->creation_roll['valeurs'])->toEqual($premierTirage['valeurs'])
+        ->and($personnage->creation_roll['jets'])->toEqual($premierTirage['jets'])
+        // Le bonus, lui, suit la nouvelle race : c'est tout ce qui bouge.
+        ->and($personnage->creation_roll['bonus_race'])
+        ->not->toEqual($premierTirage['bonus_race']);
+
+    Queue::assertNothingPushed();
+});
+
 it('garde a la Terre du Milieu son envoi direct au MJ', function (): void {
     $tdm = Campaign::factory()->create();
     $tdm->members()->attach($this->joueur->id, ['role' => CampaignRole::Hote->value]);
