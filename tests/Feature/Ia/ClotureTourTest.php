@@ -224,6 +224,25 @@ it('declare mort un personnage tombe a zero, meme sans statut fourni', function 
     expect($this->elwen->fresh()->status)->toBe(CharacterStatus::Mort);
 });
 
+/*
+ * Constate sur Haiku au tour 20 d'une partie longue : une section rendue en
+ * CHAINE la ou un tableau est attendu levait un TypeError APRES l'appel
+ * paye, et le tour passait en echec. Une section illisible est un rejet,
+ * pas une exception : le reste de la cloture s'applique.
+ */
+it('rejette une section du mauvais type sans faire echouer le tour', function (): void {
+    $rapport = $this->applier->appliquer($this->tour, [
+        'narration' => 'Le tour continue.',
+        'modifications_personnages' => 'Elwen perd 2 PV',
+        'journal' => [[
+            'type' => 'lieu', 'cle' => 'bree', 'titre' => 'Bree', 'contenu' => 'Le village.',
+        ]],
+    ]);
+
+    expect($rapport['rejete'][0])->toContain('modifications_personnages')
+        ->and($rapport['applique']['journal'])->toBe(1);
+});
+
 it('rejette une modification pour un personnage absent de la partie', function (): void {
     $rapport = $this->applier->appliquer($this->tour, [
         'modifications_personnages' => [['personnage' => 'Boromir', 'pv' => 10]],

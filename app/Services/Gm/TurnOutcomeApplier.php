@@ -95,6 +95,21 @@ class TurnOutcomeApplier
             'menaces' => 0,
         ];
 
+        // Le MJ rend parfois une section sous le mauvais TYPE : une chaine
+        // la ou un tableau est attendu, constate sur Haiku au tour 20 d'une
+        // partie longue. L'exception arrivait APRES l'appel paye et mettait
+        // le tour en echec : la section illisible devient un rejet, le
+        // reste de la cloture s'applique.
+        foreach ([
+            'messages_prives', 'modifications_personnages', 'journal',
+            'compagnons', 'menaces', 'jets_reveles',
+        ] as $section) {
+            if (isset($cloture[$section]) && ! is_array($cloture[$section])) {
+                $rejets[] = "Section « {$section} » illisible : un tableau etait attendu.";
+                unset($cloture[$section]);
+            }
+        }
+
         // AVANT la transaction : une acquisition sans source ne s'applique
         // pas, meme si le MJ a ignore les refus de la boucle. Le journal de
         // la MEME cloture compte comme source : il est lu ici, pas encore
