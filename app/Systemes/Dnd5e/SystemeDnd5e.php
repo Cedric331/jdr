@@ -692,6 +692,11 @@ class SystemeDnd5e implements SystemeDeJeu
         return array_values(array_unique($adresses));
     }
 
+    public function champMonetaire(): ?string
+    {
+        return 'argent_po';
+    }
+
     /**
      * @return array<string, mixed>
      */

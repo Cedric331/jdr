@@ -142,6 +142,12 @@ it('redresse aussi ce qui est ramasse en pleine partie', function (): void {
                 'solidite' => 4,
             ]],
         ]],
+        // La garde des acquisitions exige une source : la trouvaille
+        // s'inscrit au journal dans la meme cloture.
+        'journal' => [[
+            'type' => 'objet', 'cle' => 'epee-coffre',
+            'titre' => 'Épée trouvée dans le coffre', 'contenu' => 'Au fond du coffre du moulin.',
+        ]],
     ]);
 
     expect($personnage->fresh()->sheet['inventaire'][0]['solidite'])->toBe(12);

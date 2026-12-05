@@ -46,6 +46,7 @@ class AnthropicNarrationProvider implements NarrationProvider
         PromptContext $contexte,
         ?callable $surMorceau = null,
         ?callable $executerOutil = null,
+        ?callable $validerCloture = null,
     ): NarrationResult {
         $debut = microtime(true);
 
@@ -133,6 +134,26 @@ class AnthropicNarrationProvider implements NarrationProvider
 
             foreach ($demandes as $demande) {
                 if ($demande['nom'] === $contexte->sortie) {
+                    // La cloture se VERIFIE avant de s'accepter : une
+                    // acquisition sans source revient au MJ en resultat
+                    // d'outil, et il corrige dans la meme boucle. Au
+                    // dernier aller-retour, plus de seconde chance : la
+                    // cloture est prise telle quelle, et l'application
+                    // finale retirera ce qui reste illegitime.
+                    $refusDeCloture = ($validerCloture !== null && $tour < self::MAX_ALLERS_RETOURS - 1)
+                        ? $validerCloture($demande['entree'])
+                        : [];
+
+                    if ($refusDeCloture !== []) {
+                        $resultats[] = $this->resultatOutil($demande['id'], [
+                            'erreur' => 'Cloture refusee. Corrige les points suivants '
+                                .'puis rappelle `cloturer_tour` en entier.',
+                            'refus' => array_values($refusDeCloture),
+                        ]);
+
+                        continue;
+                    }
+
                     // La sortie d'ecriture termine le tour. On rend un
                     // accuse de reception pour que la conversation reste
                     // valide, mais on ne rappelle pas l'IA.

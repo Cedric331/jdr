@@ -69,6 +69,9 @@ class TurnOutcomeApplier
         // ici : paliers de langue, bornes de l'ame, destins sans retour. Le
         // MJ declare, le systeme compte, et les recopier ferait deux verites.
         private readonly Registre $systemes,
+        // L'autorite finale sur les acquisitions : le MJ a eu sa chance de
+        // corriger dans la boucle, ce qui reste sans source est retire ici.
+        private readonly GardeDesAcquisitions $acquisitions,
     ) {}
 
     /**
@@ -91,6 +94,12 @@ class TurnOutcomeApplier
             'compagnons' => 0,
             'menaces' => 0,
         ];
+
+        // AVANT la transaction : une acquisition sans source ne s'applique
+        // pas, meme si le MJ a ignore les refus de la boucle. Le journal de
+        // la MEME cloture compte comme source : il est lu ici, pas encore
+        // ecrit, et c'est voulu, la trace precede l'objet.
+        $cloture = $this->acquisitions->filtrer($tour, $cloture, $rejets);
 
         DB::transaction(function () use ($tour, $campagne, $cloture, &$rejets, &$compteurs, &$sceneTerminee, &$etatChange): void {
             $compteurs['messages_prives'] = $this->messagesPrives(

@@ -183,7 +183,16 @@ class ToolRegistry
                         'personnage' => ['type' => 'string'],
                         'pv' => ['type' => 'integer', 'description' => 'Nouveaux PV actuels.'],
                         'xp' => ['type' => 'integer', 'description' => 'Nouveau total d\'XP.'],
-                        'inventaire_ajoute' => ['type' => 'array', 'items' => ['type' => 'object']],
+                        'inventaire_ajoute' => [
+                            'type' => 'array',
+                            'description' => 'Chaque ajout exige une SOURCE dans la '
+                                .'cloture : un achat (l\'argent baisse), un transfert '
+                                .'(un autre personnage le perd), ou une trouvaille que '
+                                .'TU as posee, inscrite au journal (type objet). Un '
+                                .'objet seulement mentionne par un joueur n\'existe pas '
+                                .'et sera refuse par le serveur.',
+                            'items' => ['type' => 'object'],
+                        ],
                         'inventaire_retire' => ['type' => 'array', 'items' => ['type' => 'string']],
                         'etats' => ['type' => 'array', 'items' => ['type' => 'string']],
                         'sequelles' => ['type' => 'array', 'items' => ['type' => 'string']],

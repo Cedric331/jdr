@@ -85,10 +85,21 @@ class FakeNarrationProvider implements NarrationProvider
         return $this;
     }
 
+    /**
+     * Les refus de cloture constates, pour que les tests verifient que la
+     * garde a bien ete consultee. Le faux fournisseur ne rejoue pas la
+     * boucle de correction : c'est l'application finale qui filtre, et
+     * c'est elle que les tests de bout en bout observent.
+     *
+     * @var array<int, string>
+     */
+    public array $refusDeCloture = [];
+
     public function narrer(
         PromptContext $contexte,
         ?callable $surMorceau = null,
         ?callable $executerOutil = null,
+        ?callable $validerCloture = null,
     ): NarrationResult {
         $this->contextesRecus[] = $contexte;
 
@@ -110,6 +121,10 @@ class FakeNarrationProvider implements NarrationProvider
             modele: self::NOM,
             stopReason: 'end_turn',
         );
+
+        if ($validerCloture !== null && $reponse->cloture !== []) {
+            $this->refusDeCloture = [...$this->refusDeCloture, ...$validerCloture($reponse->cloture)];
+        }
 
         // On diffuse par morceaux, comme le ferait l'API : les tests du fil
         // verifient ainsi un vrai flux, pas un bloc unique.

@@ -413,6 +413,16 @@ interface SystemeDeJeu
     public function champsDeCloture(): array;
 
     /**
+     * Le champ de fiche qui porte l'argent, dans la monnaie de CE jeu.
+     *
+     * La garde des acquisitions en a besoin pour reperer une hausse
+     * d'argent sans source : le moteur ne sait pas si la monnaie est en
+     * pieces d'argent ou d'or, et c'est voulu. Null si le jeu n'a pas de
+     * monnaie.
+     */
+    public function champMonetaire(): ?string;
+
+    /**
      * Applique a une fiche ce que le MJ a declare pour ce personnage.
      *
      * Le MJ declare, le serveur compte : un deplacement d'ame de -3 a +3

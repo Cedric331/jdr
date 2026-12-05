@@ -616,6 +616,11 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
         return [];
     }
 
+    public function champMonetaire(): ?string
+    {
+        return 'argent_pa';
+    }
+
     /**
      * Ce que la Terre du Milieu ajoute a `cloturer_tour`.
      *

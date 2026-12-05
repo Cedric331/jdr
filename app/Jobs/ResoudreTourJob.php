@@ -18,6 +18,7 @@ use App\Services\Ai\Contracts\NarrationProvider;
 use App\Services\Ai\NarrationInterrompue;
 use App\Services\Gm\ContextBuilder;
 use App\Services\Gm\CostGuard;
+use App\Services\Gm\GardeDesAcquisitions;
 use App\Services\Gm\GardeDuSecret;
 use App\Services\Gm\GuardDecision;
 use App\Services\Gm\MemoryCompactor;
@@ -108,6 +109,12 @@ class ResoudreTourJob implements ShouldQueue
                 executerOutil: fn (string $nom, array $entree) => $outils->executer(
                     $nom, $entree, $campagne, $tour,
                 ),
+                // Une acquisition sans source revient au MJ pour qu'il
+                // corrige dans la meme boucle ; l'application finale
+                // filtrera ce qui resterait. Resolu ici plutot qu'injecte
+                // dans handle, pour la meme raison que GardeDuSecret.
+                validerCloture: fn (array $cloture): array => app(GardeDesAcquisitions::class)
+                    ->refus($tour, $cloture),
             );
 
             $tampon->terminer();

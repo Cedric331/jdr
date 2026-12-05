@@ -240,6 +240,13 @@ it('ajoute et retire des objets de l inventaire', function (): void {
             'inventaire_ajoute' => [['nom' => 'Corde', 'quantite' => 1]],
             'inventaire_retire' => ['Arc long'],
         ]],
+        // La garde des acquisitions exige une source : l'objet trouve
+        // s'inscrit au journal dans la meme cloture, la trace precede
+        // l'objet.
+        'journal' => [[
+            'type' => 'objet', 'cle' => 'corde-trouvee',
+            'titre' => 'Corde', 'contenu' => 'Une corde solide, trouvee dans la reserve.',
+        ]],
     ]);
 
     $noms = collect($this->elwen->fresh()->sheet['inventaire'])->pluck('nom');

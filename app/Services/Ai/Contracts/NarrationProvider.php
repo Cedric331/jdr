@@ -27,10 +27,15 @@ interface NarrationProvider
      *                                                   l'ecriture, pour afficher la narration en direct.
      * @param  callable(string, array<string, mixed>): array<string, mixed>|null  $executerOutil
      *                                                                                            Execute un outil de lecture cote serveur et rend son resultat.
+     * @param  callable(array<string, mixed>): array<int, string>|null  $validerCloture
+     *                                                                                   Verifie une cloture AVANT de l'accepter. Des refus rendus, et la
+     *                                                                                   cloture revient au MJ en resultat d'outil pour qu'il la corrige
+     *                                                                                   dans la meme boucle. Vide : la cloture est acceptee.
      */
     public function narrer(
         PromptContext $contexte,
         ?callable $surMorceau = null,
         ?callable $executerOutil = null,
+        ?callable $validerCloture = null,
     ): NarrationResult;
 }
