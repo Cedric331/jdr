@@ -203,8 +203,13 @@ C'est testé.
 3. **Préfixe minimum cacheable : 1 024 tokens sur Sonnet 5, 4 096 sur
    Haiku 4.5.** Les blocs 1+2 sont cachables. Les jobs de compactage Haiku ne
    bénéficieront pas du cache, c'est normal, ils sont ponctuels.
-4. `effort` vaut `high` par défaut : le fixer explicitement (`low` ou
-   `medium`) pour la narration.
+4. `effort` reste à **`high` pour la narration, décision actée (5 décembre
+   2026)** : `low` a été essayé en vraie partie et la table a rejeté le
+   résultat. On l'envoie quand même explicitement (`AI_EFFORT`), pour ne
+   pas dépendre d'un défaut d'API qui peut changer d'un modèle à l'autre.
+   La réflexion qui en découle pèse dans la sortie, c'est le prix assumé de
+   la qualité : les économies se cherchent ailleurs (lectures groupées,
+   cache, formulaires de clôture), jamais sur ce réglage.
 
 ### Lecture par outils, écriture par une seule sortie
 
@@ -420,6 +425,12 @@ Le **mot** pour éteindre la réflexion vit lui aussi dans le registre
 veulent `adaptive`. L'écrire en dur a déjà coûté un appel perdu, et les deux
 chemins qui parlent à l'API, `PayloadBuilder` et `AnthropicSummaryProvider`,
 lisent donc le registre.
+
+Même leçon pour **`supporte_effort`** : Haiku 4.5 rejette
+`output_config.effort` par une 400 (constaté contre l'API vivante le
+5 décembre 2026), et l'envoyer sans condition rendait tout modèle sans
+effort incapable de narrer, alors que le registre lui donnait l'usage.
+`PayloadBuilder` tait le paramètre quand le modèle ne le comprend pas.
 
 `AiModel::moinsCherPour()` permet à `CostGuard` de basculer automatiquement vers
 un modèle moins cher quand le budget approche. Option **éteinte par défaut** :
@@ -701,6 +712,12 @@ dire lequel des deux a grossi.
   c'est la valeur observée) corrige cela ; un prompt sans outil de lecture,
   fiche ou ouverture de scène, reste à un seul aller. Un garde-fou qui
   sous-évalue laisse passer l'appel qu'il était chargé de refuser.
+  L'estimation ne vit plus seule : chaque narration enregistre son compte
+  **réel** (`ai_calls.allers_retours`), et le bloc système demande au MJ de
+  **grouper ses lectures** dans une même réponse, l'API servant les appels
+  d'outils en parallèle. `jdr:diagnostic` confronte les deux après chaque
+  séance, avec le taux de cache et la répartition de la sortie : c'est lui
+  qui désigne le levier, au lieu de fouiller la base à la main.
 - **La dépense RÉELLE se vérifie.** `AnthropicCostReport` interroge
   `/v1/organizations/analytics/cost` et confronte le chiffre d'Anthropic à
   notre estimation. Sans ce garde-fou, un tarif mal recopié dans `ai_prices`
