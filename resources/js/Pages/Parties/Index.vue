@@ -1,10 +1,13 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import CarteAuTrait from '@/Components/Gravures/CarteAuTrait.vue';
+import EmblemeMonde from '@/Components/Gravures/EmblemeMonde.vue';
 import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 import { useConfirmation } from '@/Composables/useConfirmation';
 
-defineProps({
+const props = defineProps({
     parties: Array,
 });
 
@@ -41,26 +44,70 @@ const supprimer = async (partie) => {
 };
 
 /**
- * Le statut, en petites capitales plutôt qu'en pastille colorée.
+ * Le statut, en petites capitales avec sa pastille.
  *
- * Une pastille est le vocabulaire d'un tableau de bord. Ici l'état d'une
- * partie se lit comme la mention portée en tête d'un dossier : discrète,
- * mais présente sur chaque feuille.
+ * Le vert d'usine est devenu le lierre du Seuil : la dernière couleur
+ * froide du registre a disparu. La pause porte le laiton sombre, pas la
+ * cire : une table en pause n'est pas en danger.
  */
 const TONS = {
     brouillon: 'text-stone-500 dark:text-stone-500',
-    en_cours: 'text-emerald-700 dark:text-emerald-400',
-    en_pause: 'text-amber-700 dark:text-amber-500',
+    en_cours: 'text-lierre-600 dark:text-lierre-400',
+    en_pause: 'text-laiton-600 dark:text-laiton-400',
     terminee: 'text-stone-400 dark:text-stone-600',
 };
 
 /** Le filet de tranche, à gauche de la carte : la couleur de l'état. */
 const TRANCHES = {
     brouillon: 'bg-laiton-300 dark:bg-laiton-700',
-    en_cours: 'bg-emerald-600',
-    en_pause: 'bg-amber-600',
+    en_cours: 'bg-lierre-500',
+    en_pause: 'bg-laiton-500',
     terminee: 'bg-stone-300 dark:bg-stone-700',
 };
+
+/** La pastille reprend la tranche : deux formes, une seule vérité. */
+const PASTILLES = {
+    brouillon: 'bg-stone-400',
+    en_cours: 'bg-lierre-500',
+    en_pause: 'bg-laiton-500',
+    terminee: 'bg-stone-400 dark:bg-stone-600',
+};
+
+/**
+ * Les onglets du registre, comme les canaux du composeur en salle : un
+ * souligné de laiton, pas des boutons. La pause vit avec « En cours »,
+ * c'est une table active qui reprend souffle.
+ */
+const ONGLETS = [
+    { cle: 'toutes', libelle: 'Toutes', statuts: null },
+    { cle: 'actives', libelle: 'En cours', statuts: ['en_cours', 'en_pause'] },
+    { cle: 'brouillons', libelle: 'Brouillons', statuts: ['brouillon'] },
+    { cle: 'terminees', libelle: 'Terminées', statuts: ['terminee'] },
+];
+
+const filtre = ref('toutes');
+
+/**
+ * Les onglets n'apparaissent que s'ils trient vraiment : avec un seul
+ * état représenté, une rangée de filtres est du décor qui ne filtre rien.
+ */
+const ongletsUtiles = computed(() => {
+    const presents = new Set(props.parties.map((p) => p.statutCle));
+
+    if (presents.size < 2) return [];
+
+    return ONGLETS.filter(
+        (o) => o.statuts === null || o.statuts.some((s) => presents.has(s)),
+    );
+});
+
+const partiesVisibles = computed(() => {
+    const onglet = ONGLETS.find((o) => o.cle === filtre.value);
+
+    if (!onglet || onglet.statuts === null) return props.parties;
+
+    return props.parties.filter((p) => onglet.statuts.includes(p.statutCle));
+});
 </script>
 
 <template>
@@ -70,9 +117,12 @@ const TRANCHES = {
         <template #header>
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h1 class="titre-ouvrage text-2xl">Mes parties</h1>
+                <!-- Le sceau de laiton : la même identité que tous les
+                     « Créer » de l'application, là où vivait un bouton gris
+                     d'avant La Veillée. -->
                 <Link
                     :href="route('parties.create')"
-                    class="rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 shadow-sm transition hover:bg-stone-700 dark:bg-parchemin-100 dark:text-encre-900 dark:hover:bg-parchemin-50"
+                    class="inline-flex items-center justify-center rounded-md border border-laiton-600 bg-gradient-to-b from-laiton-500 to-laiton-600 px-4 py-2 text-sm font-semibold text-parchemin-50 shadow-sm transition hover:from-laiton-400 hover:to-laiton-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 active:from-laiton-600 active:to-laiton-700 dark:border-laiton-500 dark:from-laiton-400 dark:to-laiton-500 dark:text-encre-950 dark:hover:from-laiton-300 dark:hover:to-laiton-400"
                 >
                     Créer une partie
                 </Link>
@@ -81,13 +131,16 @@ const TRANCHES = {
 
         <div class="py-8">
             <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-                <!-- Première visite : on ne laisse pas l'écran vide sans
-                     dire ce qu'il faut faire. -->
+                <!-- Première visite : la carte au trait, et ce qu'il faut
+                     faire. On ne laisse pas l'écran vide sans direction. -->
                 <div
                     v-if="parties.length === 0"
-                    class="feuille grain-papier px-6 py-16 text-center"
+                    class="feuille grain-papier animate-apparait px-6 py-14 text-center"
                 >
-                    <h2 class="titre-ouvrage text-xl">
+                    <CarteAuTrait
+                        class="mx-auto h-24 w-auto text-laiton-500 dark:text-laiton-400"
+                    />
+                    <h2 class="titre-ouvrage mt-5 text-xl">
                         La table est encore vide
                     </h2>
                     <p
@@ -99,86 +152,155 @@ const TRANCHES = {
                     </p>
                     <Link
                         :href="route('parties.create')"
-                        class="mt-6 inline-flex rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-parchemin-50 transition hover:bg-stone-700 dark:bg-parchemin-100 dark:text-encre-900 dark:hover:bg-parchemin-50"
+                        class="mt-6 inline-flex items-center justify-center rounded-md border border-laiton-600 bg-gradient-to-b from-laiton-500 to-laiton-600 px-4 py-2 text-sm font-semibold text-parchemin-50 shadow-sm transition hover:from-laiton-400 hover:to-laiton-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:border-laiton-500 dark:from-laiton-400 dark:to-laiton-500 dark:text-encre-950 dark:hover:from-laiton-300 dark:hover:to-laiton-400"
                     >
                         Créer ma première partie
                     </Link>
                 </div>
 
-                <ul v-else class="space-y-3">
-                    <li
-                        v-for="partie in parties"
-                        :key="partie.id"
-                        class="group/carte relative"
+                <template v-else>
+                    <!-- Les onglets du registre. Des boutons, pas des liens :
+                         le tri est une affaire d'affichage, il ne recharge
+                         rien. -->
+                    <div
+                        v-if="ongletsUtiles.length"
+                        class="mb-5 flex gap-6 border-b border-parchemin-200 text-sm dark:border-encre-700"
+                        role="tablist"
+                        aria-label="Filtrer les parties"
                     >
-                        <Link
-                            :href="route('parties.show', partie.slug)"
-                            class="feuille grain-papier group relative block overflow-hidden p-5 pl-6 transition hover:-translate-y-px hover:border-laiton-300 dark:hover:border-laiton-700"
-                        >
-                            <!-- La tranche du dossier : on reconnaît l'état
-                                 d'une partie du coin de l'œil, avant d'avoir
-                                 lu son nom. -->
-                            <span
-                                class="absolute inset-y-0 left-0 w-1 opacity-70 transition group-hover:opacity-100"
-                                :class="
-                                    TRANCHES[partie.statutCle] ??
-                                    TRANCHES.brouillon
-                                "
-                                aria-hidden="true"
-                            ></span>
-
-                            <div
-                                class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
-                            >
-                                <h2
-                                    class="titre-ouvrage text-lg transition group-hover:text-stone-700 dark:group-hover:text-white"
-                                >
-                                    {{ partie.titre }}
-                                </h2>
-                                <span
-                                    class="mention"
-                                    :class="
-                                        TONS[partie.statutCle] ?? TONS.brouillon
-                                    "
-                                >
-                                    {{ partie.statut }}
-                                </span>
-                            </div>
-
-                            <p
-                                class="mt-2 text-sm text-stone-600 dark:text-stone-400"
-                            >
-                                {{ partie.regles }}
-                                <span class="text-laiton-400">·</span>
-                                {{ partie.joueurs }}
-                                {{ partie.joueurs > 1 ? 'joueurs' : 'joueur' }}
-                                <template v-if="partie.role === 'hote'">
-                                    <span class="text-laiton-400">·</span>
-                                    vous êtes l'hôte
-                                </template>
-                            </p>
-
-                            <p
-                                class="mt-1 text-xs italic text-stone-400 dark:text-stone-600"
-                            >
-                                {{
-                                    partie.derniereSeance
-                                        ? `Dernière séance ${partie.derniereSeance}`
-                                        : 'Jamais jouée'
-                                }}
-                            </p>
-                        </Link>
-
                         <button
-                            v-if="partie.peutSupprimer"
+                            v-for="onglet in ongletsUtiles"
+                            :key="onglet.cle"
                             type="button"
-                            class="absolute bottom-4 right-4 rounded border border-parchemin-200 bg-parchemin-50/80 px-2.5 py-1 text-xs text-stone-500 opacity-0 transition hover:border-cire-400 hover:text-cire-600 focus-visible:opacity-100 group-hover/carte:opacity-100 dark:border-encre-700 dark:bg-encre-900/70 dark:text-stone-500 dark:hover:border-cire-500 dark:hover:text-cire-400 max-sm:opacity-100"
-                            @click="supprimer(partie)"
+                            role="tab"
+                            :aria-selected="filtre === onglet.cle"
+                            class="onglet-registre relative pb-2 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                            :class="
+                                filtre === onglet.cle
+                                    ? 'est-actif text-stone-900 dark:text-stone-100'
+                                    : 'text-stone-500 hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200'
+                            "
+                            @click="filtre = onglet.cle"
                         >
-                            Supprimer
+                            {{ onglet.libelle }}
                         </button>
-                    </li>
-                </ul>
+                    </div>
+
+                    <ul class="space-y-3">
+                        <li
+                            v-for="partie in partiesVisibles"
+                            :key="partie.id"
+                            class="group/carte relative"
+                        >
+                            <Link
+                                :href="route('parties.show', partie.slug)"
+                                class="feuille grain-papier group relative flex overflow-hidden transition hover:-translate-y-0.5 hover:border-laiton-300 dark:hover:border-laiton-700"
+                            >
+                                <!-- La tranche du dossier : on reconnaît
+                                     l'état d'une partie du coin de l'œil,
+                                     avant d'avoir lu son nom. -->
+                                <span
+                                    class="w-1 shrink-0 opacity-70 transition group-hover:opacity-100"
+                                    :class="
+                                        TRANCHES[partie.statutCle] ??
+                                        TRANCHES.brouillon
+                                    "
+                                    aria-hidden="true"
+                                ></span>
+
+                                <!-- L'emblème du monde, au trait : le
+                                     registre reconnaît un jeu à sa figure
+                                     avant de lire son nom. -->
+                                <span
+                                    class="flex w-16 shrink-0 items-center justify-center border-r border-parchemin-200 bg-parchemin-100/60 text-laiton-600 transition group-hover:text-laiton-500 dark:border-encre-700 dark:bg-encre-900/50 dark:text-laiton-400 max-sm:hidden"
+                                    aria-hidden="true"
+                                >
+                                    <EmblemeMonde
+                                        :systeme="partie.systeme"
+                                        class="h-7 w-9"
+                                    />
+                                </span>
+
+                                <span class="block min-w-0 flex-1 p-5">
+                                    <span
+                                        class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
+                                    >
+                                        <span
+                                            class="titre-ouvrage block text-lg transition group-hover:text-stone-700 dark:group-hover:text-white"
+                                        >
+                                            {{ partie.titre }}
+                                        </span>
+                                        <span
+                                            class="mention"
+                                            :class="
+                                                TONS[partie.statutCle] ??
+                                                TONS.brouillon
+                                            "
+                                        >
+                                            <span
+                                                class="me-1.5 inline-block h-1.5 w-1.5 rounded-full align-[1.5px]"
+                                                :class="
+                                                    PASTILLES[
+                                                        partie.statutCle
+                                                    ] ?? PASTILLES.brouillon
+                                                "
+                                                aria-hidden="true"
+                                            ></span>
+                                            {{ partie.statut }}
+                                        </span>
+                                    </span>
+
+                                    <span
+                                        class="mt-2 block text-sm text-stone-600 dark:text-stone-400"
+                                    >
+                                        {{ partie.regles }}
+                                        <span class="text-laiton-400">·</span>
+                                        {{ partie.joueurs }}
+                                        {{
+                                            partie.joueurs > 1
+                                                ? 'joueurs'
+                                                : 'joueur'
+                                        }}
+                                        <template v-if="partie.role === 'hote'">
+                                            <span class="text-laiton-400"
+                                                >·</span
+                                            >
+                                            vous êtes l'hôte
+                                        </template>
+                                    </span>
+
+                                    <span
+                                        class="mt-1 block text-xs italic text-stone-400 dark:text-stone-600"
+                                    >
+                                        {{
+                                            partie.derniereSeance
+                                                ? `Dernière séance ${partie.derniereSeance}`
+                                                : 'Jamais jouée'
+                                        }}
+                                    </span>
+                                </span>
+                            </Link>
+
+                            <button
+                                v-if="partie.peutSupprimer"
+                                type="button"
+                                class="absolute bottom-4 right-4 rounded border border-parchemin-200 bg-parchemin-50/80 px-2.5 py-1 text-xs text-stone-500 opacity-0 transition hover:border-cire-400 hover:text-cire-600 focus-visible:opacity-100 group-hover/carte:opacity-100 dark:border-encre-700 dark:bg-encre-900/70 dark:text-stone-500 dark:hover:border-cire-500 dark:hover:text-cire-400 max-sm:opacity-100"
+                                @click="supprimer(partie)"
+                            >
+                                Supprimer
+                            </button>
+                        </li>
+                    </ul>
+
+                    <!-- Un filtre qui ne rend rien le dit, au lieu de
+                         laisser croire que les parties ont disparu. -->
+                    <p
+                        v-if="partiesVisibles.length === 0"
+                        class="py-10 text-center text-sm italic text-stone-500 dark:text-stone-400"
+                    >
+                        Aucune partie dans cet état.
+                    </p>
+                </template>
             </div>
         </div>
 
@@ -189,3 +311,30 @@ const TRANCHES = {
         />
     </AuthenticatedLayout>
 </template>
+
+<style scoped>
+/* Le souligné de laiton des onglets, le même geste que les canaux du
+   composeur : il glisse de gauche à droite, 0,25 s, et reste sous l'onglet
+   actif. */
+.onglet-registre::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    height: 2px;
+    width: 0;
+    background-color: theme('colors.laiton.500');
+    transition: width 0.25s ease-out;
+}
+
+.onglet-registre:hover::after,
+.onglet-registre.est-actif::after {
+    width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .onglet-registre::after {
+        transition: none;
+    }
+}
+</style>

@@ -50,7 +50,7 @@ class CampaignController extends Controller
 
         return Inertia::render('Parties/Index', [
             'parties' => $utilisateur->campaigns()
-                ->with('ruleset:id,label,version')
+                ->with('ruleset:id,label,version,systeme')
                 ->withCount('members')
                 ->orderByDesc('last_played_at')
                 ->orderByDesc('campaigns.created_at')
@@ -64,6 +64,10 @@ class CampaignController extends Controller
                     // pastille sans avoir a comparer des chaines traduites.
                     'statutCle' => $partie->status->value,
                     'regles' => $partie->ruleset->nomComplet(),
+                    // La cle du systeme, pour l'embleme grave de la carte :
+                    // le registre reconnait un monde a sa figure avant de
+                    // lire son nom.
+                    'systeme' => $partie->ruleset->systeme,
                     'joueurs' => $partie->members_count,
                     'role' => $partie->pivot->role,
                     'derniereSeance' => $partie->last_played_at?->diffForHumans(),
