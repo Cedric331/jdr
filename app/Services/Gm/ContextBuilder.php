@@ -793,14 +793,20 @@ class ContextBuilder
      */
     private function blocTourCourant(Campaign $campagne, Turn $tour): string
     {
-        $fiches = $campagne->playerCharacters()
+        // TOUS les personnages a fiche, pas seulement les PJ : un PNJ a
+        // fiche existe des qu'un joueur part en laissant son personnage au
+        // MJ, et celui-ci a besoin de son etat pour le mener. Le marqueur
+        // dit lequel est a lui : sans cela, il attendrait l'action d'un
+        // joueur qui n'existe plus.
+        $fiches = $campagne->characters()
             ->where('status', CharacterStatus::Vivant)
             // Une fiche encore en fabrication n'a pas de caracteristiques :
             // l'envoyer ferait payer une ligne vide a chaque tour.
             ->where('sheet_status', SheetStatus::Prete)
             ->orderBy('name')
             ->get()
-            ->map(fn (Character $pj) => '- '.($pj->compact_line ?: $this->ligneCompacte($pj)))
+            ->map(fn (Character $p) => '- '.($p->compact_line ?: $this->ligneCompacte($p))
+                .($p->estPj() ? '' : ' [PNJ : son joueur est parti, tu le menes]'))
             ->implode("\n");
 
         $actions = $campagne->messages()

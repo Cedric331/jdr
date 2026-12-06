@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\AuthorType;
 use App\Enums\CampaignRole;
 use App\Enums\CampaignStatus;
+use App\Enums\CharacterKind;
 use App\Enums\CharacterStatus;
 use App\Models\Campaign;
 use App\Models\Character;
@@ -87,22 +88,28 @@ it('laisse partir avec le compte une table ou il n y a personne d autre', functi
     expect(Campaign::query()->whereKey($partie->id)->exists())->toBeFalse();
 });
 
-it('fait disparaitre de l histoire le personnage d un joueur qui part', function (): void {
+it('confie au MJ le personnage d un joueur qui part, sans le faire disparaitre', function (): void {
     [$partie, $hote, $joueur] = tableADeux($this);
 
     $personnage = Character::factory()->create([
         'campaign_id' => $partie->id,
         'user_id' => $joueur->id,
         'name' => 'Thorra',
+        'kind' => CharacterKind::Pj,
         'status' => CharacterStatus::Vivant,
     ]);
 
     $joueur->delete();
 
-    expect($personnage->fresh()->status)->toBe(CharacterStatus::Disparu)
+    $personnage = $personnage->fresh();
+
+    // Un personnage au fond d'un gouffre ne s'evapore pas : il devient un
+    // PNJ, VIVANT, que le MJ mene et fera evoluer ou sortir de l'histoire.
+    expect($personnage->kind)->toBe(CharacterKind::Pnj)
+        ->and($personnage->status)->toBe(CharacterStatus::Vivant)
         ->and($partie->fresh()->owner_id)->toBe($hote->id)
         ->and($partie->messages()->where('author_type', AuthorType::Systeme)
-            ->where('content', 'like', '%Thorra disparaît%')->exists())->toBeTrue();
+            ->where('content', 'like', '%le maître du jeu le mène%')->exists())->toBeTrue();
 });
 
 it('ne touche ni au personnage ni au fil d une partie terminee', function (): void {
@@ -112,14 +119,16 @@ it('ne touche ni au personnage ni au fil d une partie terminee', function (): vo
     $personnage = Character::factory()->create([
         'campaign_id' => $partie->id,
         'user_id' => $joueur->id,
+        'kind' => CharacterKind::Pj,
         'status' => CharacterStatus::Vivant,
     ]);
 
     $joueur->delete();
 
-    // Le passe ne se reecrit pas : le destin du personnage reste celui de
+    // Le passe ne se reecrit pas : le personnage reste le PJ qu'il etait a
     // la fin de partie, et aucun message ne vient hanter un fil clos.
-    expect($personnage->fresh()->status)->toBe(CharacterStatus::Vivant)
+    expect($personnage->fresh()->kind)->toBe(CharacterKind::Pj)
+        ->and($personnage->fresh()->status)->toBe(CharacterStatus::Vivant)
         ->and($partie->messages()->where('author_type', AuthorType::Systeme)->count())->toBe(0);
 });
 

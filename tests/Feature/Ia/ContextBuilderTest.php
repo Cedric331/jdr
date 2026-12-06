@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 use App\Enums\AiUsage;
 use App\Enums\AuthorType;
+use App\Enums\CharacterKind;
+use App\Enums\CharacterStatus;
 use App\Enums\MemoryLevel;
 use App\Enums\MessageChannel;
 use App\Enums\SceneStatus;
+use App\Enums\SheetStatus;
 use App\Enums\TurnStatus;
 use App\Models\AiModel;
 use App\Models\Campaign;
@@ -453,6 +456,37 @@ it('ne laisse aucun contenu volatil avant le dernier point de cache', function (
 
     expect($prefixe)->not->toContain('PV 18/18')
         ->and($prefixe)->not->toContain('Etat des personnages');
+});
+
+it('marque au MJ le personnage dont le joueur est parti : il le mene', function (): void {
+    $courant = tourAvec([['texte' => 'Je pousse la porte.']]);
+
+    Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->joueur->id,
+        'name' => 'Elwen',
+        'kind' => CharacterKind::Pj,
+        'status' => CharacterStatus::Vivant,
+        'sheet_status' => SheetStatus::Prete,
+        'compact_line' => 'Elwen : PV 10/10',
+    ]);
+
+    // Le personnage d'un joueur parti : un PNJ a fiche, que le MJ mene.
+    Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => null,
+        'name' => 'Thorra',
+        'kind' => CharacterKind::Pnj,
+        'status' => CharacterStatus::Vivant,
+        'sheet_status' => SheetStatus::Prete,
+        'compact_line' => 'Thorra : PV 8/12',
+    ]);
+
+    $tour = collect($this->builder->construire($courant)->blocs)->last()->contenu;
+
+    expect($tour)->toContain('Elwen : PV 10/10')
+        ->and($tour)->not->toContain('Elwen : PV 10/10 [PNJ')
+        ->and($tour)->toContain('Thorra : PV 8/12 [PNJ : son joueur est parti, tu le menes]');
 });
 
 /*

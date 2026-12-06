@@ -88,7 +88,7 @@ class HospitaliteService
     public function avantSuppressionDuCompte(User $joueur): void
     {
         foreach ($joueur->campaigns()->get() as $partie) {
-            $this->fairePartirLePersonnage($partie, $joueur);
+            $this->confierLePersonnageAuMj($partie, $joueur);
         }
 
         foreach (Campaign::query()->where('owner_id', $joueur->id)->get() as $partie) {
@@ -116,13 +116,18 @@ class HospitaliteService
     }
 
     /**
-     * Le personnage d'un joueur qui part sort de l'histoire.
+     * Le personnage d'un joueur qui part passe au MAITRE DU JEU.
      *
-     * « Disparu » plutot qu'un statut neuf : c'est un destin que le jeu
-     * connait deja (plus jamais attendu, plus de ligne d'etat au MJ), et
-     * la Chronique sait le dire.
+     * Pas « disparu » : un personnage au fond d'un gouffre ne peut pas
+     * s'evaporer d'un tour a l'autre sans entacher la narration (decision
+     * de Cedric, 6 decembre 2026). Il devient un PNJ comme un autre : il
+     * reste VIVANT, garde sa fiche, le MJ recoit sa ligne d'etat marquee
+     * « tu le menes » et le fera evoluer ou sortir de l'histoire comme bon
+     * lui semble. Il ne compte plus comme PJ : il n'est plus attendu aux
+     * tours, ne retient pas la fin de partie quand les vrais PJ tombent,
+     * et n'entre plus a la Chronique, qui est l'affaire des joueurs.
      */
-    private function fairePartirLePersonnage(Campaign $partie, User $joueur): void
+    private function confierLePersonnageAuMj(Campaign $partie, User $joueur): void
     {
         if ($partie->status === CampaignStatus::Terminee) {
             return;
@@ -138,12 +143,13 @@ class HospitaliteService
             return;
         }
 
-        $personnage->update(['status' => CharacterStatus::Disparu]);
+        $personnage->update(['kind' => CharacterKind::Pnj]);
 
         $this->messages->systeme(
             $partie,
-            "{$personnage->name} disparaît de l'histoire : son joueur a quitté la table. "
-            .'Le maître du jeu en tirera les conséquences dans le récit.',
+            "Le joueur de {$personnage->name} a quitté la table. Le personnage reste "
+            .'dans l\'histoire : le maître du jeu le mène désormais, et décidera de '
+            .'son destin.',
         );
     }
 }
