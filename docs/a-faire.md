@@ -161,6 +161,35 @@ site public (courrier sortant, pages légales, og:image) et le confort
       branchement est `RegisteredUserController::creerLeCompte()`, et il
       attend que le courrier sortant soit branché en production.
 
+### À trancher : la suppression de compte en pleine partie
+
+Relevé le 6 décembre, comportement ACTUEL mesuré sur les clés étrangères :
+
+- **Hôte** : `campaigns.owner_id` est en cascade, la table ENTIÈRE
+  disparaît pour tous les joueurs, sans prévenir personne.
+- **Joueur** : son membre et ses attentes de tour disparaissent (le tour
+  peut se résoudre), mais son PJ reste un VIVANT FANTÔME (`user_id` à
+  null) : le MJ continue de recevoir sa ligne d'état et d'attendre ses
+  actions pour toujours. Ses messages restent, anonymisés.
+- Les textes mentent deux fois : la modale du compte et la page de
+  confidentialité annoncent que « personnages et messages disparaissent »,
+  ce qui n'est vrai ni pour l'un ni pour l'autre.
+
+Proposition de Claude, à valider :
+
+- [ ] **Joueur non hôte** : au lieu du fantôme, le PJ passe à un destin
+      « parti » (plus de ligne d'état au MJ, plus jamais attendu), un
+      message système prévient la table au tour suivant pour que la
+      fiction l'évacue, et les messages publics restent anonymisés
+      (« un joueur parti ») : l'histoire lue par la table ne se troue pas.
+- [ ] **Hôte** : suppression BLOQUÉE tant qu'il héberge une partie active
+      avec d'autres joueurs, avec deux sorties propres : transférer
+      l'hospitalité à un autre joueur (petite feature), ou terminer la
+      partie d'abord. Les brouillons et parties solo se suppriment avec
+      le compte, comme aujourd'hui.
+- [ ] Aligner la modale de suppression et la page de confidentialité sur
+      le comportement retenu.
+
 ### Exploitation IA (famille 3), après de vraies séances
 
 - [ ] **Confronter `ai_prices` à la facture réelle** via
