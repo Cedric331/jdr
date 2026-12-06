@@ -344,8 +344,13 @@ it('exige une introduction unique et donne au MJ le passe de la fiche', function
     $blocs = collect($this->mj->dernierContexte()->blocs)->keyBy(fn ($b) => $b->nom);
 
     expect($blocs['systeme']->contenu)
-        ->toContain('UN SEUL')
-        ->toContain('six lignes au plus, pour toute la table')
+        ->toContain('elle est obligatoire')
+        // L'ouverture s'affranchit du reglage de longueur des tours
+        // (demande de Cedric, 6 decembre 2026) : plus de contexte, jamais
+        // plus d'inventaire.
+        ->toContain('NE SUIT PAS le reglage de longueur')
+        ->toContain('paragraphes, pour toute la table')
+        ->toContain('PLUS DE CONTEXTE N\'EST PAS PLUS DE DESCRIPTION')
         ->toContain('TERMINE AU SEUIL DE LA SCENE')
         ->toContain('configuration du groupe')
         ->and($blocs['demande']->contenu)

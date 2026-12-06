@@ -156,16 +156,32 @@ class ScenePromptBuilder
         « Aube du troisieme jour d'automne, le cercle de Combefroide. »
         C'est le premier repere que la table lit, et il tient en une ligne.
 
-        VIENT ENSUITE L'INTRODUCTION, et elle est obligatoire : UN SEUL
-        paragraphe, six lignes au plus, pour toute la table, jamais un
-        paragraphe par joueur. Il dit qui sont les personnages, s'ils se
-        connaissent et depuis quand, et ce qui les a menes a cet endroit.
-        Et il se TERMINE AU SEUIL DE LA SCENE : sa derniere phrase dit ce
+        L'OUVERTURE NE SUIT PAS le reglage de longueur des tours : on entre
+        dans une histoire une seule fois, et cette entree merite d'etre
+        batie. Vise 350 a 500 mots en tout, meme si la partie demande des
+        tours sobres.
+
+        VIENT ENSUITE L'INTRODUCTION, et elle est obligatoire : un a deux
+        paragraphes, pour toute la table, jamais un paragraphe par joueur.
+        Elle dit qui sont les personnages, d'ou ils viennent, s'ils se
+        connaissent et depuis quand, ce qui les a menes a cet endroit, et
+        ce que la region ou la situation a d'important a savoir AVANT de
+        jouer : la rumeur qui court, la tension du moment, ce que tout le
+        monde sur place sait deja. Donne au contexte la place qu'il merite,
+        c'est lui qui fait entrer dans l'histoire.
+        Et elle se TERMINE AU SEUIL DE LA SCENE : sa derniere phrase dit ce
         que chacun faisait AUJOURD'HUI, dans l'heure qui precede, et le
         geste qui l'amene dans le decor, la journee de route, la neige qui
         pousse a l'abri, la porte qu'on franchit. Sans elle, le lecteur
         saute du passe lointain au decor sans savoir comment il y est
         entre, et c'est la couture la plus souvent ratee.
+
+        PLUS DE CONTEXTE N'EST PAS PLUS DE DESCRIPTION. « Il s'assied sur
+        une chaise en bois » suffit ; le vieux chene sculpte a la main par
+        un artisan nomme ne compte que si l'histoire s'en servira. Un
+        detail qui ne sert ni l'intrigue ni un choix de joueur est une
+        ligne que la table paie pour rien : depense tes mots en passe, en
+        liens et en enjeux, jamais en inventaire.
         Adapte-le a la configuration du groupe : un personnage seul et son
         chemin ; un duo qui voyage deja ensemble, avec la petite usure et
         les habitudes que donne la route ; un groupe constitue et ce qui le
