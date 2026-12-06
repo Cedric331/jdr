@@ -32,9 +32,20 @@ const emit = defineEmits(['allumee']);
  */
 const phase = ref('calme');
 
-/** Une chance sur trois : il faut s'y reprendre, sinon ce n'est pas un jeu. */
-const CHANCE_D_ETEINDRE = 0.34;
+/**
+ * La flamme s'use sous l'obstination : le premier souffle ne peut jamais
+ * l'éteindre, il montre seulement qu'elle réagit, puis chaque passage
+ * ajoute ses chances. C'est le réglage demandé par Cédric : qu'elle
+ * résiste assez pour qu'on comprenne le jeu, et qu'elle finisse par céder
+ * à qui insiste.
+ */
+const souffles = ref(0);
+const USURE_PAR_SOUFFLE = 0.12;
+const CHANCE_MAXIMALE = 0.5;
 const DUREE_ETEINTE = 3800;
+
+const chanceDEteindre = () =>
+    Math.min(CHANCE_MAXIMALE, USURE_PAR_SOUFFLE * (souffles.value - 1));
 
 let minuteries = [];
 
@@ -51,7 +62,9 @@ const souffler = () => {
     if (phase.value !== 'calme') return;
     if (mouvementReduit()) return;
 
-    if (Math.random() < CHANCE_D_ETEINDRE) {
+    souffles.value += 1;
+
+    if (Math.random() < chanceDEteindre()) {
         eteindre();
 
         return;
@@ -68,6 +81,8 @@ const eteindre = () => {
     emit('allumee', false);
 
     poser(() => {
+        // Rallumée, elle a retrouvé toute sa résistance.
+        souffles.value = 0;
         phase.value = 'rallumee';
         emit('allumee', true);
         poser(() => {

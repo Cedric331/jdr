@@ -5,6 +5,8 @@ import Chandelle from '@/Components/Gravures/Chandelle.vue';
 import EmblemeMonde from '@/Components/Gravures/EmblemeMonde.vue';
 import Logo from '@/Components/Logo.vue';
 import Ornement from '@/Components/Ornement.vue';
+import SerpentDesCartes from '@/Components/Gravures/SerpentDesCartes.vue';
+import TourDeGuet from '@/Components/Gravures/TourDeGuet.vue';
 
 /**
  * L'accueil : la couverture du livre.
@@ -167,6 +169,17 @@ const ETOILES = [
                 :style="etoile"
                 aria-hidden="true"
             ></span>
+
+            <!-- Les bords du monde : la tour veille à gauche, le serpent
+                 des cartes nage à droite, en filigrane sous la lueur. -->
+            <TourDeGuet
+                class="pointer-events-none absolute bottom-10 left-[5%] hidden w-36 text-laiton-400/[0.16] sm:block"
+                aria-hidden="true"
+            />
+            <SerpentDesCartes
+                class="pointer-events-none absolute bottom-8 right-[3%] hidden w-72 text-laiton-400/[0.13] md:block"
+                aria-hidden="true"
+            />
 
             <div class="relative w-full max-w-xl">
                 <!-- On peut essayer de la souffler : elle résiste souvent,

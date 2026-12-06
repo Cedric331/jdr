@@ -247,13 +247,22 @@ describe('La chandelle', () => {
         vi.useRealTimers();
     });
 
-    it("se laisse souffler quand le sort le veut, puis se rallume seule", async () => {
+    it("resiste toujours au premier souffle, cede a l'obstination, se rallume seule", async () => {
         vi.useFakeTimers();
-        // Le hasard forcé : le test vérifie l'extinction, pas la chance.
+        // Le hasard forcé au plus favorable : le test vérifie la mécanique
+        // d'usure, pas la chance.
         vi.spyOn(Math, 'random').mockReturnValue(0);
 
         const bougie = mount(Chandelle, { props: { eteignable: true } });
 
+        // Premier souffle : elle se couche mais ne peut PAS s'éteindre,
+        // c'est ce qui laisse le temps de comprendre le jeu.
+        await bougie.get('.zone-souffle').trigger('pointerenter');
+        expect(bougie.emitted('allumee')).toBeUndefined();
+        expect(bougie.find('.fumee').exists()).toBe(false);
+
+        // Deuxième souffle, une fois la flamme redressée : l'usure parle.
+        await vi.advanceTimersByTimeAsync(500);
         await bougie.get('.zone-souffle').trigger('pointerenter');
 
         expect(bougie.emitted('allumee')).toEqual([[false]]);

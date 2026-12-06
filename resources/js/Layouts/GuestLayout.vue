@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import Logo from '@/Components/Logo.vue';
 import Ornement from '@/Components/Ornement.vue';
+import TourDeGuet from '@/Components/Gravures/TourDeGuet.vue';
 
 /**
  * L'entrée du site : la première page, et longtemps la seule qu'un invité
@@ -37,6 +38,12 @@ import Ornement from '@/Components/Ornement.vue';
             aria-hidden="true"
         ></div>
         <div class="grain-papier pointer-events-none absolute inset-0"></div>
+
+        <!-- La tour qui veille sur l'entrée, en filigrane dans le coin. -->
+        <TourDeGuet
+            class="pointer-events-none absolute bottom-8 left-[5%] hidden w-32 text-laiton-600/[0.14] dark:text-laiton-400/[0.1] lg:block"
+            aria-hidden="true"
+        />
 
         <div class="relative w-full sm:max-w-md">
             <Link

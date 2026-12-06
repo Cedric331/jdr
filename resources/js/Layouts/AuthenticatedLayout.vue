@@ -2,6 +2,9 @@
 import BasculeTheme from '@/Components/BasculeTheme.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import Logo from '@/Components/Logo.vue';
+import SerpentDesCartes from '@/Components/Gravures/SerpentDesCartes.vue';
+import TeteDeDragon from '@/Components/Gravures/TeteDeDragon.vue';
+import TourDeGuet from '@/Components/Gravures/TourDeGuet.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
@@ -31,6 +34,25 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
 
 <template>
     <div class="grain-papier min-h-screen bg-parchemin-100 dark:bg-encre-950">
+        <!-- Le bestiaire des marges : les bords du monde portent leurs
+             créatures, en filigrane au trait, derrière tout et seulement
+             quand l'écran a de vraies marges. La salle de jeu a son propre
+             gabarit et n'en reçoit pas : en séance, rien ne décore. -->
+        <div
+            class="pointer-events-none fixed inset-0 hidden overflow-hidden xl:block"
+            aria-hidden="true"
+        >
+            <SerpentDesCartes
+                class="absolute -left-8 bottom-14 w-60 text-laiton-600/[0.14] dark:text-laiton-400/[0.09]"
+            />
+            <TeteDeDragon
+                class="absolute -right-4 top-32 w-44 text-laiton-600/[0.14] dark:text-laiton-400/[0.09]"
+            />
+            <TourDeGuet
+                class="absolute bottom-8 right-10 w-32 text-laiton-600/[0.12] dark:text-laiton-400/[0.07]"
+            />
+        </div>
+
         <nav
             class="linteau relative border-b border-parchemin-200 bg-parchemin-50/90 backdrop-blur dark:border-encre-700 dark:bg-encre-900/90"
         >
