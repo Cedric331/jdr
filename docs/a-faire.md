@@ -135,3 +135,49 @@ restent en base locale : elles servent de matière de démonstration.
 La sortie reste le premier poste, comme prévu ; les allers-retours d'outils
 relisent le préfixe dans le MÊME tour (tour 1 D&D : écrit 17 771 puis relu
 17 771), ce que `jdr.prompt.allers_retours_estimes` modélise.
+
+## À décider puis à construire — relevé du 6 décembre 2026
+
+État des lieux fait avec Cédric après la refonte du Seuil : le cœur du jeu
+est complet, ces deux familles attendent leur heure. Les obligations du
+site public (courrier sortant, pages légales, og:image) et le confort
+(réglages par compte, page Chronique, mobile) ont été traités le jour même.
+
+### Décisions produit (famille 2), à l'arbitrage de Cédric
+
+- [ ] **Le salon, et les parties publiques ou privées.** Demandé le
+      6 décembre, « pas de suite » : un champ de visibilité sur
+      `campaigns` (privée par défaut), une page de salon listant les
+      parties publiques en recrutement, un chemin « rejoindre » sans
+      invitation avec les mêmes gardes (brouillon seulement, quota).
+      À articuler avec la décision commerciale ci-dessous : des inconnus
+      à une table posent la question de qui paie les appels du MJ.
+- [ ] **La direction commerciale.** Abonnement, crédits, ou clé API par
+      hôte : structurant pour tout le reste (quotas, salon, voix payante
+      par table). La couture est prévue côté voix (`VoixDeLaPartie`) et le
+      registre des modèles est déjà pilotable par l'administration.
+- [ ] **La vérification d'email à l'inscription publique.** Décision du
+      6 décembre : vérifié d'office pour l'instant. Le point de
+      branchement est `RegisteredUserController::creerLeCompte()`, et il
+      attend que le courrier sortant soit branché en production.
+
+### Exploitation IA (famille 3), après de vraies séances
+
+- [ ] **Confronter `ai_prices` à la facture réelle** via
+      `AnthropicCostReport` (demande `ANTHROPIC_ADMIN_KEY`). Le piège
+      connu : les montants de l'API analytics sont en centimes.
+- [ ] **Brancher l'API Batch pour le récapitulatif de séance.** Demandé en
+      lot, payé plein tarif tant que le dépôt/relevé n'est pas construit ;
+      le point de bascule est documenté dans `AnthropicSummaryProvider`.
+- [ ] **Passer `jdr:diagnostic` après chaque séance réelle** : taux de
+      cache, allers-retours estimés contre réels, répartition de la
+      sortie. C'est lui qui désigne le levier suivant.
+- [ ] **Durcir la non-fuite des messages privés si récidive** : aujourd'hui
+      `GardeDuSecret` coupe la redite mot pour mot, la paraphrase reste
+      tenue par la consigne seule.
+- [ ] **Reconsidérer `longueur_narration`** après la prochaine séance,
+      maintenant que le MJ n'a plus le droit de suggérer ni de jouer à la
+      place des joueurs (voir la mesure de 4 123 tokens de sortie moyenne
+      plus haut).
+- [ ] **La liste des « petits bugs » de Cédric**, annoncée début décembre,
+      toujours attendue.
