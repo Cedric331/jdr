@@ -5,8 +5,13 @@ import Chandelle from '@/Components/Gravures/Chandelle.vue';
 import EmblemeMonde from '@/Components/Gravures/EmblemeMonde.vue';
 import Logo from '@/Components/Logo.vue';
 import Ornement from '@/Components/Ornement.vue';
+import AubergeDuSeuil from '@/Components/Gravures/AubergeDuSeuil.vue';
+import FeuDeCamp from '@/Components/Gravures/FeuDeCamp.vue';
+import PlumeEtEncrier from '@/Components/Gravures/PlumeEtEncrier.vue';
+import PoteauIndicateur from '@/Components/Gravures/PoteauIndicateur.vue';
 import SerpentDesCartes from '@/Components/Gravures/SerpentDesCartes.vue';
 import TourDeGuet from '@/Components/Gravures/TourDeGuet.vue';
+import VoyageurEnMarche from '@/Components/Gravures/VoyageurEnMarche.vue';
 
 /**
  * L'accueil : la couverture du livre.
@@ -259,6 +264,13 @@ const ETOILES = [
             :ref="(el) => el && !temps.includes(el) && temps.push(el)"
             class="entree-en-scene relative border-t border-encre-800 px-6 py-16"
         >
+            <!-- L'histoire des marges, premier temps : le voyageur se met
+                 en route. Elle descend avec la page, en zigzag, jusqu'à
+                 l'auberge du dernier appel. -->
+            <VoyageurEnMarche
+                class="pointer-events-none absolute bottom-2 left-[4%] hidden w-36 text-laiton-400/[0.15] lg:block"
+                aria-hidden="true"
+            />
             <div class="mx-auto max-w-3xl text-center">
                 <p class="mention text-laiton-400">Comment on joue</p>
 
@@ -290,6 +302,11 @@ const ETOILES = [
             :ref="(el) => el && !temps.includes(el) && temps.push(el)"
             class="entree-en-scene relative border-t border-encre-800 px-6 py-16"
         >
+            <!-- Deuxième temps : la croisée des chemins, deux mondes. -->
+            <PoteauIndicateur
+                class="pointer-events-none absolute right-[4%] top-10 hidden w-32 text-laiton-400/[0.15] lg:block"
+                aria-hidden="true"
+            />
             <div class="mx-auto max-w-3xl text-center">
                 <p class="mention text-laiton-400">Deux mondes</p>
 
@@ -334,6 +351,11 @@ const ETOILES = [
             :ref="(el) => el && !temps.includes(el) && temps.push(el)"
             class="entree-en-scene relative border-t border-encre-800 px-6 py-16"
         >
+            <!-- Troisième temps : la halte, le feu, le conteur. -->
+            <FeuDeCamp
+                class="pointer-events-none absolute bottom-10 left-[5%] hidden w-32 text-laiton-400/[0.15] lg:block"
+                aria-hidden="true"
+            />
             <div class="mx-auto max-w-3xl text-center">
                 <p class="mention text-laiton-400">Le conteur veille</p>
 
@@ -416,6 +438,11 @@ const ETOILES = [
             :ref="(el) => el && !temps.includes(el) && temps.push(el)"
             class="entree-en-scene relative border-t border-encre-800 px-6 py-16"
         >
+            <!-- Quatrième temps : ce qui s'est passé s'écrit. -->
+            <PlumeEtEncrier
+                class="pointer-events-none absolute bottom-8 right-[6%] hidden w-28 text-laiton-400/[0.15] lg:block"
+                aria-hidden="true"
+            />
             <div class="mx-auto max-w-2xl text-center">
                 <p class="mention text-laiton-400">Un tour, tel qu'on le lit</p>
 
@@ -472,6 +499,12 @@ const ETOILES = [
                 class="pointer-events-none absolute left-1/2 top-1/2 h-64 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-500/10 blur-3xl"
                 aria-hidden="true"
             ></div>
+            <!-- Dernier temps : le voyage s'achève à l'auberge, fenêtre
+                 éclairée et enseigne au d20. On y prend place. -->
+            <AubergeDuSeuil
+                class="pointer-events-none absolute bottom-6 left-[6%] hidden w-44 text-laiton-400/[0.16] lg:block"
+                aria-hidden="true"
+            />
             <div class="relative mx-auto max-w-xl">
                 <p class="mention text-laiton-400">La table est dressée</p>
                 <h2
