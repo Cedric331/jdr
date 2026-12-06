@@ -10,7 +10,7 @@
  * Rien ici n'a de sens dans un autre jeu : c'est pour cela que cet écran
  * appartient au jeu et non à la page, qui n'en garde que le cadre.
  */
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import IndicateurAttente from '@/Components/Jeu/IndicateurAttente.vue';
 import MjAuTravail from './Creation/MjAuTravail.vue';
@@ -46,7 +46,74 @@ const form = useForm({
     motivation: reponses.motivation ?? '',
     ambiance: reponses.ambiance ?? '',
     description: reponses.description ?? '',
+    // Les choix que les règles donnent au JOUEUR (« Choisissez deux
+    // compétences parmi… ») : ils partent avec le reste et s'imposent au MJ.
+    competences: reponses.competences ?? [],
+    ennemi_jure: reponses.ennemi_jure ?? '',
+    terrain: reponses.terrain ?? '',
+    style_de_combat: reponses.style_de_combat ?? '',
+    ancetre_draconique: reponses.ancetre_draconique ?? '',
 });
+
+/** La clé serveur d'une classe : sans accents ni majuscules, « Rôdeur »
+    devient « rodeur ». Le serveur fait pareil, les deux doivent coïncider. */
+const cleDeClasse = (nom) =>
+    nom
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '');
+
+/** Ce que la classe choisie fait choisir au joueur : ses compétences... */
+const competencesAttendues = computed(
+    () => props.choix?.competences?.par_classe?.[cleDeClasse(form.classe)] ?? null,
+);
+
+/** ...dans sa liste, ou parmi les dix-huit quand la classe dit « de votre
+    choix » (le barde). */
+const competencesOffertes = computed(() => {
+    if (!competencesAttendues.value) return [];
+
+    const libelles = props.choix?.competences?.libelles ?? {};
+    const cles = competencesAttendues.value.parmi.length
+        ? competencesAttendues.value.parmi
+        : Object.keys(libelles);
+
+    return cles.map((cle) => ({ cle, libelle: libelles[cle] ?? cle }));
+});
+
+/** Et ses choix d'aptitudes de niveau 1 : ennemi juré, terrain, style,
+    ancêtre draconique. Vide pour les classes qui n'en ont pas. */
+const choixDeClasse = computed(
+    () => props.choix?.choix_par_classe?.[cleDeClasse(form.classe)] ?? [],
+);
+
+/** Une case de plus que le compte se refuse : le serveur dirait non, autant
+    que la case le dise d'abord. */
+const basculerCompetence = (cle) => {
+    const i = form.competences.indexOf(cle);
+
+    if (i >= 0) {
+        form.competences.splice(i, 1);
+    } else if (form.competences.length < competencesAttendues.value.nombre) {
+        form.competences.push(cle);
+    }
+};
+
+/** Changer de classe change les listes : les choix de l'ancienne classe
+    n'ont plus de sens et partiraient se faire refuser. */
+watch(
+    () => form.classe,
+    (neuve, ancienne) => {
+        if (cleDeClasse(neuve ?? '') === cleDeClasse(ancienne ?? '')) return;
+
+        form.competences = [];
+        form.ennemi_jure = '';
+        form.terrain = '';
+        form.style_de_combat = '';
+        form.ancetre_draconique = '';
+    },
+);
 
 const raceChoisie = computed(() =>
     props.choix?.races?.find(
@@ -508,6 +575,86 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                     dites, plus le personnage vous ressemblera.
                 </p>
                 <InputError class="mt-2" :message="form.errors.description" />
+            </div>
+
+            <!-- Les choix que les règles donnent au JOUEUR : « Choisissez
+                 deux compétences parmi… », le type d'ennemi juré, le terrain,
+                 le style de combat. Le MJ ne tranche pas à sa place. -->
+            <div
+                v-if="competencesAttendues"
+                class="space-y-4 border-t border-parchemin-200 pt-4 dark:border-encre-700"
+            >
+                <div>
+                    <InputLabel
+                        :value="`Compétences maîtrisées (choisissez-en ${competencesAttendues.nombre})`"
+                    />
+                    <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                        <template v-if="competencesAttendues.parmi.length">
+                            La liste est celle de votre classe : les règles vous
+                            font choisir.
+                        </template>
+                        <template v-else>
+                            Le barde choisit librement, parmi les dix-huit.
+                        </template>
+                    </p>
+                    <div class="mt-2 grid gap-1.5 sm:grid-cols-2">
+                        <label
+                            v-for="c in competencesOffertes"
+                            :key="c.cle"
+                            class="flex cursor-pointer items-center gap-2 text-sm text-stone-700 dark:text-stone-300"
+                        >
+                            <input
+                                type="checkbox"
+                                :checked="form.competences.includes(c.cle)"
+                                :disabled="
+                                    !form.competences.includes(c.cle) &&
+                                    form.competences.length >=
+                                        competencesAttendues.nombre
+                                "
+                                class="rounded border-parchemin-300 text-amber-600 focus:ring-amber-500 disabled:opacity-40 dark:border-encre-600 dark:bg-encre-900"
+                                @change="basculerCompetence(c.cle)"
+                            />
+                            {{ c.libelle }}
+                        </label>
+                    </div>
+                    <p
+                        class="mt-1 text-xs tabular-nums text-stone-500 dark:text-stone-400"
+                    >
+                        {{ form.competences.length }} /
+                        {{ competencesAttendues.nombre }}
+                    </p>
+                    <InputError
+                        class="mt-2"
+                        :message="form.errors.competences"
+                    />
+                </div>
+
+                <div v-for="choixClasse in choixDeClasse" :key="choixClasse.cle">
+                    <InputLabel
+                        :for="choixClasse.cle"
+                        :value="choixClasse.libelle"
+                    />
+                    <select
+                        :id="choixClasse.cle"
+                        v-model="form[choixClasse.cle]"
+                        class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                    >
+                        <option value="" disabled>
+                            {{ choixClasse.question }}
+                        </option>
+                        <option
+                            v-for="option in choixClasse.options"
+                            :key="option"
+                            :value="option"
+                        >
+                            {{ option }}
+                        </option>
+                    </select>
+                    <InputError
+                        class="mt-2"
+                        :message="form.errors[choixClasse.cle]"
+                    />
+                </div>
             </div>
         </div>
 

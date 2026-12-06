@@ -72,7 +72,95 @@ class NormaliseurDnd5e
             static fn (mixed $a): bool => is_array($a) && trim((string) ($a['nom'] ?? '')) !== '',
         ));
 
+        $fiche = $this->imposerLesChoixDuJoueur($fiche, $reponses, $corrections);
+
         return [$fiche, $corrections];
+    }
+
+    /**
+     * Les choix de creation du JOUEUR s'imposent a ce que rend l'IA.
+     *
+     * Les regles disent « Choisissez » au joueur : ses competences et ses
+     * choix d'aptitudes de niveau 1 (ennemi jure, terrain, style, ancetre)
+     * sont a lui. Laisser l'IA les reinterpreter reviendrait a ce qu'un
+     * joueur choisisse Perception et recoive Dressage, sans aucun moyen de
+     * s'en apercevoir avant la premiere seance.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $reponses
+     * @param  array<int, string>  $corrections
+     * @return array<string, mixed>
+     */
+    private function imposerLesChoixDuJoueur(array $fiche, array $reponses, array &$corrections): array
+    {
+        $choisies = array_values(array_filter(array_map(
+            static fn (mixed $c): string => FicheDnd5e::normaliserLeNom(trim((string) $c)),
+            (array) ($reponses['competences'] ?? []),
+        ), static fn (string $c): bool => isset(FicheDnd5e::COMPETENCES[$c])));
+
+        if ($choisies !== []) {
+            $rendues = array_map(
+                static fn (mixed $c): string => FicheDnd5e::normaliserLeNom(trim((string) $c)),
+                (array) data_get($fiche, 'maitrises.competences', []),
+            );
+
+            // L'historique ajoute ses propres maitrises : on impose celles
+            // de la classe sans perdre celles que le MJ a posees en plus.
+            $completes = array_values(array_unique([...$choisies, ...$rendues]));
+
+            if (array_diff($choisies, $rendues) !== []) {
+                $corrections[] = 'Competences remises sur le choix du joueur.';
+            }
+
+            data_set($fiche, 'maitrises.competences', $completes);
+        }
+
+        // Le choix se pose dans la NOTE de l'aptitude concernee, celle que
+        // la fiche affiche a cote du nom. Aptitude absente : on la cree,
+        // avec son adresse du pack, plutot que de perdre le choix.
+        $portes = [
+            'ennemi_jure' => ['Ennemi juré', 'Ennemi juré (1 ennemi)', 'Aptitude de classe/favored-enemy-1-type'],
+            'terrain' => ['Explorateur-né', 'Explorateur-né (1 type d\'environnement)', 'Aptitude de classe/natural-explorer-1-terrain-type'],
+            'style_de_combat' => ['Style de combat', 'Style de combat', 'Aptitude de classe/fighter-fighting-style'],
+            // L'ancetre vit dans la sous-classe Lignee draconique : c'est
+            // elle qui porte le paragraphe, l'aptitude n'a pas d'entree.
+            'ancetre_draconique' => ['Ancêtre draconique', 'Ancêtre draconique', 'Sous-classe/draconic'],
+        ];
+
+        foreach ($portes as $champ => [$prefixe, $nomComplet, $source]) {
+            $valeur = trim((string) ($reponses[$champ] ?? ''));
+
+            if ($valeur === '') {
+                continue;
+            }
+
+            $posee = false;
+
+            foreach ((array) ($fiche['aptitudes'] ?? []) as $i => $aptitude) {
+                if (is_array($aptitude) && str_starts_with(
+                    FicheDnd5e::normaliserLeNom((string) ($aptitude['nom'] ?? '')),
+                    FicheDnd5e::normaliserLeNom($prefixe),
+                )) {
+                    if (trim((string) ($aptitude['note'] ?? '')) !== $valeur) {
+                        $fiche['aptitudes'][$i]['note'] = $valeur;
+                        $corrections[] = "{$prefixe} remis sur le choix du joueur : {$valeur}.";
+                    }
+
+                    $posee = true;
+
+                    break;
+                }
+            }
+
+            if (! $posee) {
+                $fiche['aptitudes'][] = ['nom' => $nomComplet, 'source' => $source, 'note' => $valeur];
+                $corrections[] = "{$prefixe} ajoute avec le choix du joueur : {$valeur}.";
+            }
+        }
+
+        $fiche['aptitudes'] = array_values((array) ($fiche['aptitudes'] ?? []));
+
+        return $fiche;
     }
 
     /**

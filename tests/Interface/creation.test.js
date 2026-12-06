@@ -31,6 +31,32 @@ const choix = {
     ],
     alignements: [{ nom: 'Neutre', description: 'L’équilibre.' }],
     ambiances: ['Intrigue et enquête'],
+    competences: {
+        libelles: {
+            survie: 'Survie',
+            perception: 'Perception',
+            discretion: 'Discrétion',
+            nature: 'Nature',
+            arcanes: 'Arcanes',
+        },
+        par_classe: {
+            occultiste: { nombre: 2, parmi: ['arcanes', 'nature'] },
+            rodeur: {
+                nombre: 3,
+                parmi: ['survie', 'perception', 'discretion', 'nature'],
+            },
+        },
+    },
+    choix_par_classe: {
+        rodeur: [
+            {
+                cle: 'ennemi_jure',
+                libelle: 'Ennemi juré',
+                question: 'Quel type d’ennemi ?',
+                options: ['morts-vivants', 'dragons'],
+            },
+        ],
+    },
     tirage: { expression: '4d6dl1', jets: 6, explication: 'Six fois 4d6.' },
     repartition: {
         min: 3,
@@ -161,5 +187,50 @@ describe('la création D&D', () => {
         expect(ecran.find('form').exists()).toBe(false);
         expect(ecran.text()).toContain('Sorën');
         expect(ecran.text()).toContain('rejoindre la table');
+    });
+});
+
+describe('les choix que les règles donnent au joueur', () => {
+    it('demande les compétences et les choix de la classe, dans sa liste à elle', async () => {
+        const ecran = monter(null);
+
+        // Rôdeur absent de la galerie factice : on passe par le modèle.
+        await ecran
+            .findAll('select')
+            .at(0)
+            .setValue(ecran.vm.form.race ?? '');
+        ecran.vm.form.classe = 'Rôdeur';
+        await ecran.vm.$nextTick();
+
+        expect(ecran.text()).toContain('choisissez-en 3');
+        expect(ecran.text()).toContain('Ennemi juré');
+
+        const cases = ecran.findAll('input[type="checkbox"]');
+        expect(cases.length).toBe(4);
+
+        // Au-delà du compte, les cases restantes se verrouillent.
+        await cases.at(0).setValue(true);
+        await cases.at(1).setValue(true);
+        await cases.at(2).setValue(true);
+
+        expect(ecran.vm.form.competences.length).toBe(3);
+        expect(cases.at(3).attributes('disabled')).toBeDefined();
+    });
+
+    it('oublie les choix quand la classe change : les listes ne sont plus les mêmes', async () => {
+        const ecran = monter(null);
+
+        ecran.vm.form.classe = 'Rôdeur';
+        await ecran.vm.$nextTick();
+        ecran.vm.form.competences = ['survie', 'perception', 'discretion'];
+        ecran.vm.form.ennemi_jure = 'dragons';
+
+        ecran.vm.form.classe = 'Occultiste';
+        await ecran.vm.$nextTick();
+
+        expect(ecran.vm.form.competences).toEqual([]);
+        expect(ecran.vm.form.ennemi_jure).toBe('');
+        expect(ecran.text()).toContain('choisissez-en 2');
+        expect(ecran.text()).not.toContain('Ennemi juré');
     });
 });

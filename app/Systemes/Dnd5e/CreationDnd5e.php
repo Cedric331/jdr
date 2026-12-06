@@ -47,6 +47,95 @@ class CreationDnd5e
         'nom' => 60,
         'motivation' => 120,
         'ambiance' => 120,
+        // Les choix de classe de niveau 1 (regles : « Choisissez... »).
+        'ennemi_jure' => 80,
+        'terrain' => 40,
+        'style_de_combat' => 40,
+        'ancetre_draconique' => 40,
+    ];
+
+    /**
+     * Les competences au CHOIX du joueur, classe par classe.
+     *
+     * Les regles le disent au joueur, pas au MJ (« Choisissez deux
+     * competences parmi... », section Maitrises de chaque classe) : c'est
+     * donc l'ecran de creation qui demande, et la fiche recoit ce choix
+     * tel quel. Les cles sont celles de la fiche ; `parmi` vide veut dire
+     * TOUTES, c'est le barde (« trois competences de votre choix »). Un
+     * test confronte chaque liste au document du pack.
+     *
+     * @var array<string, array{nombre: int, parmi: list<string>}>
+     */
+    public const COMPETENCES_PAR_CLASSE = [
+        'barbare' => ['nombre' => 2, 'parmi' => ['athletisme', 'dressage', 'intimidation', 'nature', 'perception', 'survie']],
+        'barde' => ['nombre' => 3, 'parmi' => []],
+        'clerc' => ['nombre' => 2, 'parmi' => ['histoire', 'intuition', 'medecine', 'persuasion', 'religion']],
+        'druide' => ['nombre' => 2, 'parmi' => ['arcanes', 'dressage', 'intuition', 'medecine', 'nature', 'perception', 'religion', 'survie']],
+        'guerrier' => ['nombre' => 2, 'parmi' => ['acrobaties', 'dressage', 'athletisme', 'histoire', 'intuition', 'intimidation', 'perception', 'survie']],
+        'moine' => ['nombre' => 2, 'parmi' => ['acrobaties', 'athletisme', 'histoire', 'intuition', 'religion', 'discretion']],
+        'paladin' => ['nombre' => 2, 'parmi' => ['athletisme', 'intuition', 'intimidation', 'medecine', 'persuasion', 'religion']],
+        'rodeur' => ['nombre' => 3, 'parmi' => ['dressage', 'athletisme', 'intuition', 'investigation', 'nature', 'perception', 'discretion', 'survie']],
+        'roublard' => ['nombre' => 4, 'parmi' => ['acrobaties', 'athletisme', 'tromperie', 'intuition', 'intimidation', 'investigation', 'perception', 'representation', 'persuasion', 'escamotage', 'discretion']],
+        'ensorceleur' => ['nombre' => 2, 'parmi' => ['arcanes', 'tromperie', 'intuition', 'intimidation', 'persuasion', 'religion']],
+        'occultiste' => ['nombre' => 2, 'parmi' => ['arcanes', 'tromperie', 'histoire', 'intimidation', 'investigation', 'nature', 'religion']],
+        'magicien' => ['nombre' => 2, 'parmi' => ['arcanes', 'histoire', 'intuition', 'investigation', 'medecine', 'religion']],
+    ];
+
+    /**
+     * Les choix d'aptitudes de niveau 1 que les regles donnent au JOUEUR.
+     *
+     * Seules les listes FERMEES d'options sont la : l'ennemi jure et le
+     * terrain du rodeur, le style de combat du guerrier, l'ancetre
+     * draconique de l'ensorceleur. Le domaine du clerc et le patron de
+     * l'occultiste n'offrent qu'une option dans ce document, un choix a
+     * une branche n'est pas un choix. Les sorts restent proposes par le
+     * MJ et s'ajustent par l'echange de creation : un selecteur de sorts
+     * est un chantier a part.
+     *
+     * @var array<string, list<array{cle: string, libelle: string, question: string, options: list<string>}>>
+     */
+    public const CHOIX_PAR_CLASSE = [
+        'rodeur' => [
+            [
+                'cle' => 'ennemi_jure',
+                'libelle' => 'Ennemi juré',
+                'question' => 'Quel type d\'ennemi avez-vous appris à traquer ?',
+                'options' => [
+                    'aberrations', 'artificiels', 'bêtes', 'célestes', 'dragons',
+                    'élémentaires', 'fées', 'fiélons', 'géants', 'monstruosités',
+                    'morts-vivants', 'plantes', 'vases',
+                    // L'apostrophe typographique est celle du document : le
+                    // test de fidelite compare au mot pres.
+                    'deux races d’humanoïdes (précisez lesquelles en description)',
+                ],
+            ],
+            [
+                'cle' => 'terrain',
+                'libelle' => 'Explorateur-né',
+                'question' => 'Quel terrain connaissez-vous comme votre poche ?',
+                'options' => ['arctique', 'désert', 'forêt', 'littoral', 'marais', 'montagne', 'plaine'],
+            ],
+        ],
+        'guerrier' => [
+            [
+                'cle' => 'style_de_combat',
+                'libelle' => 'Style de combat',
+                'question' => 'Dans quel style de combat vous êtes-vous spécialisé ?',
+                'options' => ['Archerie', 'Défense', 'Duel', 'Armes à deux mains', 'Protection', 'Combat à deux armes'],
+            ],
+        ],
+        'ensorceleur' => [
+            [
+                'cle' => 'ancetre_draconique',
+                'libelle' => 'Ancêtre draconique',
+                'question' => 'Quel dragon coule dans votre sang ?',
+                'options' => [
+                    'Noir (acide)', 'Bleu (foudre)', 'Vert (poison)', 'Rouge (feu)',
+                    'Blanc (froid)', 'Or (feu)', 'Argent (froid)', 'Bronze (foudre)',
+                    'Cuivre (acide)', 'Airain (feu)',
+                ],
+            ],
+        ],
     ];
 
     /**
@@ -203,6 +292,18 @@ class CreationDnd5e
                     .'ou à confier au maître du jeu. Les dés sont lancés par le '
                     .'serveur, une seule fois : il n\'y a pas de relance.',
             ],
+            // Les competences et les choix de classe appartiennent au
+            // JOUEUR (« Choisissez... », regles de chaque classe) : l'ecran
+            // les demande une fois la classe choisie. Les libelles viennent
+            // de la fiche, le navigateur ne recopie rien.
+            'competences' => [
+                'libelles' => array_intersect_key(
+                    FicheDnd5e::LIBELLES,
+                    FicheDnd5e::COMPETENCES,
+                ),
+                'par_classe' => self::COMPETENCES_PAR_CLASSE,
+            ],
+            'choix_par_classe' => self::CHOIX_PAR_CLASSE,
             // Ce qu'il faut a l'ecran de repartition : les bornes, et les
             // libelles accentues des six caracteristiques, que le navigateur
             // ne doit pas recopier.
@@ -232,6 +333,14 @@ class CreationDnd5e
             'motivation' => ['nullable', 'string', 'max:120'],
             'ambiance' => ['nullable', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:1500'],
+            // Le bon nombre et la bonne liste dependent de la classe :
+            // c'est `refus()` qui les verifie, la ou la classe est connue.
+            'competences' => ['nullable', 'array', 'max:6'],
+            'competences.*' => ['string', 'max:40'],
+            'ennemi_jure' => ['nullable', 'string', 'max:80'],
+            'terrain' => ['nullable', 'string', 'max:40'],
+            'style_de_combat' => ['nullable', 'string', 'max:40'],
+            'ancetre_draconique' => ['nullable', 'string', 'max:40'],
         ];
     }
 
@@ -283,6 +392,56 @@ class CreationDnd5e
         if (! isset(FicheDnd5e::CLASSES[$classe])) {
             return ['champ' => 'classe', 'message' => 'Ce document ne connaît que '
                 .'douze classes : '.$this->enumerer(array_keys(FicheDnd5e::CLASSES)).'.'];
+        }
+
+        // Les competences du joueur : le bon COMPTE, dans la bonne LISTE.
+        // Les regles les font choisir par le joueur, pas par le MJ, et un
+        // choix hors liste donnerait une maitrise que la classe n'offre pas.
+        $attendu = self::COMPETENCES_PAR_CLASSE[$classe];
+        $choisies = array_values(array_filter(array_map(
+            static fn (mixed $c): string => FicheDnd5e::normaliserLeNom(trim((string) $c)),
+            (array) ($reponses['competences'] ?? []),
+        ), static fn (string $c): bool => $c !== ''));
+
+        if (count($choisies) !== $attendu['nombre']) {
+            return ['champ' => 'competences', 'message' => sprintf(
+                'Un %s choisit %d compétences%s.',
+                $classe,
+                $attendu['nombre'],
+                $attendu['parmi'] === [] ? ', librement' : ' dans la liste de sa classe',
+            )];
+        }
+
+        $permises = $attendu['parmi'] === []
+            ? array_keys(FicheDnd5e::COMPETENCES)
+            : $attendu['parmi'];
+
+        foreach ($choisies as $competence) {
+            if (! in_array($competence, $permises, true)) {
+                return ['champ' => 'competences', 'message' => 'La compétence « '
+                    .$competence.' » n\'est pas offerte à cette classe. Au choix : '
+                    .$this->enumerer($permises).'.'];
+            }
+        }
+
+        if (count(array_unique($choisies)) !== count($choisies)) {
+            return ['champ' => 'competences', 'message' => 'Chaque compétence ne se choisit qu\'une fois.'];
+        }
+
+        // Les choix d'aptitudes de niveau 1 : les regles disent
+        // « Choisissez » au joueur, et la liste est fermee.
+        foreach (self::CHOIX_PAR_CLASSE[$classe] ?? [] as $choix) {
+            $valeur = trim((string) ($reponses[$choix['cle']] ?? ''));
+
+            if ($valeur === '') {
+                return ['champ' => $choix['cle'], 'message' => $choix['libelle']
+                    .' : les règles vous font choisir. '.$choix['question']];
+            }
+
+            if (! in_array($valeur, $choix['options'], true)) {
+                return ['champ' => $choix['cle'], 'message' => $choix['libelle']
+                    .' : « '.$valeur.' » n\'est pas dans la liste du document.'];
+            }
         }
 
         return null;
@@ -399,6 +558,20 @@ class CreationDnd5e
             if ($valeur !== '') {
                 $propres[$champ] = mb_substr($valeur, 0, $longueur);
             }
+        }
+
+        // Les competences sont une LISTE : le moule des chaines les
+        // reduirait a « Array », comme les talents de l'autre jeu.
+        $competences = array_values(array_filter(
+            array_map(
+                static fn (mixed $c): string => FicheDnd5e::normaliserLeNom(mb_substr(trim((string) $c), 0, 40)),
+                (array) ($reponses['competences'] ?? []),
+            ),
+            static fn (string $c): bool => $c !== '',
+        ));
+
+        if ($competences !== []) {
+            $propres['competences'] = array_slice(array_unique($competences), 0, 6);
         }
 
         return $propres;

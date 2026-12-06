@@ -164,3 +164,62 @@ it('donne un libelle a chaque caracteristique et a chaque competence', function 
         expect(FicheDnd5e::LIBELLES)->toHaveKey($cle);
     }
 });
+
+/*
+ * Les listes de choix du joueur sont des COPIES des regles, et une copie
+ * qui derive est un mensonge : le formulaire offrirait un choix que le
+ * document ne connait pas, ou cacherait un choix qu'il offre.
+ */
+it('accorde les competences de chaque classe au document du pack', function (): void {
+    $fichiers = [
+        'barbare' => 'barbarian', 'clerc' => 'cleric', 'druide' => 'druid',
+        'guerrier' => 'fighter', 'moine' => 'monk', 'paladin' => 'paladin',
+        'rodeur' => 'ranger', 'roublard' => 'rogue', 'ensorceleur' => 'sorcerer',
+        'occultiste' => 'warlock', 'magicien' => 'wizard',
+    ];
+
+    foreach ($fichiers as $classe => $fichier) {
+        $document = file_get_contents(base_path(
+            "docs/regles-dnd5e/02_personnages/classes/{$fichier}.md",
+        ));
+
+        $attendu = App\Systemes\Dnd5e\CreationDnd5e::COMPETENCES_PAR_CLASSE[$classe];
+
+        // Chaque competence offerte par le code figure dans la phrase
+        // « Choisissez ... parmi » du document, sous son libelle accentue.
+        foreach ($attendu['parmi'] as $cle) {
+            expect($document)->toContain(App\Systemes\Dnd5e\FicheDnd5e::LIBELLES[$cle]);
+        }
+    }
+
+    // Le barde choisit librement : le document dit « de votre choix ».
+    expect(file_get_contents(base_path('docs/regles-dnd5e/02_personnages/classes/bard.md')))
+        ->toContain('de votre choix');
+});
+
+it('accorde les choix d aptitudes de niveau 1 au document du pack', function (): void {
+    $sources = [
+        'rodeur' => 'ranger',
+        'guerrier' => 'fighter',
+        'ensorceleur' => 'sorcerer',
+    ];
+
+    foreach (App\Systemes\Dnd5e\CreationDnd5e::CHOIX_PAR_CLASSE as $classe => $choix) {
+        $document = file_get_contents(base_path(
+            'docs/regles-dnd5e/02_personnages/classes/'.$sources[$classe].'.md',
+        ));
+
+        foreach ($choix as $unChoix) {
+            foreach ($unChoix['options'] as $option) {
+                // L'option du formulaire doit exister dans le document, au
+                // mot pres : la parenthese d'aide (degats, precision) reste
+                // a nous.
+                $nue = trim((string) preg_replace('/\s*\([^)]*\)/u', '', $option));
+
+                expect(mb_stripos($document, $nue))->not->toBeFalse(
+                    "« {$nue} » ({$classe}/{$unChoix['cle']}) est introuvable dans le document.",
+                );
+            }
+        }
+    }
+});

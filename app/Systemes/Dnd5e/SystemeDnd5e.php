@@ -751,6 +751,12 @@ class SystemeDnd5e implements SystemeDeJeu
             'nom' => 'Nom voulu',
             'motivation' => 'Motivation',
             'ambiance' => 'Ambiance souhaitee',
+            // Les choix de classe du joueur : ils s'imposent au MJ comme la
+            // race, et il les reporte dans la note de l'aptitude concernee.
+            'ennemi_jure' => 'Ennemi jure choisi par le joueur',
+            'terrain' => 'Terrain d\'Explorateur-ne choisi par le joueur',
+            'style_de_combat' => 'Style de combat choisi par le joueur',
+            'ancetre_draconique' => 'Ancetre draconique choisi par le joueur',
             'description' => 'En quelques mots',
             'precisions' => 'Precisions demandees apres relecture',
         ];
@@ -763,6 +769,18 @@ class SystemeDnd5e implements SystemeDeJeu
             if ($valeur !== '') {
                 $lignes[] = $libelle.' : '.$valeur;
             }
+        }
+
+        // Les competences choisies, en libelles lisibles : elles s'imposent
+        // au MJ, le serveur les ecrira telles quelles dans la fiche.
+        $competences = array_values(array_filter(array_map(
+            static fn (mixed $c): string => FicheDnd5e::LIBELLES[(string) $c] ?? (string) $c,
+            (array) ($reponses['competences'] ?? []),
+        )));
+
+        if ($competences !== []) {
+            $lignes[] = 'Competences maitrisees, choisies par le joueur : '
+                .implode(', ', $competences);
         }
 
         if ($lignes !== [] && ! isset($reponses['nom'])) {

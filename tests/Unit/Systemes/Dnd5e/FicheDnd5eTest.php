@@ -325,3 +325,43 @@ it('borne l epuisement et ferme une concentration vide', function (): void {
     expect($fiche['epuisement'])->toBe(6)
         ->and($fiche['concentration'])->toBeNull();
 });
+
+/*
+ * Les choix du joueur s'imposent a ce que rend l'IA : ses competences de
+ * classe, et ses choix d'aptitudes de niveau 1 (ennemi jure, terrain,
+ * style, ancetre). Laisser l'IA les reinterpreter, c'est un joueur qui
+ * choisit Perception et recoit Dressage sans moyen de s'en apercevoir.
+ */
+it('impose les competences choisies par le joueur sans perdre celles de l historique', function (): void {
+    [$fiche, $corrections] = $this->normaliseur->normaliser(
+        ficheBrute(['maitrises' => ['competences' => ['histoire', 'dressage']]]),
+        tirageBrut(),
+        ['competences' => ['perception', 'survie']],
+    );
+
+    expect(data_get($fiche, 'maitrises.competences'))
+        ->toContain('perception')->toContain('survie')
+        // L'historique ajoute ses propres maitrises : elles restent.
+        ->toContain('histoire')->toContain('dressage')
+        ->and(implode(' ', $corrections))->toContain('choix du joueur');
+});
+
+it('pose le choix de classe dans la note de l aptitude, ou cree l aptitude', function (): void {
+    // L'aptitude existe : sa note recoit le choix du joueur.
+    [$avecAptitude] = $this->normaliseur->normaliser(
+        ficheBrute(['aptitudes' => [['nom' => 'Ennemi juré (1 ennemi)', 'note' => 'gobelins']]]),
+        tirageBrut(),
+        ['ennemi_jure' => 'morts-vivants'],
+    );
+
+    // L'aptitude manque : elle est creee, le choix ne se perd pas.
+    [$sansAptitude] = $this->normaliseur->normaliser(
+        ficheBrute(),
+        tirageBrut(),
+        ['terrain' => 'forêt'],
+    );
+
+    expect($avecAptitude['aptitudes'][0]['note'])->toBe('morts-vivants')
+        ->and(collect($sansAptitude['aptitudes'])->firstWhere('nom', 'Explorateur-né (1 type d\'environnement)')['note'])
+        ->toBe('forêt');
+});

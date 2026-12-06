@@ -87,8 +87,11 @@ it('garde les des a la retouche, mais suit la race corrigee', function (): void 
 */
 
 it('accepte une race et une classe du document', function (): void {
-    expect($this->creation->refus(['race' => 'nain', 'classe' => 'GUERRIER']))->toBeNull()
-        ->and($this->creation->refus(['race' => 'Drakéide', 'classe' => 'Rôdeur']))->toBeNull();
+    expect($this->creation->refus(['race' => 'nain', 'classe' => 'GUERRIER',
+        'competences' => ['athletisme', 'perception'], 'style_de_combat' => 'Duel']))->toBeNull()
+        ->and($this->creation->refus(['race' => 'Drakéide', 'classe' => 'Rôdeur',
+            'competences' => ['Discrétion', 'survie', 'perception'],
+            'ennemi_jure' => 'morts-vivants', 'terrain' => 'forêt']))->toBeNull();
 });
 
 /**
@@ -131,6 +134,7 @@ it('accepte une sous-race de la bonne race', function (): void {
         'race' => 'Elfe',
         'sous_race' => 'Haut-elfe',
         'classe' => 'Magicien',
+        'competences' => ['arcanes', 'histoire'],
     ]))->toBeNull();
 });
 
@@ -209,4 +213,68 @@ it('annonce la methode de tirage avant de lancer', function (): void {
         ->toHaveKey('expression', '4d6dl1')
         ->and($this->creation->questions()['tirage']['explication'])
         ->toContain('une seule fois');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Les choix que les regles donnent au joueur
+|--------------------------------------------------------------------------
+|
+| « Choisissez deux competences parmi... », « Choisissez un type d'ennemi
+| jure parmi... » : les regles parlent au JOUEUR, pas au MJ. L'ecran de
+| creation demande donc, et le serveur refuse ce qui manque ou ce qui sort
+| de la liste, AVANT de payer l'appel.
+*/
+
+it('exige le bon nombre de competences, prises dans la liste de la classe', function (): void {
+    $sansAssez = $this->creation->refus([
+        'race' => 'Nain', 'classe' => 'Guerrier', 'competences' => ['athletisme'],
+        'style_de_combat' => 'Duel',
+    ]);
+
+    $horsListe = $this->creation->refus([
+        'race' => 'Nain', 'classe' => 'Guerrier',
+        'competences' => ['athletisme', 'arcanes'],
+        'style_de_combat' => 'Duel',
+    ]);
+
+    expect($sansAssez['champ'])->toBe('competences')
+        ->and($sansAssez['message'])->toContain('2 compétences')
+        ->and($horsListe['champ'])->toBe('competences')
+        ->and($horsListe['message'])->toContain('arcanes');
+});
+
+it('laisse le barde choisir librement ses trois competences', function (): void {
+    expect($this->creation->refus([
+        'race' => 'Humain', 'classe' => 'Barde',
+        'competences' => ['arcanes', 'survie', 'representation'],
+    ]))->toBeNull();
+});
+
+it('exige les choix d aptitudes de niveau 1 et refuse ce qui sort du document', function (): void {
+    $manquant = $this->creation->refus([
+        'race' => 'Humain', 'classe' => 'Rôdeur',
+        'competences' => ['survie', 'perception', 'discretion'],
+        'terrain' => 'forêt',
+    ]);
+
+    $horsListe = $this->creation->refus([
+        'race' => 'Humain', 'classe' => 'Rôdeur',
+        'competences' => ['survie', 'perception', 'discretion'],
+        'ennemi_jure' => 'paladins', 'terrain' => 'forêt',
+    ]);
+
+    expect($manquant['champ'])->toBe('ennemi_jure')
+        ->and($manquant['message'])->toContain('les règles vous font choisir')
+        ->and($horsListe['champ'])->toBe('ennemi_jure')
+        ->and($horsListe['message'])->toContain('paladins');
+});
+
+it('garde la liste des competences au nettoyage', function (): void {
+    $propres = $this->creation->nettoyer([
+        'race' => 'Humain', 'classe' => 'Guerrier',
+        'competences' => ['Athlétisme', '  perception ', '', 'Athlétisme'],
+    ]);
+
+    expect($propres['competences'])->toBe(['athletisme', 'perception']);
 });
