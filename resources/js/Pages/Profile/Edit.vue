@@ -33,16 +33,17 @@ const SECTIONS = [
 <template>
     <Head title="Mon compte" />
 
-    <!-- Trois formulaires étroits n'ont rien à faire dans une colonne de
-         sept : la page se tient à la largeur de lecture. -->
-    <AuthenticatedLayout largeur="max-w-3xl">
+    <!-- Assez large pour que les formulaires posent leurs champs sur deux
+         colonnes, sans retomber dans le max-w-7xl d'origine où trois
+         feuilles étroites flottaient dans le vide. -->
+    <AuthenticatedLayout largeur="max-w-5xl">
         <template #header>
             <h1 class="titre-ouvrage text-2xl">Mon compte</h1>
         </template>
 
-        <div class="py-8">
+        <div class="py-10">
             <div
-                class="mx-auto grid max-w-3xl gap-8 px-4 sm:px-6 lg:grid-cols-[11rem,1fr] lg:px-8"
+                class="mx-auto grid max-w-5xl gap-10 px-4 sm:px-6 lg:grid-cols-[13rem,1fr] lg:px-8"
             >
                 <!-- La table des matières. Collante sur grand écran ; sur
                      mobile elle devient une ligne d'ancres au-dessus des
@@ -66,10 +67,10 @@ const SECTIONS = [
                     </a>
                 </nav>
 
-                <div class="min-w-0 space-y-6">
+                <div class="min-w-0 space-y-8">
                     <section
                         id="profil"
-                        class="feuille grain-papier scroll-mt-6 p-5 sm:p-7"
+                        class="feuille grain-papier scroll-mt-6 p-6 sm:p-9"
                     >
                         <UpdateProfileInformationForm
                             :must-verify-email="mustVerifyEmail"
@@ -79,14 +80,14 @@ const SECTIONS = [
 
                     <section
                         id="mot-de-passe"
-                        class="feuille grain-papier scroll-mt-6 p-5 sm:p-7"
+                        class="feuille grain-papier scroll-mt-6 p-6 sm:p-9"
                     >
                         <UpdatePasswordForm />
                     </section>
 
                     <section
                         id="lecture"
-                        class="feuille grain-papier scroll-mt-6 p-5 sm:p-7"
+                        class="feuille grain-papier scroll-mt-6 p-6 sm:p-9"
                     >
                         <PreferencesLecture />
                     </section>
@@ -95,7 +96,7 @@ const SECTIONS = [
                          où l'on met les pieds avant d'avoir lu. -->
                     <section
                         id="quitter"
-                        class="feuille grain-papier scroll-mt-6 border-cire-500/50 p-5 dark:border-cire-600/50 sm:p-7"
+                        class="feuille grain-papier scroll-mt-6 border-cire-500/50 p-6 dark:border-cire-600/50 sm:p-9"
                     >
                         <DeleteUserForm />
                     </section>

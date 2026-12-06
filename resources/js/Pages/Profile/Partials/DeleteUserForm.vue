@@ -41,8 +41,13 @@ const closeModal = () => {
 <template>
     <section class="space-y-6">
         <header>
-            <h2 class="mention text-cire-600 dark:text-cire-400">
+            <p class="mention text-cire-600 dark:text-cire-400">
                 Quitter la table
+            </p>
+            <h2
+                class="titre-ouvrage mt-1 text-lg text-cire-700 dark:text-cire-400"
+            >
+                Supprimer mon compte
             </h2>
 
             <p class="mt-2 text-sm text-stone-600 dark:text-stone-400">

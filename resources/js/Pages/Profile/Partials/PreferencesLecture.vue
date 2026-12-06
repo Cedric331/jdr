@@ -22,7 +22,8 @@ const THEMES = [
 <template>
     <section>
         <header>
-            <h2 class="mention">Lecture et thème</h2>
+            <p class="mention">Lecture et thème</p>
+            <h2 class="titre-ouvrage mt-1 text-lg">Le confort des yeux</h2>
 
             <p class="mt-2 text-sm text-stone-600 dark:text-stone-400">
                 Des préférences d'affichage, gardées dans ce navigateur : le

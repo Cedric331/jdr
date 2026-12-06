@@ -25,7 +25,8 @@ const form = useForm({
 <template>
     <section>
         <header>
-            <h2 class="mention">Profil</h2>
+            <p class="mention">Profil</p>
+            <h2 class="titre-ouvrage mt-1 text-lg">Qui êtes-vous à la table</h2>
 
             <p class="mt-2 text-sm text-stone-600 dark:text-stone-400">
                 Votre nom et votre adresse, tels que les verront les autres
@@ -35,37 +36,41 @@ const form = useForm({
 
         <form
             @submit.prevent="form.patch(route('profile.update'))"
-            class="mt-6 space-y-6"
+            class="mt-7 space-y-6"
         >
-            <div>
-                <InputLabel for="name" value="Nom" />
+            <!-- Deux champs courts n'ont pas à s'empiler : côte à côte, la
+                 feuille respire au lieu de s'étirer. -->
+            <div class="grid gap-6 sm:grid-cols-2">
+                <div>
+                    <InputLabel for="name" value="Nom" />
 
-                <TextInput
-                    id="name"
-                    type="text"
-                    class="mt-1 block w-full"
-                    v-model="form.name"
-                    required
-                    autofocus
-                    autocomplete="name"
-                />
+                    <TextInput
+                        id="name"
+                        type="text"
+                        class="mt-1 block w-full"
+                        v-model="form.name"
+                        required
+                        autofocus
+                        autocomplete="name"
+                    />
 
-                <InputError class="mt-2" :message="form.errors.name" />
-            </div>
+                    <InputError class="mt-2" :message="form.errors.name" />
+                </div>
 
-            <div>
-                <InputLabel for="email" value="Adresse électronique" />
+                <div>
+                    <InputLabel for="email" value="Adresse électronique" />
 
-                <TextInput
-                    id="email"
-                    type="email"
-                    class="mt-1 block w-full"
-                    v-model="form.email"
-                    required
-                    autocomplete="username"
-                />
+                    <TextInput
+                        id="email"
+                        type="email"
+                        class="mt-1 block w-full"
+                        v-model="form.email"
+                        required
+                        autocomplete="username"
+                    />
 
-                <InputError class="mt-2" :message="form.errors.email" />
+                    <InputError class="mt-2" :message="form.errors.email" />
+                </div>
             </div>
 
             <div v-if="mustVerifyEmail && user.email_verified_at === null">

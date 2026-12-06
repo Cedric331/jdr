@@ -36,15 +36,16 @@ const updatePassword = () => {
 <template>
     <section>
         <header>
-            <h2 class="mention">Mot de passe</h2>
+            <p class="mention">Mot de passe</p>
+            <h2 class="titre-ouvrage mt-1 text-lg">La clé de la maison</h2>
 
             <p class="mt-2 text-sm text-stone-600 dark:text-stone-400">
                 Un mot de passe long et unique reste la meilleure protection.
             </p>
         </header>
 
-        <form @submit.prevent="updatePassword" class="mt-6 space-y-6">
-            <div>
+        <form @submit.prevent="updatePassword" class="mt-7 space-y-6">
+            <div class="sm:w-1/2 sm:pr-3">
                 <InputLabel
                     for="current_password"
                     value="Mot de passe actuel"
@@ -65,39 +66,43 @@ const updatePassword = () => {
                 />
             </div>
 
-            <div>
-                <InputLabel for="password" value="Nouveau mot de passe" />
+            <!-- Le nouveau et sa confirmation vont ensemble : sur une même
+                 ligne, on voit qu'on tape deux fois la même chose. -->
+            <div class="grid gap-6 sm:grid-cols-2">
+                <div>
+                    <InputLabel for="password" value="Nouveau mot de passe" />
 
-                <TextInput
-                    id="password"
-                    ref="passwordInput"
-                    v-model="form.password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    autocomplete="new-password"
-                />
+                    <TextInput
+                        id="password"
+                        ref="passwordInput"
+                        v-model="form.password"
+                        type="password"
+                        class="mt-1 block w-full"
+                        autocomplete="new-password"
+                    />
 
-                <InputError :message="form.errors.password" class="mt-2" />
-            </div>
+                    <InputError :message="form.errors.password" class="mt-2" />
+                </div>
 
-            <div>
-                <InputLabel
-                    for="password_confirmation"
-                    value="Confirmer le mot de passe"
-                />
+                <div>
+                    <InputLabel
+                        for="password_confirmation"
+                        value="Confirmer le mot de passe"
+                    />
 
-                <TextInput
-                    id="password_confirmation"
-                    v-model="form.password_confirmation"
-                    type="password"
-                    class="mt-1 block w-full"
-                    autocomplete="new-password"
-                />
+                    <TextInput
+                        id="password_confirmation"
+                        v-model="form.password_confirmation"
+                        type="password"
+                        class="mt-1 block w-full"
+                        autocomplete="new-password"
+                    />
 
-                <InputError
-                    :message="form.errors.password_confirmation"
-                    class="mt-2"
-                />
+                    <InputError
+                        :message="form.errors.password_confirmation"
+                        class="mt-2"
+                    />
+                </div>
             </div>
 
             <div class="flex items-center gap-4">
