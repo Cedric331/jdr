@@ -806,7 +806,13 @@ class ContextBuilder
             ->orderBy('name')
             ->get()
             ->map(fn (Character $p) => '- '.($p->compact_line ?: $this->ligneCompacte($p))
-                .($p->estPj() ? '' : ' [PNJ : son joueur est parti, tu le menes]'))
+                .($p->estPj() ? '' : ' [PNJ : son joueur est parti, tu le menes]')
+                // L'arrivant en cours de partie : sans cette consigne, un
+                // personnage surgirait dans l'etat des fiches sans que la
+                // fiction ne l'ait jamais fait entrer en scene.
+                .($p->a_introduire_depuis === null ? '' : ' [NOUVEAU : ce personnage'
+                    .' rejoint la compagnie a ce tour. Introduis son arrivee dans'
+                    .' la fiction, naturellement et avec un lien credible a la scene]'))
             ->implode("\n");
 
         $actions = $campagne->messages()

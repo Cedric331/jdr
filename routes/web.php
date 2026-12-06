@@ -76,6 +76,17 @@ Route::middleware('auth')->group(function (): void {
     Route::prefix('/parties/{partie:slug}')->group(function (): void {
         Route::get('/', [CampaignController::class, 'show'])->name('parties.show');
         Route::delete('/', [CampaignController::class, 'destroy'])->name('parties.destroy');
+        // La corbeille se referme : tant que la purge n'est pas passee,
+        // le proprietaire peut se raviser.
+        Route::post('/restaurer', [CampaignController::class, 'restaurer'])
+            ->name('parties.restaurer');
+
+        // Ses donnees, en un fichier : la portabilite promise par la page
+        // de confidentialite, en libre service. C'est aussi le lien que
+        // porte le courriel de corbeille.
+        Route::get('/export', [CampaignController::class, 'exporter'])
+            ->middleware('throttle:notes')
+            ->name('parties.export');
 
         // L'hote peut confier la table a un autre joueur, a tout moment :
         // etre hote ne doit jamais etre une prison (6 decembre 2026).

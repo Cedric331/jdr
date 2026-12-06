@@ -10,6 +10,7 @@ use App\Enums\TurnStatus;
 use App\Jobs\ConclurePartieJob;
 use App\Jobs\OuvrirSceneJob;
 use App\Models\Campaign;
+use App\Models\Character;
 use App\Models\Ruleset;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,7 @@ class CampaignService
         private readonly TurnService $tours,
         private readonly CharacterService $personnages,
         private readonly ChroniqueService $chronique,
+        private readonly MessageService $messages,
     ) {}
 
     /**
@@ -190,18 +192,22 @@ class CampaignService
     {
         DB::transaction(function () use ($campagne, $joueur, $role): void {
             if (! $campagne->members()->whereKey($joueur->id)->exists()) {
-                // La meme garde que les invitations : la table se ferme au
-                // lever de rideau. Un arrivant sans personnage serait compte
-                // parmi les joueurs attendus et bloquerait le tour.
-                if ($campagne->status !== CampaignStatus::Brouillon) {
+                // Meme politique que les invitations : seule une histoire
+                // CLOSE se refuse. Une table en cours accueille, c'est ce
+                // qui permet de remplacer un joueur parti.
+                if ($campagne->status === CampaignStatus::Terminee) {
                     throw new RuntimeException(
-                        'Cette partie a commence : il n\'est plus possible de la rejoindre.'
+                        'Cette partie est terminee : son histoire est close.'
                     );
                 }
 
                 $campagne->members()->attach($joueur->id, [
                     'role' => $role->value,
-                    'active' => true,
+                    // En cours de partie, l'arrivant n'est pas encore
+                    // attendu : il n'a pas de personnage, et le tour se
+                    // bloquerait sur lui. `accueillirEnCours` l'activera
+                    // quand sa fiche sera validee.
+                    'active' => $campagne->status === CampaignStatus::Brouillon,
                 ]);
             }
 
@@ -211,6 +217,48 @@ class CampaignService
                 $this->tours->synchroniserParticipants($tour);
             }
         });
+    }
+
+    /**
+     * Un arrivant en cours de partie valide sa fiche : il entre en jeu.
+     *
+     * C'est la seconde moitie du chemin ouvert le 6 decembre 2026 : une
+     * table lancee accueille encore. L'arrivant etait membre mais INACTIF,
+     * le temps de creer son personnage ; le voici joueur attendu, et le MJ
+     * recoit au tour suivant la consigne d'introduire le personnage dans
+     * la fiction, par le marqueur `a_introduire_depuis`.
+     *
+     * Idempotent : un joueur deja actif ne repasse pas par ici.
+     */
+    public function accueillirEnCours(Campaign $campagne, User $joueur, Character $personnage): void
+    {
+        if (! in_array($campagne->status, [CampaignStatus::EnCours, CampaignStatus::EnPause], true)) {
+            return;
+        }
+
+        $membre = $campagne->members()->whereKey($joueur->id)->first();
+
+        if ($membre === null || (bool) $membre->pivot->active) {
+            return;
+        }
+
+        DB::transaction(function () use ($campagne, $joueur, $personnage): void {
+            $campagne->members()->updateExistingPivot($joueur->id, ['active' => true]);
+
+            $personnage->forceFill(['a_introduire_depuis' => now()])->save();
+
+            $tour = $campagne->tourCourant();
+
+            if ($tour !== null) {
+                $this->tours->synchroniserParticipants($tour);
+            }
+        });
+
+        $this->messages->systeme(
+            $campagne,
+            "{$personnage->name} rejoint la compagnie : le maître du jeu "
+            .'l\'introduira dans la scène au prochain tour.',
+        );
     }
 
     /**

@@ -299,4 +299,9 @@ return [
     // un courriel de contact est du. A faire pointer vers une vraie boite.
     'contact' => env('JDR_CONTACT', 'contact@web-discovery.fr'),
 
+    // Au bout de combien d'heures de tour ouvert la table relance ses
+    // absents par courriel. Une relance par joueur et par tour, jamais
+    // plus : c'est un rappel entre les seances, pas du harcelement.
+    'relance_heures' => (int) env('JDR_RELANCE_HEURES', 24),
+
 ];

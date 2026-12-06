@@ -29,12 +29,13 @@ const supprimer = async (partie) => {
     const accorde = await confirmation.demander({
         titre: `Supprimer « ${partie.titre} » ?`,
         texte:
-            'Le fil, les personnages, le journal et les résumés seront ' +
-            'effacés, pour tous les joueurs. Cela ne se défait pas.',
+            'La partie attendra sept jours à la corbeille, puis le fil, ' +
+            'les personnages, le journal et les résumés seront effacés, ' +
+            'pour tous les joueurs.',
         detail:
-            'L’historique des coûts et les entrées de Chronique déjà ' +
-            'publiées sont conservés : une facture doit rester vérifiable, ' +
-            'et ce que le monde a retenu appartient aux parties suivantes.',
+            'Chaque joueur est prévenu par courriel et peut télécharger ' +
+            'ses données d’ici là. Vous pourrez restaurer la partie ' +
+            'jusqu’au dernier jour.',
         action: 'Supprimer',
         danger: true,
     });
@@ -44,6 +45,11 @@ const supprimer = async (partie) => {
     router.delete(route('parties.destroy', partie.slug), {
         preserveScroll: true,
     });
+};
+
+/** Ressortir une partie de la corbeille, tant que la purge n'est pas passée. */
+const restaurer = (partie) => {
+    router.post(route('parties.restaurer', partie.slug), {}, { preserveScroll: true });
 };
 
 /**
@@ -385,17 +391,61 @@ const DESTINS = {
                                                         : 'Jamais jouée'
                                                 }}
                                             </span>
+
+                                            <!-- L'échéance se voit de tous :
+                                                 chaque joueur doit savoir que
+                                                 ses données ont une date. -->
+                                            <span
+                                                v-if="partie.enCorbeille"
+                                                class="mt-2 block text-xs font-medium text-cire-600 dark:text-cire-400"
+                                            >
+                                                À la corbeille : suppression le
+                                                {{ partie.suppressionLe }}.
+                                                Téléchargez vos données d'ici
+                                                là.
+                                            </span>
                                         </span>
                                     </Link>
 
-                                    <button
-                                        v-if="partie.peutSupprimer"
-                                        type="button"
-                                        class="absolute bottom-4 right-4 rounded border border-parchemin-200 bg-parchemin-50/80 px-2.5 py-1 text-xs text-stone-500 opacity-0 transition hover:border-cire-400 hover:text-cire-600 focus-visible:opacity-100 group-hover/carte:opacity-100 dark:border-encre-700 dark:bg-encre-900/70 dark:text-stone-500 dark:hover:border-cire-500 dark:hover:text-cire-400 max-sm:opacity-100"
-                                        @click="supprimer(partie)"
+                                    <span
+                                        class="absolute bottom-4 right-4 flex gap-2"
                                     >
-                                        Supprimer
-                                    </button>
+                                        <!-- L'export reste discret en temps
+                                             normal, mais toujours là quand la
+                                             corbeille presse. -->
+                                        <a
+                                            :href="
+                                                route(
+                                                    'parties.export',
+                                                    partie.slug,
+                                                )
+                                            "
+                                            class="rounded border border-parchemin-200 bg-parchemin-50/80 px-2.5 py-1 text-xs text-stone-500 transition hover:border-laiton-400 hover:text-laiton-600 focus-visible:opacity-100 dark:border-encre-700 dark:bg-encre-900/70 dark:text-stone-500 dark:hover:border-laiton-500 dark:hover:text-laiton-400"
+                                            :class="
+                                                partie.enCorbeille
+                                                    ? ''
+                                                    : 'opacity-0 group-hover/carte:opacity-100 max-sm:opacity-100'
+                                            "
+                                        >
+                                            Exporter
+                                        </a>
+                                        <button
+                                            v-if="partie.peutRestaurer"
+                                            type="button"
+                                            class="rounded border border-lierre-500/50 bg-parchemin-50/80 px-2.5 py-1 text-xs font-medium text-lierre-600 transition hover:border-lierre-500 hover:text-lierre-700 dark:bg-encre-900/70 dark:text-lierre-400 dark:hover:text-lierre-300"
+                                            @click="restaurer(partie)"
+                                        >
+                                            Restaurer
+                                        </button>
+                                        <button
+                                            v-if="partie.peutSupprimer"
+                                            type="button"
+                                            class="rounded border border-parchemin-200 bg-parchemin-50/80 px-2.5 py-1 text-xs text-stone-500 opacity-0 transition hover:border-cire-400 hover:text-cire-600 focus-visible:opacity-100 group-hover/carte:opacity-100 dark:border-encre-700 dark:bg-encre-900/70 dark:text-stone-500 dark:hover:border-cire-500 dark:hover:text-cire-400 max-sm:opacity-100"
+                                            @click="supprimer(partie)"
+                                        >
+                                            Supprimer
+                                        </button>
+                                    </span>
                                 </li>
                             </ul>
 

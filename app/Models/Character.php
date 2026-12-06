@@ -41,12 +41,13 @@ use Illuminate\Support\Carbon;
  * @property ?array<array-key, mixed> $creation_echanges
  * @property ?array<array-key, mixed> $creation_roll
  * @property int $creation_attempts
+ * @property ?Carbon $a_introduire_depuis
  */
 #[Fillable([
     'campaign_id', 'user_id', 'kind', 'name', 'sheet', 'compact_line',
     'appearance', 'status', 'version', 'sheet_status', 'creation_brief',
     'creation_roll', 'creation_attempts', 'creation_answers',
-    'creation_echanges',
+    'creation_echanges', 'a_introduire_depuis',
 ])]
 class Character extends Model
 {
@@ -63,6 +64,9 @@ class Character extends Model
             'creation_roll' => 'array',
             'creation_answers' => 'array',
             'creation_echanges' => 'array',
+            // Pose quand la fiche d'un arrivant en cours de partie est
+            // validee, efface une fois son entree jouee par le MJ.
+            'a_introduire_depuis' => 'datetime',
         ];
     }
 

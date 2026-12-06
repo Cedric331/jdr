@@ -195,13 +195,11 @@ it('reserve la creation d invitations a l hote', function (): void {
 });
 
 /**
- * La table se ferme au lever de rideau.
- *
- * Un arrivant en cours de partie n'aurait pas de personnage, et le MJ
- * devrait rattraper une histoire deja commencee. C'est aussi ce qui rend le
- * moment lisible pour l'hote : « lancer » veut dire quelque chose.
+ * La table ne se ferme plus au lever de rideau : une campagne qui perd un
+ * joueur doit pouvoir en accueillir un autre (6 decembre 2026). Seule une
+ * histoire CLOSE se refuse.
  */
-it('ferme les invitations des que la partie est lancee', function (): void {
+it('laisse inviter en cours de partie, mais plus quand l histoire est close', function (): void {
     $partie = Campaign::factory()->create([
         'owner_id' => $this->hote->id,
         'status' => CampaignStatus::EnCours,
@@ -210,33 +208,34 @@ it('ferme les invitations des que la partie est lancee', function (): void {
 
     $this->actingAs($this->hote)
         ->post(route('parties.invitations.store', $partie))
+        ->assertSessionHas('invitation');
+
+    $partie->update(['status' => CampaignStatus::Terminee]);
+
+    $this->actingAs($this->hote)
+        ->post(route('parties.invitations.store', $partie))
         ->assertForbidden();
 
-    expect($partie->invitations()->count())->toBe(0);
-
-    // Et la salle ne propose meme plus le bouton.
+    // Et la salle ne propose plus le bouton sur une partie terminee.
     $this->actingAs($this->hote)
         ->get(route('parties.show', $partie))
         ->assertInertia(fn ($page) => $page->where('partie.peutInviter', false));
 });
 
 /**
- * Fermer la fabrication des invitations ne suffisait pas.
+ * Rejoindre une partie lancee : l'arrivant entre, mais INACTIF.
  *
- * Un lien distribue pendant la mise en place restait utilisable apres le
- * lancement : l'arrivant entrait sans personnage, et le tour en cours le
- * comptait parmi les joueurs attendus. La table se bloquait sur quelqu'un
- * qui ne pouvait rien jouer.
+ * Il n'a pas encore de personnage : compte parmi les joueurs attendus, il
+ * bloquerait le tour en cours sur quelqu'un qui ne peut rien jouer. Il
+ * devient actif quand sa fiche est prete et validee.
  */
-it('refuse de rejoindre une partie deja lancee, meme avec un lien valable', function (): void {
+it('accueille un arrivant en cours de partie, inactif le temps de sa fiche', function (): void {
     $partie = Campaign::factory()->create([
         'owner_id' => $this->hote->id,
         'status' => CampaignStatus::Brouillon,
     ]);
     $partie->members()->attach($this->hote->id, ['role' => CampaignRole::Hote->value]);
 
-    // Le lien est fabrique pendant la mise en place : il est valable. On le
-    // prend tel qu'il est envoye : la base, elle, n'a que l'empreinte.
     $this->actingAs($this->hote)
         ->post(route('parties.invitations.store', $partie))
         ->assertSessionHas('invitation');
@@ -250,17 +249,30 @@ it('refuse de rejoindre une partie deja lancee, meme avec un lien valable', func
 
     $this->actingAs($retardataire)
         ->get(route('invitations.rejoindre', $jeton))
-        ->assertRedirect(route('parties.index'))
+        ->assertRedirect(route('parties.show', $partie));
+
+    $membre = $partie->members()->whereKey($retardataire->id)->first();
+
+    expect($membre)->not->toBeNull()
+        ->and((bool) $membre->pivot->active)->toBeFalse();
+
+    // Une histoire CLOSE, elle, se refuse toujours.
+    $partie->update(['status' => CampaignStatus::Terminee]);
+
+    $autre = User::factory()->create();
+
+    $this->actingAs($autre)
+        ->get(route('invitations.rejoindre', $jeton))
         ->assertSessionHas('erreur');
 
-    expect($partie->members()->whereKey($retardataire->id)->exists())->toBeFalse();
+    expect($partie->members()->whereKey($autre->id)->exists())->toBeFalse();
 });
 
 /**
  * Etre administrateur ne rouvre pas la table.
  *
  * Le contournement de `before()` accordait tout a un `is_admin` : l'hote
- * d'une partie lancee voyait donc encore son bouton « Inviter », simplement
+ * d'une partie close voyait donc encore son bouton « Inviter », simplement
  * parce qu'il etait administrateur. Le droit d'administration sert a VOIR
  * et a corriger, pas a defaire une regle du jeu.
  */
@@ -269,7 +281,7 @@ it('ferme les invitations meme a un hote administrateur', function (): void {
 
     $partie = Campaign::factory()->create([
         'owner_id' => $admin->id,
-        'status' => CampaignStatus::EnCours,
+        'status' => CampaignStatus::Terminee,
     ]);
     $partie->members()->attach($admin->id, ['role' => CampaignRole::Hote->value]);
 
@@ -296,7 +308,10 @@ it('laisse le proprietaire supprimer sa partie', function (): void {
         ->delete(route('parties.destroy', $partie))
         ->assertRedirect(route('parties.index'));
 
-    expect(Campaign::find($partie->id))->toBeNull();
+    // Plus de suppression seche : la partie attend a la corbeille, et
+    // c'est la purge planifiee qui effacera pour de bon.
+    expect($partie->fresh())->not->toBeNull()
+        ->and($partie->fresh()->enCorbeille())->toBeTrue();
 });
 
 it('refuse la suppression a un joueur et a un administrateur', function (): void {

@@ -32,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property ?array<array-key, mixed> $temps
  * @property ?array<array-key, mixed> $threats
  * @property ?Carbon $last_played_at
+ * @property ?Carbon $pending_deletion_at
  * @property ?Carbon $created_at
  * @property ?Carbon $updated_at
  * @property ?Carbon $session_started_at
@@ -43,12 +44,20 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'title', 'slug', 'ruleset_id', 'owner_id', 'status', 'world_prompt',
     'settings', 'last_played_at', 'session_started_at', 'combat', 'temps',
-    'threats',
+    'threats', 'pending_deletion_at',
 ])]
 class Campaign extends Model
 {
     /** @use HasFactory<CampaignFactory> */
     use HasFactory;
+
+    /**
+     * Le sejour a la corbeille avant l'effacement reel.
+     *
+     * Sept jours, comme l'audio du MJ : assez pour se raviser et pour que
+     * chaque joueur, prevenu par courriel, exporte ses donnees.
+     */
+    public const JOURS_DE_CORBEILLE = 7;
 
     /**
      * Reglages par defaut d'une partie.
@@ -152,6 +161,7 @@ class Campaign extends Model
             'temps' => 'array',
             'threats' => 'array',
             'last_played_at' => 'datetime',
+            'pending_deletion_at' => 'datetime',
             'session_started_at' => 'datetime',
             'opening_requested_at' => 'datetime',
             'opening_claimed_at' => 'datetime',
@@ -286,6 +296,21 @@ class Campaign extends Model
     public function invitations(): HasMany
     {
         return $this->hasMany(Invitation::class);
+    }
+
+    public function enCorbeille(): bool
+    {
+        return $this->pending_deletion_at !== null;
+    }
+
+    /**
+     * La date a laquelle la purge effacera la partie pour de bon.
+     */
+    public function suppressionPrevueLe(): ?Carbon
+    {
+        return $this->pending_deletion_at
+            ?->copy()
+            ->addDays(self::JOURS_DE_CORBEILLE);
     }
 
     public function sceneCourante(): ?Scene

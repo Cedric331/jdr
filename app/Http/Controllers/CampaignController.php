@@ -11,6 +11,7 @@ use App\Enums\MessageChannel;
 use App\Enums\SheetStatus;
 use App\Enums\TurnStatus;
 use App\Jobs\RecapSeanceJob;
+use App\Mail\PartieEnCorbeille;
 use App\Models\AiModel;
 use App\Models\AppSetting;
 use App\Models\Campaign;
@@ -23,6 +24,7 @@ use App\Services\Gm\CostGuard;
 use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\CharacterService;
 use App\Services\Jeu\ChroniqueService;
+use App\Services\Jeu\ExportDeCampagne;
 use App\Services\Jeu\FilDeLaPartie;
 use App\Services\Jeu\HospitaliteService;
 use App\Services\Jeu\TurnService;
@@ -33,6 +35,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -92,7 +95,15 @@ class CampaignController extends Controller
                     'derniereSeance' => $partie->last_played_at?->diffForHumans(),
                     // Le proprietaire, et lui seul : supprimer une partie
                     // efface l'histoire de toute la table.
-                    'peutSupprimer' => $utilisateur->can('delete', $partie),
+                    'peutSupprimer' => $utilisateur->can('delete', $partie)
+                        && ! $partie->enCorbeille(),
+                    // La corbeille se voit de tous : chaque joueur doit
+                    // savoir que ses donnees ont une echeance.
+                    'enCorbeille' => $partie->enCorbeille(),
+                    'suppressionLe' => $partie->suppressionPrevueLe()
+                        ?->translatedFormat('j F'),
+                    'peutRestaurer' => $partie->enCorbeille()
+                        && $utilisateur->can('restaurer', $partie),
                 ]),
         ]);
     }
@@ -717,29 +728,90 @@ class CampaignController extends Controller
     }
 
     /**
-     * Supprimer une partie.
+     * Mettre une partie a la corbeille.
      *
      * Le proprietaire, et personne d'autre : la policy refuse meme aux
      * administrateurs, parce que supprimer efface l'histoire de toute la
-     * table et que cette decision appartient a qui l'a ouverte.
+     * table et que cette decision appartient a qui l'a ouverte. Une partie
+     * TERMINEE ne se supprime plus : elle garantit aux joueurs de pouvoir
+     * recuperer leurs donnees pour toujours.
      *
-     * La base etait deja prete : le contenu de jeu part en cascade, tandis
-     * qu'`ai_calls` et la chronique passent en `nullOnDelete`. Une partie
-     * effacee ne doit emporter ni l'historique des couts, qui sert a
-     * verifier une facture, ni la trace laissee au monde, qui appartient
-     * aux parties suivantes.
+     * La suppression n'est plus immediate : les joueurs la decouvraient
+     * devant une porte close. La partie attend sept jours a la corbeille,
+     * chacun recoit un courriel avec le lien d'export, et l'hote peut se
+     * raviser. C'est `jdr:purger-parties` qui efface pour de bon ; la
+     * cascade de la base fait alors son travail, en epargnant `ai_calls`
+     * et la Chronique, qui appartiennent a d'autres.
      */
     public function destroy(Campaign $partie): RedirectResponse
     {
         $this->authorize('delete', $partie);
 
-        $titre = $partie->title;
+        if (! $partie->enCorbeille()) {
+            $partie->update(['pending_deletion_at' => now()]);
 
-        $partie->delete();
+            $suppressionLe = $partie->suppressionPrevueLe()
+                ->translatedFormat('j F Y');
+
+            // Tous les joueurs sauf celui qui vient de cliquer : il recoit
+            // le message de confirmation, pas un avis sur son propre geste.
+            $partie->members()
+                ->whereKeyNot(Auth::id())
+                ->get()
+                ->each(fn (User $joueur) => Mail::to($joueur)->queue(
+                    new PartieEnCorbeille(
+                        titre: $partie->title,
+                        prenom: $joueur->name,
+                        suppressionLe: $suppressionLe,
+                        lienExport: route('parties.export', $partie->slug),
+                        lienPartie: route('parties.show', $partie->slug),
+                    ),
+                ));
+        }
 
         return redirect()
             ->route('parties.index')
-            ->with('succes', "« {$titre} » a été supprimée.");
+            ->with('succes', "« {$partie->title} » est à la corbeille : suppression le "
+                .$partie->suppressionPrevueLe()->translatedFormat('j F')
+                .'. Les joueurs sont prévenus, et vous pouvez la restaurer d\'ici là.');
+    }
+
+    /**
+     * Ressortir une partie de la corbeille, tant que la purge n'est pas
+     * passee.
+     */
+    public function restaurer(Campaign $partie): RedirectResponse
+    {
+        $this->authorize('restaurer', $partie);
+
+        if ($partie->enCorbeille()) {
+            $partie->update(['pending_deletion_at' => null]);
+        }
+
+        return back()->with('succes', "« {$partie->title} » est restaurée.");
+    }
+
+    /**
+     * Exporter ses donnees d'une partie, en un fichier JSON.
+     *
+     * Chaque MEMBRE, pour lui-meme : l'export contient exactement ce que
+     * ce joueur peut lire a l'ecran, memes scopes que le fil. C'est la
+     * portabilite promise par la page de confidentialite, en libre
+     * service, et le lien que porte le courriel de corbeille.
+     */
+    public function exporter(Campaign $partie, ExportDeCampagne $export): JsonResponse
+    {
+        $this->authorize('view', $partie);
+
+        return response()->json(
+            $export->pour($partie, Auth::user()),
+            200,
+            [
+                'Content-Disposition' => 'attachment; filename="jdr-'
+                    .$partie->slug.'-'.now()->format('Y-m-d').'.json"',
+            ],
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        );
     }
 
     /**

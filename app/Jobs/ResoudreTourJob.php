@@ -87,6 +87,11 @@ class ResoudreTourJob implements ShouldQueue
         $decision = null;
 
         try {
+            // Tout marqueur d'arrivee pose AVANT cet instant entrera dans le
+            // prompt ; un marqueur pose pendant que le MJ ecrit attendra le
+            // tour suivant, et ne doit pas etre solde par celui-ci.
+            $arriveesVuesAvant = now();
+
             $contexte = $contextes->construire($tour);
             $decision = $garde->verifier($campagne, $contexte, AiPurpose::Narration, $tour);
 
@@ -176,6 +181,13 @@ class ResoudreTourJob implements ShouldQueue
                 'locked_at' => null,
                 'budget_refused_at' => null,
             ])->save();
+
+            // L'arrivee du nouveau venu vient d'etre jouee : le marqueur ne
+            // doit pas se repeter a chaque tour.
+            $campagne->characters()
+                ->whereNotNull('a_introduire_depuis')
+                ->where('a_introduire_depuis', '<=', $arriveesVuesAvant)
+                ->update(['a_introduire_depuis' => null]);
         } catch (Throwable $e) {
             $this->echouer($tour, $tours, $garde, $decision, $e);
 

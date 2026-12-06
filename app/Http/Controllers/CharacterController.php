@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Enums\CharacterKind;
 use App\Models\Campaign;
 use App\Models\Character;
+use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\CharacterService;
 use App\Systemes\Registre;
 use Illuminate\Http\RedirectResponse;
@@ -215,6 +216,11 @@ class CharacterController extends Controller
         if ($personnage === null || ! $personnage->estPrete()) {
             return back()->with('erreur', 'Votre fiche n\'est pas encore prête.');
         }
+
+        // Arrive en cours de partie : c'est ici qu'il devient un joueur
+        // attendu, et que le MJ recoit la consigne de l'introduire dans la
+        // fiction. Sans effet pour un joueur de la mise en place.
+        app(CampaignService::class)->accueillirEnCours($partie, Auth::user(), $personnage);
 
         return redirect()
             ->route('parties.show', $partie)

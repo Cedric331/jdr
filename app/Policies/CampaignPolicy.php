@@ -24,8 +24,8 @@ class CampaignPolicy
      * une regle ne se contourne pas parce qu'on a la main sur le serveur :
      *
      * - `delete` appartient au proprietaire, pas a l'administration ;
-     * - `invite` se ferme au lever de rideau, sinon un arrivant entrerait
-     *   sans personnage et le tour en cours l'attendrait ;
+     * - `invite` se ferme quand l'histoire est close : on n'entre pas dans
+     *   une partie terminee, meme avec la main sur le serveur ;
      * - `lancer` n'a de sens qu'en brouillon ;
      * - `terminer`, `forcerResolution` et `demanderRecap` dependent de
      *   l'etat de la partie, et les deux dernieres DEPENSENT ;
@@ -41,8 +41,9 @@ class CampaignPolicy
      * @var array<int, string>
      */
     private const HORS_PRIVILEGE = [
-        'delete', 'invite', 'lancer', 'terminer', 'forcerResolution',
-        'demanderRecap', 'changerVersionRegles', 'pause', 'reprendre',
+        'delete', 'restaurer', 'invite', 'lancer', 'terminer',
+        'forcerResolution', 'demanderRecap', 'changerVersionRegles',
+        'pause', 'reprendre',
     ];
 
     /**
@@ -77,23 +78,43 @@ class CampaignPolicy
         return $user->estHoteDe($campaign);
     }
 
+    /**
+     * Mettre la partie a la corbeille.
+     *
+     * Une partie TERMINEE ne se supprime plus (decision du 6 decembre
+     * 2026) : son histoire est close, elle ne coute plus rien, et c'est
+     * elle qui garantit aux joueurs de pouvoir exporter leurs donnees et
+     * relier le livre de la campagne, meme des annees plus tard.
+     */
     public function delete(User $user, Campaign $campaign): bool
+    {
+        return $campaign->owner_id === $user->id
+            && $campaign->status !== CampaignStatus::Terminee;
+    }
+
+    /**
+     * Ressortir la partie de la corbeille, tant que la purge n'est pas
+     * passee. Au proprietaire, comme la mise a la corbeille.
+     */
+    public function restaurer(User $user, Campaign $campaign): bool
     {
         return $campaign->owner_id === $user->id;
     }
 
     /**
-     * Inviter de nouveaux joueurs, pendant la mise en place SEULEMENT.
+     * Inviter de nouveaux joueurs : l'hote, tant que l'histoire n'est pas
+     * close.
      *
-     * Une partie lancee a sa scene d'ouverture, ses fiches et son premier
-     * tour : un arrivant n'aurait pas de personnage, et le MJ devrait
-     * rattraper une histoire deja commencee. La table se ferme au lever de
-     * rideau, et c'est aussi ce qui rend le moment lisible pour l'hote.
+     * La table ne se ferme plus au lever de rideau (decision du 6 decembre
+     * 2026) : une campagne de trois mois qui perd un joueur doit pouvoir
+     * en accueillir un autre. L'arrivant en cours de partie reste INACTIF
+     * le temps de creer son personnage, puis le MJ l'introduit dans la
+     * fiction : il ne bloque jamais un tour.
      */
     public function invite(User $user, Campaign $campaign): bool
     {
         return $user->estHoteDe($campaign)
-            && $campaign->status === CampaignStatus::Brouillon;
+            && $campaign->status !== CampaignStatus::Terminee;
     }
 
     /**

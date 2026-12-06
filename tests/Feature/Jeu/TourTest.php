@@ -128,16 +128,17 @@ it('rend le verrou quand la resolution echoue', function (): void {
     expect($this->tours->verrouiller($this->tour->fresh()))->not->toBeNull();
 });
 
-it('refuse de faire entrer un joueur dans une partie commencee', function (): void {
-    // La table se ferme au lever de rideau, par TOUS les chemins : un
-    // arrivant sans personnage serait compte parmi les joueurs attendus et
-    // bloquerait le tour. Les invitations ont la meme garde.
+it('fait entrer un arrivant en cours de partie sans bloquer le tour', function (): void {
+    // La table accueille encore apres le lancement (6 decembre 2026), mais
+    // l'arrivant n'a pas de personnage : il entre INACTIF, et le tour
+    // ouvert ne l'attend pas. Il deviendra un joueur attendu quand sa
+    // fiche sera prete et validee.
     $retardataire = User::factory()->create();
 
-    expect(fn () => app(CampaignService::class)->rejoindre($this->partie, $retardataire))
-        ->toThrow(RuntimeException::class);
+    app(CampaignService::class)->rejoindre($this->partie, $retardataire);
 
-    expect($this->tour->fresh()->participants()->count())->toBe(2);
+    expect($this->partie->members()->whereKey($retardataire->id)->exists())->toBeTrue()
+        ->and($this->tour->fresh()->participants()->count())->toBe(2);
 });
 
 it('rattache les messages de jeu au tour courant, mais pas le hors-jeu', function (): void {

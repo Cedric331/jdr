@@ -26,6 +26,19 @@ Schedule::command('jdr:purger-voix')
     ->dailyAt('04:30')
     ->withoutOverlapping();
 
+// La relance douce des tables asynchrones : un tour ouvert depuis trop
+// longtemps rappelle par courriel les joueurs qu'on attend, une fois par
+// tour et par joueur. Chaque heure suffit, le seuil est en heures.
+Schedule::command('jdr:relancer-absents')
+    ->hourly()
+    ->withoutOverlapping();
+
+// La corbeille des parties : sept jours pour se raviser ou exporter ses
+// donnees, puis la purge efface pour de bon. De nuit, comme la voix.
+Schedule::command('jdr:purger-parties')
+    ->dailyAt('04:45')
+    ->withoutOverlapping();
+
 // La facture reelle d'Anthropic contre notre estimation, chaque matin :
 // un tarif mal recopie dans `ai_prices` fausserait toute la rentabilite en
 // silence, et c'est exactement arrive avec Sonnet 5. Sans

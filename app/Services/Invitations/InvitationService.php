@@ -9,6 +9,7 @@ use App\Enums\CampaignStatus;
 use App\Models\Campaign;
 use App\Models\Invitation;
 use App\Models\User;
+use App\Services\Jeu\MessageService;
 use App\Services\Jeu\TurnService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -25,6 +26,7 @@ class InvitationService
 {
     public function __construct(
         private readonly TurnService $tours,
+        private readonly MessageService $messages,
     ) {}
 
     /**
@@ -121,25 +123,37 @@ class InvitationService
                 return $campagne;
             }
 
-            // La table se ferme au lever de rideau, et pas seulement du cote
-            // de l'hote : interdire la FABRICATION d'une invitation ne suffit
-            // pas, un lien distribue pendant la mise en place restait
-            // utilisable une fois la partie lancee. L'arrivant entrait alors
-            // sans personnage, et le tour en cours le comptait parmi les
-            // joueurs attendus : la table se bloquait sur quelqu'un qui ne
-            // pouvait rien jouer.
-            if ($campagne->status !== CampaignStatus::Brouillon) {
+            // Une histoire close ne se rejoint pas. Une partie EN COURS,
+            // si, depuis le 6 decembre 2026 : une campagne de trois mois
+            // qui perd un joueur doit pouvoir en accueillir un autre.
+            if ($campagne->status === CampaignStatus::Terminee) {
                 throw new RuntimeException(
-                    'Cette partie a commence : il n\'est plus possible de la rejoindre.'
+                    'Cette partie est terminee : son histoire est close.'
                 );
             }
 
+            $enCoursDeJeu = $campagne->status !== CampaignStatus::Brouillon;
+
             $campagne->members()->attach($utilisateur->id, [
                 'role' => $invitation->role->value,
-                'active' => true,
+                // En cours de partie, l'arrivant n'est pas encore un joueur
+                // ATTENDU : il n'a pas de personnage, et le tour en cours se
+                // bloquerait sur quelqu'un qui ne peut rien jouer. Il
+                // deviendra actif quand sa fiche sera prete et validee.
+                'active' => ! $enCoursDeJeu,
             ]);
 
             $invitation->increment('uses');
+
+            if ($enCoursDeJeu) {
+                // La table sait qu'on prepare une arrivee : sans ce mot, un
+                // nom apparaissait dans la liste des joueurs sans que
+                // personne ne sache pourquoi.
+                $this->messages->systeme(
+                    $campagne,
+                    "{$utilisateur->name} rejoint la table et prépare son personnage.",
+                );
+            }
 
             $tour = $campagne->tourCourant();
 
