@@ -26,6 +26,7 @@ use App\Models\JournalEntry;
 use App\Models\Message;
 use App\Models\Turn;
 use App\Models\User;
+use App\Services\Dice\DiceRoller;
 use App\Services\Jeu\ImageService;
 use App\Systemes\Registre;
 use Illuminate\Support\Collection;
@@ -72,6 +73,10 @@ class TurnOutcomeApplier
         // L'autorite finale sur les acquisitions : le MJ a eu sa chance de
         // corriger dans la boucle, ce qui reste sans source est retire ici.
         private readonly GardeDesAcquisitions $acquisitions,
+        // Les jets DIFFERES de la cloture : toujours le serveur qui tire,
+        // jamais le MJ, et apres la narration, donc sans qu'il connaisse le
+        // resultat en ecrivant.
+        private readonly DiceRoller $des,
     ) {}
 
     /**
@@ -102,7 +107,7 @@ class TurnOutcomeApplier
         // reste de la cloture s'applique.
         foreach ([
             'messages_prives', 'modifications_personnages', 'journal',
-            'compagnons', 'menaces', 'jets_reveles',
+            'compagnons', 'menaces', 'jets_reveles', 'jets_differes',
         ] as $section) {
             if (isset($cloture[$section]) && ! is_array($cloture[$section])) {
                 $rejets[] = "Section « {$section} » illisible : un tableau etait attendu.";
@@ -141,6 +146,14 @@ class TurnOutcomeApplier
             // d'avoir un effet.
             $compteurs['jets_reveles'] = $this->revelerLesJets(
                 $campagne, $cloture['jets_reveles'] ?? [],
+            );
+
+            // Les jets dont l'effet n'est pas pour ce tour : tires ICI,
+            // apres que la narration est ecrite, donc sans que le MJ ait pu
+            // connaitre le resultat. Il le decouvre au prochain tour, dans
+            // le rappel des jets caches.
+            $this->tirerLesJetsDifferes(
+                $tour, $campagne, $cloture['jets_differes'] ?? [], $rejets,
             );
 
             // La fin de scene ne solde plus les jets caches.
@@ -776,6 +789,71 @@ class TurnOutcomeApplier
      *
      * @param  array<int, mixed>  $ids
      */
+    /**
+     * Tire les jets DIFFERES declares dans la cloture.
+     *
+     * Toujours le serveur qui tire, et apres la narration : le MJ a grave
+     * sa table des issues dans une cloture qu'il ne peut plus reecrire, et
+     * il ne decouvre le resultat qu'au tour suivant. C'est une equite plus
+     * stricte qu'un jet cache ordinaire, ou il voyait le resultat avant
+     * d'ecrire. Jamais bloquant : une declaration illisible devient un
+     * rejet journalise, le reste de la cloture s'applique.
+     *
+     * @param  array<int, mixed>  $declarations
+     * @param  array<int, string>  $rejets
+     */
+    private function tirerLesJetsDifferes(
+        Turn $tour,
+        Campaign $campagne,
+        array $declarations,
+        array &$rejets,
+    ): void {
+        foreach ($declarations as $declaration) {
+            if (! is_array($declaration)) {
+                $rejets[] = 'Jet differe illisible : un objet etait attendu.';
+
+                continue;
+            }
+
+            $expression = trim((string) ($declaration['expression'] ?? ''));
+            $raison = trim((string) ($declaration['raison'] ?? ''));
+
+            if ($expression === '' || $raison === '') {
+                $rejets[] = 'Jet differe refuse : il faut une expression ET une '
+                    .'raison portant la table des issues.';
+
+                continue;
+            }
+
+            $personnage = isset($declaration['personnage'])
+                ? $campagne->characters()
+                    ->whereRaw('LOWER(name) = ?', [mb_strtolower(trim((string) $declaration['personnage']))])
+                    ->first()
+                : null;
+
+            try {
+                $jet = $this->des->lancer(
+                    expression: $expression,
+                    difficulte: isset($declaration['difficulte']) ? (int) $declaration['difficulte'] : null,
+                    raison: $raison,
+                );
+            } catch (\InvalidArgumentException $e) {
+                $rejets[] = "Jet differe « {$expression} » refuse : ".$e->getMessage();
+
+                continue;
+            }
+
+            // Secret, et JAMAIS diffuse : le resultat n'existe pour
+            // personne avant sa revelation, pas meme pour le MJ de ce tour.
+            $campagne->diceRolls()->create([
+                ...$jet->pourLaBase(),
+                'turn_id' => $tour->id,
+                'character_id' => $personnage?->id,
+                'secret' => true,
+            ]);
+        }
+    }
+
     private function revelerLesJets(Campaign $campagne, array $ids): int
     {
         if ($ids === []) {

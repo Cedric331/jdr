@@ -415,6 +415,44 @@ class ToolRegistry
                     .'revele avant, sa raison raconte le secret a toute la table.',
                 'items' => ['type' => 'integer'],
             ],
+            // Le jet dont l'effet n'est pas pour CE tour n'a pas besoin
+            // d'un aller-retour : declare ici, tire par le serveur apres le
+            // tour, il revient au MJ dans le rappel des jets caches. Champ
+            // FACULTATIF et jamais bloquant : une declaration illisible
+            // devient un rejet journalise, le reste de la cloture
+            // s'applique, et `lancer_des` cache reste la pour les secrets
+            // dont le MJ a besoin tout de suite.
+            'jets_differes' => [
+                'type' => 'array',
+                'description' => 'Jets SECRETS dont l\'effet n\'est PAS pour ce '
+                    .'tour : le serveur les tire apres le tour, et tu recois le '
+                    .'resultat au prochain tour dans le rappel des jets caches. '
+                    .'Prefere-les a `lancer_des` cache quand le resultat ne te '
+                    .'sert pas tout de suite : tu economises un aller-retour. '
+                    .'Mets la table des issues dans `raison`, elle fait foi au '
+                    .'moment de reveler.',
+                'items' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'expression' => [
+                            'type' => 'string',
+                            'description' => 'Par exemple « 1d100 » ou « 1d20+4 ».',
+                        ],
+                        'raison' => [
+                            'type' => 'string',
+                            'description' => 'Ce que le jet decide, avec sa table '
+                                .'des issues : « 1-20 : rien avant une semaine ; '
+                                .'21-70 : une offre dans deux jours... ».',
+                        ],
+                        'difficulte' => ['type' => 'integer'],
+                        'personnage' => [
+                            'type' => 'string',
+                            'description' => 'Qui est concerne, facultatif.',
+                        ],
+                    ],
+                    'required' => ['expression', 'raison'],
+                ],
+            ],
 
             // Ce que le serveur tient a ta place. Tu le poses, il te le
             // rend au tour suivant : tu n'as plus a t'en souvenir, et la
@@ -582,7 +620,10 @@ class ToolRegistry
             // pilote pas. Les jauges, compagnons et jets caches poses par
             // un modele complet restent en base et reapparaitront si la
             // partie remonte de gamme.
-            unset($proprietes['menaces'], $proprietes['compagnons'], $proprietes['jets_reveles']);
+            unset(
+                $proprietes['menaces'], $proprietes['compagnons'],
+                $proprietes['jets_reveles'], $proprietes['jets_differes'],
+            );
             unset($proprietes['combat']['properties']['plan'], $proprietes['combat']['properties']['positions']);
         }
 
