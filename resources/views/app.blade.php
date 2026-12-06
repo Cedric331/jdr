@@ -21,9 +21,15 @@
         <meta property="og:image:height" content="630">
         <meta name="twitter:card" content="summary_large_image">
 
-        {{-- Le favicon.ico historique fait zero octet : le vrai vit en SVG,
-             dessine au trait comme le reste de la marque. --}}
+        {{-- La marque, a toutes les tailles que les plateformes reclament :
+             le SVG pour les navigateurs, l'ICO en repli, la tuile Apple
+             pour l'ecran d'accueil d'un telephone, et le manifeste pour
+             « ajouter a l'ecran d'accueil ». Tous rendus depuis le meme
+             d20 au trait, la seule famille raster du projet avec og.png. --}}
         <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+        <link rel="icon" type="image/x-icon" sizes="48x48" href="/favicon.ico">
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+        <link rel="manifest" href="/site.webmanifest">
 
         {{-- Le theme est applique avant toute peinture : sans ce script, une
              partie jouee de nuit commence par un eclair blanc a chaque
