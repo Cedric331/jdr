@@ -3,10 +3,12 @@
  * Le récit du maître du jeu.
  *
  * Deux régimes dans un même paragraphe : ce que le narrateur décrit, et ce
- * qu'un personnage dit. Les répliques passent en italique, ce qui les
- * détache sans les sortir de la phrase qui les introduit : « Bonjour »,
- * dit l'aubergiste. se lit d'un trait, et couper après la réplique
- * laisserait une virgule orpheline en tête de ligne.
+ * qu'un personnage dit. Les répliques passent en italique sous un lavis de
+ * laiton pâle (`.replique-du-mj`), ce qui les détache sans les sortir de la
+ * phrase qui les introduit : « Bonjour », dit l'aubergiste. se lit d'un
+ * trait, et couper après la réplique laisserait une virgule orpheline en
+ * tête de ligne. L'italique seul ne suffisait pas, constat de Cédric sur
+ * une vraie ouverture.
  *
  * Le découpage vient du SERVEUR, du même service qui dirige la voix. Rien
  * n'est décidé ici : sans cela, on finirait par entendre une réplique là où
@@ -39,12 +41,9 @@ defineProps({
     >
         <template v-if="segments?.length">
             <template v-for="(part, i) in segments" :key="i">
-                <em
-                    v-if="part.dialogue"
-                    class="text-stone-900 dark:text-stone-100"
-                    >{{ part.texte }}</em><template v-else>{{
+                <em v-if="part.dialogue" class="replique-du-mj">{{
                     part.texte
-                }}</template>
+                }}</em><template v-else>{{ part.texte }}</template>
             </template>
         </template>
         <template v-else>{{ texte }}</template>

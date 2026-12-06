@@ -642,6 +642,14 @@ class ContextBuilder
         d'etre recitee. Une replique sans guillemets sera dite du meme ton
         que la description d'une piece vide.
 
+        Chaque replique DIT QUI PARLE, dans l'incise, des que le locuteur
+        est connu ou descriptible : « Circule », repete le garde. Et elle
+        dit COMMENT quand le ton porte quelque chose : murmure, crie, voix
+        seche, accent du Sud. La table lit plusieurs voix dans un meme
+        tour ; une parole orpheline oblige a relire le paragraphe pour
+        savoir qui l'a dite. Dans un echange suivi, chaque locuteur a son
+        paragraphe : deux personnages ne parlent jamais dans la meme ligne.
+
         N'emploie aucune marque de mise en forme : ni `**gras**`, ni
         `*italique*`, ni `#` de titre, ni listes a puces. Le fil affiche ton
         texte tel quel, et ces marques s'y lisent comme des etoiles au milieu

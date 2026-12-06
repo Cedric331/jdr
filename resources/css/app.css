@@ -219,6 +219,32 @@
         @apply dark:text-laiton-400;
     }
 
+    /* La réplique d'un personnage, dans le récit du MJ.
+
+       L'italique seul ne la détachait pas assez : sur un paragraphe plein,
+       la table relisait pour trouver où la voix commence (constaté par
+       Cédric le 6 décembre 2026). Un lavis de laiton très pâle la souligne
+       comme un passage marqué dans un manuscrit, sans toucher au texte :
+       le laiton reste un fond, jamais une couleur de lecture, et la copie
+       du texte reste exacte. `box-decoration-break` garde le lavis propre
+       quand la réplique se replie sur plusieurs lignes. */
+    .replique-du-mj {
+        font-style: italic;
+        font-weight: 500;
+        color: theme('colors.stone.900');
+        background: theme('colors.laiton.500 / 10%');
+        border-radius: 0.2em;
+        padding: 0.05em 0.25em;
+        margin: 0 -0.05em;
+        box-decoration-break: clone;
+        -webkit-box-decoration-break: clone;
+    }
+
+    .dark .replique-du-mj {
+        color: theme('colors.parchemin.50');
+        background: theme('colors.laiton.400 / 13%');
+    }
+
     /* La narration. Elle porte le réglage de taille : c'est elle qu'on lit
        longtemps, et c'est pour elle que le réglage existe. */
     .texte-recit {
