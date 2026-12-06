@@ -293,4 +293,10 @@ return [
         'dnd5e' => SystemeDnd5e::class,
     ],
 
+    // L'adresse de contact des pages legales. Depuis que l'inscription est
+    // publique, le site doit dire a qui ecrire ; l'editeur reste anonyme
+    // (site non professionnel, l'hebergeur repond de son identite), mais
+    // un courriel de contact est du. A faire pointer vers une vraie boite.
+    'contact' => env('JDR_CONTACT', 'contact@web-discovery.fr'),
+
 ];

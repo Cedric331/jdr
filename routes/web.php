@@ -26,6 +26,24 @@ Route::get('/', function () {
 
 /*
 |--------------------------------------------------------------------------
+| Pages legales
+|--------------------------------------------------------------------------
+|
+| Dues depuis que l'inscription est publique : le site collecte le nom et
+| l'adresse de n'importe qui, il doit dire qui l'edite et ce qu'il fait
+| des donnees. Publiques, evidemment.
+|
+*/
+Route::get('/mentions-legales', fn () => Inertia::render('Legal/MentionsLegales', [
+    'contact' => config('jdr.contact'),
+]))->name('mentions-legales');
+
+Route::get('/confidentialite', fn () => Inertia::render('Legal/Confidentialite', [
+    'contact' => config('jdr.contact'),
+]))->name('confidentialite');
+
+/*
+|--------------------------------------------------------------------------
 | Invitations
 |--------------------------------------------------------------------------
 |
@@ -39,9 +57,19 @@ Route::get('/rejoindre/{token}', [InvitationController::class, 'rejoindre'])
 Route::middleware('auth')->group(function (): void {
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profil', [ProfileController::class, 'update'])->name('profile.update');
+    // Les reglages de lecture, en JSON et sans redirection : ils partent en
+    // silence a chaque changement, comme le carnet.
+    Route::patch('/profil/lecture', [ProfileController::class, 'lecture'])
+        ->middleware('throttle:60,1')
+        ->name('profile.lecture');
     Route::delete('/profil', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     Route::get('/parties', [CampaignController::class, 'index'])->name('parties.index');
+
+    // La Chronique du monde entiere : le registre n'en montre que les
+    // dernieres lignes.
+    Route::get('/chronique', [ChroniqueController::class, 'index'])
+        ->name('chronique.index');
     Route::get('/parties/creer', [CampaignController::class, 'create'])->name('parties.create');
     Route::post('/parties', [CampaignController::class, 'store'])->name('parties.store');
 

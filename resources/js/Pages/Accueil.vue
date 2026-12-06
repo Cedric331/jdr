@@ -650,6 +650,23 @@ const ETOILES = [
                         </Link>
                     </span>
                 </div>
+                <p class="mt-3 text-xs text-stone-600">
+                    <Link
+                        :href="route('mentions-legales')"
+                        class="rounded transition hover:text-stone-400"
+                    >
+                        Mentions légales
+                    </Link>
+                    <span class="px-1.5 text-laiton-700" aria-hidden="true"
+                        >·</span
+                    >
+                    <Link
+                        :href="route('confidentialite')"
+                        class="rounded transition hover:text-stone-400"
+                    >
+                        Confidentialité
+                    </Link>
+                </p>
             </div>
         </footer>
     </div>

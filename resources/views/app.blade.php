@@ -8,13 +8,18 @@
         <meta name="theme-color" content="#f0e7d3">
 
         {{-- Ce que montre un lien partage : l'accueil est desormais public,
-             il doit se presenter. Pas d'image de partage : le projet n'a
-             aucun asset raster, et un og:image en SVG est ignore. --}}
+             il doit se presenter. L'image est un PNG rendu depuis les
+             gravures du Seuil (public/og.png) : les reseaux ignorent le
+             SVG, et c'est la seule image raster du projet. --}}
         <meta name="description" content="Jeu de rôle narratif au tour de table : plusieurs joueurs, chacun chez soi, une même partie. Claude tient le rôle du maître du jeu.">
         <meta property="og:title" content="{{ config('app.name', 'JDR') }}">
         <meta property="og:description" content="Plusieurs joueurs, chacun chez soi, la même histoire. Claude décrit, arbitre, et se souvient.">
         <meta property="og:type" content="website">
         <meta property="og:locale" content="fr_FR">
+        <meta property="og:image" content="{{ rtrim(config('app.url'), '/') }}/og.png">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta name="twitter:card" content="summary_large_image">
 
         {{-- Le favicon.ico historique fait zero octet : le vrai vit en SVG,
              dessine au trait comme le reste de la marque. --}}

@@ -87,6 +87,23 @@ import TourDeGuet from '@/Components/Gravures/TourDeGuet.vue';
             >
                 Plusieurs joueurs, chacun chez soi, la même histoire.
             </p>
+            <p
+                class="mt-2 text-center text-xs text-stone-400 dark:text-stone-600"
+            >
+                <Link
+                    :href="route('mentions-legales')"
+                    class="rounded underline-offset-2 transition hover:underline"
+                >
+                    Mentions légales
+                </Link>
+                <span class="px-1" aria-hidden="true">·</span>
+                <Link
+                    :href="route('confidentialite')"
+                    class="rounded underline-offset-2 transition hover:underline"
+                >
+                    Confidentialité
+                </Link>
+            </p>
         </div>
     </div>
 </template>
