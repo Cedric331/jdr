@@ -297,6 +297,42 @@ ls -lh sauvegardes/
 
 ---
 
+## 8 bis. Le courrier sortant, obligatoire depuis l'inscription publique
+
+**Par défaut, rien ne part.** `MAIL_MAILER=log` écrit les courriels dans le
+journal au lieu de les envoyer : « mot de passe oublié » annonce un lien
+envoyé que personne ne recevra, et c'est le genre de panne qu'on ne
+découvre qu'au premier joueur qui se plaint. Constaté en production le
+6 décembre 2026.
+
+Il faut un transport SMTP. Deux options raisonnables :
+
+- **Le SMTP d'un plan e-mail OVH** (inclus avec beaucoup de domaines) :
+  créer une adresse (`jdr@votre-domaine.fr`), puis
+  `MAIL_HOST=ssl0.ovh.net`, `MAIL_PORT=465`, `MAIL_ENCRYPTION=ssl`,
+  l'adresse en `MAIL_USERNAME` et `MAIL_FROM_ADDRESS`, son mot de passe en
+  `MAIL_PASSWORD`.
+- **Un service transactionnel** (Resend, Mailgun, Brevo…) : gratuit au
+  volume d'un jeu entre amis, meilleure délivrabilité, demande de vérifier
+  le domaine (deux entrées DNS) puis fournit des identifiants SMTP.
+
+Dans les deux cas :
+
+```sh
+# Editer le .env : MAIL_MAILER=smtp + les identifiants ci-dessus,
+# et MAIL_FROM_ADDRESS avec une adresse du domaine.
+make prod-cache          # la configuration est en cache, il faut la refaire
+docker compose -f compose.prod.yaml exec app \
+    php artisan jdr:courrier-essai votre-adresse@exemple.fr
+```
+
+La commande refuse poliment si le transport est encore `log`, et dit par
+quel transport l'essai est parti. Vérifiez la boîte, dossier indésirable
+compris : tant que l'essai n'est pas reçu, considérez la récupération de
+mot de passe comme cassée.
+
+---
+
 ## 9. Au quotidien
 
 ```sh
