@@ -2,9 +2,12 @@
 import BasculeTheme from '@/Components/BasculeTheme.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import Logo from '@/Components/Logo.vue';
+import BosquetDePins from '@/Components/Gravures/BosquetDePins.vue';
 import DesSurTable from '@/Components/Gravures/DesSurTable.vue';
 import EpeesCroisees from '@/Components/Gravures/EpeesCroisees.vue';
+import RoseDesVents from '@/Components/Gravures/RoseDesVents.vue';
 import TeteDeDragon from '@/Components/Gravures/TeteDeDragon.vue';
+import TraceDeRoute from '@/Components/Gravures/TraceDeRoute.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
@@ -34,16 +37,30 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
 
 <template>
     <div class="grain-papier min-h-screen bg-parchemin-100 dark:bg-encre-950">
-        <!-- Les marges des pages connectées : la tête de dragon, les épées
-             croisées et les dés, un jeu différent du voyage de l'accueil
-             pour ne pas resservir les mêmes figures. En filigrane au trait,
+        <!-- Le bord de la carte : les marges connectées sont UN SEUL
+             dessin, comme le voyage de l'accueil mais dans l'écran et non
+             dans la page, puisque ce calque est fixe. La route part de la
+             rose des vents, descend la marge ouest en passant un bosquet,
+             traverse les épées croisées, longe le bas de l'écran et
+             s'achève aux dés ; la tête de dragon surveille l'est. Un jeu
+             différent du voyage de l'accueil, en filigrane au trait,
              derrière tout, et seulement quand l'écran a de vraies marges.
-             La salle de jeu a son propre gabarit et n'en reçoit pas : en
+             La salle de jeu a son propre gabarit et n'en reçoit rien : en
              séance, rien ne décore. -->
         <div
             class="pointer-events-none fixed inset-0 hidden overflow-hidden xl:block"
             aria-hidden="true"
         >
+            <TraceDeRoute
+                trace="M6 32 C3 42 8 52 5 62 C3 70 3 76 6 81 C10 89 24 93 42 95 C62 97 78 95 87 90"
+                class="text-laiton-600/40 dark:text-laiton-400/25"
+            />
+            <RoseDesVents
+                class="absolute left-8 top-24 w-28 text-laiton-600/[0.16] dark:text-laiton-400/[0.11]"
+            />
+            <BosquetDePins
+                class="absolute left-5 top-[46%] w-16 text-laiton-600/[0.12] dark:text-laiton-400/[0.08]"
+            />
             <EpeesCroisees
                 class="absolute -left-4 bottom-16 w-44 text-laiton-600/[0.14] dark:text-laiton-400/[0.09]"
             />
