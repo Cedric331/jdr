@@ -11,12 +11,6 @@
         stroke-linejoin="round"
     >
         <path
-            d="M20 8 C32 24 44 36 56 44"
-            stroke-dasharray="2 6"
-            stroke-width="1.3"
-            opacity="0.7"
-        />
-        <path
             d="M44 120 C34 128 24 132 12 136M76 120 C86 128 96 132 108 136"
             stroke-dasharray="2 6"
             stroke-width="1.3"

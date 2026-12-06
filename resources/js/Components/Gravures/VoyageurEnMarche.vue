@@ -10,25 +10,15 @@
         stroke-linecap="round"
         stroke-linejoin="round"
     >
-        <!-- chemin pointille qui vient du haut et repart en bas -->
-        <path
-            d="M96 6 C88 26 78 40 70 52"
-            stroke-dasharray="2 6"
-            stroke-width="1.3"
-            opacity="0.7"
-        />
-        <path
-            d="M50 128 C40 136 30 142 18 146"
-            stroke-dasharray="2 6"
-            stroke-width="1.3"
-            opacity="0.7"
-        />
         <!-- tete sous capuche, vue de profil vers la gauche -->
         <path
             d="M52 48 C48 40 52 32 60 31 C68 30 73 36 72 44 C71 49 66 52 60 52"
             stroke-width="1.7"
         />
-        <path d="M60 31 C56 26 58 20 64 18" stroke-width="1.4" />
+        <path
+            d="M60 31 C58 24 62 17 72 13 C67 20 69 26 72 31"
+            stroke-width="1.4"
+        />
         <!-- cape qui tombe et flotte -->
         <path
             d="M52 50 C44 64 42 84 46 102 L58 98 C54 84 54 66 58 54"

@@ -10,12 +10,6 @@
         stroke-linecap="round"
         stroke-linejoin="round"
     >
-        <path
-            d="M12 12 C24 30 38 44 52 52"
-            stroke-dasharray="2 6"
-            stroke-width="1.3"
-            opacity="0.7"
-        />
         <!-- corps du batiment -->
         <path d="M34 150 V84 L75 56 L116 84 V150" stroke-width="1.9" />
         <!-- toit deborde -->

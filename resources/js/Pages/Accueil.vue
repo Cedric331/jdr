@@ -6,12 +6,33 @@ import EmblemeMonde from '@/Components/Gravures/EmblemeMonde.vue';
 import Logo from '@/Components/Logo.vue';
 import Ornement from '@/Components/Ornement.vue';
 import AubergeDuSeuil from '@/Components/Gravures/AubergeDuSeuil.vue';
+import BosquetDePins from '@/Components/Gravures/BosquetDePins.vue';
+import ConstellationDuDe from '@/Components/Gravures/ConstellationDuDe.vue';
 import FeuDeCamp from '@/Components/Gravures/FeuDeCamp.vue';
 import PlumeEtEncrier from '@/Components/Gravures/PlumeEtEncrier.vue';
 import PoteauIndicateur from '@/Components/Gravures/PoteauIndicateur.vue';
 import SerpentDesCartes from '@/Components/Gravures/SerpentDesCartes.vue';
 import TourDeGuet from '@/Components/Gravures/TourDeGuet.vue';
+import TraceDeRoute from '@/Components/Gravures/TraceDeRoute.vue';
 import VoyageurEnMarche from '@/Components/Gravures/VoyageurEnMarche.vue';
+
+/**
+ * LA ROUTE DU VOYAGE : le fil qui fait de la page un seul dessin.
+ *
+ * Chaque section porte un tronçon en coordonnées 0-100, et le x de sortie
+ * (y=100) d'une section est le x d'entrée (y=0) de la suivante : les
+ * raccords tombent juste à toutes les largeurs. Le contrat, de haut en
+ * bas : la tour (12) → 26 → le voyageur → 80 → le poteau → 15 → le feu
+ * → 85 → la plume → 30 → la porte de l'auberge, où la route s'arrête.
+ */
+const ROUTE = {
+    heros: 'M12 96 C18 97 22 98 26 100',
+    voyageur: 'M26 0 C32 25 16 40 11 62 C8 78 10 88 14 92 C30 97 55 92 80 100',
+    poteau: 'M80 0 C86 12 90 30 92 46 C93 60 88 72 70 80 C50 88 30 90 15 100',
+    feu: 'M15 0 C12 25 10 45 9 62 C8 74 10 80 14 84 C28 94 55 92 85 100',
+    plume: 'M85 0 C88 25 90 45 90 62 C90 76 85 86 65 92 C50 96 40 97 30 100',
+    auberge: 'M30 0 C27 20 22 38 18 55 C15 68 13.5 78 12.5 88',
+};
 
 /**
  * L'accueil : la couverture du livre.
@@ -175,6 +196,18 @@ const ETOILES = [
                 aria-hidden="true"
             ></span>
 
+            <!-- La route part du pied de la tour. -->
+            <TraceDeRoute
+                :trace="ROUTE.heros"
+                class="hidden text-laiton-400/30 lg:block"
+            />
+
+            <!-- La constellation du dé, dans le ciel à droite. -->
+            <ConstellationDuDe
+                class="pointer-events-none absolute right-[9%] top-[12%] hidden w-44 text-laiton-300/25 lg:block"
+                aria-hidden="true"
+            />
+
             <!-- Les bords du monde : la tour veille à gauche, le serpent
                  des cartes nage à droite, en filigrane sous la lueur. -->
             <TourDeGuet
@@ -265,10 +298,18 @@ const ETOILES = [
             class="entree-en-scene relative border-t border-encre-800 px-6 py-16"
         >
             <!-- L'histoire des marges, premier temps : le voyageur se met
-                 en route. Elle descend avec la page, en zigzag, jusqu'à
-                 l'auberge du dernier appel. -->
+                 en route. La route passe sous ses pas et descend, en
+                 zigzag, jusqu'à l'auberge du dernier appel. -->
+            <TraceDeRoute
+                :trace="ROUTE.voyageur"
+                class="hidden text-laiton-400/30 lg:block"
+            />
             <VoyageurEnMarche
                 class="pointer-events-none absolute bottom-2 left-[4%] hidden w-36 text-laiton-400/[0.15] lg:block"
+                aria-hidden="true"
+            />
+            <BosquetDePins
+                class="pointer-events-none absolute bottom-3 right-[16%] hidden w-24 text-laiton-400/[0.13] lg:block"
                 aria-hidden="true"
             />
             <div class="mx-auto max-w-3xl text-center">
@@ -303,8 +344,16 @@ const ETOILES = [
             class="entree-en-scene relative border-t border-encre-800 px-6 py-16"
         >
             <!-- Deuxième temps : la croisée des chemins, deux mondes. -->
+            <TraceDeRoute
+                :trace="ROUTE.poteau"
+                class="hidden text-laiton-400/30 lg:block"
+            />
             <PoteauIndicateur
                 class="pointer-events-none absolute right-[4%] top-10 hidden w-32 text-laiton-400/[0.15] lg:block"
+                aria-hidden="true"
+            />
+            <BosquetDePins
+                class="pointer-events-none absolute bottom-4 left-[10%] hidden w-20 -scale-x-100 text-laiton-400/[0.12] lg:block"
                 aria-hidden="true"
             />
             <div class="mx-auto max-w-3xl text-center">
@@ -352,10 +401,30 @@ const ETOILES = [
             class="entree-en-scene relative border-t border-encre-800 px-6 py-16"
         >
             <!-- Troisième temps : la halte, le feu, le conteur. -->
+            <TraceDeRoute
+                :trace="ROUTE.feu"
+                class="hidden text-laiton-400/30 lg:block"
+            />
             <FeuDeCamp
                 class="pointer-events-none absolute bottom-10 left-[5%] hidden w-32 text-laiton-400/[0.15] lg:block"
                 aria-hidden="true"
             />
+            <!-- Trois lucioles autour du feu, au battement lent. -->
+            <span
+                v-for="(luciole, i) in [
+                    { left: '13%', bottom: '11rem', delay: '0s' },
+                    { left: '16%', bottom: '8rem', delay: '0.9s' },
+                    { left: '10.5%', bottom: '6.5rem', delay: '1.7s' },
+                ]"
+                :key="i"
+                class="pointer-events-none absolute hidden h-1 w-1 rounded-full bg-laiton-300/40 motion-safe:animate-pulse-slow lg:block"
+                :style="{
+                    left: luciole.left,
+                    bottom: luciole.bottom,
+                    animationDelay: luciole.delay,
+                }"
+                aria-hidden="true"
+            ></span>
             <div class="mx-auto max-w-3xl text-center">
                 <p class="mention text-laiton-400">Le conteur veille</p>
 
@@ -439,6 +508,10 @@ const ETOILES = [
             class="entree-en-scene relative border-t border-encre-800 px-6 py-16"
         >
             <!-- Quatrième temps : ce qui s'est passé s'écrit. -->
+            <TraceDeRoute
+                :trace="ROUTE.plume"
+                class="hidden text-laiton-400/30 lg:block"
+            />
             <PlumeEtEncrier
                 class="pointer-events-none absolute bottom-8 right-[6%] hidden w-28 text-laiton-400/[0.15] lg:block"
                 aria-hidden="true"
@@ -500,11 +573,30 @@ const ETOILES = [
                 aria-hidden="true"
             ></div>
             <!-- Dernier temps : le voyage s'achève à l'auberge, fenêtre
-                 éclairée et enseigne au d20. On y prend place. -->
+                 éclairée et enseigne au d20. La route s'arrête à sa
+                 porte. -->
+            <TraceDeRoute
+                :trace="ROUTE.auberge"
+                class="hidden text-laiton-400/30 lg:block"
+            />
             <AubergeDuSeuil
                 class="pointer-events-none absolute bottom-6 left-[6%] hidden w-44 text-laiton-400/[0.16] lg:block"
                 aria-hidden="true"
             />
+            <!-- Les dernières pierres du chemin, devant la porte. -->
+            <svg
+                class="pointer-events-none absolute bottom-7 left-[18%] hidden w-14 text-laiton-400/[0.14] lg:block"
+                viewBox="0 0 60 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.2"
+                stroke-linecap="round"
+                aria-hidden="true"
+            >
+                <path
+                    d="M4 14c3-4 8-4 11 0M22 16c3-4 8-4 11 0M40 13c3-4 8-4 11 0"
+                />
+            </svg>
             <div class="relative mx-auto max-w-xl">
                 <p class="mention text-laiton-400">La table est dressée</p>
                 <h2
