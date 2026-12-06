@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import Index from '@/Pages/Parties/Index.vue';
 import Register from '@/Pages/Auth/Register.vue';
+import Edit from '@/Pages/Profile/Edit.vue';
+import Chandelle from '@/Components/Gravures/Chandelle.vue';
 import EmblemeMonde from '@/Components/Gravures/EmblemeMonde.vue';
 
 /**
@@ -184,6 +186,100 @@ describe('Le registre des parties', () => {
         expect(anneau.find('circle').exists()).toBe(true);
         expect(d20.find('circle').exists()).toBe(false);
         expect(inconnu.find('svg').exists()).toBe(true);
+    });
+});
+
+describe('Le compte en onglets', () => {
+    const coquillesCompte = {
+        global: {
+            mocks: coquilles.global.mocks,
+            stubs: {
+                AuthenticatedLayout: coquilles.global.stubs.AuthenticatedLayout,
+                UpdateProfileInformationForm: {
+                    template: '<p>contenu-profil</p>',
+                },
+                UpdatePasswordForm: { template: '<p>contenu-mot-de-passe</p>' },
+                PreferencesLecture: { template: '<p>contenu-lecture</p>' },
+                DeleteUserForm: { template: '<p>contenu-quitter</p>' },
+            },
+        },
+    };
+
+    /**
+     * `isVisible()` de test-utils rend vrai apres la bascule alors que le
+     * style porte bien `display: none` (verifie a la main) : on lit donc le
+     * style que v-show ecrit, c'est lui la verite du rendu.
+     */
+    const estAffichee = (page, id) =>
+        !(page.get(id).attributes('style') ?? '').includes('display: none');
+
+    it("montre une section a la fois, sans demonter les autres", async () => {
+        window.history.replaceState(null, '', '#profil');
+        const page = mount(Edit, coquillesCompte);
+
+        expect(estAffichee(page, '#section-profil')).toBe(true);
+        expect(estAffichee(page, '#section-lecture')).toBe(false);
+
+        await page
+            .findAll('[role="tab"]')
+            .find((o) => o.text() === 'Lecture et thème')
+            .trigger('click');
+
+        expect(estAffichee(page, '#section-profil')).toBe(false);
+        expect(estAffichee(page, '#section-lecture')).toBe(true);
+        // v-show, pas v-if : la section cachee est toujours montee, un
+        // champ a moitie saisi survit au changement d'onglet.
+        expect(page.get('#section-profil').text()).toContain('contenu-profil');
+    });
+
+    it("ouvre l'onglet que l'ancre de l'URL demande", () => {
+        window.history.replaceState(null, '', '#lecture');
+        const page = mount(Edit, coquillesCompte);
+
+        expect(estAffichee(page, '#section-lecture')).toBe(true);
+        expect(estAffichee(page, '#section-profil')).toBe(false);
+    });
+});
+
+describe('La chandelle', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+    });
+
+    it("se laisse souffler quand le sort le veut, puis se rallume seule", async () => {
+        vi.useFakeTimers();
+        // Le hasard forcé : le test vérifie l'extinction, pas la chance.
+        vi.spyOn(Math, 'random').mockReturnValue(0);
+
+        const bougie = mount(Chandelle, { props: { eteignable: true } });
+
+        await bougie.get('.zone-souffle').trigger('pointerenter');
+
+        expect(bougie.emitted('allumee')).toEqual([[false]]);
+        expect(bougie.find('.fumee').exists()).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(3800);
+
+        expect(bougie.emitted('allumee')).toEqual([[false], [true]]);
+        expect(bougie.find('.fumee').exists()).toBe(false);
+    });
+
+    it('resiste au souffle quand le hasard la protege', async () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0.99);
+
+        const bougie = mount(Chandelle, { props: { eteignable: true } });
+
+        await bougie.get('.zone-souffle').trigger('pointerenter');
+
+        expect(bougie.emitted('allumee')).toBeUndefined();
+        expect(bougie.find('.fumee').exists()).toBe(false);
+    });
+
+    it("ne propose pas le jeu quand elle n'est pas eteignable", () => {
+        const bougie = mount(Chandelle);
+
+        expect(bougie.find('.zone-souffle').exists()).toBe(false);
     });
 });
 

@@ -101,12 +101,21 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
                                 <DropdownLink :href="route('profile.edit')">
                                     Mon compte
                                 </DropdownLink>
-                                <DropdownLink
+                                <!-- Filament vit hors d'Inertia : une visite
+                                     SPA recevrait sa page entiere et
+                                     l'afficherait dans la modale d'erreur.
+                                     Un vrai lien, et un nouvel onglet : on
+                                     administre A COTE de la partie. -->
+                                <a
                                     v-if="$page.props.auth.user.is_admin"
                                     href="/admin"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="block w-full px-4 py-2 text-start text-sm leading-5 text-stone-700 transition hover:bg-parchemin-100 focus:bg-parchemin-100 focus:outline-none dark:text-stone-300 dark:hover:bg-encre-700"
                                 >
                                     Administration
-                                </DropdownLink>
+                                    <span aria-hidden="true">&nbsp;↗</span>
+                                </a>
                                 <DropdownLink
                                     :href="route('logout')"
                                     method="post"
@@ -183,12 +192,18 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
                         <ResponsiveNavLink :href="route('profile.edit')">
                             Mon compte
                         </ResponsiveNavLink>
-                        <ResponsiveNavLink
+                        <!-- Meme raison qu'en haut : Filament vit hors
+                             d'Inertia, le lien doit etre un vrai lien. -->
+                        <a
                             v-if="$page.props.auth.user.is_admin"
                             href="/admin"
+                            target="_blank"
+                            rel="noopener"
+                            class="block w-full border-l-4 border-transparent py-2 pe-4 ps-3 text-start text-base font-medium text-stone-600 transition hover:border-parchemin-200 hover:bg-parchemin-100 hover:text-stone-900 focus:outline-none dark:text-stone-400 dark:hover:bg-encre-700 dark:hover:text-stone-100"
                         >
                             Administration
-                        </ResponsiveNavLink>
+                            <span aria-hidden="true">&nbsp;↗</span>
+                        </a>
                         <ResponsiveNavLink
                             :href="route('logout')"
                             method="post"

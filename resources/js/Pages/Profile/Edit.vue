@@ -5,6 +5,7 @@ import PreferencesLecture from './Partials/PreferencesLecture.vue';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm.vue';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm.vue';
 import { Head } from '@inertiajs/vue3';
+import { ref } from 'vue';
 
 defineProps({
     mustVerifyEmail: {
@@ -16,11 +17,16 @@ defineProps({
 });
 
 /**
- * La table des matières du compte : des ancres, pas des onglets.
+ * Le compte en onglets : une section à la fois.
  *
- * Quatre sections tiennent sur un écran et demi ; des onglets cacheraient
- * trois sections pour en montrer une, alors qu'une ancre descend et que
- * tout reste trouvable au défilement.
+ * La version en ancres empilait tout sur une colonne, et elle se lisait
+ * comme une page sans fin (retour de Cédric, 6 décembre 2026). L'onglet
+ * montre une seule chose, à hauteur d'écran. Les sections cachées restent
+ * MONTÉES (v-show) : un mot de passe à moitié saisi ne doit pas s'effacer
+ * parce qu'on est allé voir un autre onglet.
+ *
+ * L'ancre suit l'onglet dans l'URL : un lien vers #lecture ouvre la bonne
+ * section, et F5 ne ramène pas au début.
  */
 const SECTIONS = [
     { ancre: 'profil', libelle: 'Profil' },
@@ -28,14 +34,24 @@ const SECTIONS = [
     { ancre: 'lecture', libelle: 'Lecture et thème' },
     { ancre: 'quitter', libelle: 'Quitter la table', grave: true },
 ];
+
+const depuisLAncre = window.location.hash.slice(1);
+
+const ongletActif = ref(
+    SECTIONS.some((s) => s.ancre === depuisLAncre) ? depuisLAncre : 'profil',
+);
+
+const choisir = (ancre) => {
+    ongletActif.value = ancre;
+    // replaceState plutôt que location.hash : changer le hash ferait
+    // défiler la page vers un élément du même nom.
+    window.history.replaceState(null, '', `#${ancre}`);
+};
 </script>
 
 <template>
     <Head title="Mon compte" />
 
-    <!-- Assez large pour que les formulaires posent leurs champs sur deux
-         colonnes, sans retomber dans le max-w-7xl d'origine où trois
-         feuilles étroites flottaient dans le vide. -->
     <AuthenticatedLayout largeur="max-w-5xl">
         <template #header>
             <h1 class="titre-ouvrage text-2xl">Mon compte</h1>
@@ -45,32 +61,44 @@ const SECTIONS = [
             <div
                 class="mx-auto grid max-w-5xl gap-10 px-4 sm:px-6 lg:grid-cols-[13rem,1fr] lg:px-8"
             >
-                <!-- La table des matières. Collante sur grand écran ; sur
-                     mobile elle devient une ligne d'ancres au-dessus des
-                     feuilles. -->
+                <!-- Les onglets. Verticaux sur grand écran, en ligne sur
+                     mobile ; le filet de laiton marque l'actif, comme les
+                     canaux du composeur en salle. -->
                 <nav
+                    role="tablist"
                     aria-label="Sections du compte"
-                    class="max-lg:-mx-1 max-lg:flex max-lg:flex-wrap max-lg:gap-x-4 max-lg:gap-y-1 lg:sticky lg:top-6 lg:self-start"
+                    class="max-lg:flex max-lg:flex-wrap max-lg:gap-x-2 max-lg:gap-y-1 max-lg:border-b max-lg:border-parchemin-200 max-lg:pb-2 max-lg:dark:border-encre-700 lg:sticky lg:top-6 lg:space-y-0.5 lg:self-start"
                 >
-                    <a
+                    <button
                         v-for="section in SECTIONS"
                         :key="section.ancre"
-                        :href="`#${section.ancre}`"
-                        class="block rounded px-1 py-1.5 text-sm transition lg:border-l-2 lg:border-transparent lg:px-3 lg:hover:border-laiton-400"
-                        :class="
+                        type="button"
+                        role="tab"
+                        :aria-selected="ongletActif === section.ancre"
+                        :aria-controls="`section-${section.ancre}`"
+                        class="block rounded px-3 py-1.5 text-start text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 max-lg:rounded-md lg:w-full lg:border-l-2 lg:py-2"
+                        :class="[
+                            ongletActif === section.ancre
+                                ? 'bg-parchemin-50 font-medium shadow-feuille dark:bg-encre-800 dark:shadow-feuille-sombre max-lg:bg-parchemin-50 lg:border-laiton-500 lg:bg-parchemin-50 lg:dark:bg-encre-800'
+                                : 'border-transparent hover:bg-parchemin-50/60 dark:hover:bg-encre-800/60',
                             section.grave
-                                ? 'text-cire-600 hover:text-cire-500 dark:text-cire-400 dark:hover:text-cire-400'
-                                : 'text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200'
-                        "
+                                ? 'text-cire-600 dark:text-cire-400'
+                                : ongletActif === section.ancre
+                                  ? 'text-stone-900 dark:text-stone-100'
+                                  : 'text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200',
+                        ]"
+                        @click="choisir(section.ancre)"
                     >
                         {{ section.libelle }}
-                    </a>
+                    </button>
                 </nav>
 
-                <div class="min-w-0 space-y-8">
+                <div class="min-w-0">
                     <section
-                        id="profil"
-                        class="feuille grain-papier scroll-mt-6 p-6 sm:p-9"
+                        v-show="ongletActif === 'profil'"
+                        id="section-profil"
+                        role="tabpanel"
+                        class="feuille grain-papier p-6 sm:p-9"
                     >
                         <UpdateProfileInformationForm
                             :must-verify-email="mustVerifyEmail"
@@ -79,15 +107,19 @@ const SECTIONS = [
                     </section>
 
                     <section
-                        id="mot-de-passe"
-                        class="feuille grain-papier scroll-mt-6 p-6 sm:p-9"
+                        v-show="ongletActif === 'mot-de-passe'"
+                        id="section-mot-de-passe"
+                        role="tabpanel"
+                        class="feuille grain-papier p-6 sm:p-9"
                     >
                         <UpdatePasswordForm />
                     </section>
 
                     <section
-                        id="lecture"
-                        class="feuille grain-papier scroll-mt-6 p-6 sm:p-9"
+                        v-show="ongletActif === 'lecture'"
+                        id="section-lecture"
+                        role="tabpanel"
+                        class="feuille grain-papier p-6 sm:p-9"
                     >
                         <PreferencesLecture />
                     </section>
@@ -95,8 +127,10 @@ const SECTIONS = [
                     <!-- La zone grave porte la cire dès sa bordure : on sait
                          où l'on met les pieds avant d'avoir lu. -->
                     <section
-                        id="quitter"
-                        class="feuille grain-papier scroll-mt-6 border-cire-500/50 p-6 dark:border-cire-600/50 sm:p-9"
+                        v-show="ongletActif === 'quitter'"
+                        id="section-quitter"
+                        role="tabpanel"
+                        class="feuille grain-papier border-cire-500/50 p-6 dark:border-cire-600/50 sm:p-9"
                     >
                         <DeleteUserForm />
                     </section>
