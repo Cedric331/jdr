@@ -224,25 +224,15 @@
        L'italique seul ne la détachait pas assez : sur un paragraphe plein,
        la table relisait pour trouver où la voix commence (constaté par
        Cédric le 6 décembre 2026). Un lavis de laiton très pâle la souligne
-       comme un passage marqué dans un manuscrit, sans toucher au texte :
-       le laiton reste un fond, jamais une couleur de lecture, et la copie
-       du texte reste exacte. `box-decoration-break` garde le lavis propre
-       quand la réplique se replie sur plusieurs lignes. */
+       sur sa propre ligne, en italique, et rien d'autre : le lavis de
+       laiton essayé d'abord a été rejeté par Cédric (7 décembre 2026),
+       un fond sous du texte qu'on lit deux heures est une surcharge. La
+       réplique garde la couleur et la taille du récit ; seule la ligne
+       d'air au-dessus et au-dessous la détache de la narration. */
     .replique-du-mj {
+        display: block;
         font-style: italic;
-        font-weight: 500;
-        color: theme('colors.stone.900');
-        background: theme('colors.laiton.500 / 10%');
-        border-radius: 0.2em;
-        padding: 0.05em 0.25em;
-        margin: 0 -0.05em;
-        box-decoration-break: clone;
-        -webkit-box-decoration-break: clone;
-    }
-
-    .dark .replique-du-mj {
-        color: theme('colors.parchemin.50');
-        background: theme('colors.laiton.400 / 13%');
+        margin: 1em 0;
     }
 
     /* La narration. Elle porte le réglage de taille : c'est elle qu'on lit

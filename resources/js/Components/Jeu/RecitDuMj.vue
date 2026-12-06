@@ -1,20 +1,20 @@
 <script setup>
+import { computed } from 'vue';
+
 /**
  * Le récit du maître du jeu.
  *
- * Deux régimes dans un même paragraphe : ce que le narrateur décrit, et ce
- * qu'un personnage dit. Les répliques passent en italique sous un lavis de
- * laiton pâle (`.replique-du-mj`), ce qui les détache sans les sortir de la
- * phrase qui les introduit : « Bonjour », dit l'aubergiste. se lit d'un
- * trait, et couper après la réplique laisserait une virgule orpheline en
- * tête de ligne. L'italique seul ne suffisait pas, constat de Cédric sur
- * une vraie ouverture.
+ * Deux régimes dans un même message : ce que le narrateur décrit, et ce
+ * qu'un personnage dit. Une réplique vit SUR SA PROPRE LIGNE, en italique,
+ * à la taille et à la couleur du récit, avec une ligne d'air de chaque
+ * côté : décision de Cédric (7 décembre 2026), qui a rejeté le lavis de
+ * fond essayé d'abord, trop lourd pour un texte qu'on lit deux heures.
  *
  * Le découpage vient du SERVEUR, du même service qui dirige la voix. Rien
  * n'est décidé ici : sans cela, on finirait par entendre une réplique là où
  * on n'en voit pas.
  */
-defineProps({
+const props = defineProps({
     texte: { type: String, required: true },
 
     /**
@@ -32,6 +32,32 @@ defineProps({
      */
     lettrine: { type: Boolean, default: false },
 });
+
+/**
+ * Les sauts de ligne qui BORDENT une réplique sont retirés de l'affichage :
+ * c'est la mise en page qui fait la ligne d'air, et la garder en plus des
+ * sauts écrits par le MJ doublerait l'espace quand il met déjà la réplique
+ * dans son propre paragraphe. Le texte lui-même n'est jamais réécrit, on
+ * ne touche qu'au blanc de bordure.
+ */
+const affiches = computed(() => {
+    if (!props.segments?.length) return null;
+
+    return props.segments.map((part, i) => {
+        let texte = part.texte;
+
+        if (!part.dialogue) {
+            if (props.segments[i + 1]?.dialogue) {
+                texte = texte.replace(/\s+$/, '');
+            }
+            if (props.segments[i - 1]?.dialogue) {
+                texte = texte.replace(/^\s+/, '');
+            }
+        }
+
+        return { ...part, texte };
+    });
+});
 </script>
 
 <template>
@@ -39,8 +65,8 @@ defineProps({
         class="texte-recit whitespace-pre-wrap text-stone-800 dark:text-stone-200"
         :class="{ lettrine }"
     >
-        <template v-if="segments?.length">
-            <template v-for="(part, i) in segments" :key="i">
+        <template v-if="affiches">
+            <template v-for="(part, i) in affiches" :key="i">
                 <em v-if="part.dialogue" class="replique-du-mj">{{
                     part.texte
                 }}</em><template v-else>{{ part.texte }}</template>

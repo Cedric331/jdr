@@ -910,9 +910,15 @@ réplique là où on n'en **voit** pas.
 
 `marquer()` tient un invariant, et il est testé : **concaténer les parties
 redonne le texte exact**. On met en italique, on ne réécrit jamais ce que
-le MJ a écrit. Les parties restent **en ligne**, pas en blocs : couper
-après « Bonjour », dit l'aubergiste. laisserait une virgule orpheline en
-tête de ligne, et se lirait plus mal, pas mieux.
+le MJ a écrit. À l'écran, une réplique vit **sur sa propre ligne**, en
+italique, à la taille et à la couleur du récit, avec une ligne d'air de
+chaque côté : décision de Cédric (7 décembre 2026), qui a rejeté le lavis
+de fond essayé d'abord, trop lourd pour un texte qu'on lit deux heures.
+Seul le **blanc de bordure** d'une réplique est retiré de l'affichage,
+jamais le texte : la mise en page fait la ligne d'air, et la garder en
+plus des sauts écrits par le MJ doublerait l'espace. Dans le **livre**
+imprimé, en revanche, les répliques restent en ligne dans leur
+paragraphe : c'est la typographie d'un roman, pas celle d'un écran.
 
 Le prompt demande au MJ des **guillemets français** pour toute parole, et
 lui interdit de réécrire le détail d'un jet dans sa narration : la table
