@@ -106,8 +106,10 @@ describe('Le registre des parties', () => {
             .find((o) => o.text() === 'Terminées')
             .trigger('click');
 
-        expect(page.text()).toContain('Les cryptes');
-        expect(page.text()).not.toContain('La Veillée de Bree');
+        // L'assertion vise la LISTE : le bandeau « Reprendre » au-dessus
+        // garde sa partie en cours quel que soit le filtre, c'est voulu.
+        expect(page.find('ul').text()).toContain('Les cryptes');
+        expect(page.find('ul').text()).not.toContain('La Veillée de Bree');
 
         await onglets
             .find((o) => o.text() === 'Brouillons')
@@ -117,6 +119,57 @@ describe('Le registre des parties', () => {
         // En revanche « Toutes » ramene tout.
         await onglets.find((o) => o.text() === 'Toutes').trigger('click');
         expect(page.text()).toContain('La Veillée de Bree');
+    });
+
+    it('met la table vivante la plus recente en main, des qu il y a a chercher', () => {
+        const page = mount(Index, {
+            ...coquilles,
+            props: {
+                parties: [
+                    unePartie({ id: 2, statutCle: 'terminee', statut: 'Terminée', titre: 'Les cryptes' }),
+                    unePartie(),
+                ],
+            },
+        });
+
+        // Le bandeau nomme la partie EN COURS, pas la premiere de la liste.
+        expect(page.text()).toContain('Reprendre');
+        const bandeau = page.findAll('a').find((a) => a.text().includes('Reprendre'));
+        expect(bandeau.text()).toContain('La Veillée de Bree');
+    });
+
+    it('ne repete pas la carte en bandeau quand il n y a qu une partie', () => {
+        const page = mount(Index, {
+            ...coquilles,
+            props: { parties: [unePartie()] },
+        });
+
+        expect(page.text()).not.toContain('Reprendre');
+    });
+
+    it('tient la Chronique du monde en marge quand elle a des lignes', () => {
+        const entree = {
+            id: 1,
+            nom: 'Elwen la Prudente',
+            peuple: 'Hobbit de la Comté',
+            destin: 'Morte',
+            destinCle: 'mort',
+            actes: 'Elle a rendu la carte volée et payé de sa vie.',
+        };
+
+        const avec = mount(Index, {
+            ...coquilles,
+            props: { parties: [unePartie()], chronique: [entree] },
+        });
+        const sans = mount(Index, {
+            ...coquilles,
+            props: { parties: [unePartie()] },
+        });
+
+        expect(avec.text()).toContain('La Chronique du monde');
+        expect(avec.text()).toContain('Elwen la Prudente');
+        expect(avec.text()).toContain('Morte');
+        expect(sans.text()).not.toContain('La Chronique du monde');
     });
 
     it('porte l embleme du monde de chaque partie', () => {

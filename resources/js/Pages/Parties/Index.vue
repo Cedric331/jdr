@@ -9,6 +9,9 @@ import { useConfirmation } from '@/Composables/useConfirmation';
 
 const props = defineProps({
     parties: Array,
+    // Les dernieres lignes publiees de la Chronique du monde (section 12),
+    // la seule histoire qui franchit la frontiere d'une partie.
+    chronique: { type: Array, default: () => [] },
 });
 
 /**
@@ -108,6 +111,29 @@ const partiesVisibles = computed(() => {
 
     return props.parties.filter((p) => onglet.statuts.includes(p.statutCle));
 });
+
+/**
+ * La partie a reprendre : la plus recente des tables vivantes. La liste
+ * arrive triee par derniere seance, la premiere active est donc la bonne.
+ * Le bandeau n'existe que s'il y a plusieurs parties : avec une seule,
+ * il repeterait la carte juste en dessous.
+ */
+const aReprendre = computed(() =>
+    props.parties.length > 1
+        ? props.parties.find((p) =>
+              ['en_cours', 'en_pause'].includes(p.statutCle),
+          )
+        : null,
+);
+
+/** Le destin d'une entree de Chronique, dans la teinte de sa gravite. */
+const DESTINS = {
+    mort: 'text-cire-600 dark:text-cire-400',
+    perdu: 'text-cire-600 dark:text-cire-400',
+    vivant: 'text-lierre-600 dark:text-lierre-400',
+    disparu: 'text-stone-500 dark:text-stone-400',
+    exil: 'text-stone-500 dark:text-stone-400',
+};
 </script>
 
 <template>
@@ -130,177 +156,311 @@ const partiesVisibles = computed(() => {
         </template>
 
         <div class="py-8">
-            <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-                <!-- Première visite : la carte au trait, et ce qu'il faut
-                     faire. On ne laisse pas l'écran vide sans direction. -->
+            <div
+                class="mx-auto px-4 sm:px-6 lg:px-8"
+                :class="chronique.length ? 'max-w-5xl' : 'max-w-4xl'"
+            >
+                <!-- La Chronique tient la marge, comme le journal tient la
+                     sienne en salle : le registre reste la colonne maitresse. -->
                 <div
-                    v-if="parties.length === 0"
-                    class="feuille grain-papier animate-apparait px-6 py-14 text-center"
+                    :class="
+                        chronique.length
+                            ? 'lg:grid lg:grid-cols-[minmax(0,1fr),19rem] lg:items-start lg:gap-8'
+                            : ''
+                    "
                 >
-                    <CarteAuTrait
-                        class="mx-auto h-24 w-auto text-laiton-500 dark:text-laiton-400"
-                    />
-                    <h2 class="titre-ouvrage mt-5 text-xl">
-                        La table est encore vide
-                    </h2>
-                    <p
-                        class="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-stone-600 dark:text-stone-400"
-                    >
-                        Créez une partie, invitez vos joueurs avec un lien, et
-                        chacun décrira son personnage. Le MJ écrira la scène
-                        d'ouverture quand tout le monde sera prêt.
-                    </p>
-                    <Link
-                        :href="route('parties.create')"
-                        class="mt-6 inline-flex items-center justify-center rounded-md border border-laiton-600 bg-gradient-to-b from-laiton-500 to-laiton-600 px-4 py-2 text-sm font-semibold text-parchemin-50 shadow-sm transition hover:from-laiton-400 hover:to-laiton-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:border-laiton-500 dark:from-laiton-400 dark:to-laiton-500 dark:text-encre-950 dark:hover:from-laiton-300 dark:hover:to-laiton-400"
-                    >
-                        Créer ma première partie
-                    </Link>
-                </div>
-
-                <template v-else>
-                    <!-- Les onglets du registre. Des boutons, pas des liens :
-                         le tri est une affaire d'affichage, il ne recharge
-                         rien. -->
-                    <div
-                        v-if="ongletsUtiles.length"
-                        class="mb-5 flex gap-6 border-b border-parchemin-200 text-sm dark:border-encre-700"
-                        role="tablist"
-                        aria-label="Filtrer les parties"
-                    >
-                        <button
-                            v-for="onglet in ongletsUtiles"
-                            :key="onglet.cle"
-                            type="button"
-                            role="tab"
-                            :aria-selected="filtre === onglet.cle"
-                            class="onglet-registre relative pb-2 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-                            :class="
-                                filtre === onglet.cle
-                                    ? 'est-actif text-stone-900 dark:text-stone-100'
-                                    : 'text-stone-500 hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200'
-                            "
-                            @click="filtre = onglet.cle"
+                    <div class="min-w-0">
+                        <!-- Première visite : la carte au trait, et ce qu'il faut
+                     faire. On ne laisse pas l'écran vide sans direction. -->
+                        <div
+                            v-if="parties.length === 0"
+                            class="feuille grain-papier animate-apparait px-6 py-14 text-center"
                         >
-                            {{ onglet.libelle }}
-                        </button>
-                    </div>
-
-                    <ul class="space-y-3">
-                        <li
-                            v-for="partie in partiesVisibles"
-                            :key="partie.id"
-                            class="group/carte relative"
-                        >
-                            <Link
-                                :href="route('parties.show', partie.slug)"
-                                class="feuille grain-papier group relative flex overflow-hidden transition hover:-translate-y-0.5 hover:border-laiton-300 dark:hover:border-laiton-700"
+                            <CarteAuTrait
+                                class="mx-auto h-24 w-auto text-laiton-500 dark:text-laiton-400"
+                            />
+                            <h2 class="titre-ouvrage mt-5 text-xl">
+                                La table est encore vide
+                            </h2>
+                            <p
+                                class="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-stone-600 dark:text-stone-400"
                             >
-                                <!-- La tranche du dossier : on reconnaît
-                                     l'état d'une partie du coin de l'œil,
-                                     avant d'avoir lu son nom. -->
+                                Créez une partie, invitez vos joueurs avec un
+                                lien, et chacun décrira son personnage. Le MJ
+                                écrira la scène d'ouverture quand tout le monde
+                                sera prêt.
+                            </p>
+                            <Link
+                                :href="route('parties.create')"
+                                class="mt-6 inline-flex items-center justify-center rounded-md border border-laiton-600 bg-gradient-to-b from-laiton-500 to-laiton-600 px-4 py-2 text-sm font-semibold text-parchemin-50 shadow-sm transition hover:from-laiton-400 hover:to-laiton-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:border-laiton-500 dark:from-laiton-400 dark:to-laiton-500 dark:text-encre-950 dark:hover:from-laiton-300 dark:hover:to-laiton-400"
+                            >
+                                Créer ma première partie
+                            </Link>
+                        </div>
+
+                        <template v-else>
+                            <!-- La table vivante la plus récente, mise en main : une
+                         séance commence par « on reprend », pas par une
+                         recherche dans la liste. -->
+                            <Link
+                                v-if="aReprendre"
+                                :href="route('parties.show', aReprendre.slug)"
+                                class="feuille grain-papier group/reprendre mb-6 flex items-stretch overflow-hidden transition hover:-translate-y-0.5 hover:border-laiton-300 dark:hover:border-laiton-700"
+                            >
                                 <span
-                                    class="w-1 shrink-0 opacity-70 transition group-hover:opacity-100"
-                                    :class="
-                                        TRANCHES[partie.statutCle] ??
-                                        TRANCHES.brouillon
-                                    "
+                                    class="w-1 shrink-0 bg-lierre-500"
                                     aria-hidden="true"
                                 ></span>
-
-                                <!-- L'emblème du monde, au trait : le
-                                     registre reconnaît un jeu à sa figure
-                                     avant de lire son nom. -->
                                 <span
-                                    class="flex w-16 shrink-0 items-center justify-center border-r border-parchemin-200 bg-parchemin-100/60 text-laiton-600 transition group-hover:text-laiton-500 dark:border-encre-700 dark:bg-encre-900/50 dark:text-laiton-400 max-sm:hidden"
+                                    class="flex w-16 shrink-0 items-center justify-center border-r border-parchemin-200 bg-parchemin-100/60 text-laiton-600 dark:border-encre-700 dark:bg-encre-900/50 dark:text-laiton-400 max-sm:hidden"
                                     aria-hidden="true"
                                 >
                                     <EmblemeMonde
-                                        :systeme="partie.systeme"
+                                        :systeme="aReprendre.systeme"
                                         class="h-7 w-9"
                                     />
                                 </span>
-
-                                <span class="block min-w-0 flex-1 p-5">
+                                <span class="block min-w-0 flex-1 px-5 py-4">
+                                    <span class="mention block">Reprendre</span>
                                     <span
-                                        class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
+                                        class="titre-ouvrage mt-0.5 block text-lg"
                                     >
-                                        <span
-                                            class="titre-ouvrage block text-lg transition group-hover:text-stone-700 dark:group-hover:text-white"
-                                        >
-                                            {{ partie.titre }}
-                                        </span>
-                                        <span
-                                            class="mention"
-                                            :class="
-                                                TONS[partie.statutCle] ??
-                                                TONS.brouillon
-                                            "
-                                        >
-                                            <span
-                                                class="me-1.5 inline-block h-1.5 w-1.5 rounded-full align-[1.5px]"
-                                                :class="
-                                                    PASTILLES[
-                                                        partie.statutCle
-                                                    ] ?? PASTILLES.brouillon
-                                                "
-                                                aria-hidden="true"
-                                            ></span>
-                                            {{ partie.statut }}
-                                        </span>
+                                        {{ aReprendre.titre }}
                                     </span>
-
                                     <span
-                                        class="mt-2 block text-sm text-stone-600 dark:text-stone-400"
-                                    >
-                                        {{ partie.regles }}
-                                        <span class="text-laiton-400">·</span>
-                                        {{ partie.joueurs }}
-                                        {{
-                                            partie.joueurs > 1
-                                                ? 'joueurs'
-                                                : 'joueur'
-                                        }}
-                                        <template v-if="partie.role === 'hote'">
-                                            <span class="text-laiton-400"
-                                                >·</span
-                                            >
-                                            vous êtes l'hôte
-                                        </template>
-                                    </span>
-
-                                    <span
-                                        class="mt-1 block text-xs italic text-stone-400 dark:text-stone-600"
+                                        class="mt-0.5 block text-xs italic text-stone-500 dark:text-stone-400"
                                     >
                                         {{
-                                            partie.derniereSeance
-                                                ? `Dernière séance ${partie.derniereSeance}`
-                                                : 'Jamais jouée'
+                                            aReprendre.derniereSeance
+                                                ? `Dernière séance ${aReprendre.derniereSeance}`
+                                                : 'La scène d’ouverture vous attend'
                                         }}
                                     </span>
                                 </span>
+                                <span
+                                    class="flex items-center pr-5 text-laiton-500 transition group-hover/reprendre:translate-x-0.5 group-hover/reprendre:text-laiton-400"
+                                    aria-hidden="true"
+                                >
+                                    <svg
+                                        class="h-5 w-5"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="1.6"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                    >
+                                        <path d="M5 12h14M13 6l6 6-6 6" />
+                                    </svg>
+                                </span>
                             </Link>
 
-                            <button
-                                v-if="partie.peutSupprimer"
-                                type="button"
-                                class="absolute bottom-4 right-4 rounded border border-parchemin-200 bg-parchemin-50/80 px-2.5 py-1 text-xs text-stone-500 opacity-0 transition hover:border-cire-400 hover:text-cire-600 focus-visible:opacity-100 group-hover/carte:opacity-100 dark:border-encre-700 dark:bg-encre-900/70 dark:text-stone-500 dark:hover:border-cire-500 dark:hover:text-cire-400 max-sm:opacity-100"
-                                @click="supprimer(partie)"
+                            <!-- Les onglets du registre. Des boutons, pas des liens :
+                         le tri est une affaire d'affichage, il ne recharge
+                         rien. -->
+                            <div
+                                v-if="ongletsUtiles.length"
+                                class="mb-5 flex gap-6 border-b border-parchemin-200 text-sm dark:border-encre-700"
+                                role="tablist"
+                                aria-label="Filtrer les parties"
                             >
-                                Supprimer
-                            </button>
-                        </li>
-                    </ul>
+                                <button
+                                    v-for="onglet in ongletsUtiles"
+                                    :key="onglet.cle"
+                                    type="button"
+                                    role="tab"
+                                    :aria-selected="filtre === onglet.cle"
+                                    class="onglet-registre relative pb-2 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                                    :class="
+                                        filtre === onglet.cle
+                                            ? 'est-actif text-stone-900 dark:text-stone-100'
+                                            : 'text-stone-500 hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200'
+                                    "
+                                    @click="filtre = onglet.cle"
+                                >
+                                    {{ onglet.libelle }}
+                                </button>
+                            </div>
 
-                    <!-- Un filtre qui ne rend rien le dit, au lieu de
+                            <ul class="space-y-3">
+                                <li
+                                    v-for="partie in partiesVisibles"
+                                    :key="partie.id"
+                                    class="group/carte relative"
+                                >
+                                    <Link
+                                        :href="
+                                            route('parties.show', partie.slug)
+                                        "
+                                        class="feuille grain-papier group relative flex overflow-hidden transition hover:-translate-y-0.5 hover:border-laiton-300 dark:hover:border-laiton-700"
+                                    >
+                                        <!-- La tranche du dossier : on reconnaît
+                                     l'état d'une partie du coin de l'œil,
+                                     avant d'avoir lu son nom. -->
+                                        <span
+                                            class="w-1 shrink-0 opacity-70 transition group-hover:opacity-100"
+                                            :class="
+                                                TRANCHES[partie.statutCle] ??
+                                                TRANCHES.brouillon
+                                            "
+                                            aria-hidden="true"
+                                        ></span>
+
+                                        <!-- L'emblème du monde, au trait : le
+                                     registre reconnaît un jeu à sa figure
+                                     avant de lire son nom. -->
+                                        <span
+                                            class="flex w-16 shrink-0 items-center justify-center border-r border-parchemin-200 bg-parchemin-100/60 text-laiton-600 transition group-hover:text-laiton-500 dark:border-encre-700 dark:bg-encre-900/50 dark:text-laiton-400 max-sm:hidden"
+                                            aria-hidden="true"
+                                        >
+                                            <EmblemeMonde
+                                                :systeme="partie.systeme"
+                                                class="h-7 w-9"
+                                            />
+                                        </span>
+
+                                        <span class="block min-w-0 flex-1 p-5">
+                                            <span
+                                                class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
+                                            >
+                                                <span
+                                                    class="titre-ouvrage block text-lg transition group-hover:text-stone-700 dark:group-hover:text-white"
+                                                >
+                                                    {{ partie.titre }}
+                                                </span>
+                                                <span
+                                                    class="mention"
+                                                    :class="
+                                                        TONS[
+                                                            partie.statutCle
+                                                        ] ?? TONS.brouillon
+                                                    "
+                                                >
+                                                    <span
+                                                        class="me-1.5 inline-block h-1.5 w-1.5 rounded-full align-[1.5px]"
+                                                        :class="
+                                                            PASTILLES[
+                                                                partie.statutCle
+                                                            ] ??
+                                                            PASTILLES.brouillon
+                                                        "
+                                                        aria-hidden="true"
+                                                    ></span>
+                                                    {{ partie.statut }}
+                                                </span>
+                                            </span>
+
+                                            <span
+                                                class="mt-2 block text-sm text-stone-600 dark:text-stone-400"
+                                            >
+                                                {{ partie.regles }}
+                                                <span class="text-laiton-400"
+                                                    >·</span
+                                                >
+                                                {{ partie.joueurs }}
+                                                {{
+                                                    partie.joueurs > 1
+                                                        ? 'joueurs'
+                                                        : 'joueur'
+                                                }}
+                                                <template
+                                                    v-if="
+                                                        partie.role === 'hote'
+                                                    "
+                                                >
+                                                    <span
+                                                        class="text-laiton-400"
+                                                        >·</span
+                                                    >
+                                                    vous êtes l'hôte
+                                                </template>
+                                            </span>
+
+                                            <span
+                                                class="mt-1 block text-xs italic text-stone-400 dark:text-stone-600"
+                                            >
+                                                {{
+                                                    partie.derniereSeance
+                                                        ? `Dernière séance ${partie.derniereSeance}`
+                                                        : 'Jamais jouée'
+                                                }}
+                                            </span>
+                                        </span>
+                                    </Link>
+
+                                    <button
+                                        v-if="partie.peutSupprimer"
+                                        type="button"
+                                        class="absolute bottom-4 right-4 rounded border border-parchemin-200 bg-parchemin-50/80 px-2.5 py-1 text-xs text-stone-500 opacity-0 transition hover:border-cire-400 hover:text-cire-600 focus-visible:opacity-100 group-hover/carte:opacity-100 dark:border-encre-700 dark:bg-encre-900/70 dark:text-stone-500 dark:hover:border-cire-500 dark:hover:text-cire-400 max-sm:opacity-100"
+                                        @click="supprimer(partie)"
+                                    >
+                                        Supprimer
+                                    </button>
+                                </li>
+                            </ul>
+
+                            <!-- Un filtre qui ne rend rien le dit, au lieu de
                          laisser croire que les parties ont disparu. -->
-                    <p
-                        v-if="partiesVisibles.length === 0"
-                        class="py-10 text-center text-sm italic text-stone-500 dark:text-stone-400"
+                            <p
+                                v-if="partiesVisibles.length === 0"
+                                class="py-10 text-center text-sm italic text-stone-500 dark:text-stone-400"
+                            >
+                                Aucune partie dans cet état.
+                            </p>
+                        </template>
+                    </div>
+
+                    <!-- La Chronique du monde (§12) : ce que les personnages
+                         d'avant ont laissé aux tables suivantes. C'est la
+                         seule histoire qui traverse les parties, et la voir
+                         ici rappelle que ce qu'on joue laisse une trace. -->
+                    <aside
+                        v-if="chronique.length"
+                        class="feuille grain-papier exlibris relative mt-8 p-5 lg:mt-0"
+                        aria-label="La Chronique du monde"
                     >
-                        Aucune partie dans cet état.
-                    </p>
-                </template>
+                        <h2 class="mention">La Chronique du monde</h2>
+                        <p
+                            class="mt-1.5 text-xs leading-relaxed text-stone-500 dark:text-stone-400"
+                        >
+                            Ce que les personnages d'avant ont laissé aux tables
+                            qui jouent après eux.
+                        </p>
+
+                        <ul class="mt-4 space-y-3">
+                            <li
+                                v-for="entree in chronique"
+                                :key="entree.id"
+                                class="border-t border-parchemin-200 pt-3 first:border-t-0 first:pt-0 dark:border-encre-700"
+                            >
+                                <p
+                                    class="flex flex-wrap items-baseline justify-between gap-x-2"
+                                >
+                                    <span class="titre-ouvrage text-sm">
+                                        {{ entree.nom }}
+                                    </span>
+                                    <span
+                                        class="mention"
+                                        :class="DESTINS[entree.destinCle] ?? ''"
+                                    >
+                                        {{ entree.destin }}
+                                    </span>
+                                </p>
+                                <p
+                                    v-if="entree.peuple"
+                                    class="text-xs text-stone-500 dark:text-stone-500"
+                                >
+                                    {{ entree.peuple }}
+                                </p>
+                                <p
+                                    class="mt-1 line-clamp-3 text-xs leading-relaxed text-stone-600 dark:text-stone-400"
+                                >
+                                    {{ entree.actes }}
+                                </p>
+                            </li>
+                        </ul>
+                    </aside>
+                </div>
             </div>
         </div>
 

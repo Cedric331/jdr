@@ -14,6 +14,7 @@ use App\Jobs\RecapSeanceJob;
 use App\Models\AiModel;
 use App\Models\AppSetting;
 use App\Models\Campaign;
+use App\Models\ChronicleEntry;
 use App\Models\Ruleset;
 use App\Models\User;
 use App\Services\Ai\Contracts\ImageProvider;
@@ -49,6 +50,23 @@ class CampaignController extends Controller
         $utilisateur = Auth::user();
 
         return Inertia::render('Parties/Index', [
+            // Les dernieres lignes de la Chronique du monde : la seule
+            // histoire qui franchit la frontiere d'une partie. Elle meuble
+            // le registre avec du vrai jeu, pas du decor, et rappelle que
+            // ce qu'on y fait laisse une trace.
+            'chronique' => ChronicleEntry::query()
+                ->publiee()
+                ->latest()
+                ->limit(4)
+                ->get()
+                ->map(fn (ChronicleEntry $entree) => [
+                    'id' => $entree->id,
+                    'nom' => $entree->name,
+                    'peuple' => $entree->people,
+                    'destin' => $entree->fate->libelle(),
+                    'destinCle' => $entree->fate->value,
+                    'actes' => $entree->acts,
+                ]),
             'parties' => $utilisateur->campaigns()
                 ->with('ruleset:id,label,version,systeme')
                 ->withCount('members')
