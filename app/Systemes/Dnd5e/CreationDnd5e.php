@@ -439,9 +439,13 @@ class CreationDnd5e
     public function regles(): array
     {
         return [
-            'race' => ['required', 'string', 'max:60'],
+            // Meme la race et la classe se deleguent : un formulaire vide
+            // est une demande valable, « MJ, cree-moi un personnage »
+            // (demande de Cedric, 6 decembre 2026). Le formulaire previent
+            // avant l'envoi, et le brief marque ce qui est AU CHOIX DU MJ.
+            'race' => ['nullable', 'string', 'max:60'],
             'sous_race' => ['nullable', 'string', 'max:60'],
-            'classe' => ['required', 'string', 'max:60'],
+            'classe' => ['nullable', 'string', 'max:60'],
             'historique' => ['nullable', 'string', 'max:120'],
             'alignement' => ['nullable', 'string', 'max:60'],
             'nom' => ['nullable', 'string', 'max:60'],
@@ -476,13 +480,19 @@ class CreationDnd5e
     public function refus(array $reponses): ?array
     {
         $race = FicheDnd5e::normaliserLeNom((string) ($reponses['race'] ?? ''));
+        $sousRace = FicheDnd5e::normaliserLeNom((string) ($reponses['sous_race'] ?? ''));
 
-        if (! isset(FicheDnd5e::RACES[$race])) {
+        // Race vide : elle est DELEGUEE au MJ, et tout ce qui en depend
+        // doit l'etre aussi. Une sous-race orpheline ne se verifie pas.
+        if ($race === '' && $sousRace !== '') {
+            return ['champ' => 'sous_race', 'message' => 'Une sous-race ne se vérifie '
+                .'qu\'avec sa race : choisissez-la, ou laissez les deux au maître du jeu.'];
+        }
+
+        if ($race !== '' && ! isset(FicheDnd5e::RACES[$race])) {
             return ['champ' => 'race', 'message' => 'Ce document ne connaît que neuf races : '
                 .$this->enumerer(array_keys(FicheDnd5e::RACES)).'.'];
         }
-
-        $sousRace = FicheDnd5e::normaliserLeNom((string) ($reponses['sous_race'] ?? ''));
 
         if ($sousRace !== '') {
             $connue = FicheDnd5e::SOUS_RACES[$sousRace] ?? null;
@@ -503,6 +513,30 @@ class CreationDnd5e
         }
 
         $classe = FicheDnd5e::normaliserLeNom((string) ($reponses['classe'] ?? ''));
+
+        // Classe vide : deleguee. Mais des competences ou un choix de
+        // classe sans classe ne se verifient pas, et seraient appliques a
+        // une classe que le joueur n'a pas choisie.
+        if ($classe === '') {
+            $choisies = array_filter(array_map(
+                static fn (mixed $c): string => trim((string) $c),
+                (array) ($reponses['competences'] ?? []),
+            ), static fn (string $c): bool => $c !== '');
+
+            if ($choisies !== []) {
+                return ['champ' => 'competences', 'message' => 'Les compétences dépendent '
+                    .'de la classe : choisissez-la d\'abord, ou laissez les deux au maître du jeu.'];
+            }
+
+            foreach (['ennemi_jure', 'terrain', 'style_de_combat', 'ancetre_draconique'] as $champ) {
+                if (trim((string) ($reponses[$champ] ?? '')) !== '') {
+                    return ['champ' => $champ, 'message' => 'Ce choix dépend de la classe : '
+                        .'choisissez-la d\'abord, ou laissez les deux au maître du jeu.'];
+                }
+            }
+
+            return null;
+        }
 
         if (! isset(FicheDnd5e::CLASSES[$classe])) {
             return ['champ' => 'classe', 'message' => 'Ce document ne connaît que '

@@ -105,9 +105,13 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
         return [
             // Le peuple et le role sont les deux seules reponses qui ont un
             // effet CHIFFRE : bonus de caracteristiques et fortune de
-            // depart. Le reste nourrit le recit.
-            'peuple' => ['required', 'string', 'max:60'],
-            'role' => ['required', 'string', 'max:60'],
+            // depart. Le reste nourrit le recit. Et TOUT se delegue, meme
+            // eux : un formulaire vide est une demande valable, « MJ,
+            // cree-moi un personnage » (demande de Cedric, 6 decembre
+            // 2026). Les bonus suivent alors le peuple de la FICHE, et la
+            // fortune le role que le MJ aura choisi.
+            'peuple' => ['nullable', 'string', 'max:60'],
+            'role' => ['nullable', 'string', 'max:60'],
             'origine' => ['nullable', 'string', 'max:120'],
             'epoque' => ['nullable', 'string', 'max:120'],
             'lieu_depart' => ['nullable', 'string', 'max:120'],
@@ -117,11 +121,16 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
             // L'age modifie les caracteristiques et la facon dont les
             // autres traitent le personnage (section 2) : c'est le
             // troisieme choix a effet chiffre, apres le peuple et le role.
-            'age' => ['required', 'integer', 'min:1', 'max:10000'],
+            // Delegue, le MJ le choisit dans les bornes du peuple retenu,
+            // et la fiche est refusee en boucle s'il en sort.
+            'age' => ['nullable', 'integer', 'min:1', 'max:10000'],
             // Deux talents a la creation (section 18), +3 aux jets ou ils
-            // s'appliquent.
-            'talents' => ['required', 'array', 'size:'.SheetSchema::TALENTS_A_LA_CREATION],
-            'talents.*' => ['required', 'string', 'max:60'],
+            // s'appliquent. En choisir moins, c'est deleguer le reste : la
+            // fiche sans ses deux talents est deja refusee au MJ en boucle.
+            'talents' => ['nullable', 'array', 'max:'.SheetSchema::TALENTS_A_LA_CREATION],
+            // nullable aussi : le formulaire envoie deux cases, et une case
+            // laissee vide arrive en null, pas absente.
+            'talents.*' => ['nullable', 'string', 'max:60'],
             'description' => ['nullable', 'string', 'max:1500'],
         ];
     }
@@ -137,10 +146,22 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
      */
     public function refusDeCreation(array $reponses): ?array
     {
-        $refus = $this->schema->refusDAge(
-            (string) ($reponses['peuple'] ?? ''),
-            (int) ($reponses['age'] ?? 0),
-        );
+        $peuple = trim((string) ($reponses['peuple'] ?? ''));
+        $age = (int) ($reponses['age'] ?? 0);
+
+        // L'un et l'autre se deleguent, mais pas l'un sans l'autre dans ce
+        // sens : un age sans peuple n'a pas de bornes a verifier, et le MJ
+        // pourrait choisir un peuple que cet age tue ou n'atteint pas.
+        if ($age > 0 && $peuple === '') {
+            return ['champ' => 'age', 'message' => 'Un âge ne se vérifie qu\'avec son '
+                .'peuple : choisissez le peuple, ou laissez les deux au maître du jeu.'];
+        }
+
+        if ($peuple === '' || $age <= 0) {
+            return null;
+        }
+
+        $refus = $this->schema->refusDAge($peuple, $age);
 
         return $refus === null ? null : ['champ' => 'age', 'message' => $refus];
     }
@@ -258,13 +279,30 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
      */
     public function normaliser(array $fiche, array $tirage, array $reponses): array
     {
+        $fortune = (int) data_get($tirage, 'fortune', 0);
+
+        // Role delegue : la fortune suit le role que le MJ a choisi sur la
+        // fiche. Le jet brut ne bouge pas, seul le multiplicateur du role
+        // s'y applique, exactement comme si le joueur avait repondu ce
+        // role-la. Sans cela, un personnage voulu « roi » par le MJ
+        // garderait la bourse d'un vagabond.
+        if (trim((string) ($reponses['role'] ?? '')) === '') {
+            $brute = (int) data_get($tirage, 'jets.fortune_brute', 0);
+
+            if ($brute > 0) {
+                $fortune = (int) floor($brute * $this->schema->multiplicateurDeRole(
+                    (string) ($fiche['role'] ?? ''),
+                ));
+            }
+        }
+
         return $this->schema->normaliser(
             $fiche,
             // Les six valeurs telles que le serveur les a sorties : elles ne
             // changent jamais, et c'est sur elles que la repartition rendue
             // par l'IA est verifiee.
             array_map('intval', (array) data_get($tirage, 'valeurs', [])),
-            (int) data_get($tirage, 'fortune', 0),
+            $fortune,
         );
     }
 
@@ -286,7 +324,40 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
     {
         return [
             ...$this->refusDeTalents($fiche, $reponses),
+            ...$this->refusDAgeDelegue($fiche, $reponses),
             ...$this->refusDObjetsMuets($fiche),
+        ];
+    }
+
+    /**
+     * L'age DELEGUE doit tenir dans les bornes du peuple de la fiche : le
+     * joueur n'a pas pu etre refuse a la saisie puisqu'il n'a rien saisi,
+     * c'est donc la fiche du MJ qui se verifie, dans la meme boucle que les
+     * talents. Repondu par le joueur, l'age a deja ete verifie avant
+     * l'appel : rien a faire ici.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $reponses
+     * @return array<int, string>
+     */
+    private function refusDAgeDelegue(array $fiche, array $reponses): array
+    {
+        if ((int) ($reponses['age'] ?? 0) > 0) {
+            return [];
+        }
+
+        $age = (int) ($fiche['age'] ?? 0);
+        $peuple = trim((string) ($fiche['peuple'] ?? ($reponses['peuple'] ?? '')));
+
+        if ($age <= 0 || $peuple === '') {
+            return [];
+        }
+
+        $refus = $this->schema->refusDAge($peuple, $age);
+
+        return $refus === null ? [] : [
+            'L\'age de la fiche ne tient pas : '.$refus
+            .' Choisis un age dans les bornes du peuple retenu.',
         ];
     }
 
@@ -703,6 +774,28 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
             }
         }
 
+        // Ce qui n'est pas repondu est DELEGUE, et le brief le dit en
+        // toutes lettres : une ligne absente se lit comme un oubli, une
+        // ligne « AU CHOIX DU MJ » se lit comme un mandat.
+        $peupleDelegue = trim((string) ($reponses['peuple'] ?? '')) === '';
+        $roleDelegue = trim((string) ($reponses['role'] ?? '')) === '';
+
+        if ($peupleDelegue) {
+            $lignes[] = 'Peuple : AU CHOIX DU MJ, parmi ceux des regles. Le '
+                .'serveur appliquera lui-meme ses bonus, et l\'age devra '
+                .'tenir dans ses bornes. Annonce ton choix au joueur.';
+        }
+
+        if ($roleDelegue) {
+            $lignes[] = 'Role ou metier : AU CHOIX DU MJ. La fortune de '
+                .'depart suivra le role choisi : le serveur la recalcule.';
+        }
+
+        if ((int) ($reponses['age'] ?? 0) <= 0) {
+            $lignes[] = 'Age : AU CHOIX DU MJ, dans les bornes du peuple '
+                .'retenu (section 2 des regles).';
+        }
+
         if ($lignes !== [] && ! isset($reponses['nom'])) {
             $lignes[] = 'Nom voulu : aucun, propose-en un adapte au peuple et '
                 .'a sa langue.';
@@ -713,9 +806,18 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
         // d'avant le formulaire guide y a droit comme les autres.
         $valeurs = implode(', ', array_map('intval', (array) data_get($tirage, 'valeurs', [])));
         $fortune = (int) data_get($tirage, 'fortune', 0);
+        $brute = (int) data_get($tirage, 'jets.fortune_brute', 0);
+
+        // Role delegue : la fortune affichee au brief serait celle du
+        // multiplicateur ordinaire, et le MJ la recopierait. On donne le
+        // jet brut et la regle, le serveur fera le compte.
+        $ligneFortune = $roleDelegue && $brute > 0
+            ? "Fortune de depart : jet brut de {$brute}, le serveur appliquera "
+                .'le multiplicateur du role que tu choisiras'
+            : "Fortune de depart, deja calculee : {$fortune} pieces d'argent";
 
         $entete = "Valeurs tirees par le serveur, a repartir sans les modifier : {$valeurs}\n"
-            ."Fortune de depart, deja calculee : {$fortune} pieces d'argent";
+            .$ligneFortune;
 
         return $lignes === [] ? $entete : $entete."\n\n".implode("\n", $lignes);
     }

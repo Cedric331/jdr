@@ -1605,6 +1605,21 @@ tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
    au plus proche, puis le **dit** dans `message_au_joueur` ; le va-et-vient
    est conservé dans `creation_echanges`.
 
+   **Tout se délègue, jusqu'au personnage entier** (demande actée le
+   6 décembre 2026) : plus aucun champ de création n'est obligatoire, dans
+   les deux jeux. Le formulaire demande confirmation (« Confier le
+   personnage entier au MJ ? »), le brief marque chaque champ non répondu
+   **« AU CHOIX DU MJ »**, et le MJ annonce ses choix dans
+   `message_au_joueur`. Les chiffres restent au serveur quel que soit le
+   décideur : race déléguée, le bonus suit **la race de la fiche** (et une
+   race hors SRD est refusée au MJ en boucle, comme un dé de vie ou des
+   sauvegardes qui ne seraient pas ceux de la classe, désormais imposés) ;
+   rôle délégué, la fortune réapplique le multiplicateur du rôle choisi au
+   jet brut ; âge délégué, les bornes du peuple se vérifient sur la fiche.
+   Ce qui dépend d'un choix ne se délègue pas à moitié : une sous-race sans
+   race, des compétences sans classe ou un âge sans peuple sont refusés à
+   la saisie.
+
    **En D&D, le tirage est un capital** (décision du 5 décembre 2026) : la
    somme des six 4d6, que le joueur répartit **lui-même** entre 3 et 18 par
    caractéristique avant l'envoi au MJ, ou qu'il lui délègue. Rien ne part à

@@ -189,6 +189,11 @@ const cePareilQueVide = (v) => !v || !String(v).trim();
 const manques = computed(() => {
     const liste = [];
 
+    // La race et la classe aussi se délèguent : en tête de liste, parce
+    // que ce sont les deux choix qui font le personnage.
+    if (cePareilQueVide(form.race)) liste.push('la race');
+    if (cePareilQueVide(form.classe)) liste.push('la classe');
+
     if (competencesAttendues.value) {
         const restantes =
             competencesAttendues.value.nombre - form.competences.length;
@@ -221,15 +226,32 @@ const confirmation = useConfirmation();
 
 const envoyer = async () => {
     if (manques.value.length) {
-        const accorde = await confirmation.demander({
-            titre: 'Votre héros n’est pas tout à fait complet',
-            texte:
-                'Si vous validez ainsi, le maître du jeu choisira pour vous : ' +
-                manques.value.join(', ') +
-                '.',
-            detail: 'Vous pourrez encore lui répondre et faire retoucher la fiche.',
-            action: 'Valider quand même',
-        });
+        // Sans race ni classe, ce n'est plus un trou à combler : c'est un
+        // mandat entier, et la question doit le dire comme tel.
+        const mandatEntier =
+            cePareilQueVide(form.race) && cePareilQueVide(form.classe);
+
+        const accorde = await confirmation.demander(
+            mandatEntier
+                ? {
+                      titre: 'Confier le personnage entier au maître du jeu ?',
+                      texte:
+                          'Vous n’avez rien choisi d’essentiel : le MJ créera ' +
+                          'votre personnage en entier, race, classe, nom et ' +
+                          'compétences compris, et vous le présentera.',
+                      detail: 'Vous pourrez lui répondre et faire retoucher la fiche.',
+                      action: 'Confier au MJ',
+                  }
+                : {
+                      titre: 'Votre héros n’est pas tout à fait complet',
+                      texte:
+                          'Si vous validez ainsi, le maître du jeu choisira pour vous : ' +
+                          manques.value.join(', ') +
+                          '.',
+                      detail: 'Vous pourrez encore lui répondre et faire retoucher la fiche.',
+                      action: 'Valider quand même',
+                  },
+        );
 
         if (!accorde) return;
     }
@@ -452,8 +474,9 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                 <p class="mt-1 text-stone-600 dark:text-stone-400">
                     La race et la classe sont les seules réponses à effet
                     chiffré : elles décident de vos bonus, de votre dé de vie et
-                    de vos sauvegardes. Le reste nourrit le récit du MJ, et tout
-                    ce qui est facultatif peut rester vide : il tranchera.
+                    de vos sauvegardes. Mais tout peut rester vide, elles
+                    comprises : ce que vous ne choisissez pas, le maître du jeu
+                    le choisira, jusqu'au personnage entier s'il le faut.
                 </p>
             </div>
 
@@ -467,7 +490,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                         v-model="form.race"
                         class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                     >
-                        <option value="">Choisissez…</option>
+                        <option value="">Au hasard</option>
                         <option
                             v-for="r in choix.races"
                             :key="r.nom"

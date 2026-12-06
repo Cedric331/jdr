@@ -174,6 +174,10 @@ it('fabrique une fiche complete en un seul appel', function (): void {
             'fortune' => 42,
             'jets' => ['fortune_brute' => 42, 'multiplicateur' => 1.0],
         ],
+        // Le role est repondu : la fortune du brief reste celle du tirage.
+        // Delegue, le brief donnerait le jet brut et laisserait le serveur
+        // appliquer le multiplicateur du role choisi par le MJ.
+        'creation_answers' => ['role' => 'soldat'],
     ]);
 
     (new CreerFicheJob($personnage->id))->handle(...dependances());
@@ -208,6 +212,10 @@ it('impose les valeurs tirees a la fiche rendue par le MJ', function (): void {
             'fortune' => 42,
             'jets' => ['fortune_brute' => 42, 'multiplicateur' => 1.0],
         ],
+        // Le role est repondu : la fortune du brief reste celle du tirage.
+        // Delegue, le brief donnerait le jet brut et laisserait le serveur
+        // appliquer le multiplicateur du role choisi par le MJ.
+        'creation_answers' => ['role' => 'soldat'],
     ]);
 
     (new CreerFicheJob($personnage->id))->handle(...dependances());
@@ -233,6 +241,10 @@ it('recalcule la ligne compacte plutot que de croire celle du MJ', function (): 
             'fortune' => 42,
             'jets' => ['fortune_brute' => 42, 'multiplicateur' => 1.0],
         ],
+        // Le role est repondu : la fortune du brief reste celle du tirage.
+        // Delegue, le brief donnerait le jet brut et laisserait le serveur
+        // appliquer le multiplicateur du role choisi par le MJ.
+        'creation_answers' => ['role' => 'soldat'],
     ]);
 
     (new CreerFicheJob($personnage->id))->handle(...dependances());
@@ -311,6 +323,10 @@ it('transmet les valeurs tirees a l IA et lui interdit d en changer', function (
             'fortune' => 42,
             'jets' => ['fortune_brute' => 42, 'multiplicateur' => 1.0],
         ],
+        // Le role est repondu : la fortune du brief reste celle du tirage.
+        // Delegue, le brief donnerait le jet brut et laisserait le serveur
+        // appliquer le multiplicateur du role choisi par le MJ.
+        'creation_answers' => ['role' => 'soldat'],
     ]);
 
     (new CreerFicheJob($personnage->id))->handle(...dependances());
@@ -400,14 +416,19 @@ it('met la generation en file depuis le formulaire, sans appeler l API', functio
     expect($this->mj->contextesRecus)->toBeEmpty();
 });
 
-it('exige au moins le peuple et le role', function (): void {
-    // Ce sont les deux seules reponses qui ont un effet chiffre : bonus de
-    // caracteristiques et fortune de depart.
+it('accepte un formulaire presque vide : peuple et role se deleguent aussi', function (): void {
+    // Depuis la delegation totale (6 decembre 2026), meme les reponses a
+    // effet chiffre peuvent rester au MJ : le brief les marque AU CHOIX DU
+    // MJ, et le serveur fait suivre bonus et fortune a ce qu'il choisit.
+    Queue::fake();
+
     $this->actingAs($this->joueur)
         ->post(route('parties.personnage.store', $this->partie), [
             'description' => 'Un nain.',
         ])
-        ->assertSessionHasErrors(['peuple', 'role']);
+        ->assertSessionHasNoErrors();
+
+    Queue::assertPushed(CreerFicheJob::class);
 });
 
 /**
@@ -431,9 +452,23 @@ it('refuse un age impossible pour le peuple, sans rien depenser', function (): v
     Queue::assertNotPushed(CreerFicheJob::class);
 });
 
-it('exige deux talents, ni un ni trois', function (): void {
+it('refuse trois talents, mais un seul se delegue', function (): void {
     Queue::fake();
 
+    // Trois talents : les regles n'en donnent que deux a la creation.
+    $this->actingAs($this->joueur)
+        ->post(route('parties.personnage.store', $this->partie), [
+            'peuple' => 'Nain',
+            'role' => 'artisan',
+            'age' => 120,
+            'talents' => ['Forge', 'Haches', 'Commandement'],
+        ])
+        ->assertSessionHasErrors('talents');
+
+    Queue::assertNotPushed(CreerFicheJob::class);
+
+    // Un seul : le second est delegue, et la fiche sans ses deux talents
+    // sera refusee au MJ en boucle jusqu'a ce qu'il complete.
     $this->actingAs($this->joueur)
         ->post(route('parties.personnage.store', $this->partie), [
             'peuple' => 'Nain',
@@ -441,9 +476,9 @@ it('exige deux talents, ni un ni trois', function (): void {
             'age' => 120,
             'talents' => ['Forge'],
         ])
-        ->assertSessionHasErrors('talents');
+        ->assertSessionHasNoErrors();
 
-    Queue::assertNotPushed(CreerFicheJob::class);
+    Queue::assertPushed(CreerFicheJob::class);
 });
 
 it('refuse de regenerer une fiche deja prete', function (): void {

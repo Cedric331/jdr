@@ -181,9 +181,60 @@ class SystemeDnd5e implements SystemeDeJeu
     public function refusDeFiche(array $fiche, array $tirage, array $reponses, int $rulesetId): array
     {
         return [
+            ...$this->refusDesChoixDelegues($fiche, $reponses),
             ...$this->refusDeCopieDesJets($fiche, $tirage, $reponses),
             ...$this->refusDesLignesMuettes($fiche, $rulesetId),
         ];
+    }
+
+    /**
+     * Quand la race ou la classe sont DELEGUEES, celles de la fiche doivent
+     * exister dans le document : c'est le serveur qui applique leurs
+     * chiffres (bonus, de de vie, sauvegardes), et une invention du MJ
+     * donnerait un personnage sans regles. Repondues par le joueur, elles
+     * ont ete verifiees avant l'appel et imposees a la fiche : rien a faire.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @param  array<string, mixed>  $reponses
+     * @return array<int, string>
+     */
+    private function refusDesChoixDelegues(array $fiche, array $reponses): array
+    {
+        $refus = [];
+
+        if (trim((string) ($reponses['race'] ?? '')) === '') {
+            $race = FicheDnd5e::normaliserLeNom((string) ($fiche['race'] ?? ''));
+
+            // Un champ VIDE n'est pas une invention : le schema impose a
+            // l'IA de remplir race et classe, c'est lui qui garde cette
+            // porte. Ici on ne refuse que ce qui est rempli ET inconnu.
+            if ($race !== '' && ! isset(FicheDnd5e::RACES[$race])) {
+                $refus[] = 'La race « '.((string) ($fiche['race'] ?? '')).' » n\'est pas '
+                    .'dans le document. Le joueur te delegue le choix : prends-la parmi '
+                    .implode(', ', array_keys(FicheDnd5e::RACES)).'.';
+            } else {
+                $sousRace = FicheDnd5e::normaliserLeNom((string) ($fiche['sous_race'] ?? ''));
+                $connue = $sousRace === '' ? null : (FicheDnd5e::SOUS_RACES[$sousRace] ?? false);
+
+                if ($connue === false || ($connue !== null && $connue['race'] !== $race)) {
+                    $refus[] = 'La sous-race « '.((string) ($fiche['sous_race'] ?? '')).' » '
+                        .'ne correspond pas a la race '.$race.' : prends une sous-race du '
+                        .'document pour cette race, ou n\'en mets pas.';
+                }
+            }
+        }
+
+        if (trim((string) ($reponses['classe'] ?? '')) === '') {
+            $classe = FicheDnd5e::normaliserLeNom((string) ($fiche['classe'] ?? ''));
+
+            if ($classe !== '' && ! isset(FicheDnd5e::CLASSES[$classe])) {
+                $refus[] = 'La classe « '.((string) ($fiche['classe'] ?? '')).' » n\'est pas '
+                    .'dans le document. Le joueur te delegue le choix : prends-la parmi '
+                    .implode(', ', array_keys(FicheDnd5e::CLASSES)).'.';
+            }
+        }
+
+        return $refus;
     }
 
     /**
@@ -722,14 +773,20 @@ class SystemeDnd5e implements SystemeDeJeu
 
         ### Ce que le joueur a repondu
 
-        Il a repondu a la race, a la sous-race, a la classe, et peut-etre a
-        l'historique, a l'alignement et a sa motivation. CES REPONSES
-        S'IMPOSENT. Tu les completes, tu ne les contredis pas : un joueur qui
-        a demande un Nain guerrier ne doit pas recevoir un Halfelin roublard.
+        Le brief liste ses reponses, et CES REPONSES S'IMPOSENT. Tu les
+        completes, tu ne les contredis pas : un joueur qui a demande un Nain
+        guerrier ne doit pas recevoir un Halfelin roublard. Quand le brief
+        donne la race et la classe, elles ont deja ete verifiees contre le
+        document : tu n'as pas a les refuser, et le serveur appliquera
+        lui-meme le bonus de race.
 
-        La race et la classe ont deja ete verifiees contre le document : tu
-        n'as pas a les refuser. Le bonus de race est deja fige, et le serveur
-        l'appliquera.
+        Ce qu'il te DELEGUE est marque « AU CHOIX DU MJ », et la race comme
+        la classe peuvent en etre : un brief presque vide est un mandat
+        entier, « cree-moi un personnage ». Compose alors un personnage
+        coherent, race et classe prises DANS le document, et ANNONCE tes
+        choix dans `message_au_joueur` : le joueur doit decouvrir qui il
+        incarne sans avoir a deplier sa fiche, et pouvoir te repondre si le
+        personnage ne lui ressemble pas.
 
         S'il n'a pas donne de nom, propose-en un adapte a sa race.
 
@@ -775,6 +832,21 @@ class SystemeDnd5e implements SystemeDeJeu
             if ($valeur !== '') {
                 $lignes[] = $libelle.' : '.$valeur;
             }
+        }
+
+        // La race ou la classe non repondues sont DELEGUEES, et le brief le
+        // dit en toutes lettres : une ligne absente se lit comme un oubli,
+        // une ligne « AU CHOIX DU MJ » se lit comme un mandat.
+        if (trim((string) ($reponses['race'] ?? '')) === '') {
+            $lignes[] = 'Race : AU CHOIX DU MJ. Prends-la parmi les neuf du '
+                .'document, sous-race comprise s\'il y a lieu : le serveur '
+                .'refuse toute race hors SRD, et appliquera lui-meme son bonus.';
+        }
+
+        if (trim((string) ($reponses['classe'] ?? '')) === '') {
+            $lignes[] = 'Classe : AU CHOIX DU MJ, parmi les douze du document, '
+                .'avec le de de vie et les sauvegardes de cette classe. '
+                .'Choisis aussi ses competences de depart, en nombre exact.';
         }
 
         // Les competences choisies, en libelles lisibles : elles s'imposent

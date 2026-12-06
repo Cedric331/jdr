@@ -39,6 +39,33 @@ class NormaliseurDnd5e
             }
         }
 
+        // Le de de vie et les sauvegardes appartiennent a la CLASSE, pas au
+        // gout du MJ : des que la classe de la fiche se resout, la table du
+        // document s'impose. C'est ce qui rend la classe deleguable : meme
+        // choisie par le MJ, ses chiffres restent ceux des regles.
+        $connue = FicheDnd5e::classe((string) ($fiche['classe'] ?? ''));
+
+        if ($connue !== null) {
+            if ((int) ($fiche['de_de_vie'] ?? 0) !== $connue['de']) {
+                $corrections[] = 'De de vie remis sur celui de la classe : d'.$connue['de'].'.';
+                $fiche['de_de_vie'] = $connue['de'];
+            }
+
+            $rendues = array_map(
+                static fn (mixed $s): string => mb_strtolower(trim((string) $s)),
+                (array) data_get($fiche, 'maitrises.sauvegardes', []),
+            );
+            sort($rendues);
+            $attendues = $connue['sauvegardes'];
+            sort($attendues);
+
+            if ($rendues !== $attendues) {
+                $corrections[] = 'Sauvegardes remises sur celles de la classe : '
+                    .implode(', ', $connue['sauvegardes']).'.';
+                data_set($fiche, 'maitrises.sauvegardes', $connue['sauvegardes']);
+            }
+        }
+
         $fiche['caracteristiques'] = $this->caracteristiques($fiche, $tirage, $reponses, $corrections);
         $deduit = FicheDnd5e::deduit($fiche);
 
@@ -208,7 +235,17 @@ class NormaliseurDnd5e
             $proposee = $this->ramenerAuCapital($proposee, $capital, $corrections);
         }
 
-        foreach ((array) data_get($tirage, 'bonus_race', []) as $carac => $bonus) {
+        // Race repondue : son bonus a ete fige dans le tirage, avec les des.
+        // Race DELEGUEE : le bonus suit la race que le MJ a choisie sur la
+        // fiche, sans quoi un nain du MJ n'aurait pas ses +2 en Constitution.
+        $bonusRace = trim((string) ($reponses['race'] ?? '')) === ''
+            ? FicheDnd5e::bonusDeRace(
+                (string) ($fiche['race'] ?? ''),
+                (string) ($fiche['sous_race'] ?? ''),
+            )
+            : (array) data_get($tirage, 'bonus_race', []);
+
+        foreach ($bonusRace as $carac => $bonus) {
             if (isset($proposee[$carac])) {
                 $proposee[$carac] += (int) $bonus;
             }

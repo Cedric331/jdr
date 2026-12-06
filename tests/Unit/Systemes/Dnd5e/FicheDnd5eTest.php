@@ -24,6 +24,7 @@ function ficheBrute(array $champs = []): array
         'race' => 'Nain',
         'classe' => 'Guerrier',
         'de_de_vie' => 10,
+        'maitrises' => ['sauvegardes' => ['force', 'constitution']],
         'caracteristiques' => [
             'force' => 15, 'dexterite' => 13, 'constitution' => 14,
             'intelligence' => 12, 'sagesse' => 10, 'charisme' => 8,
@@ -35,6 +36,17 @@ function ficheBrute(array $champs = []): array
 function tirageBrut(array $champs = []): array
 {
     return ['valeurs' => [15, 14, 13, 12, 10, 8], ...$champs];
+}
+
+/**
+ * Le mode « joueur ayant repondu » : depuis la delegation totale
+ * (6 decembre 2026), des reponses vides signifient AU CHOIX DU MJ, et le
+ * bonus suivrait alors la race de la fiche. Ces tests-ci verifient l'autre
+ * mode, celui ou le tirage a fige les chiffres du choix du joueur.
+ */
+function reponsesBrutes(): array
+{
+    return ['race' => 'Nain', 'classe' => 'Guerrier'];
 }
 
 /*
@@ -126,7 +138,7 @@ it('impose le capital tire, quelle que soit la repartition rendue', function ():
     [$fiche, $corrections] = $this->normaliseur->normaliser(
         ficheBrute(['caracteristiques' => array_fill_keys(FicheDnd5e::CARACTERISTIQUES, 18)]),
         tirageBrut(),
-        [],
+        reponsesBrutes(),
     );
 
     expect(array_sum($fiche['caracteristiques']))->toBe(15 + 14 + 13 + 12 + 10 + 8)
@@ -136,7 +148,7 @@ it('impose le capital tire, quelle que soit la repartition rendue', function ():
 });
 
 it('laisse passer une repartition valable sans la corriger', function (): void {
-    [$fiche, $corrections] = $this->normaliseur->normaliser(ficheBrute(), tirageBrut(), []);
+    [$fiche, $corrections] = $this->normaliseur->normaliser(ficheBrute(), tirageBrut(), reponsesBrutes());
 
     expect($fiche['caracteristiques']['force'])->toBe(15)
         ->and($corrections)->toBe([]);
@@ -151,7 +163,7 @@ it('ajoute le bonus de race apres la repartition', function (): void {
     [$fiche] = $this->normaliseur->normaliser(
         ficheBrute(),
         tirageBrut(['bonus_race' => ['constitution' => 2]]),
-        [],
+        reponsesBrutes(),
     );
 
     expect($fiche['caracteristiques']['constitution'])->toBe(16)
@@ -162,7 +174,7 @@ it('plafonne une caracteristique a vingt a la creation', function (): void {
     [$fiche] = $this->normaliseur->normaliser(
         ficheBrute(),
         tirageBrut(['valeurs' => [19, 14, 13, 12, 10, 8], 'bonus_race' => ['force' => 4]]),
-        [],
+        reponsesBrutes(),
     );
 
     expect(max($fiche['caracteristiques']))->toBeLessThanOrEqual(20);
@@ -192,7 +204,7 @@ it('remet la race et la classe sur la reponse du joueur', function (): void {
 
 it('calcule les points de vie du niveau un et au-dela', function (): void {
     // d10, Constitution 14 (+2) : 10 + 2 au niveau 1.
-    [$niveau1] = $this->normaliseur->normaliser(ficheBrute(), tirageBrut(), []);
+    [$niveau1] = $this->normaliseur->normaliser(ficheBrute(), tirageBrut(), reponsesBrutes());
 
     expect($niveau1['pv']['max'])->toBe(12)
         ->and($niveau1['pv']['actuels'])->toBe(12)
@@ -200,7 +212,7 @@ it('calcule les points de vie du niveau un et au-dela', function (): void {
 
     // Niveau 3 : 12 au premier, puis deux fois (6 + 2).
     [$niveau3] = $this->normaliseur->normaliser(
-        ficheBrute(['niveau' => 3]), tirageBrut(), [],
+        ficheBrute(['niveau' => 3]), tirageBrut(), reponsesBrutes(),
     );
 
     expect($niveau3['pv']['max'])->toBe(12 + 2 * 8)
@@ -208,8 +220,12 @@ it('calcule les points de vie du niveau un et au-dela', function (): void {
 });
 
 it('refuse un de de vie qui n existe pas', function (): void {
+    // Classe inconnue expres : une classe du document imposerait SON de
+    // avant que le repli d8 ait quoi que ce soit a rattraper.
     [$fiche, $corrections] = $this->normaliseur->normaliser(
-        ficheBrute(['de_de_vie' => 7]), tirageBrut(), [],
+        ficheBrute(['de_de_vie' => 7, 'classe' => 'Mystificateur']),
+        tirageBrut(),
+        ['race' => 'Nain'],
     );
 
     expect($fiche['de_de_vie'])->toBe(8)
@@ -221,7 +237,7 @@ it('calcule la classe d armure depuis l armure portee', function (): void {
     [$lourde] = $this->normaliseur->normaliser(
         ficheBrute(['armure' => ['nom' => 'Cotte de mailles', 'base' => 16, 'dex_max' => 0, 'bouclier' => true]]),
         tirageBrut(),
-        [],
+        reponsesBrutes(),
     );
 
     expect($lourde['ca'])->toBe(18);
@@ -230,14 +246,14 @@ it('calcule la classe d armure depuis l armure portee', function (): void {
     [$legere] = $this->normaliseur->normaliser(
         ficheBrute(['armure' => ['nom' => 'Armure de cuir', 'base' => 11]]),
         tirageBrut(),
-        [],
+        reponsesBrutes(),
     );
 
     expect($legere['ca'])->toBe(12);
 });
 
 it('retombe sur dix plus Dexterite sans armure connue', function (): void {
-    [$fiche] = $this->normaliseur->normaliser(ficheBrute(), tirageBrut(), []);
+    [$fiche] = $this->normaliseur->normaliser(ficheBrute(), tirageBrut(), reponsesBrutes());
 
     expect($fiche['ca'])->toBe(11);
 });
@@ -263,7 +279,7 @@ it('calcule le DD et le bonus d attaque des sorts', function (): void {
             ],
         ]),
         tirageBrut(['valeurs' => [18, 14, 13, 12, 10, 8]]),
-        [],
+        reponsesBrutes(),
     );
 
     // Intelligence 18 (+4) et maitrise +3 au niveau 5.
@@ -273,7 +289,7 @@ it('calcule le DD et le bonus d attaque des sorts', function (): void {
 });
 
 it('efface la rubrique magie d un personnage qui ne lance rien', function (): void {
-    [$fiche] = $this->normaliseur->normaliser(ficheBrute(), tirageBrut(), []);
+    [$fiche] = $this->normaliseur->normaliser(ficheBrute(), tirageBrut(), reponsesBrutes());
 
     expect($fiche['sorts'])->toBeNull();
 });
@@ -287,11 +303,14 @@ it('efface la rubrique magie d un personnage qui ne lance rien', function (): vo
 it('retire les competences et les etats inventes', function (): void {
     [$fiche, $corrections] = $this->normaliseur->normaliser(
         ficheBrute([
-            'maitrises' => ['competences' => ['athletisme', 'pilotage-de-dragon']],
+            'maitrises' => [
+                'competences' => ['athletisme', 'pilotage-de-dragon'],
+                'sauvegardes' => ['force', 'constitution'],
+            ],
             'etats' => ['a-terre', 'maudit'],
         ]),
         tirageBrut(),
-        [],
+        reponsesBrutes(),
     );
 
     expect($fiche['maitrises']['competences'])->toBe(['athletisme'])
@@ -309,7 +328,7 @@ it('ne garde une expertise que sur une competence maitrisee', function (): void 
             ],
         ]),
         tirageBrut(),
-        [],
+        reponsesBrutes(),
     );
 
     expect($fiche['maitrises']['expertises'])->toBe(['discretion']);
@@ -319,7 +338,7 @@ it('borne l epuisement et ferme une concentration vide', function (): void {
     [$fiche] = $this->normaliseur->normaliser(
         ficheBrute(['epuisement' => 42, 'concentration' => ['sort' => '  ']]),
         tirageBrut(),
-        [],
+        reponsesBrutes(),
     );
 
     expect($fiche['epuisement'])->toBe(6)

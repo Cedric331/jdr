@@ -208,7 +208,7 @@ it('impose la repartition du joueur a ce que rend le MJ', function (): void {
             ],
         ],
         tirage: ['valeurs' => [15, 14, 13, 12, 10, 8], 'bonus_race' => []],
-        reponses: ['repartition' => [
+        reponses: ['race' => 'Humain', 'classe' => 'Occultiste', 'repartition' => [
             'force' => 3, 'dexterite' => 10, 'constitution' => 14,
             'intelligence' => 12, 'sagesse' => 15, 'charisme' => 18,
         ]],
@@ -231,7 +231,10 @@ it('ramene au capital exact une repartition trop genereuse du MJ', function (): 
             ],
         ],
         tirage: ['valeurs' => [15, 14, 13, 12, 10, 8], 'bonus_race' => []],
-        reponses: [],
+        // Race et classe repondues : le bonus reste celui du tirage, fige
+        // vide ici expres. Des reponses vides seraient une DELEGATION, et
+        // le bonus suivrait la race de la fiche.
+        reponses: ['race' => 'Humain', 'classe' => 'Occultiste'],
     );
 
     expect(array_sum($fiche['caracteristiques']))->toBe(72)
@@ -252,7 +255,10 @@ it('accepte une repartition libre du MJ qui respecte le capital', function (): v
             ],
         ],
         tirage: ['valeurs' => [15, 14, 13, 12, 10, 8], 'bonus_race' => []],
-        reponses: [],
+        // Race et classe repondues : le bonus reste celui du tirage, fige
+        // vide ici expres. Des reponses vides seraient une DELEGATION, et
+        // le bonus suivrait la race de la fiche.
+        reponses: ['race' => 'Humain', 'classe' => 'Occultiste'],
     );
 
     expect($fiche['caracteristiques']['charisme'])->toBe(18)

@@ -8,10 +8,12 @@
  * suggestions plutôt que des listes fermées.
  */
 import IndicateurAttente from '@/Components/Jeu/IndicateurAttente.vue';
+import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
+import { useConfirmation } from '@/Composables/useConfirmation';
 import { useDictee } from '@/Composables/useDictee';
 import { useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
@@ -138,10 +140,76 @@ watch(dictee.transcriptionPartielle, (partiel) => {
     form.description = (socle + ' ' + partiel).trim();
 });
 
-const soumettre = () =>
+/**
+ * Ce que le formulaire laisse au MJ si on l'envoie tel quel.
+ *
+ * Rien n'est obligatoire : le MJ sait tout trancher, peuple et rôle
+ * compris. Mais un champ oublié n'est pas un champ délégué, et la
+ * différence mérite une question avant l'envoi.
+ */
+const vide = (v) => !v || !String(v).trim();
+
+const manques = computed(() => {
+    const liste = [];
+
+    if (vide(form.peuple)) liste.push('le peuple');
+    if (vide(form.role)) liste.push('le rôle');
+    if (vide(form.age)) liste.push('l’âge');
+
+    const talentsVides = form.talents.filter((t) => vide(t)).length;
+
+    if (talentsVides === 2) liste.push('vos deux talents');
+    else if (talentsVides === 1) liste.push('un talent');
+
+    if (vide(form.origine)) liste.push('l’origine');
+    if (vide(form.epoque)) liste.push('l’époque');
+    if (vide(form.lieu_depart)) liste.push('le lieu de départ');
+    if (vide(form.motivation)) liste.push('la motivation');
+    if (vide(form.ambiance)) liste.push('l’ambiance');
+    if (vide(form.nom)) liste.push('le nom');
+    if (vide(form.description)) liste.push('la description');
+
+    return liste;
+});
+
+const confirmation = useConfirmation();
+
+const soumettre = async () => {
+    if (manques.value.length) {
+        // Sans peuple ni rôle ni âge, les trois choix à effet chiffré,
+        // ce n'est plus un trou à combler : c'est un mandat entier.
+        const mandatEntier =
+            vide(form.peuple) && vide(form.role) && vide(form.age);
+
+        const accorde = await confirmation.demander(
+            mandatEntier
+                ? {
+                      titre: 'Confier le personnage entier au maître du jeu ?',
+                      texte:
+                          'Vous n’avez rien choisi d’essentiel : le MJ créera ' +
+                          'votre personnage en entier, peuple, rôle, âge et ' +
+                          'talents compris, et vous le présentera.',
+                      detail: 'Vous pourrez lui répondre et faire retoucher la fiche.',
+                      action: 'Confier au MJ',
+                  }
+                : {
+                      titre: 'Votre personnage n’est pas tout à fait complet',
+                      texte:
+                          'Si vous validez ainsi, le maître du jeu choisira pour vous : ' +
+                          manques.value.join(', ') +
+                          '.',
+                      detail: 'Vous pourrez encore lui répondre et faire retoucher la fiche.',
+                      action: 'Valider quand même',
+                  },
+        );
+
+        if (!accorde) return;
+    }
+
     form.post(route('parties.personnage.store', props.partie.slug), {
         preserveScroll: true,
     });
+};
 </script>
 
 <template>
@@ -170,9 +238,10 @@ const soumettre = () =>
                 class="mt-1 text-sm leading-relaxed text-stone-600 dark:text-stone-400"
             >
                 Ce sont les questions que pose le maître du jeu avant toute
-                partie. Seuls le peuple et le rôle sont obligatoires : ils
-                décident de vos bonus et de votre fortune. Laissez le reste vide
-                et le MJ tranchera pour vous.
+                partie. Le peuple, le rôle et l'âge décident de vos bonus et de
+                votre fortune, mais tout peut rester vide, eux compris : ce que
+                vous ne choisissez pas, le MJ le choisira, jusqu'au personnage
+                entier s'il le faut.
             </p>
         </div>
 
@@ -185,7 +254,6 @@ const soumettre = () =>
                     v-model="form.peuple"
                     list="liste-peuples"
                     class="mt-1 block w-full"
-                    required
                     :disabled="etat === 'en_attente'"
                     placeholder="Nain, Elfe, Hobbit…"
                 />
@@ -198,7 +266,7 @@ const soumettre = () =>
                 </datalist>
                 <p
                     v-if="bonusDuPeuple"
-                    class="mt-1 text-xs text-emerald-800 dark:text-emerald-300"
+                    class="mt-1 text-xs text-lierre-600 dark:text-lierre-400"
                 >
                     {{ bonusDuPeuple }}
                 </p>
@@ -219,7 +287,6 @@ const soumettre = () =>
                     v-model="form.role"
                     list="liste-roles"
                     class="mt-1 block w-full"
-                    required
                     :disabled="etat === 'en_attente'"
                     placeholder="pisteur, marchand, capitaine…"
                 />
@@ -230,7 +297,7 @@ const soumettre = () =>
                 </datalist>
                 <p
                     v-if="multiplicateurDuRole"
-                    class="mt-1 text-xs text-emerald-800 dark:text-emerald-300"
+                    class="mt-1 text-xs text-lierre-600 dark:text-lierre-400"
                 >
                     Fortune de départ : 1d100 ×
                     {{ multiplicateurDuRole }}
@@ -256,13 +323,12 @@ const soumettre = () =>
                     type="number"
                     min="1"
                     class="mt-1 block w-full"
-                    required
                     :disabled="etat === 'en_attente'"
                     placeholder="en années"
                 />
                 <p
                     v-if="bornesDAge"
-                    class="mt-1 text-xs text-emerald-800 dark:text-emerald-300"
+                    class="mt-1 text-xs text-lierre-600 dark:text-lierre-400"
                 >
                     {{ bornesDAge }}
                 </p>
@@ -298,7 +364,6 @@ const soumettre = () =>
                         v-model="form.talents[0]"
                         list="liste-talents"
                         class="block w-full"
-                        required
                         :disabled="etat === 'en_attente'"
                         placeholder="Premier talent"
                         aria-label="Premier talent"
@@ -310,7 +375,6 @@ const soumettre = () =>
                         v-model="form.talents[1]"
                         list="liste-talents"
                         class="block w-full"
-                        required
                         :disabled="etat === 'en_attente'"
                         placeholder="Second talent"
                         aria-label="Second talent"
@@ -515,4 +579,10 @@ const soumettre = () =>
             </p>
         </div>
     </form>
+
+    <ModaleDeConfirmation
+        :ouverte="confirmation.ouverte.value"
+        v-bind="confirmation.options.value"
+        @repondre="confirmation.repondre"
+    />
 </template>
