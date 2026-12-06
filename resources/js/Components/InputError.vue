@@ -8,7 +8,9 @@ defineProps({
 
 <template>
     <div v-show="message">
-        <p class="text-sm text-red-700 dark:text-red-300">
+        <!-- La cire, pas le rouge du navigateur : une erreur de saisie
+             parle la même langue que le reste de la page. -->
+        <p class="text-sm text-cire-600 dark:text-cire-400">
             {{ message }}
         </p>
     </div>

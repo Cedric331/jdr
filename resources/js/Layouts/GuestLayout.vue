@@ -1,5 +1,6 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
+import Logo from '@/Components/Logo.vue';
 import Ornement from '@/Components/Ornement.vue';
 
 /**
@@ -42,19 +43,9 @@ import Ornement from '@/Components/Ornement.vue';
                 href="/"
                 class="group flex flex-col items-center gap-2 rounded-md"
             >
-                <svg
+                <Logo
                     class="h-9 w-9 text-laiton-500 transition group-hover:text-laiton-400 dark:text-laiton-400"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.2"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                >
-                    <path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" />
-                    <path d="M12 6.4l5.6 9.2H6.4z" />
-                    <path d="M12 6.4V1.8M17.6 15.6 21 17M6.4 15.6 3 17" />
-                </svg>
+                />
 
                 <span class="titre-ouvrage text-2xl"> La table </span>
             </Link>
@@ -65,7 +56,12 @@ import Ornement from '@/Components/Ornement.vue';
                 Jeu de rôle narratif
             </p>
 
-            <div class="feuille grain-papier relative mt-8 px-6 py-8 sm:px-9">
+            <!-- L'ex-libris : les deux coins de laiton qu'on connait des
+                 panneaux de la salle. La feuille d'entree est la premiere
+                 piece du jeu qu'un invite touche, elle porte sa marque. -->
+            <div
+                class="feuille grain-papier exlibris relative mt-8 px-6 py-8 sm:px-9"
+            >
                 <!-- Le liseré de tête, comme le bandeau d'un document
                      officiel. Il n'a pas d'autre fonction que de dire
                      « ceci est une pièce, pas une boîte de dialogue ». -->

@@ -114,6 +114,18 @@ export default {
                     600: '#7e2d26',
                     700: '#5f211c',
                 },
+
+                // Le lierre : ce qui est en cours, enregistre, vivant. Les
+                // verts d'usine (emerald, green) etaient les dernieres
+                // couleurs froides de l'application ; celui-ci est un vert
+                // de tapisserie, assourdi, qui tient sur le parchemin comme
+                // sur l'encre (Le Seuil, 6 decembre 2026).
+                lierre: {
+                    400: '#8aa07b',
+                    500: '#6b8459',
+                    600: '#52673f',
+                    700: '#3f5030',
+                },
             },
 
             boxShadow: {
@@ -149,6 +161,32 @@ export default {
                     '75%': { transform: 'rotate(285deg) scale(0.94)' },
                     '100%': { transform: 'rotate(360deg) scale(1)' },
                 },
+
+                // La flamme de la chandelle. Elle penche et se tasse de
+                // facon irreguliere : une oscillation symetrique se lirait
+                // comme un metronome, pas comme un feu.
+                vacille: {
+                    '0%, 100%': { transform: 'scaleY(1) translateX(0)' },
+                    '28%': {
+                        transform:
+                            'scaleY(0.93) translateX(0.6px) rotate(-1.4deg)',
+                        opacity: '0.92',
+                    },
+                    '54%': { transform: 'scaleY(1.05) translateX(-0.5px)' },
+                    '76%': {
+                        transform:
+                            'scaleY(0.96) translateX(0.4px) rotate(1.1deg)',
+                        opacity: '0.95',
+                    },
+                },
+
+                // La lueur autour de la flamme. Elle respire plus lentement
+                // que la flamme ne vacille : deux rythmes desynchronises,
+                // c'est ce qui fait croire a une vraie lumiere.
+                'halo-respire': {
+                    '0%, 100%': { opacity: '0.85' },
+                    '50%': { opacity: '1' },
+                },
             },
 
             animation: {
@@ -158,6 +196,8 @@ export default {
                 // écrit, alors qu'il faut au contraire inviter à lire.
                 'pulse-slow': 'pulse 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
                 roule: 'roule 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite',
+                vacille: 'vacille 3.4s ease-in-out infinite',
+                'halo-respire': 'halo-respire 5s ease-in-out infinite',
             },
         },
     },

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+    <!-- Le d20 de la maison, sur une pastille d'encre : le laiton seul
+         disparaissait sur un onglet clair comme sur un onglet sombre. -->
+    <circle cx="16" cy="16" r="16" fill="#1a140e"/>
+    <g fill="none" stroke="#d8a54e" stroke-width="1.5" stroke-linejoin="round" transform="translate(4.8 4.4) scale(0.95)">
+        <path d="M12 1.8 21 7v10l-9 5.2L3 17V7z"/>
+        <path d="M12 6.4l5.6 9.2H6.4z"/>
+        <path d="M12 6.4V1.8M17.6 15.6 21 17M6.4 15.6 3 17"/>
+    </g>
+</svg>

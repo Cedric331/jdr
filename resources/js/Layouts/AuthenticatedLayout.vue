@@ -1,6 +1,7 @@
 <script setup>
 import BasculeTheme from '@/Components/BasculeTheme.vue';
 import Dropdown from '@/Components/Dropdown.vue';
+import Logo from '@/Components/Logo.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
@@ -50,21 +51,9 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
                             :href="route('parties.index')"
                             class="group flex shrink-0 items-center gap-2.5"
                         >
-                            <svg
+                            <Logo
                                 class="h-6 w-6 text-laiton-500 transition group-hover:text-laiton-400 dark:text-laiton-400"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.2"
-                                stroke-linejoin="round"
-                                aria-hidden="true"
-                            >
-                                <path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" />
-                                <path d="M12 6.4l5.6 9.2H6.4z" />
-                                <path
-                                    d="M12 6.4V1.8M17.6 15.6 21 17M6.4 15.6 3 17"
-                                />
-                            </svg>
+                            />
                             <span class="titre-ouvrage text-lg">
                                 La table
                             </span>
@@ -233,7 +222,7 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
                 class="feuille animate-apparait border-l-[3px] px-4 py-3 text-sm"
                 :class="
                     succes
-                        ? 'border-l-emerald-600 text-emerald-900 dark:text-emerald-200'
+                        ? 'border-l-lierre-600 text-lierre-700 dark:text-lierre-400'
                         : 'border-l-cire-500 text-cire-700 dark:text-cire-400'
                 "
                 role="status"

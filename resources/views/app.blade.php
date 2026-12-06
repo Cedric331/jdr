@@ -3,7 +3,22 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="theme-color" content="#f8f4ec">
+        {{-- La couleur du parchemin-100, le vrai fond du body : l'ancienne
+             valeur datait d'avant La Veillee et ne correspondait a rien. --}}
+        <meta name="theme-color" content="#f0e7d3">
+
+        {{-- Ce que montre un lien partage : l'accueil est desormais public,
+             il doit se presenter. Pas d'image de partage : le projet n'a
+             aucun asset raster, et un og:image en SVG est ignore. --}}
+        <meta name="description" content="Jeu de rôle narratif au tour de table : plusieurs joueurs, chacun chez soi, une même partie. Claude tient le rôle du maître du jeu.">
+        <meta property="og:title" content="{{ config('app.name', 'JDR') }}">
+        <meta property="og:description" content="Plusieurs joueurs, chacun chez soi, la même histoire. Claude décrit, arbitre, et se souvient.">
+        <meta property="og:type" content="website">
+        <meta property="og:locale" content="fr_FR">
+
+        {{-- Le favicon.ico historique fait zero octet : le vrai vit en SVG,
+             dessine au trait comme le reste de la marque. --}}
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
         {{-- Le theme est applique avant toute peinture : sans ce script, une
              partie jouee de nuit commence par un eclair blanc a chaque
