@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Systemes\Dnd5e\CreationDnd5e;
 use App\Systemes\Dnd5e\FicheDnd5e;
 
 /**
@@ -183,12 +184,12 @@ it('accorde les competences de chaque classe au document du pack', function (): 
             "docs/regles-dnd5e/02_personnages/classes/{$fichier}.md",
         ));
 
-        $attendu = App\Systemes\Dnd5e\CreationDnd5e::COMPETENCES_PAR_CLASSE[$classe];
+        $attendu = CreationDnd5e::COMPETENCES_PAR_CLASSE[$classe];
 
         // Chaque competence offerte par le code figure dans la phrase
         // « Choisissez ... parmi » du document, sous son libelle accentue.
         foreach ($attendu['parmi'] as $cle) {
-            expect($document)->toContain(App\Systemes\Dnd5e\FicheDnd5e::LIBELLES[$cle]);
+            expect($document)->toContain(FicheDnd5e::LIBELLES[$cle]);
         }
     }
 
@@ -204,7 +205,7 @@ it('accorde les choix d aptitudes de niveau 1 au document du pack', function ():
         'ensorceleur' => 'sorcerer',
     ];
 
-    foreach (App\Systemes\Dnd5e\CreationDnd5e::CHOIX_PAR_CLASSE as $classe => $choix) {
+    foreach (CreationDnd5e::CHOIX_PAR_CLASSE as $classe => $choix) {
         $document = file_get_contents(base_path(
             'docs/regles-dnd5e/02_personnages/classes/'.$sources[$classe].'.md',
         ));
