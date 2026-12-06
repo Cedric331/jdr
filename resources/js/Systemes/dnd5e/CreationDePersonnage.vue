@@ -574,7 +574,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                             <span
                                 class="text-sm text-stone-500 dark:text-stone-400"
                             >
-                                Le MJ tranchera
+                               Au hasard
                             </span>
                         </label>
                         <label
@@ -679,7 +679,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                         v-model="form.ambiance"
                         class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                     >
-                        <option value="">Le MJ tranchera</option>
+                        <option value="">Au hasard</option>
                         <option
                             v-for="ambiance in choix.ambiances"
                             :key="ambiance"
@@ -829,7 +829,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                             <span
                                 class="text-sm text-stone-500 dark:text-stone-400"
                             >
-                                Le MJ tranchera
+                                Au hasard
                             </span>
                         </label>
                         <label
