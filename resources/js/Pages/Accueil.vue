@@ -1,72 +1,326 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import Chandelle from '@/Components/Gravures/Chandelle.vue';
+import EmblemeMonde from '@/Components/Gravures/EmblemeMonde.vue';
+import Logo from '@/Components/Logo.vue';
 import Ornement from '@/Components/Ornement.vue';
+
+/**
+ * L'accueil : la couverture du livre.
+ *
+ * La page est NOCTURNE quel que soit le thème, décision du Seuil
+ * (6 décembre 2026) : c'est le seul écran que voient les visiteurs, et il
+ * annonce une veillée, pas un tableau de bord. Les pages intérieures, elles,
+ * suivent le thème choisi par le joueur.
+ *
+ * D'un seul écran, elle devient trois temps : la table, la manière d'y
+ * jouer, les deux mondes. Elle parle du jeu, jamais de la machinerie.
+ */
+const page = usePage();
+
+/** La porte publique : fermée, on retombe sur le texte d'invitation. */
+const inscriptionOuverte = computed(
+    () => page.props.inscriptionOuverte ?? false,
+);
+
+/**
+ * L'entrée en scène : chaque temps de la page apparaît une fois, en fondu,
+ * quand il entre dans le champ. Mouvement éteint si le système le demande,
+ * et tout est visible d'emblée sans IntersectionObserver.
+ */
+const temps = ref([]);
+
+let guetteur = null;
+
+onMounted(() => {
+    const immobile = window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+    ).matches;
+
+    if (immobile || !('IntersectionObserver' in window)) {
+        temps.value.forEach((bloc) => bloc.classList.add('est-visible'));
+        return;
+    }
+
+    guetteur = new IntersectionObserver(
+        (entrees) => {
+            entrees.forEach((entree) => {
+                if (entree.isIntersecting) {
+                    entree.target.classList.add('est-visible');
+                    guetteur.unobserve(entree.target);
+                }
+            });
+        },
+        { rootMargin: '0px 0px -10% 0px' },
+    );
+
+    temps.value.forEach((bloc) => guetteur.observe(bloc));
+});
+
+onBeforeUnmount(() => guetteur?.disconnect());
+
+/** Les trois temps d'un tour, racontés à qui n'a jamais joué. */
+const ETAPES = [
+    {
+        numero: 'I',
+        titre: 'La table se forme',
+        texte:
+            "L'hôte ouvre une partie et chacun crée son personnage, " +
+            'guidé par le maître du jeu.',
+    },
+    {
+        numero: 'II',
+        titre: 'Chacun écrit son tour',
+        texte:
+            "Les actions s'écrivent au tour de table, en public ou à " +
+            "l'oreille du MJ.",
+    },
+    {
+        numero: 'III',
+        titre: 'Le conteur reprend',
+        texte:
+            'Le récit arrive, les dés sont lancés par le serveur, ' +
+            "l'histoire avance.",
+    },
+];
+
+/** Quelques braises dans la nuit, posées à la main : un ciel régulier se
+ *  verrait, et six points ne valent pas un calcul. */
+const ETOILES = [
+    { top: '16%', left: '20%', opacity: 0.4 },
+    { top: '10%', left: '72%', opacity: 0.35 },
+    { top: '28%', left: '85%', opacity: 0.3 },
+    { top: '24%', left: '10%', opacity: 0.25 },
+    { top: '6%', left: '45%', opacity: 0.2 },
+    { top: '34%', left: '64%', opacity: 0.25 },
+];
 </script>
 
 <template>
     <Head title="Accueil" />
 
     <div
-        class="grain-papier relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-encre-950 px-6 py-16 text-stone-100"
+        class="grain-papier relative min-h-screen overflow-hidden bg-encre-950 text-stone-100"
     >
-        <!-- Une lueur chaude, très basse en opacité : l'écran d'accueil
-             annonce une veillée, pas un tableau de bord. -->
-        <div
-            class="pointer-events-none absolute left-1/2 top-0 h-[32rem] w-[32rem] -translate-x-1/2 -translate-y-1/3 rounded-full bg-amber-500/10 blur-3xl"
-            aria-hidden="true"
-        ></div>
-
-        <div class="relative w-full max-w-xl text-center">
-            <!-- Le de, comme partout ailleurs. C'est la premiere chose que
-                 voit un invite, et il doit la reconnaitre ensuite. -->
-            <svg
-                class="mx-auto h-10 w-10 text-laiton-400"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.1"
-                stroke-linejoin="round"
+        <!-- ==================== Premier temps : la table ==================== -->
+        <section
+            class="relative flex min-h-screen flex-col items-center justify-center px-6 py-16 text-center"
+        >
+            <!-- La lueur de la chandelle. Elle respire, plus lentement que
+                 la flamme ne vacille : deux rythmes désynchronisés font une
+                 vraie lumière. -->
+            <div
+                class="pointer-events-none absolute left-1/2 top-[38%] h-[26rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-500/15 blur-3xl motion-safe:animate-halo-respire"
                 aria-hidden="true"
-            >
-                <path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" />
-                <path d="M12 6.4l5.6 9.2H6.4z" />
-                <path d="M12 6.4V1.8M17.6 15.6 21 17M6.4 15.6 3 17" />
-            </svg>
+            ></div>
 
-            <p
-                class="mt-5 text-[0.68rem] font-medium uppercase tracking-[0.2em] text-laiton-400"
-            >
-                Jeu de rôle narratif
-            </p>
+            <span
+                v-for="(etoile, i) in ETOILES"
+                :key="i"
+                class="pointer-events-none absolute h-0.5 w-0.5 rounded-full bg-laiton-300"
+                :style="etoile"
+                aria-hidden="true"
+            ></span>
 
-            <h1
-                class="mt-4 font-serif text-4xl leading-tight tracking-tight sm:text-5xl"
-            >
-                Une table, plusieurs maisons
-            </h1>
+            <div class="relative w-full max-w-xl">
+                <Chandelle
+                    class="mx-auto h-24 w-auto text-laiton-400 motion-safe:animate-apparait"
+                />
 
-            <p
-                class="mx-auto mt-5 max-w-md text-lg leading-relaxed text-stone-400 dark:text-stone-500"
-            >
-                Chacun chez soi, une même partie. Claude tient le rôle du maître
-                du jeu : il décrit, il arbitre, il se souvient.
-            </p>
-
-            <div class="mt-10">
-                <Link
-                    :href="route('login')"
-                    class="inline-flex items-center rounded-md bg-parchemin-50 px-7 py-3 text-base font-medium text-encre-950 ring-1 ring-laiton-400/40 transition hover:bg-parchemin-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-encre-950"
+                <!-- La page force la nuit : la teinte de nuit est forcée
+                     aussi, le `dark:` de .mention ne répondrait pas. -->
+                <p
+                    class="mention mt-6 text-laiton-400 motion-safe:animate-apparait"
+                    style="animation-delay: 80ms; animation-fill-mode: both"
                 >
-                    Rejoindre la table
-                </Link>
+                    Jeu de rôle narratif
+                </p>
+
+                <h1
+                    class="mt-4 font-serif text-4xl leading-tight tracking-tight motion-safe:animate-apparait sm:text-5xl"
+                    style="animation-delay: 140ms; animation-fill-mode: both"
+                >
+                    Une table, plusieurs maisons
+                </h1>
+
+                <p
+                    class="mx-auto mt-5 max-w-md text-lg leading-relaxed text-stone-400 motion-safe:animate-apparait"
+                    style="animation-delay: 200ms; animation-fill-mode: both"
+                >
+                    Chacun chez soi, une même partie. Claude tient le rôle du
+                    maître du jeu : il décrit, il arbitre, il se souvient.
+                </p>
+
+                <div
+                    class="mt-10 flex flex-wrap items-center justify-center gap-4 motion-safe:animate-apparait"
+                    style="animation-delay: 260ms; animation-fill-mode: both"
+                >
+                    <template v-if="inscriptionOuverte">
+                        <!-- Le sceau de laiton, dans sa déclinaison de nuit :
+                             la page ignore le thème, les classes dark: n'y
+                             répondraient pas. -->
+                        <Link
+                            :href="route('inscription.ouverte')"
+                            class="inline-flex items-center rounded-md border border-laiton-500 bg-gradient-to-b from-laiton-400 to-laiton-500 px-7 py-3 text-base font-semibold text-encre-950 shadow-sm transition hover:from-laiton-300 hover:to-laiton-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-encre-950"
+                        >
+                            Créer un compte
+                        </Link>
+                        <Link
+                            :href="route('login')"
+                            class="inline-flex items-center rounded-md border border-laiton-400/40 px-6 py-3 text-base font-medium text-laiton-300 transition hover:border-laiton-400 hover:bg-laiton-400/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-encre-950"
+                        >
+                            Se connecter
+                        </Link>
+                    </template>
+                    <Link
+                        v-else
+                        :href="route('login')"
+                        class="inline-flex items-center rounded-md bg-parchemin-50 px-7 py-3 text-base font-medium text-encre-950 ring-1 ring-laiton-400/40 transition hover:bg-parchemin-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-encre-950"
+                    >
+                        Rejoindre la table
+                    </Link>
+                </div>
+
+                <p
+                    v-if="!inscriptionOuverte"
+                    class="mt-8 text-sm text-stone-500"
+                >
+                    L'inscription se fait uniquement sur invitation. Demandez
+                    son lien à l'hôte de votre partie.
+                </p>
             </div>
+        </section>
 
-            <Ornement />
+        <!-- ==================== Deuxième temps : comment on joue ==================== -->
+        <section
+            :ref="(el) => el && !temps.includes(el) && temps.push(el)"
+            class="entree-en-scene relative border-t border-encre-800 px-6 py-16"
+        >
+            <div class="mx-auto max-w-3xl text-center">
+                <p class="mention text-laiton-400">Comment on joue</p>
 
-            <p class="text-sm text-stone-500">
-                L'inscription se fait uniquement sur invitation. Demandez son
-                lien à l'hôte de votre partie.
-            </p>
-        </div>
+                <div class="mt-8 grid gap-4 text-left sm:grid-cols-3">
+                    <div
+                        v-for="etape in ETAPES"
+                        :key="etape.numero"
+                        class="rounded-lg border border-encre-700 bg-encre-900 p-5 shadow-feuille-sombre"
+                    >
+                        <span
+                            class="font-serif text-2xl leading-none text-laiton-400"
+                            aria-hidden="true"
+                        >
+                            {{ etape.numero }}
+                        </span>
+                        <h2 class="mt-2 font-medium text-stone-100">
+                            {{ etape.titre }}
+                        </h2>
+                        <p class="mt-1 text-sm leading-relaxed text-stone-400">
+                            {{ etape.texte }}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== Troisième temps : les deux mondes ==================== -->
+        <section
+            :ref="(el) => el && !temps.includes(el) && temps.push(el)"
+            class="entree-en-scene relative border-t border-encre-800 px-6 py-16"
+        >
+            <div class="mx-auto max-w-3xl text-center">
+                <p class="mention text-laiton-400">Deux mondes</p>
+
+                <div class="mt-8 grid gap-4 text-left sm:grid-cols-2">
+                    <div
+                        class="group rounded-lg border border-encre-700 bg-encre-900 p-6 shadow-feuille-sombre transition hover:border-laiton-700"
+                    >
+                        <EmblemeMonde
+                            systeme="terre-du-milieu"
+                            class="h-8 w-11 text-laiton-400"
+                        />
+                        <h2 class="mt-3 font-serif text-lg text-stone-100">
+                            La Terre du Milieu
+                        </h2>
+                        <p class="mt-1 text-sm leading-relaxed text-stone-400">
+                            Six d20 posés tels quels, l'Ombre et la Lumière, des
+                            héros mortels sur les routes du Tiers Âge.
+                        </p>
+                    </div>
+
+                    <div
+                        class="group rounded-lg border border-encre-700 bg-encre-900 p-6 shadow-feuille-sombre transition hover:border-laiton-700"
+                    >
+                        <EmblemeMonde
+                            systeme="dnd5e"
+                            class="h-8 w-8 text-laiton-400 motion-safe:group-hover:animate-roule"
+                        />
+                        <h2 class="mt-3 font-serif text-lg text-stone-100">
+                            Dungeons &amp; Dragons 5e
+                        </h2>
+                        <p class="mt-1 text-sm leading-relaxed text-stone-400">
+                            Le capital de dés à répartir, les classes, et le
+                            grand catalogue d'armes et d'objets magiques.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== Pied de page ==================== -->
+        <footer class="relative border-t border-encre-800 px-6 py-10">
+            <div class="mx-auto max-w-3xl">
+                <Ornement court />
+                <div
+                    class="flex flex-wrap items-center justify-between gap-4 text-sm text-stone-500"
+                >
+                    <span class="inline-flex items-center gap-2">
+                        <Logo class="h-4 w-4 text-laiton-500" />
+                        Plusieurs joueurs, chacun chez soi, la même histoire.
+                    </span>
+                    <span class="flex gap-4">
+                        <Link
+                            :href="route('login')"
+                            class="rounded transition hover:text-stone-300"
+                        >
+                            Se connecter
+                        </Link>
+                        <Link
+                            v-if="inscriptionOuverte"
+                            :href="route('inscription.ouverte')"
+                            class="rounded transition hover:text-stone-300"
+                        >
+                            Créer un compte
+                        </Link>
+                    </span>
+                </div>
+            </div>
+        </footer>
     </div>
 </template>
+
+<style scoped>
+/* L'entrée en scène des deuxième et troisième temps : un fondu qui monte,
+   déclenché quand le bloc entre dans le champ. La préférence de mouvement
+   réduite est gérée au montage, qui rend tout visible d'emblée. */
+.entree-en-scene {
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+        opacity 0.7s ease-out,
+        transform 0.7s ease-out;
+}
+
+.entree-en-scene.est-visible {
+    opacity: 1;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .entree-en-scene {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+}
+</style>
