@@ -161,10 +161,7 @@ watch(recherche, (valeur) => {
                         </p>
 
                         <ul v-else class="space-y-2">
-                            <li
-                                v-for="(r, i) in resultats"
-                                :key="i"
-                            >
+                            <li v-for="(r, i) in resultats" :key="i">
                                 <button
                                     type="button"
                                     class="w-full rounded border border-parchemin-200 px-3 py-2 text-left transition hover:border-laiton-400 dark:border-encre-700 dark:hover:border-laiton-600"
@@ -174,7 +171,9 @@ watch(recherche, (valeur) => {
                                             ? 'Avant le premier tour'
                                             : `Aller au tour ${r.tour}`
                                     "
-                                    @click="r.tour !== null && allerAuTour(r.tour)"
+                                    @click="
+                                        r.tour !== null && allerAuTour(r.tour)
+                                    "
                                 >
                                     <span
                                         class="mention block text-laiton-600 dark:text-laiton-400"

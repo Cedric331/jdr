@@ -27,6 +27,7 @@ use App\Models\Message;
 use App\Models\Turn;
 use App\Models\User;
 use App\Services\Dice\DiceRoller;
+use App\Services\Jeu\AmbianceSonore;
 use App\Services\Jeu\CarteDuMonde;
 use App\Services\Jeu\ImageService;
 use App\Systemes\Registre;
@@ -274,6 +275,23 @@ class TurnOutcomeApplier
             ])->save();
 
             $change = true;
+        }
+
+        $ambiance = $cloture['ambiance'] ?? null;
+
+        if (is_string($ambiance) && trim($ambiance) !== '') {
+            $ambiance = trim($ambiance);
+
+            // Verifie contre le catalogue REEL, pas contre l'enum du
+            // schema : un nom invente jouerait un fichier qui n'existe
+            // pas, et le lecteur de chaque joueur echouerait en silence.
+            if (app(AmbianceSonore::class)->valide($ambiance)) {
+                $campagne->forceFill([
+                    'ambiance' => $ambiance === 'silence' ? null : $ambiance,
+                ])->save();
+
+                $change = true;
+            }
         }
 
         return $change;

@@ -62,6 +62,10 @@ export const usePartieStore = defineStore('partie', {
         combat: null,
         temps: null,
 
+        // L'ambiance sonore posée par le MJ sur la scène. L'écoute reste
+        // un choix par joueur : le store ne dit que le décor.
+        ambiance: null,
+
         // La partie est close : plus de composeur, plus de tour.
         terminee: false,
 
@@ -158,6 +162,7 @@ export const usePartieStore = defineStore('partie', {
             images,
             combat,
             temps,
+            ambiance,
             terminee,
             filPremierTour,
             filPlusAncien,
@@ -170,6 +175,7 @@ export const usePartieStore = defineStore('partie', {
             this.images = images ?? [];
             this.combat = combat ?? null;
             this.temps = temps ?? null;
+            this.ambiance = ambiance ?? null;
             this.terminee = terminee ?? false;
             this.filPremierTour = filPremierTour ?? null;
             this.filPlusAncien = filPlusAncien ?? false;
@@ -280,9 +286,10 @@ export const usePartieStore = defineStore('partie', {
             router.reload({ only: ['journal'], preserveScroll: true });
         },
 
-        majEtatDeJeu({ combat, temps }) {
+        majEtatDeJeu({ combat, temps, ambiance }) {
             this.combat = combat ?? null;
             this.temps = temps ?? null;
+            this.ambiance = ambiance ?? null;
         },
 
         ajouterMessage(message) {

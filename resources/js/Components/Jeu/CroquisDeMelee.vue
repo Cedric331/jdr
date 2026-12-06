@@ -33,15 +33,17 @@ const ciblesDe = (adversaire) =>
 const engagements = computed(() =>
     props.adversaires
         .filter((a) => !aTerre(a))
-        .flatMap((a) => ciblesDe(a).map((cible) => ({ de: a.nom, vers: cible }))),
+        .flatMap((a) =>
+            ciblesDe(a).map((cible) => ({ de: a.nom, vers: cible })),
+        ),
 );
 
 /** Ma ligne d'abord : c'est moi que je cherche sur un croquis. */
 const cibles = computed(() => {
     const noms = [...new Set(engagements.value.map((e) => e.vers))];
 
-    return noms.sort((a, b) =>
-        (b === props.monPersonnage) - (a === props.monPersonnage),
+    return noms.sort(
+        (a, b) => (b === props.monPersonnage) - (a === props.monPersonnage),
     );
 });
 
@@ -168,9 +170,7 @@ const enRetrait = computed(() =>
                     text-anchor="end"
                     class="fill-current text-[9.5px]"
                     :class="
-                        nom === monPersonnage
-                            ? 'font-semibold'
-                            : 'opacity-80'
+                        nom === monPersonnage ? 'font-semibold' : 'opacity-80'
                     "
                 >
                     <title>{{ nom }}</title>

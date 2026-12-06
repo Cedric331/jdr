@@ -398,6 +398,9 @@ class CampaignController extends Controller
 
             'combat' => $partie->combatEnCours(),
             'temps' => $partie->tempsDeJeu(),
+            // L'ambiance sonore que le MJ a posee sur la scene. L'ecoute
+            // reste un choix par joueur : le serveur ne dit que le decor.
+            'ambiance' => $partie->ambiance,
             'tour' => $tour === null ? null : [
                 'id' => $tour->id,
                 'numero' => $tour->number,

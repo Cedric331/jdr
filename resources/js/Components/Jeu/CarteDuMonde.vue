@@ -64,7 +64,8 @@ const routes = computed(() =>
             const dx = b.x - a.x;
             const dy = b.y - a.y;
             const longueur = Math.hypot(dx, dy) || 1;
-            const bombe = ((lien.de * 7 + lien.vers * 13) % 2 ? 1 : -1) *
+            const bombe =
+                ((lien.de * 7 + lien.vers * 13) % 2 ? 1 : -1) *
                 Math.min(4, longueur * 0.14);
 
             return {
@@ -96,7 +97,10 @@ const marqueurs = computed(() => {
             lieuNom: lieu.nom,
         };
 
-        parLieu.set(position.lieu, [...(parLieu.get(position.lieu) ?? []), entree]);
+        parLieu.set(position.lieu, [
+            ...(parLieu.get(position.lieu) ?? []),
+            entree,
+        ]);
     }
 
     return [...parLieu.values()].flat();
@@ -243,7 +247,7 @@ const transformation = computed(
 
                     <template v-else-if="carte && lieux.length">
                         <div
-                            class="relative mt-3 min-h-0 overflow-hidden rounded border border-parchemin-300 bg-parchemin-100/50 dark:border-encre-600 dark:bg-encre-900/40"
+                            class="dark:border-encre-600 relative mt-3 min-h-0 overflow-hidden rounded border border-parchemin-300 bg-parchemin-100/50 dark:bg-encre-900/40"
                         >
                             <svg
                                 ref="toile"
@@ -360,7 +364,7 @@ const transformation = computed(
                             >
                                 <button
                                     type="button"
-                                    class="h-7 w-7 rounded border border-parchemin-300 bg-parchemin-50/90 text-sm font-semibold text-stone-700 transition hover:border-laiton-400 dark:border-encre-600 dark:bg-encre-900/90 dark:text-stone-200"
+                                    class="dark:border-encre-600 h-7 w-7 rounded border border-parchemin-300 bg-parchemin-50/90 text-sm font-semibold text-stone-700 transition hover:border-laiton-400 dark:bg-encre-900/90 dark:text-stone-200"
                                     aria-label="Agrandir la carte"
                                     @click="zoomer(1.4)"
                                 >
@@ -368,7 +372,7 @@ const transformation = computed(
                                 </button>
                                 <button
                                     type="button"
-                                    class="h-7 w-7 rounded border border-parchemin-300 bg-parchemin-50/90 text-sm font-semibold text-stone-700 transition hover:border-laiton-400 dark:border-encre-600 dark:bg-encre-900/90 dark:text-stone-200"
+                                    class="dark:border-encre-600 h-7 w-7 rounded border border-parchemin-300 bg-parchemin-50/90 text-sm font-semibold text-stone-700 transition hover:border-laiton-400 dark:bg-encre-900/90 dark:text-stone-200"
                                     aria-label="Réduire la carte"
                                     @click="zoomer(1 / 1.4)"
                                 >
@@ -406,8 +410,8 @@ const transformation = computed(
                         v-else
                         class="py-16 text-center text-sm italic text-stone-500"
                     >
-                        Le monde ne s'est pas encore laissé dessiner :
-                        explorez, et la carte se remplira.
+                        Le monde ne s'est pas encore laissé dessiner : explorez,
+                        et la carte se remplira.
                     </p>
                 </div>
             </div>

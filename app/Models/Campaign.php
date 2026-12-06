@@ -31,6 +31,7 @@ use Illuminate\Support\Carbon;
  * @property ?array<array-key, mixed> $combat
  * @property ?array<array-key, mixed> $temps
  * @property ?array<array-key, mixed> $threats
+ * @property ?string $ambiance
  * @property ?Carbon $last_played_at
  * @property ?Carbon $pending_deletion_at
  * @property ?Carbon $created_at
@@ -44,7 +45,7 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'title', 'slug', 'ruleset_id', 'owner_id', 'status', 'world_prompt',
     'settings', 'last_played_at', 'session_started_at', 'combat', 'temps',
-    'threats', 'pending_deletion_at',
+    'threats', 'pending_deletion_at', 'ambiance',
 ])]
 class Campaign extends Model
 {

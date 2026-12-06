@@ -87,12 +87,14 @@ class LivreDeCampagne
             ->orderBy('id')
             ->get();
 
+        // Zero pour les images hors tour : aucun identifiant de scene ne
+        // vaut zero, elles ne tombent dans aucun chapitre.
         $images = $partie->images()
             ->where('status', ImageStatus::Generee)
             ->get()
-            ->groupBy(fn ($i) => $i->turn_id === null
-                ? null
-                : $tourVersScene[$i->turn_id] ?? null);
+            ->groupBy(fn ($i): int => $i->turn_id === null
+                ? 0
+                : (int) ($tourVersScene[$i->turn_id] ?? 0));
 
         $premierTour = $partie->turns()->orderBy('number')->first();
 

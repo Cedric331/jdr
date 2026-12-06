@@ -49,7 +49,11 @@ const supprimer = async (partie) => {
 
 /** Ressortir une partie de la corbeille, tant que la purge n'est pas passée. */
 const restaurer = (partie) => {
-    router.post(route('parties.restaurer', partie.slug), {}, { preserveScroll: true });
+    router.post(
+        route('parties.restaurer', partie.slug),
+        {},
+        { preserveScroll: true },
+    );
 };
 
 /**
@@ -451,7 +455,7 @@ const DESTINS = {
                                         <button
                                             v-if="partie.peutRestaurer"
                                             type="button"
-                                            class="rounded border border-lierre-500/50 bg-parchemin-50/80 px-2.5 py-1 text-xs font-medium text-lierre-600 transition hover:border-lierre-500 hover:text-lierre-700 dark:bg-encre-900/70 dark:text-lierre-400 dark:hover:text-lierre-300"
+                                            class="dark:hover:text-lierre-300 rounded border border-lierre-500/50 bg-parchemin-50/80 px-2.5 py-1 text-xs font-medium text-lierre-600 transition hover:border-lierre-500 hover:text-lierre-700 dark:bg-encre-900/70 dark:text-lierre-400"
                                             @click="restaurer(partie)"
                                         >
                                             Restaurer

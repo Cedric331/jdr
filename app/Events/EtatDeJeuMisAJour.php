@@ -42,6 +42,9 @@ class EtatDeJeuMisAJour implements ShouldBroadcast
         return [
             'combat' => $this->campaign->combatEnCours(),
             'temps' => $this->campaign->tempsDeJeu(),
+            // L'ambiance sonore de la scene. Un etat, pas un message : le
+            // lecteur de chaque joueur suit ou se tait, selon son choix.
+            'ambiance' => $this->campaign->ambiance,
         ];
     }
 }

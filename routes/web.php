@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\AmbianceController;
 use App\Http\Controllers\CampaignController;
 use App\Http\Controllers\CharacterController;
 use App\Http\Controllers\ChroniqueController;
@@ -55,6 +56,12 @@ Route::get('/rejoindre/{token}', [InvitationController::class, 'rejoindre'])
     ->name('invitations.rejoindre');
 
 Route::middleware('auth')->group(function (): void {
+    // Les boucles d'ambiance sonore : du decor, pas un secret de partie,
+    // mais derriere un compte quand meme.
+    Route::get('/ambiances/{nom}', [AmbianceController::class, 'ecouter'])
+        ->where('nom', '[A-Za-z0-9 _\'-]+')
+        ->name('ambiances.ecouter');
+
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profil', [ProfileController::class, 'update'])->name('profile.update');
     // Les reglages de lecture, en JSON et sans redirection : ils partent en

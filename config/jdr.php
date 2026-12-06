@@ -304,4 +304,9 @@ return [
     // plus : c'est un rappel entre les seances, pas du harcelement.
     'relance_heures' => (int) env('JDR_RELANCE_HEURES', 24),
 
+    // La bibliotheque d'ambiances sonores : des fichiers deposes la, rien
+    // de plus. Le nom du fichier est le nom de l'ambiance, et le MJ recoit
+    // la liste dans son schema de cloture. Dossier vide : pas un token.
+    'ambiances_dossier' => env('JDR_AMBIANCES_DOSSIER', storage_path('app/ambiances')),
+
 ];

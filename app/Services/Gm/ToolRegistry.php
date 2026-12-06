@@ -9,6 +9,7 @@ use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Turn;
 use App\Services\Gm\Tools\OutilDeLecture;
+use App\Services\Jeu\AmbianceSonore;
 use App\Systemes\Registre;
 
 /**
@@ -641,6 +642,21 @@ class ToolRegistry
                 ],
             ],
         ];
+
+        // La bibliotheque d'ambiances : le champ n'existe que si des sons
+        // sont deposes sur le serveur. Dossier vide, pas un token.
+        $ambiances = app(AmbianceSonore::class)->catalogue();
+
+        if ($ambiances !== []) {
+            $proprietes['ambiance'] = [
+                'type' => 'string',
+                'enum' => [...$ambiances, 'silence'],
+                'description' => 'L\'ambiance sonore de la scene, a ne changer '
+                    .'QUE lorsque le decor change : taverne, voyage, combat. '
+                    .'« silence » pour couper. Omets le champ le reste du '
+                    .'temps, l\'ambiance en cours continue toute seule.',
+            ];
+        }
 
         // Le module images ne doit rien ajouter au prompt tant qu'il est
         // eteint : pas meme la description de ce champ.

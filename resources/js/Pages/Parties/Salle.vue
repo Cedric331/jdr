@@ -21,6 +21,7 @@ import { useConfirmation } from '@/Composables/useConfirmation';
 import PoigneeDeColonne from '@/Components/Jeu/PoigneeDeColonne.vue';
 import ReglagesAffichage from '@/Components/Jeu/ReglagesAffichage.vue';
 import CarteDuMonde from '@/Components/Jeu/CarteDuMonde.vue';
+import LecteurDAmbiance from '@/Components/Jeu/LecteurDAmbiance.vue';
 import SommaireDeLaPartie from '@/Components/Jeu/SommaireDeLaPartie.vue';
 import StoryFeed from '@/Components/Jeu/StoryFeed.vue';
 import TurnBanner from '@/Components/Jeu/TurnBanner.vue';
@@ -79,6 +80,7 @@ const props = defineProps({
     // plupart du temps : on ne se bat que quelques tours par séance.
     combat: { type: Object, default: null },
     temps: { type: Object, default: null },
+    ambiance: { type: String, default: null },
 
     // Ce que SON personnage laisserait au monde, à confirmer.
     chronique: { type: Object, default: null },
@@ -105,6 +107,7 @@ const etatInitial = () => ({
     images: props.images,
     combat: props.combat,
     temps: props.temps,
+    ambiance: props.ambiance,
     terminee: props.partie.terminee,
     filPremierTour: props.filPremierTour,
     filPlusAncien: props.filPlusAncien,
@@ -870,6 +873,8 @@ const copier = async () => {
                     <ReglagesAffichage compact />
 
                     <ReglagesVoix :imposee="partie.voixImposee" compact />
+
+                    <LecteurDAmbiance />
                 </div>
 
                 <!-- Ce qui touche à la PARTIE qu'on est en train de jouer. -->
@@ -1309,7 +1314,10 @@ const copier = async () => {
                     >
                         <a
                             :href="
-                                route('parties.personnage.imprimer', partie.slug)
+                                route(
+                                    'parties.personnage.imprimer',
+                                    partie.slug,
+                                )
                             "
                             target="_blank"
                             rel="noopener"
