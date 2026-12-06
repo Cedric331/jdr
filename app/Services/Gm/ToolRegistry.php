@@ -600,6 +600,46 @@ class ToolRegistry
                     'meteo' => ['type' => 'string'],
                 ],
             ],
+
+            'carte' => [
+                'type' => 'object',
+                'description' => 'La carte du monde que la table decouvre, '
+                    .'dessinee par le serveur. A n\'envoyer QUE quand la '
+                    .'geographie change : une route etablie entre deux lieux, '
+                    .'un deplacement de personnage. Reprends les noms EXACTS '
+                    .'des lieux du journal, et n\'y mets que ce que les '
+                    .'joueurs SAVENT : un lieu secret n\'entre pas sur une '
+                    .'carte (section 16).',
+                'properties' => [
+                    'liens' => [
+                        'type' => 'array',
+                        'description' => 'Routes ou chemins que la fiction '
+                            .'vient d\'etablir entre deux lieux connus.',
+                        'items' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'de' => ['type' => 'string'],
+                                'vers' => ['type' => 'string'],
+                            ],
+                            'required' => ['de', 'vers'],
+                        ],
+                    ],
+                    'positions' => [
+                        'type' => 'array',
+                        'description' => 'Ou se trouve chaque personnage DONT '
+                            .'LA POSITION CHANGE. La compagnie peut etre '
+                            .'dispersee : une entree par personnage.',
+                        'items' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'personnage' => ['type' => 'string'],
+                                'lieu' => ['type' => 'string'],
+                            ],
+                            'required' => ['personnage', 'lieu'],
+                        ],
+                    ],
+                ],
+            ],
         ];
 
         // Le module images ne doit rien ajouter au prompt tant qu'il est
@@ -623,6 +663,7 @@ class ToolRegistry
             unset(
                 $proprietes['menaces'], $proprietes['compagnons'],
                 $proprietes['jets_reveles'], $proprietes['jets_differes'],
+                $proprietes['carte'],
             );
             unset($proprietes['combat']['properties']['plan'], $proprietes['combat']['properties']['positions']);
         }

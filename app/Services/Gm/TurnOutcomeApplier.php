@@ -27,6 +27,7 @@ use App\Models\Message;
 use App\Models\Turn;
 use App\Models\User;
 use App\Services\Dice\DiceRoller;
+use App\Services\Jeu\CarteDuMonde;
 use App\Services\Jeu\ImageService;
 use App\Systemes\Registre;
 use Illuminate\Support\Collection;
@@ -77,6 +78,10 @@ class TurnOutcomeApplier
         // jamais le MJ, et apres la narration, donc sans qu'il connaisse le
         // resultat en ecrivant.
         private readonly DiceRoller $des,
+        // La carte du monde : le MJ declare les routes et les positions,
+        // le serveur cree les lieux et leur choisit une place, une fois
+        // pour toutes.
+        private readonly CarteDuMonde $carteDuMonde,
     ) {}
 
     /**
@@ -132,6 +137,12 @@ class TurnOutcomeApplier
 
             $compteurs['journal'] = $this->journal(
                 $tour, $campagne, $cloture['journal'] ?? [], $rejets,
+            );
+
+            // APRES le journal : un lieu journalise vient d'entrer sur la
+            // carte, et la route declaree le retrouve par son nom.
+            $compteurs['carte'] = $this->carte(
+                $campagne, (array) ($cloture['carte'] ?? []),
             );
 
             $compteurs['compagnons'] = $this->compagnons(
@@ -1386,6 +1397,16 @@ class TurnOutcomeApplier
                 $meta['date_de_jeu'] = $dateDeJeu;
             }
 
+            // Un lieu journalise entre sur la carte du monde : c'est elle
+            // qui s'enrichit au fil de l'exploration, sans rien demander
+            // de plus au MJ. Les routes viendront de `carte.liens`.
+            if ($type === JournalType::Lieu) {
+                $this->carteDuMonde->lieuOuCree(
+                    $campagne,
+                    (string) ($entree['titre'] ?? $cle),
+                );
+            }
+
             // La cle rend la mise a jour idempotente : le MJ qui revient sur
             // un PNJ met a jour son entree au lieu d'en creer une seconde.
             JournalEntry::updateOrCreate(
@@ -1421,6 +1442,64 @@ class TurnOutcomeApplier
 
         if ($annonces !== []) {
             JournalEnrichi::dispatch($campagne, $annonces);
+        }
+
+        return $compte;
+    }
+
+    /*
+    |---------------------------------------------------------------------
+    | La carte du monde
+    |---------------------------------------------------------------------
+    */
+
+    /**
+     * Routes et positions declarees a la cloture.
+     *
+     * Le MJ dit « telle route relie tel lieu a tel autre, tel personnage
+     * est ici », quelques tokens quand quelque chose change, zero sinon.
+     * Le serveur cree les lieux manquants et leur choisit une place, une
+     * fois pour toutes : rien ne bouge jamais sur une carte.
+     *
+     * Un personnage inconnu ne pose rien : on n'invente pas plus un
+     * personnage pour la carte qu'ailleurs.
+     *
+     * @param  array<string, mixed>  $carte
+     */
+    private function carte(Campaign $campagne, array $carte): int
+    {
+        $compte = 0;
+
+        foreach ((array) ($carte['liens'] ?? []) as $lien) {
+            if (! is_array($lien)) {
+                continue;
+            }
+
+            $de = trim((string) ($lien['de'] ?? ''));
+            $vers = trim((string) ($lien['vers'] ?? ''));
+
+            if ($de === '' || $vers === '') {
+                continue;
+            }
+
+            $this->carteDuMonde->relier($campagne, $de, $vers);
+            $compte++;
+        }
+
+        foreach ((array) ($carte['positions'] ?? []) as $position) {
+            if (! is_array($position)) {
+                continue;
+            }
+
+            $personnage = trim((string) ($position['personnage'] ?? ''));
+            $lieu = trim((string) ($position['lieu'] ?? ''));
+
+            if ($personnage === '' || $lieu === '') {
+                continue;
+            }
+
+            $this->carteDuMonde->positionner($campagne, $personnage, $lieu);
+            $compte++;
         }
 
         return $compte;

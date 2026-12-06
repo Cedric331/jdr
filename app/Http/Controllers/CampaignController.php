@@ -22,6 +22,7 @@ use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Ai\Contracts\SpeechProvider;
 use App\Services\Gm\CostGuard;
 use App\Services\Jeu\CampaignService;
+use App\Services\Jeu\CarteDuMonde;
 use App\Services\Jeu\CharacterService;
 use App\Services\Jeu\ChroniqueService;
 use App\Services\Jeu\ExportDeCampagne;
@@ -249,6 +250,10 @@ class CampaignController extends Controller
                 // le dit au lieu de proposer un choix sans effet.
                 'voixCatalogue' => $synthese->voixDisponibles(),
                 'voixImposee' => $partie->reglage('voix_imposee'),
+                // Le bouton « Carte » n'apparait que si le monde a au moins
+                // un lieu : un bouton qui ouvre une toile vide est un
+                // bouton mort.
+                'carteDisponible' => app(CarteDuMonde::class)->existePour($partie),
                 // Mise en place : tant que la partie est en brouillon, la
                 // salle affiche qui manque plutot qu'un fil vide.
                 'enMiseEnPlace' => $partie->status === CampaignStatus::Brouillon,
@@ -580,6 +585,20 @@ class CampaignController extends Controller
                 $donnees['q'],
             ),
         ]);
+    }
+
+    /**
+     * La carte du monde, telle que la table l'a decouverte.
+     *
+     * En JSON : la modale la demande a son ouverture, pour etre a jour
+     * sans recharger la salle. Elle ne montre que ce que le serveur a
+     * accepte d'y poser, c'est-a-dire ce que les joueurs savent.
+     */
+    public function carte(Campaign $partie): JsonResponse
+    {
+        $this->authorize('view', $partie);
+
+        return response()->json(app(CarteDuMonde::class)->pour($partie));
     }
 
     /**

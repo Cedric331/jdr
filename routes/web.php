@@ -151,6 +151,13 @@ Route::middleware('auth')->group(function (): void {
             ->middleware('throttle:notes')
             ->name('parties.recherche');
 
+        // La carte du monde, dessinee par le serveur. En JSON : la modale
+        // la demande a l'ouverture, pour etre a jour sans recharger la
+        // salle.
+        Route::get('/carte', [CampaignController::class, 'carte'])
+            ->middleware('throttle:notes')
+            ->name('parties.carte');
+
         // Le carnet personnel. Sauvegarde automatique, donc son propre
         // quota : celui des messages est calibre sur ce qu'un joueur ECRIT
         // a la table, pas sur ce qu'il griffonne dans son coin.

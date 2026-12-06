@@ -20,6 +20,7 @@ import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
 import { useConfirmation } from '@/Composables/useConfirmation';
 import PoigneeDeColonne from '@/Components/Jeu/PoigneeDeColonne.vue';
 import ReglagesAffichage from '@/Components/Jeu/ReglagesAffichage.vue';
+import CarteDuMonde from '@/Components/Jeu/CarteDuMonde.vue';
 import SommaireDeLaPartie from '@/Components/Jeu/SommaireDeLaPartie.vue';
 import StoryFeed from '@/Components/Jeu/StoryFeed.vue';
 import TurnBanner from '@/Components/Jeu/TurnBanner.vue';
@@ -877,6 +878,12 @@ const copier = async () => {
                         :sommaire="sommaire"
                         :partie="partie.slug"
                         @sauter-au-tour="sauterAuTour"
+                    />
+
+                    <CarteDuMonde
+                        :partie="partie.slug"
+                        :disponible="partie.carteDisponible"
+                        :mon-personnage="maFiche?.name"
                     />
 
                     <button
