@@ -854,6 +854,9 @@ class TurnOutcomeApplier
         }
     }
 
+    /**
+     * @param  array<int, int|string>  $ids
+     */
     private function revelerLesJets(Campaign $campagne, array $ids): int
     {
         if ($ids === []) {

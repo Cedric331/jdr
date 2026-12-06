@@ -587,10 +587,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                      suggestions au clic, et le champ reste libre : c'est de
                      la matière pour le passé que le MJ écrira. -->
                 <div>
-                    <InputLabel
-                        for="historique"
-                        value="Métier"
-                    />
+                    <InputLabel for="historique" value="Métier" />
                     <TextInput
                         id="historique"
                         v-model="form.historique"

@@ -218,6 +218,10 @@ it('demande a l ouverture la meme typographie qu aux tours', function (): void {
  * fait enqueter les personnages hors ecran avant le premier tour. L'ouverture
  * recoit donc la consigne de clarte des tours, et une qui lui est propre :
  * commencer au moment present, sans jouer aucun acte a la place des joueurs.
+ * L'interdit vise les actes de JEU, pas le trajet d'arrivee : trop large,
+ * il faisait sauter la couture entre le passe et le decor (constate sur
+ * une ouverture reelle, 6 decembre 2026), le MJ n'osant plus raconter
+ * comment le personnage entre dans la scene.
  */
 it('exige de l ouverture un texte limpide qui commence au moment present', function (): void {
     $systeme = collect(app(ScenePromptBuilder::class)->construire($this->partie)->blocs)
@@ -225,7 +229,8 @@ it('exige de l ouverture un texte limpide qui commence au moment present', funct
 
     expect($systeme->contenu)
         ->toContain('COMMENCE AU MOMENT PRESENT')
-        ->toContain('AUCUNE action qu\'un personnage aurait deja faite')
+        ->toContain('les actes de JEU qu\'il aurait deja faits sur place')
+        ->toContain('Le trajet')
         ->toContain('Comment tu racontes : en maitre du jeu, pas en ecrivain');
 });
 
@@ -321,6 +326,10 @@ it('donne au MJ les motivations et les passes repondus a la creation', function 
  * table, adapte a la configuration du groupe. Constate en partie de test :
  * la partie demarrait sur « vous etes ici, que faites-vous ? » sans aucun
  * contexte, et le passe ecrit dans la fiche n'arrivait pas a l'ouverture.
+ * Et elle se termine au seuil de la scene, ce que chacun faisait
+ * aujourd'hui : l'exiger seulement par l'exemple ne suffisait pas, une
+ * ouverture reelle sautait du passe lointain a la salle commune sans dire
+ * comment le personnage y etait entre (6 decembre 2026).
  */
 it('exige une introduction unique et donne au MJ le passe de la fiche', function (): void {
     $this->pj->update(['sheet' => [
@@ -336,7 +345,8 @@ it('exige une introduction unique et donne au MJ le passe de la fiche', function
 
     expect($blocs['systeme']->contenu)
         ->toContain('UN SEUL')
-        ->toContain('cinq lignes au plus, pour toute la table')
+        ->toContain('six lignes au plus, pour toute la table')
+        ->toContain('TERMINE AU SEUIL DE LA SCENE')
         ->toContain('configuration du groupe')
         ->and($blocs['demande']->contenu)
         ->toContain('Il a quitte la ferme familiale');

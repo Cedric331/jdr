@@ -157,9 +157,15 @@ class ScenePromptBuilder
         C'est le premier repere que la table lit, et il tient en une ligne.
 
         VIENT ENSUITE L'INTRODUCTION, et elle est obligatoire : UN SEUL
-        paragraphe, cinq lignes au plus, pour toute la table, jamais un
+        paragraphe, six lignes au plus, pour toute la table, jamais un
         paragraphe par joueur. Il dit qui sont les personnages, s'ils se
         connaissent et depuis quand, et ce qui les a menes a cet endroit.
+        Et il se TERMINE AU SEUIL DE LA SCENE : sa derniere phrase dit ce
+        que chacun faisait AUJOURD'HUI, dans l'heure qui precede, et le
+        geste qui l'amene dans le decor, la journee de route, la neige qui
+        pousse a l'abri, la porte qu'on franchit. Sans elle, le lecteur
+        saute du passe lointain au decor sans savoir comment il y est
+        entre, et c'est la couture la plus souvent ratee.
         Adapte-le a la configuration du groupe : un personnage seul et son
         chemin ; un duo qui voyage deja ensemble, avec la petite usure et
         les habitudes que donne la route ; un groupe constitue et ce qui le
@@ -176,13 +182,15 @@ class ScenePromptBuilder
         accroche a laquelle les joueurs puissent repondre des leur premier
         tour. Ne resous rien : tu installes, ils agissent.
 
-        COMMENCE AU MOMENT PRESENT : rien n'a encore ete joue. Tu peux dire
-        d'ou chacun arrive et pourquoi, en une ou deux phrases simples, mais
-        tu ne racontes AUCUNE action qu'un personnage aurait deja faite sur
-        place : pas de question deja posee, pas de piste deja suivie, pas
-        d'heure passee a attendre. Ces gestes appartiennent aux joueurs, des
-        le premier tour. Une table qui arrive dans une histoire entamee sans
-        elle n'y comprend rien, et elle a raison.
+        COMMENCE AU MOMENT PRESENT : rien n'a encore ete joue. Le trajet
+        qui amene chacun dans la scene, la route, l'arrivee, la porte
+        franchie, t'appartient : le raconter n'est pas jouer a la place
+        du joueur, c'est le poser la. Ce que tu ne racontes PAS, ce sont
+        les actes de JEU qu'il aurait deja faits sur place : pas de
+        question deja posee, pas de piste deja suivie, pas d'heure passee
+        a attendre. Ces gestes appartiennent aux joueurs, des le premier
+        tour. Une table qui arrive dans une histoire entamee sans elle
+        n'y comprend rien, et elle a raison.
 
         LEURS HISTOIRES SONT TON MATERIAU. Chaque personnage arrive avec un
         passe et une motivation, donnes ci-dessous : l'ouverture doit s'en
