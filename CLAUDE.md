@@ -1389,6 +1389,59 @@ pouvoir interrompre la partie. Son quota est séparé de celui des messages,
 qui est calibré sur ce qu'un joueur **écrit à la table**, pas sur ce qu'il
 griffonne dans son coin.
 
+## Le Cabinet des idées, construit le 7 décembre 2026
+
+Une revue produit arbitrée point par point par Cédric. Tout ce qui suit
+partage une discipline : **zéro appel d'IA de plus, et au pire quelques
+dizaines de tokens à la clôture**. Le détail et les refus sont au registre
+(`docs/a-faire.md`).
+
+**Les données ont une échéance, et une porte de sortie.** Supprimer une
+partie la met **à la corbeille sept jours** (purge par
+`jdr:purger-parties`, restauration par le propriétaire) ; chaque joueur est
+prévenu par courriel avec le lien d'**export JSON**
+(`parties/{slug}/export`), qui sert exactement ce que ce joueur peut lire,
+mêmes scopes que le fil. Une partie **terminée ne se supprime plus** :
+c'est elle qui garantit l'accès aux données pour toujours, et c'est pour
+elle qu'existe le **livre de la campagne** (`parties/{slug}/livre`), le
+récit public relié en chapitres pour l'impression. La **fiche** a sa page
+d'impression aussi, chacun la sienne. Seul le récit **public** entre dans
+un livre : il se prête.
+
+**La table accueille encore après le lancement.** Les invitations ne se
+ferment qu'à l'histoire close : l'arrivant entre **inactif**, crée sa
+fiche pendant que la table joue, et sa validation le fait joueur attendu ;
+le MJ reçoit le marqueur NOUVEAU au tour suivant et l'introduit dans la
+fiction. Il ne bloque jamais un tour. Et un tour ouvert depuis vingt-quatre
+heures **relance ses absents par courriel** (`jdr:relancer-absents`), une
+fois par joueur et par tour : c'est ce qui fait vivre une campagne entre
+les séances, et c'est le scheduler qui travaille, pas l'API.
+
+**La carte du monde se dessine, elle ne se génère pas.** Une image générée
+coûterait comme une illustration et contredirait la précédente ; ici les
+lieux du journal entrent seuls sur la carte, le MJ déclare routes et
+positions par le champ `carte` de la clôture (retiré du schéma allégé), et
+le serveur choisit la place d'un lieu **une fois, déterministe sur
+l'empreinte du nom, et ne la bouge plus jamais**. Les noms sont normalisés
+(« La Lampe Borgne » = « lampe borgne »), un personnage inconnu ne pose
+rien, et la position est **par personnage** : la compagnie peut être
+dispersée. La modale (bouton « Carte ») demande son JSON à l'ouverture.
+
+**L'ambiance sonore est une bibliothèque de fichiers, pas un service.**
+Des sons déposés dans `storage/app/ambiances` (le nom du fichier est le
+nom de l'ambiance) ; le champ `ambiance` n'existe dans le schéma de
+clôture **que si le dossier porte des sons**, et le serveur vérifie contre
+le catalogue réel. L'écoute est un **choix par joueur**, en fondu, gardée
+dans le navigateur ; le nom venu du navigateur n'entre jamais tel quel
+dans un chemin.
+
+**Et trois outils de séance, gratuits** : le **croquis de mêlée** (qui
+frappe qui, dessiné depuis `au_contact_de`, seul dessin du combat en
+clôture allégée), les **quêtes qui se soldent** (statut conservé aux mises
+à jour, fils ouverts rappelés au MJ à l'orée de chaque scène, une fois par
+scène), et la **recherche dans le fil** pour les joueurs, dans le
+sommaire, qui ne voit que ce que le demandeur peut lire.
+
 ## Sécurité
 
 - **Les clés API vivent uniquement dans `.env`.** Jamais dans le code, jamais
@@ -1581,7 +1634,7 @@ se resynthétise à l'identique.
 
 **État : les quatre phases sont écrites et le parcours de jeu est complet,
 de la création d'une partie à son épilogue.**
-690 tests, 12 115 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
+1 160 tests, 14 611 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
 tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 `FakeSummaryProvider` sont liés en test et tant que `ANTHROPIC_API_KEY` est vide.
 

@@ -212,3 +212,43 @@ Politique ARBITRÉE par Cédric puis construite le jour même
       plus haut).
 - [ ] **La liste des « petits bugs » de Cédric**, annoncée début décembre,
       toujours attendue.
+
+## Le Cabinet des idées — arbitrage du 6 décembre 2026, construit le 7
+
+Revue produit complète proposée par Claude, arbitrée point par point par
+Cédric, et construite dans la foulée (commits du 7 décembre) :
+
+- [x] **Corbeille des parties** : suppression douce, sept jours, courriel
+      aux joueurs, restauration, purge par `jdr:purger-parties`. Une partie
+      TERMINÉE ne se supprime plus : elle garantit l'accès aux données.
+- [x] **Export des données par campagne** (`parties/{slug}/export`), mêmes
+      scopes de lecture que le fil. Portabilité en libre service.
+- [x] **Relance des absents** (`jdr:relancer-absents`, seuil
+      `JDR_RELANCE_HEURES`, 24 h) : une relance par joueur et par tour.
+      Les courriels (corbeille + relance) sont prêts et partent en file ;
+      ils attendent le branchement SMTP de production.
+- [x] **Rejoindre une partie en cours** : invitations rouvertes hors
+      Terminée, l'arrivant entre inactif, crée sa fiche, et le MJ reçoit
+      le marqueur NOUVEAU pour l'introduire dans la fiction.
+- [x] **Quêtes qui se soldent** : statut conservé aux mises à jour,
+      panneau trié, rappel des fils ouverts à l'orée de chaque scène.
+- [x] **Croquis de mêlée** : qui frappe qui, dessiné depuis
+      `au_contact_de`, zéro token.
+- [x] **Recherche dans le fil** pour les joueurs, dans le sommaire.
+- [x] **Fiche imprimable** et **livre de la campagne** (partie terminée),
+      pages d'impression dédiées, zéro appel IA.
+- [x] **Carte du monde dessinée par le serveur** : lieux du journal,
+      routes et positions déclarées à la clôture (`carte`), layout
+      déterministe, modale avec zoom. PAS de génération d'images : refusé
+      explicitement, trop cher et incohérent.
+- [x] **Ambiance sonore** : bibliothèque de fichiers dans
+      `storage/app/ambiances` (à remplir par Cédric : le nom du fichier
+      est le nom de l'ambiance), champ `ambiance` à la clôture, écoute
+      opt-in par joueur avec fondu.
+
+Refusés par Cédric, à ne pas rouvrir sans lui :
+
+- **La salle sur téléphone** (audit mobile en vraie séance) : refusé.
+- **Les annales de la table** (statistiques de dés) : refusé en l'état ;
+  peut-être plus tard un **système de succès lié au profil de chaque
+  joueur**, pas à la partie.
