@@ -3,20 +3,107 @@
 declare(strict_types=1);
 
 use App\Enums\CampaignStatus;
+use App\Models\AppSetting;
 use App\Models\Campaign;
 use App\Models\Invitation;
 use App\Models\User;
 
 /**
- * L'inscription est fermee : on n'entre que par un lien.
+ * L'inscription a deux portes : la publique, gouvernee par un interrupteur
+ * d'administration, et l'invitation, qui garde ses privileges.
  *
- * C'est la premiere barriere de securite du projet, et aussi un garde-fou de
- * cout : chaque compte qui entre peut declencher des appels factures.
+ * La porte publique fermee doit redevenir le site d'avant : on n'entre que
+ * par un lien, et la route repond 404 comme si elle n'avait jamais existe.
+ * C'est un garde-fou de cout autant que de securite : chaque compte qui
+ * entre peut declencher des appels factures.
  */
-it('n expose aucune route d inscription ouverte', function (): void {
+
+/** Referme la porte publique, comme le ferait la bascule Filament. */
+function fermerLInscriptionPublique(): void
+{
+    AppSetting::query()
+        ->where('cle', 'inscription_publique')
+        ->first()
+        ->update(['actif' => false]);
+}
+
+it('n expose aucune route register a la Laravel', function (): void {
     expect(Route::has('register'))->toBeFalse();
 
     $this->get('/register')->assertNotFound();
+});
+
+it('ouvre le formulaire public quand l interrupteur est leve', function (): void {
+    $this->get(route('inscription.ouverte'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Auth/Register')
+            // Pas de jeton : le formulaire sait qu'il sert la porte
+            // publique, et ne montre aucun bandeau d'invitation.
+            ->missing('token'));
+});
+
+it('fait disparaitre le formulaire public quand l interrupteur est coupe', function (): void {
+    fermerLInscriptionPublique();
+
+    $this->get(route('inscription.ouverte'))->assertNotFound();
+});
+
+it('cree un compte par la porte publique, sans partie a rejoindre', function (): void {
+    $this->post(route('inscription.ouverte.store'), [
+        'name' => 'Baldric',
+        'email' => 'baldric@exemple.fr',
+        'password' => 'motdepasse-solide',
+        'password_confirmation' => 'motdepasse-solide',
+    ])->assertRedirect(route('parties.index'));
+
+    $this->assertAuthenticated();
+
+    $compte = User::where('email', 'baldric@exemple.fr')->first();
+
+    // Verifie d'office, decision du 6 decembre 2026 : le site n'exige pas
+    // encore l'envoi de courriel, et l'interrupteur referme la porte.
+    expect($compte)->not->toBeNull()
+        ->and($compte->email_verified_at)->not->toBeNull()
+        ->and($compte->campaigns()->count())->toBe(0);
+});
+
+it('refuse la soumission publique quand l interrupteur est coupe', function (): void {
+    fermerLInscriptionPublique();
+
+    $this->post(route('inscription.ouverte.store'), [
+        'name' => 'Baldric',
+        'email' => 'baldric@exemple.fr',
+        'password' => 'motdepasse-solide',
+        'password_confirmation' => 'motdepasse-solide',
+    ])->assertNotFound();
+
+    $this->assertGuest();
+    expect(User::where('email', 'baldric@exemple.fr')->exists())->toBeFalse();
+});
+
+it('borne le debit de la porte publique', function (): void {
+    // L'invitation faisait office de barriere ; la porte publique a la
+    // sienne, sans quoi un script remplirait la table des comptes.
+    foreach (range(1, 6) as $i) {
+        $this->post(route('inscription.ouverte.store'), [
+            'name' => "Essai {$i}",
+            'email' => "essai-{$i}@exemple.fr",
+            'password' => 'motdepasse-solide',
+            'password_confirmation' => 'motdepasse-solide',
+        ]);
+
+        // Chaque inscription reussie connecte : on ressort pour que la
+        // tentative suivante reste celle d'un visiteur.
+        auth()->logout();
+    }
+
+    $this->post(route('inscription.ouverte.store'), [
+        'name' => 'Un de trop',
+        'email' => 'un-de-trop@exemple.fr',
+        'password' => 'motdepasse-solide',
+        'password_confirmation' => 'motdepasse-solide',
+    ])->assertTooManyRequests();
 });
 
 it('affiche le formulaire au bout d une invitation valable', function (): void {

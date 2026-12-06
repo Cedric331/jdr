@@ -12,9 +12,20 @@ use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
-    // L'inscription est fermee : le formulaire n'existe qu'au bout d'un
-    // jeton d'invitation valable. Il n'y a volontairement aucune route
-    // `register` ouverte.
+    // L'inscription publique (6 decembre 2026). Un interrupteur
+    // d'administration la gouverne : fermee, ces routes repondent 404,
+    // comme si elles n'avaient jamais existe. Le throttle remplace la
+    // barriere que l'invitation faisait d'office.
+    Route::get('inscription', [RegisteredUserController::class, 'createOuvert'])
+        ->name('inscription.ouverte');
+
+    Route::post('inscription', [RegisteredUserController::class, 'storeOuvert'])
+        ->middleware('throttle:6,1')
+        ->name('inscription.ouverte.store');
+
+    // L'inscription sur invitation : le meme formulaire au bout d'un jeton
+    // valable. Elle garde ses privileges, email verifie d'office et entree
+    // directe dans la partie.
     Route::get('inscription/{token}', [RegisteredUserController::class, 'create'])
         ->name('inscription');
 

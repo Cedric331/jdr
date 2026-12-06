@@ -1393,11 +1393,18 @@ griffonne dans son coin.
 
 - **Les clés API vivent uniquement dans `.env`.** Jamais dans le code, jamais
   en base, jamais envoyées au navigateur, jamais saisies dans Filament.
-- Inscription **sur invitation uniquement**. Les jetons d'invitation ne
-  vivent en base qu'en **empreinte SHA-256** : une invitation plateforme vaut
-  inscription, et une fuite de base ou de sauvegarde ne doit livrer aucun
-  lien d'entrée vivant. Le clair n'existe qu'à la création, pour fabriquer le
-  lien envoyé.
+- L'inscription a **deux portes** depuis le 6 décembre 2026. La porte
+  **publique** est gouvernée par l'interrupteur Filament
+  `inscription_publique` : coupée, ses routes répondent 404 comme si elles
+  n'avaient jamais existé, et on retombe sur le site d'avant. Elle est
+  bornée en débit (`throttle`), l'invitation faisait office de barrière.
+  Le compte public naît **vérifié d'office**, décision actée : le site
+  n'exige pas encore l'envoi de courriel, et la vérification se branchera
+  dans `creerLeCompte()` le jour venu. La porte **sur invitation** garde
+  ses privilèges (entrée directe dans la partie). Les jetons d'invitation
+  ne vivent en base qu'en **empreinte SHA-256** : une fuite de base ou de
+  sauvegarde ne doit livrer aucun lien d'entrée vivant. Le clair n'existe
+  qu'à la création, pour fabriquer le lien envoyé.
 - Policies Laravel : un joueur ne voit que ses parties et ses propres messages
   privés. Les canaux Reverb sont autorisés de la même façon.
 - Injection de prompt : les messages des joueurs sont placés dans des balises
@@ -1530,11 +1537,13 @@ Un volume nommé monté sur un répertoire déjà peuplé n'est initialisé qu'�
 création : après une reconstruction, il servirait en silence les assets de la
 version précédente.
 
-**Une installation neuve n'a aucune porte d'entrée.** L'inscription est
-fermée, on n'entre que par un lien d'invitation, et une invitation se
-fabrique depuis un compte. En production le seeder ne crée aucun compte
-d'amorçage, à juste titre : un identifiant par défaut sur une machine
-joignable depuis Internet est une porte ouverte. D'où `jdr:creer-admin`, qui
+**Une installation neuve n'a aucun compte aux pouvoirs d'administration.**
+L'inscription publique crée des joueurs ordinaires, jamais des admins, et se
+referme d'un interrupteur Filament ; coupée, on n'entre que par un lien
+d'invitation, qui se fabrique depuis un compte. En production le seeder ne
+crée aucun compte d'amorçage, à juste titre : un identifiant par défaut sur
+une machine joignable depuis Internet est une porte ouverte. D'où
+`jdr:creer-admin`, qui
 **force** `is_admin` et `email_verified_at` : ces deux champs ne sont pas
 remplissables, et c'est voulu, aucun formulaire ne doit pouvoir se donner
 les droits. Un `create()` les laisserait tomber en silence et le compte

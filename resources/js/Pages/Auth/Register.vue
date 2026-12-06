@@ -3,9 +3,19 @@ import GuestLayout from '@/Layouts/GuestLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
+import SceauDeCire from '@/Components/SceauDeCire.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
+/**
+ * La même feuille sert les deux entrées.
+ *
+ * Sur invitation : le jeton arrive en prop, l'email est scellé, et le
+ * bandeau nomme la partie et celui qui invite. Publique : pas de jeton,
+ * la route ouverte reçoit le formulaire, et c'est l'interrupteur
+ * d'administration qui décide si elle existe.
+ */
 const props = defineProps({
     token: String,
     email: String,
@@ -13,8 +23,8 @@ const props = defineProps({
     parrain: String,
 });
 
-// L'inscription est fermée : ce formulaire n'existe qu'au bout d'un lien
-// d'invitation valable, et le jeton reste dans l'URL de soumission.
+const estInvite = computed(() => Boolean(props.token));
+
 const form = useForm({
     name: '',
     email: props.email ?? '',
@@ -23,7 +33,11 @@ const form = useForm({
 });
 
 const submit = () => {
-    form.post(route('inscription.store', props.token), {
+    const destination = estInvite.value
+        ? route('inscription.store', props.token)
+        : route('inscription.ouverte.store');
+
+    form.post(destination, {
         onFinish: () => form.reset('password', 'password_confirmation'),
     });
 };
@@ -33,26 +47,38 @@ const submit = () => {
     <GuestLayout>
         <Head title="Créer mon compte" />
 
+        <h1 class="titre-ouvrage text-xl">Prendre place à la table</h1>
+        <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">
+            <template v-if="estInvite">
+                On vous attend : il ne manque qu'un compte.
+            </template>
+            <template v-else>
+                Un compte, puis une partie : créez la vôtre, ou attendez qu'une
+                table vous ouvre sa porte.
+            </template>
+        </p>
+
+        <!-- L'invitation est une pièce scellée, pas un avertissement : le
+             dé de laiton, et le nom de qui invite. -->
         <div
-            class="mb-6 rounded-md border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/40"
+            v-if="estInvite"
+            class="mt-5 flex items-center gap-4 rounded-md border border-laiton-400/50 bg-parchemin-100/70 p-4 dark:border-laiton-600/50 dark:bg-encre-900/60"
         >
-            <p class="text-sm text-amber-900 dark:text-amber-200">
+            <SceauDeCire neutre class="shrink-0" />
+            <p class="text-sm text-stone-700 dark:text-stone-300">
                 <template v-if="partie">
-                    Vous avez été invité à rejoindre la partie
-                    <strong>{{ partie.title }}</strong>
+                    Vous êtes invité à rejoindre la partie
+                    <strong class="font-serif">{{ partie.title }}</strong>
                 </template>
                 <template v-else>
-                    Vous avez été invité à rejoindre la table
+                    Vous êtes invité à rejoindre la table
                 </template>
                 <template v-if="parrain"> par {{ parrain }}</template
                 >.
             </p>
-            <p class="mt-1 text-xs text-amber-700 dark:text-amber-300">
-                L'inscription se fait uniquement sur invitation.
-            </p>
         </div>
 
-        <form @submit.prevent="submit">
+        <form class="mt-6 space-y-4" @submit.prevent="submit">
             <div>
                 <InputLabel for="name" value="Nom" />
 
@@ -69,8 +95,8 @@ const submit = () => {
                 <InputError class="mt-2" :message="form.errors.name" />
             </div>
 
-            <div class="mt-4">
-                <InputLabel for="email" value="Adresse e-mail" />
+            <div>
+                <InputLabel for="email" value="Adresse électronique" />
 
                 <TextInput
                     id="email"
@@ -85,7 +111,7 @@ const submit = () => {
                 <InputError class="mt-2" :message="form.errors.email" />
             </div>
 
-            <div class="mt-4">
+            <div>
                 <InputLabel for="password" value="Mot de passe" />
 
                 <TextInput
@@ -100,10 +126,10 @@ const submit = () => {
                 <InputError class="mt-2" :message="form.errors.password" />
             </div>
 
-            <div class="mt-4">
+            <div>
                 <InputLabel
                     for="password_confirmation"
-                    value="Confirmerer le mot de passe"
+                    value="Confirmer le mot de passe"
                 />
 
                 <TextInput
@@ -121,7 +147,7 @@ const submit = () => {
                 />
             </div>
 
-            <div class="mt-6 flex items-center justify-end">
+            <div class="flex items-center justify-end pt-2">
                 <Link
                     :href="route('login')"
                     class="rounded-md text-sm text-stone-600 underline hover:text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 dark:text-stone-400 dark:hover:text-stone-100"
@@ -134,7 +160,7 @@ const submit = () => {
                     :class="{ 'opacity-25': form.processing }"
                     :disabled="form.processing"
                 >
-                    Créer mon compte
+                    {{ form.processing ? 'Création…' : 'Créer mon compte' }}
                 </PrimaryButton>
             </div>
         </form>

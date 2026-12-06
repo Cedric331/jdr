@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Controllers\Auth\RegisteredUserController;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -34,6 +35,9 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            // L'etat de la porte publique : l'accueil et la connexion ne
+            // proposent « Creer un compte » que si la route existe vraiment.
+            'inscriptionOuverte' => fn () => RegisteredUserController::inscriptionOuverte(),
             // Messages d'une redirection : confirmation d'action, lien
             // d'invitation fraichement cree.
             'flash' => [

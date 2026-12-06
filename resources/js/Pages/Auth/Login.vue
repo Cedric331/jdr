@@ -5,7 +5,12 @@ import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
+
+const inscriptionOuverte = computed(
+    () => usePage().props.inscriptionOuverte ?? false,
+);
 
 defineProps({
     canResetPassword: {
@@ -40,7 +45,7 @@ const submit = () => {
 
         <div
             v-if="status"
-            class="mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+            class="mt-4 rounded-md border border-lierre-500/40 bg-lierre-500/10 px-3 py-2 text-sm text-lierre-700 dark:text-lierre-400"
         >
             {{ status }}
         </div>
@@ -95,6 +100,19 @@ const submit = () => {
         </form>
 
         <p
+            v-if="inscriptionOuverte"
+            class="mt-6 border-t border-parchemin-200 pt-4 text-sm text-stone-500 dark:border-encre-700 dark:text-stone-400"
+        >
+            Première visite ?
+            <Link
+                :href="route('inscription.ouverte')"
+                class="rounded text-laiton-600 underline underline-offset-2 transition hover:text-laiton-500 dark:text-laiton-400 dark:hover:text-laiton-300"
+            >
+                Créer un compte
+            </Link>
+        </p>
+        <p
+            v-else
             class="mt-6 border-t border-parchemin-200 pt-4 text-xs text-stone-500 dark:border-encre-700 dark:text-stone-400"
         >
             L'inscription se fait uniquement sur invitation. Demandez son lien à

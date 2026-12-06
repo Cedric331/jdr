@@ -70,6 +70,7 @@ class AppSetting extends Model
         return match ($this->cle) {
             'images_enabled' => 'Illustrations (OpenAI)',
             'voix_openai_enabled' => 'Voix du MJ payante (OpenAI)',
+            'inscription_publique' => 'Inscription publique',
             default => $this->cle,
         };
     }
@@ -83,6 +84,9 @@ class AppSetting extends Model
             'voix_openai_enabled' => 'Coupe ici, la voix payante disparait de toutes '
                 .'les parties et la voix locale gratuite reprend la main. '
                 .'Active, chaque hote decide pour sa table.',
+            'inscription_publique' => 'Active, n\'importe qui peut creer un compte '
+                .'depuis l\'accueil. Coupe, on n\'entre plus que par un lien '
+                .'d\'invitation, comme avant.',
             default => '',
         };
     }
