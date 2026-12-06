@@ -82,6 +82,37 @@ class CreationDnd5e
     ];
 
     /**
+     * Ce que chaque competence couvre, en une ligne.
+     *
+     * Le joueur choisit sans connaitre le jeu : un nom seul (« Intuition »)
+     * ne dit ni ce qu'on tente avec, ni quelle caracteristique le porte.
+     * Aides au choix, pas des regles : les regles vivent dans le pack, et
+     * la fiche citera leurs textes.
+     *
+     * @var array<string, string>
+     */
+    public const AIDES_COMPETENCES = [
+        'acrobaties' => 'DEX · garder l\'équilibre, bondir, amortir une chute.',
+        'arcanes' => 'INT · reconnaître sorts, symboles et créatures magiques.',
+        'athletisme' => 'FOR · grimper, nager, sauter, agripper.',
+        'discretion' => 'DEX · se faufiler sans être vu ni entendu.',
+        'dressage' => 'SAG · calmer, comprendre et guider les bêtes.',
+        'escamotage' => 'DEX · doigts agiles : vol à la tire, tours de main.',
+        'histoire' => 'INT · royaumes, guerres et légendes du passé.',
+        'intimidation' => 'CHA · faire plier par la menace ou la présence.',
+        'intuition' => 'SAG · flairer le mensonge et les intentions.',
+        'investigation' => 'INT · recouper les indices, percer les mécanismes.',
+        'medecine' => 'SAG · stabiliser un mourant, reconnaître un mal.',
+        'nature' => 'INT · plantes, bêtes et climats.',
+        'perception' => 'SAG · voir, entendre, remarquer. La plus sollicitée du jeu.',
+        'persuasion' => 'CHA · convaincre avec tact et bonne foi.',
+        'religion' => 'INT · dieux, rites, morts-vivants.',
+        'representation' => 'CHA · musique, théâtre, récit : captiver un public.',
+        'survie' => 'SAG · pister, s\'orienter, chasser, lire le terrain.',
+        'tromperie' => 'CHA · mentir avec aplomb, déguiser la vérité.',
+    ];
+
+    /**
      * Les choix d'aptitudes de niveau 1 que les regles donnent au JOUEUR.
      *
      * Seules les listes FERMEES d'options sont la : l'ennemi jure et le
@@ -100,6 +131,11 @@ class CreationDnd5e
                 'cle' => 'ennemi_jure',
                 'libelle' => 'Ennemi juré',
                 'question' => 'Quel type d\'ennemi avez-vous appris à traquer ?',
+                // L'EFFET du choix, dit avant de choisir : sans lui, le
+                // joueur devine au nom, et le nom ne dit rien.
+                'aide' => 'Vous êtes avantagé pour pister ce type d\'ennemi et '
+                    .'vous rappeler ce qu\'on sait de lui, et vous apprenez '
+                    .'une de ses langues.',
                 'options' => [
                     'aberrations', 'artificiels', 'bêtes', 'célestes', 'dragons',
                     'élémentaires', 'fées', 'fiélons', 'géants', 'monstruosités',
@@ -108,11 +144,30 @@ class CreationDnd5e
                     // test de fidelite compare au mot pres.
                     'deux races d’humanoïdes (précisez lesquelles en description)',
                 ],
+                'descriptions' => [
+                    'aberrations' => 'venues d\'ailleurs : flagelleurs, tyrannœils.',
+                    'artificiels' => 'créatures fabriquées : golems, animés.',
+                    'bêtes' => 'animaux, ordinaires ou géants.',
+                    'célestes' => 'anges et serviteurs des plans supérieurs.',
+                    'dragons' => 'les grands reptiles et leur parentèle.',
+                    'élémentaires' => 'feu, eau, air et terre incarnés.',
+                    'fées' => 'esprits malicieux des bois et d\'ailleurs.',
+                    'fiélons' => 'démons et diables des plans inférieurs.',
+                    'géants' => 'ogres, trolls et vrais géants.',
+                    'monstruosités' => 'prédateurs contre-nature : griffons, basilics.',
+                    'morts-vivants' => 'squelettes, goules, vampires.',
+                    'plantes' => 'végétaux animés et moisissures voraces.',
+                    'vases' => 'limons et gelées des profondeurs.',
+                    'deux races d’humanoïdes (précisez lesquelles en description)' => 'par exemple les gnolls et les orcs.',
+                ],
             ],
             [
                 'cle' => 'terrain',
                 'libelle' => 'Explorateur-né',
                 'question' => 'Quel terrain connaissez-vous comme votre poche ?',
+                'aide' => 'Dans ce terrain, votre maîtrise est doublée sur les '
+                    .'tests liés, votre groupe voyage sans se perdre ni '
+                    .'ralentir, et vous trouvez le double de nourriture.',
                 'options' => ['arctique', 'désert', 'forêt', 'littoral', 'marais', 'montagne', 'plaine'],
             ],
         ],
@@ -121,7 +176,17 @@ class CreationDnd5e
                 'cle' => 'style_de_combat',
                 'libelle' => 'Style de combat',
                 'question' => 'Dans quel style de combat vous êtes-vous spécialisé ?',
+                'aide' => 'Un bonus permanent, dès le niveau 1, qui dessine '
+                    .'votre façon de vous battre.',
                 'options' => ['Archerie', 'Défense', 'Duel', 'Armes à deux mains', 'Protection', 'Combat à deux armes'],
+                'descriptions' => [
+                    'Archerie' => '+2 aux attaques à distance.',
+                    'Défense' => '+1 à la classe d\'armure quand vous portez une armure.',
+                    'Duel' => '+2 aux dégâts avec une arme tenue à une main, seule.',
+                    'Armes à deux mains' => 'relancez les 1 et 2 aux dégâts d\'une arme à deux mains.',
+                    'Protection' => 'avec un bouclier, gênez les attaques visant un allié proche.',
+                    'Combat à deux armes' => 'la seconde arme ajoute votre modificateur à ses dégâts.',
+                ],
             ],
         ],
         'ensorceleur' => [
@@ -129,6 +194,10 @@ class CreationDnd5e
                 'cle' => 'ancetre_draconique',
                 'libelle' => 'Ancêtre draconique',
                 'question' => 'Quel dragon coule dans votre sang ?',
+                'aide' => 'Vous parlez le draconique et impressionnez les '
+                    .'dragons. Le type de dégâts de votre ancêtre portera vos '
+                    .'futures aptitudes : résistance à ce type, souffle de '
+                    .'votre magie.',
                 'options' => [
                     'Noir (acide)', 'Bleu (foudre)', 'Vert (poison)', 'Rouge (feu)',
                     'Blanc (froid)', 'Or (feu)', 'Argent (froid)', 'Bronze (foudre)',
@@ -301,6 +370,9 @@ class CreationDnd5e
                     FicheDnd5e::LIBELLES,
                     FicheDnd5e::COMPETENCES,
                 ),
+                // L'effet de chaque competence, visible AVANT de cocher :
+                // une infobulle au survol n'existe pas au doigt.
+                'aides' => self::AIDES_COMPETENCES,
                 'par_classe' => self::COMPETENCES_PAR_CLASSE,
             ],
             'choix_par_classe' => self::CHOIX_PAR_CLASSE,
@@ -394,21 +466,22 @@ class CreationDnd5e
                 .'douze classes : '.$this->enumerer(array_keys(FicheDnd5e::CLASSES)).'.'];
         }
 
-        // Les competences du joueur : le bon COMPTE, dans la bonne LISTE.
-        // Les regles les font choisir par le joueur, pas par le MJ, et un
-        // choix hors liste donnerait une maitrise que la classe n'offre pas.
+        // Les competences et les choix de classe appartiennent au joueur,
+        // mais ils sont FACULTATIFS : laisses vides, meme en partie, le MJ
+        // complete, et le formulaire a demande confirmation avant l'envoi.
+        // Seul un choix HORS LISTE est refuse : il donnerait une maitrise
+        // que la classe n'offre pas.
         $attendu = self::COMPETENCES_PAR_CLASSE[$classe];
         $choisies = array_values(array_filter(array_map(
             static fn (mixed $c): string => FicheDnd5e::normaliserLeNom(trim((string) $c)),
             (array) ($reponses['competences'] ?? []),
         ), static fn (string $c): bool => $c !== ''));
 
-        if (count($choisies) !== $attendu['nombre']) {
+        if (count($choisies) > $attendu['nombre']) {
             return ['champ' => 'competences', 'message' => sprintf(
-                'Un %s choisit %d compétences%s.',
+                'Un %s maîtrise %d compétences au départ : retirez-en.',
                 $classe,
                 $attendu['nombre'],
-                $attendu['parmi'] === [] ? ', librement' : ' dans la liste de sa classe',
             )];
         }
 
@@ -428,19 +501,12 @@ class CreationDnd5e
             return ['champ' => 'competences', 'message' => 'Chaque compétence ne se choisit qu\'une fois.'];
         }
 
-        // Les choix d'aptitudes de niveau 1 : les regles disent
-        // « Choisissez » au joueur, et la liste est fermee.
         foreach (self::CHOIX_PAR_CLASSE[$classe] ?? [] as $choix) {
             $valeur = trim((string) ($reponses[$choix['cle']] ?? ''));
 
-            if ($valeur === '') {
+            if ($valeur !== '' && ! in_array($valeur, $choix['options'], true)) {
                 return ['champ' => $choix['cle'], 'message' => $choix['libelle']
-                    .' : les règles vous font choisir. '.$choix['question']];
-            }
-
-            if (! in_array($valeur, $choix['options'], true)) {
-                return ['champ' => $choix['cle'], 'message' => $choix['libelle']
-                    .' : « '.$valeur.' » n\'est pas dans la liste du document.'];
+                    .' : « '.$valeur.' » n\'est pas une option de cette classe.'];
             }
         }
 

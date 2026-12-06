@@ -679,6 +679,12 @@ class SystemeDnd5e implements SystemeDeJeu
         lui conviennent pas : il peut te repondre, et tu reprendras la
         fiche.
 
+        MEME REGLE POUR LES COMPETENCES : celles que le joueur a choisies
+        s'imposent, et s'il n'en a pas choisi assez, tu COMPLETES au nombre
+        que sa classe accorde, dans la liste de sa classe, en coherence
+        avec son concept. Dis dans `message_au_joueur` lesquelles tu as
+        ajoutees.
+
         MEME REGLE POUR L'EQUIPEMENT. « Vetements courants » et « Sac
         d'explorateur de donjon » ne retrouvent rien, quand le pack ecrit
         « Vetements communs » et « Paquetage d'explorateur de donjon » :

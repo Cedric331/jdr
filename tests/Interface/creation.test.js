@@ -234,3 +234,35 @@ describe('les choix que les règles donnent au joueur', () => {
         expect(ecran.text()).not.toContain('Ennemi juré');
     });
 });
+
+describe('l’envoi d’un formulaire incomplet', () => {
+    it('demande confirmation et annonce que le MJ choisira', async () => {
+        const ecran = monter(null);
+
+        ecran.vm.form.race = 'Humain';
+        ecran.vm.form.classe = 'Rôdeur';
+        await ecran.vm.$nextTick();
+
+        // Une seule compétence sur trois, pas d’ennemi juré : l’envoi doit
+        // poser la question au lieu de partir en silence.
+        ecran.vm.form.competences = ['survie'];
+        await ecran.find('form').trigger('submit');
+        await ecran.vm.$nextTick();
+
+        expect(ecran.vm.confirmation.ouverte.value).toBe(true);
+        expect(ecran.vm.confirmation.options.value.texte).toContain(
+            'le maître du jeu choisira',
+        );
+        expect(ecran.vm.confirmation.options.value.texte).toContain(
+            'compétence(s) restante(s)',
+        );
+        expect(ecran.vm.confirmation.options.value.texte).toContain(
+            'ennemi juré',
+        );
+
+        // Non : rien ne part.
+        ecran.vm.confirmation.repondre(false);
+        await ecran.vm.$nextTick();
+        expect(ecran.vm.confirmation.ouverte.value).toBe(false);
+    });
+});

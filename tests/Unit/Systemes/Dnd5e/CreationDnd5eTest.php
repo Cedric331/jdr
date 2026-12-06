@@ -226,20 +226,26 @@ it('annonce la methode de tirage avant de lancer', function (): void {
 | de la liste, AVANT de payer l'appel.
 */
 
-it('exige le bon nombre de competences, prises dans la liste de la classe', function (): void {
-    $sansAssez = $this->creation->refus([
+it('laisse un choix incomplet au MJ, mais refuse ce qui sort de la liste', function (): void {
+    // Un choix partiel ou vide part au MJ, qui complete : le formulaire a
+    // demande confirmation avant l'envoi.
+    $partiel = $this->creation->refus([
         'race' => 'Nain', 'classe' => 'Guerrier', 'competences' => ['athletisme'],
-        'style_de_combat' => 'Duel',
+    ]);
+
+    $trop = $this->creation->refus([
+        'race' => 'Nain', 'classe' => 'Guerrier',
+        'competences' => ['athletisme', 'perception', 'survie'],
     ]);
 
     $horsListe = $this->creation->refus([
         'race' => 'Nain', 'classe' => 'Guerrier',
         'competences' => ['athletisme', 'arcanes'],
-        'style_de_combat' => 'Duel',
     ]);
 
-    expect($sansAssez['champ'])->toBe('competences')
-        ->and($sansAssez['message'])->toContain('2 compétences')
+    expect($partiel)->toBeNull()
+        ->and($trop['champ'])->toBe('competences')
+        ->and($trop['message'])->toContain('2 compétences')
         ->and($horsListe['champ'])->toBe('competences')
         ->and($horsListe['message'])->toContain('arcanes');
 });
@@ -251,7 +257,7 @@ it('laisse le barde choisir librement ses trois competences', function (): void 
     ]))->toBeNull();
 });
 
-it('exige les choix d aptitudes de niveau 1 et refuse ce qui sort du document', function (): void {
+it('laisse un choix d aptitude vide au MJ et refuse ce qui sort du document', function (): void {
     $manquant = $this->creation->refus([
         'race' => 'Humain', 'classe' => 'Rôdeur',
         'competences' => ['survie', 'perception', 'discretion'],
@@ -264,8 +270,7 @@ it('exige les choix d aptitudes de niveau 1 et refuse ce qui sort du document', 
         'ennemi_jure' => 'paladins', 'terrain' => 'forêt',
     ]);
 
-    expect($manquant['champ'])->toBe('ennemi_jure')
-        ->and($manquant['message'])->toContain('les règles vous font choisir')
+    expect($manquant)->toBeNull()
         ->and($horsListe['champ'])->toBe('ennemi_jure')
         ->and($horsListe['message'])->toContain('paladins');
 });

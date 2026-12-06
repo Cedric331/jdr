@@ -12,6 +12,8 @@
  */
 import { computed, ref, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
+import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
+import { useConfirmation } from '@/Composables/useConfirmation';
 import IndicateurAttente from '@/Components/Jeu/IndicateurAttente.vue';
 import MjAuTravail from './Creation/MjAuTravail.vue';
 import RepartitionDesPoints from './Creation/RepartitionDesPoints.vue';
@@ -68,16 +70,22 @@ const competencesAttendues = computed(
 );
 
 /** ...dans sa liste, ou parmi les dix-huit quand la classe dit « de votre
-    choix » (le barde). */
+    choix » (le barde). Chaque option porte son effet, visible AVANT de
+    cocher : une infobulle au survol n'existe pas au doigt. */
 const competencesOffertes = computed(() => {
     if (!competencesAttendues.value) return [];
 
     const libelles = props.choix?.competences?.libelles ?? {};
+    const aides = props.choix?.competences?.aides ?? {};
     const cles = competencesAttendues.value.parmi.length
         ? competencesAttendues.value.parmi
         : Object.keys(libelles);
 
-    return cles.map((cle) => ({ cle, libelle: libelles[cle] ?? cle }));
+    return cles.map((cle) => ({
+        cle,
+        libelle: libelles[cle] ?? cle,
+        aide: aides[cle] ?? '',
+    }));
 });
 
 /** Et ses choix d'aptitudes de niveau 1 : ennemi juré, terrain, style,
@@ -135,12 +143,6 @@ const classeChoisie = computed(() =>
     ),
 );
 
-/** Ce que l'alignement choisi implique en jeu : le joueur doit le savoir
-    avant de s'engager, pas le découvrir au premier dilemme. */
-const alignementChoisi = computed(() =>
-    props.choix?.alignements?.find((a) => a.nom === form.alignement),
-);
-
 /**
  * Un repère visuel par classe, rien de plus : aucune image à télécharger,
  * la création doit s'ouvrir sans Internet côté navigateur, comme la salle.
@@ -175,13 +177,70 @@ const precisions = ref('');
  */
 const modifierReponses = ref(false);
 
-const envoyer = () =>
+/**
+ * Ce que le formulaire laisse au MJ si on l'envoie tel quel.
+ *
+ * Rien n'est obligatoire : le MJ sait tout trancher. Mais un champ oublié
+ * n'est pas un champ délégué, et la différence mérite une question avant
+ * l'envoi, pas une surprise à la lecture de la fiche.
+ */
+const cePareilQueVide = (v) => !v || !String(v).trim();
+
+const manques = computed(() => {
+    const liste = [];
+
+    if (competencesAttendues.value) {
+        const restantes =
+            competencesAttendues.value.nombre - form.competences.length;
+
+        if (restantes > 0) {
+            liste.push(
+                restantes === competencesAttendues.value.nombre
+                    ? 'vos compétences maîtrisées'
+                    : `${restantes} compétence(s) restante(s)`,
+            );
+        }
+    }
+
+    for (const choixClasse of choixDeClasse.value) {
+        if (cePareilQueVide(form[choixClasse.cle])) {
+            liste.push(choixClasse.libelle.toLowerCase());
+        }
+    }
+
+    if (cePareilQueVide(form.alignement)) liste.push('l’alignement');
+    if (cePareilQueVide(form.historique)) liste.push('l’historique');
+    if (cePareilQueVide(form.nom)) liste.push('le nom');
+    if (cePareilQueVide(form.motivation)) liste.push('la motivation');
+    if (cePareilQueVide(form.description)) liste.push('la description');
+
+    return liste;
+});
+
+const confirmation = useConfirmation();
+
+const envoyer = async () => {
+    if (manques.value.length) {
+        const accorde = await confirmation.demander({
+            titre: 'Votre héros n’est pas tout à fait complet',
+            texte:
+                'Si vous validez ainsi, le maître du jeu choisira pour vous : ' +
+                manques.value.join(', ') +
+                '.',
+            detail: 'Vous pourrez encore lui répondre et faire retoucher la fiche.',
+            action: 'Valider quand même',
+        });
+
+        if (!accorde) return;
+    }
+
     form.post(route('parties.personnage.store', props.partie.slug), {
         preserveScroll: true,
         onSuccess: () => {
             modifierReponses.value = false;
         },
     });
+};
 
 const retoucher = () =>
     router.post(
@@ -462,35 +521,66 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                     <InputError class="mt-2" :message="form.errors.sous_race" />
                 </div>
 
-                <div>
-                    <InputLabel for="alignement" value="Alignement" />
-                    <select
-                        id="alignement"
-                        v-model="form.alignement"
-                        class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                <!-- L'alignement en cartes, hors du menu déroulant : ses
+                     neuf conduites se COMPARENT, et un menu ne montrait la
+                     phrase qu'après avoir choisi. Sur toute la largeur de
+                     la grille, il en vaut la place. -->
+                <fieldset class="sm:col-span-2 lg:col-span-3 2xl:col-span-2">
+                    <legend
+                        class="text-sm font-medium text-stone-700 dark:text-stone-300"
                     >
-                        <option value="">Le MJ tranchera</option>
-                        <option
+                        Alignement
+                    </legend>
+                    <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                        Ni bonus ni malus : la ligne de conduite du personnage,
+                        et la façon dont le monde lui répond.
+                    </p>
+                    <div
+                        class="mt-2 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3"
+                    >
+                        <label
+                            class="flex cursor-pointer items-start gap-2 rounded-md border border-parchemin-200 px-2.5 py-1.5 transition has-[:checked]:border-laiton-500 has-[:checked]:bg-parchemin-50 dark:border-encre-700 dark:has-[:checked]:border-laiton-400 dark:has-[:checked]:bg-encre-800"
+                        >
+                            <input
+                                v-model="form.alignement"
+                                type="radio"
+                                value=""
+                                name="alignement"
+                                class="dark:border-encre-600 mt-0.5 border-parchemin-300 text-amber-600 focus:ring-amber-500 dark:bg-encre-900"
+                            />
+                            <span
+                                class="text-sm text-stone-500 dark:text-stone-400"
+                            >
+                                Le MJ tranchera
+                            </span>
+                        </label>
+                        <label
                             v-for="a in choix.alignements"
                             :key="a.nom"
-                            :value="a.nom"
+                            class="flex cursor-pointer items-start gap-2 rounded-md border border-parchemin-200 px-2.5 py-1.5 transition has-[:checked]:border-laiton-500 has-[:checked]:bg-parchemin-50 dark:border-encre-700 dark:has-[:checked]:border-laiton-400 dark:has-[:checked]:bg-encre-800"
                         >
-                            {{ a.nom }}
-                        </option>
-                    </select>
-                    <!-- Dire AVANT le choix que l'alignement n'est pas un bonus :
-                         il guide le MJ et la conduite du personnage, rien d'autre. -->
-                    <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
-                        <template v-if="alignementChoisi?.description">
-                            {{ alignementChoisi.description }}
-                        </template>
-                        <template v-else>
-                            Ni bonus ni malus : l'alignement guide la conduite
-                            du personnage, et la façon dont le MJ fait réagir le
-                            monde.
-                        </template>
-                    </p>
-                </div>
+                            <input
+                                v-model="form.alignement"
+                                type="radio"
+                                :value="a.nom"
+                                name="alignement"
+                                class="dark:border-encre-600 mt-0.5 border-parchemin-300 text-amber-600 focus:ring-amber-500 dark:bg-encre-900"
+                            />
+                            <span class="min-w-0">
+                                <span
+                                    class="block text-sm font-medium text-stone-800 dark:text-stone-200"
+                                >
+                                    {{ a.nom }}
+                                </span>
+                                <span
+                                    class="block text-xs leading-snug text-stone-500 dark:text-stone-400"
+                                >
+                                    {{ a.description }}
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+                </fieldset>
 
                 <div>
                     <InputLabel
@@ -587,19 +677,20 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                         :value="`Compétences maîtrisées (choisissez-en ${competencesAttendues.nombre})`"
                     />
                     <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
-                        <template v-if="competencesAttendues.parmi.length">
-                            La liste est celle de votre classe : les règles vous
-                            font choisir.
-                        </template>
-                        <template v-else>
+                        <template v-if="!competencesAttendues.parmi.length">
                             Le barde choisit librement, parmi les dix-huit.
                         </template>
+                        Laissez vide ce que vous voulez confier au maître du
+                        jeu.
                     </p>
+                    <!-- L'effet sous chaque nom, visible AVANT de cocher :
+                         une infobulle au survol n'existe pas au doigt, et
+                         on ne choisit pas ce qu'on ne comprend pas. -->
                     <div class="mt-2 grid gap-1.5 sm:grid-cols-2">
                         <label
                             v-for="c in competencesOffertes"
                             :key="c.cle"
-                            class="flex cursor-pointer items-center gap-2 text-sm text-stone-700 dark:text-stone-300"
+                            class="flex cursor-pointer items-start gap-2 rounded-md border border-parchemin-200 px-2.5 py-1.5 transition has-[:checked]:border-laiton-500 has-[:checked]:bg-parchemin-50 dark:border-encre-700 dark:has-[:checked]:border-laiton-400 dark:has-[:checked]:bg-encre-800"
                         >
                             <input
                                 type="checkbox"
@@ -609,10 +700,22 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                                     form.competences.length >=
                                         competencesAttendues.nombre
                                 "
-                                class="dark:border-encre-600 rounded border-parchemin-300 text-amber-600 focus:ring-amber-500 disabled:opacity-40 dark:bg-encre-900"
+                                class="dark:border-encre-600 mt-0.5 rounded border-parchemin-300 text-amber-600 focus:ring-amber-500 disabled:opacity-40 dark:bg-encre-900"
                                 @change="basculerCompetence(c.cle)"
                             />
-                            {{ c.libelle }}
+                            <span class="min-w-0">
+                                <span
+                                    class="block text-sm font-medium text-stone-800 dark:text-stone-200"
+                                >
+                                    {{ c.libelle }}
+                                </span>
+                                <span
+                                    v-if="c.aide"
+                                    class="block text-xs leading-snug text-stone-500 dark:text-stone-400"
+                                >
+                                    {{ c.aide }}
+                                </span>
+                            </span>
                         </label>
                     </div>
                     <p
@@ -627,35 +730,73 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                     />
                 </div>
 
-                <div
+                <!-- Les choix de classe, en cartes et non en menu : l'effet
+                     de chaque option se lit avant de choisir, et le choix
+                     se compare d'un regard. -->
+                <fieldset
                     v-for="choixClasse in choixDeClasse"
                     :key="choixClasse.cle"
                 >
-                    <InputLabel
-                        :for="choixClasse.cle"
-                        :value="choixClasse.libelle"
-                    />
-                    <select
-                        :id="choixClasse.cle"
-                        v-model="form[choixClasse.cle]"
-                        class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                    <legend
+                        class="text-sm font-medium text-stone-700 dark:text-stone-300"
                     >
-                        <option value="" disabled>
-                            {{ choixClasse.question }}
-                        </option>
-                        <option
+                        {{ choixClasse.libelle }}
+                    </legend>
+                    <p
+                        v-if="choixClasse.aide"
+                        class="mt-1 text-xs text-stone-500 dark:text-stone-400"
+                    >
+                        {{ choixClasse.aide }}
+                    </p>
+                    <div class="mt-2 grid gap-1.5 sm:grid-cols-2">
+                        <label
+                            class="flex cursor-pointer items-start gap-2 rounded-md border border-parchemin-200 px-2.5 py-1.5 transition has-[:checked]:border-laiton-500 has-[:checked]:bg-parchemin-50 dark:border-encre-700 dark:has-[:checked]:border-laiton-400 dark:has-[:checked]:bg-encre-800"
+                        >
+                            <input
+                                v-model="form[choixClasse.cle]"
+                                type="radio"
+                                value=""
+                                :name="choixClasse.cle"
+                                class="dark:border-encre-600 mt-0.5 border-parchemin-300 text-amber-600 focus:ring-amber-500 dark:bg-encre-900"
+                            />
+                            <span
+                                class="text-sm text-stone-500 dark:text-stone-400"
+                            >
+                                Le MJ tranchera
+                            </span>
+                        </label>
+                        <label
                             v-for="option in choixClasse.options"
                             :key="option"
-                            :value="option"
+                            class="flex cursor-pointer items-start gap-2 rounded-md border border-parchemin-200 px-2.5 py-1.5 transition has-[:checked]:border-laiton-500 has-[:checked]:bg-parchemin-50 dark:border-encre-700 dark:has-[:checked]:border-laiton-400 dark:has-[:checked]:bg-encre-800"
                         >
-                            {{ option }}
-                        </option>
-                    </select>
+                            <input
+                                v-model="form[choixClasse.cle]"
+                                type="radio"
+                                :value="option"
+                                :name="choixClasse.cle"
+                                class="dark:border-encre-600 mt-0.5 border-parchemin-300 text-amber-600 focus:ring-amber-500 dark:bg-encre-900"
+                            />
+                            <span class="min-w-0">
+                                <span
+                                    class="block text-sm font-medium text-stone-800 dark:text-stone-200"
+                                >
+                                    {{ option }}
+                                </span>
+                                <span
+                                    v-if="choixClasse.descriptions?.[option]"
+                                    class="block text-xs leading-snug text-stone-500 dark:text-stone-400"
+                                >
+                                    {{ choixClasse.descriptions[option] }}
+                                </span>
+                            </span>
+                        </label>
+                    </div>
                     <InputError
                         class="mt-2"
                         :message="form.errors[choixClasse.cle]"
                     />
-                </div>
+                </fieldset>
             </div>
         </div>
 
@@ -792,4 +933,13 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
             enAttente.join(', ')
         }}</span>
     </p>
+
+    <!-- La question avant l'envoi d'un formulaire incomplet : un champ
+         oublié n'est pas un champ délégué, et la différence mérite d'être
+         posée avant, pas découverte à la lecture de la fiche. -->
+    <ModaleDeConfirmation
+        :ouverte="confirmation.ouverte.value"
+        v-bind="confirmation.options.value"
+        @repondre="confirmation.repondre"
+    />
 </template>
