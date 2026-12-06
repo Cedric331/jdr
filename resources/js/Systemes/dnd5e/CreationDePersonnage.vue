@@ -574,7 +574,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                             <span
                                 class="text-sm text-stone-500 dark:text-stone-400"
                             >
-                               Au hasard
+                                Au hasard
                             </span>
                         </label>
                         <label
