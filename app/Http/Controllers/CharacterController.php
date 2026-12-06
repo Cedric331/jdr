@@ -9,10 +9,12 @@ use App\Models\Campaign;
 use App\Models\Character;
 use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\CharacterService;
+use App\Services\Jeu\FichePourImpression;
 use App\Systemes\Registre;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -225,6 +227,32 @@ class CharacterController extends Controller
         return redirect()
             ->route('parties.show', $partie)
             ->with('succes', "{$personnage->name} rejoint la table.");
+    }
+
+    /**
+     * La fiche, mise en page pour le PAPIER.
+     *
+     * Les joueurs de table aiment poser la feuille a cote du clavier. Une
+     * vraie page d'impression, pas la salle passee a l'imprimante : encre
+     * noire, filets, et des lignes au crayon. Chacun n'imprime que la
+     * sienne : la fiche des autres ne se lit pas plus sur papier qu'a
+     * l'ecran.
+     */
+    public function imprimer(Campaign $partie): View
+    {
+        $this->authorize('view', $partie);
+
+        $personnage = $this->sien($partie);
+
+        abort_if($personnage === null || ! $personnage->estPrete(), 404);
+
+        return view('imprimables.fiche', [
+            'partie' => $partie,
+            'personnage' => $personnage,
+            'systeme' => $this->systemes->pourLaPartie($partie)->nom(),
+            'presentation' => app(FichePourImpression::class)
+                ->depuis($personnage->ficheAffichee()),
+        ]);
     }
 
     private function sien(Campaign $partie): ?Character

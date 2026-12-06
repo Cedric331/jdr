@@ -410,6 +410,25 @@ const DESTINS = {
                                     <span
                                         class="absolute bottom-4 right-4 flex gap-2"
                                     >
+                                        <!-- Une histoire close se relie : le
+                                             livre est le souvenir qu'on
+                                             montre. -->
+                                        <a
+                                            v-if="
+                                                partie.statutCle === 'terminee'
+                                            "
+                                            :href="
+                                                route(
+                                                    'parties.livre',
+                                                    partie.slug,
+                                                )
+                                            "
+                                            target="_blank"
+                                            rel="noopener"
+                                            class="rounded border border-laiton-500/50 bg-parchemin-50/80 px-2.5 py-1 text-xs font-medium text-laiton-600 transition hover:border-laiton-500 dark:bg-encre-900/70 dark:text-laiton-400"
+                                        >
+                                            Livre
+                                        </a>
                                         <!-- L'export reste discret en temps
                                              normal, mais toujours là quand la
                                              corbeille presse. -->

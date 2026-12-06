@@ -27,6 +27,7 @@ use App\Services\Jeu\ChroniqueService;
 use App\Services\Jeu\ExportDeCampagne;
 use App\Services\Jeu\FilDeLaPartie;
 use App\Services\Jeu\HospitaliteService;
+use App\Services\Jeu\LivreDeCampagne;
 use App\Services\Jeu\TurnService;
 use App\Services\Voix\VoixDeLaPartie;
 use App\Systemes\Contrat\SystemeDeJeu;
@@ -36,6 +37,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -837,6 +839,25 @@ class CampaignController extends Controller
             ],
             JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
         );
+    }
+
+    /**
+     * Le livre de la campagne : l'histoire jouee, reliee pour le papier.
+     *
+     * Une campagne finie, ce sont des dizaines de milliers de mots que la
+     * table a payes et aimes, et qui dormaient en base. Reserve aux
+     * parties TERMINEES : on ne relie pas un livre dont l'histoire
+     * s'ecrit encore. Seul le recit PUBLIC y entre : un livre se prete.
+     */
+    public function livre(Campaign $partie): View
+    {
+        $this->authorize('view', $partie);
+
+        abort_unless($partie->status === CampaignStatus::Terminee, 404);
+
+        return view('imprimables.livre', [
+            'livre' => app(LivreDeCampagne::class)->relier($partie),
+        ]);
     }
 
     /**

@@ -48,6 +48,25 @@ const repondre = (confirme) =>
             ajoutera.
         </p>
 
+        <!-- Le souvenir qu'on emporte : l'histoire reliée, prête pour le
+             papier, et ses données en un fichier. -->
+        <p class="texte-fiche mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            <a
+                :href="route('parties.livre', partie.slug)"
+                target="_blank"
+                rel="noopener"
+                class="font-medium text-laiton-600 underline decoration-dotted underline-offset-2 transition hover:text-laiton-500 dark:text-laiton-400 dark:hover:text-laiton-300"
+            >
+                Relier le livre de la campagne
+            </a>
+            <a
+                :href="route('parties.export', partie.slug)"
+                class="text-stone-500 underline decoration-dotted underline-offset-2 transition hover:text-laiton-600 dark:text-stone-400 dark:hover:text-laiton-400"
+            >
+                Exporter mes données
+            </a>
+        </p>
+
         <template v-else-if="chronique.confirmee">
             <p class="texte-fiche mt-1 text-stone-600 dark:text-stone-400">
                 {{ chronique.nom }} est entré dans la Chronique du monde. Les

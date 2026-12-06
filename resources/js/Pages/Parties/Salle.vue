@@ -1294,6 +1294,23 @@ const copier = async () => {
                 </div>
 
                 <div class="defilement-discret min-h-0 flex-1 overflow-y-auto">
+                    <!-- La fiche sur papier : une page d'impression dédiée,
+                         en nouvel onglet, qui ne touche pas à la salle. -->
+                    <div
+                        v-if="ongletActif === 'fiche' && maFicheVive"
+                        class="flex justify-end px-3 pt-2"
+                    >
+                        <a
+                            :href="
+                                route('parties.personnage.imprimer', partie.slug)
+                            "
+                            target="_blank"
+                            rel="noopener"
+                            class="texte-fiche text-stone-400 underline decoration-dotted underline-offset-2 transition hover:text-laiton-600 dark:text-stone-500 dark:hover:text-laiton-400"
+                        >
+                            Imprimer la fiche
+                        </a>
+                    </div>
                     <component
                         :is="ficheDuJeu"
                         v-if="ongletActif === 'fiche'"

@@ -88,6 +88,11 @@ Route::middleware('auth')->group(function (): void {
             ->middleware('throttle:notes')
             ->name('parties.export');
 
+        // Le livre de la campagne : l'histoire jouee, reliee pour le
+        // papier. Parties terminees seulement.
+        Route::get('/livre', [CampaignController::class, 'livre'])
+            ->name('parties.livre');
+
         // L'hote peut confier la table a un autre joueur, a tout moment :
         // etre hote ne doit jamais etre une prison (6 decembre 2026).
         Route::post('/hote', [CampaignController::class, 'confierLHospitalite'])
@@ -112,6 +117,10 @@ Route::middleware('auth')->group(function (): void {
             ->name('parties.personnage.retoucher');
         Route::post('/personnage/valider', [CharacterController::class, 'valider'])
             ->name('parties.personnage.valider');
+        // La fiche sur PAPIER : une page d'impression dediee, pas la salle
+        // passee a l'imprimante.
+        Route::get('/personnage/imprimer', [CharacterController::class, 'imprimer'])
+            ->name('parties.personnage.imprimer');
 
         Route::post('/invitations', [InvitationController::class, 'store'])
             ->name('parties.invitations.store');
