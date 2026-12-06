@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\Campaign;
+use App\Models\ChronicleEntry;
 use App\Services\Jeu\ChroniqueService;
+use App\Systemes\Registre;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Ce qu'un personnage laisse au monde (regles, section 12).
@@ -24,7 +28,58 @@ class ChroniqueController extends Controller
 {
     public function __construct(
         private readonly ChroniqueService $chronique,
+        private readonly Registre $systemes,
     ) {}
+
+    /**
+     * La Chronique entiere, page par page.
+     *
+     * Le registre n'en montre que les dernieres lignes ; ici vit tout ce
+     * que les personnages d'avant ont laisse, par jeu, du plus recent au
+     * plus ancien. Lecture seule : une entree ne s'ecrit que par la fin
+     * d'un personnage, et ne se confirme que par son joueur.
+     */
+    public function index(Request $request): Response
+    {
+        $jeux = array_keys(config('jdr.systemes', []));
+
+        $jeu = (string) $request->query('jeu', '');
+
+        if (! in_array($jeu, $jeux, true)) {
+            $jeu = '';
+        }
+
+        $entrees = ChronicleEntry::query()
+            ->publiee()
+            ->when($jeu !== '', fn ($q) => $q->where('systeme', $jeu))
+            ->latest()
+            ->paginate(25)
+            ->withQueryString()
+            ->through(fn (ChronicleEntry $entree) => [
+                'id' => $entree->id,
+                'nom' => $entree->name,
+                'peuple' => $entree->people,
+                'epoque' => $entree->era,
+                'rang' => $entree->rank,
+                'actes' => $entree->acts,
+                'traceAuMonde' => $entree->world_changes,
+                'destin' => $entree->fate->libelle(),
+                'destinCle' => $entree->fate->value,
+                'systeme' => $entree->systeme,
+                'inscrite' => $entree->created_at?->isoFormat('LL'),
+            ]);
+
+        return Inertia::render('Chronique/Index', [
+            'entrees' => $entrees,
+            'jeu' => $jeu,
+            // Les onglets de jeu, avec leurs noms d'affichage : le
+            // navigateur ne connait pas les systemes.
+            'jeux' => collect($jeux)->map(fn (string $cle) => [
+                'cle' => $cle,
+                'nom' => $this->systemes->pour($cle)->nom(),
+            ])->values(),
+        ]);
+    }
 
     public function update(Request $request, Campaign $partie): RedirectResponse
     {

@@ -459,6 +459,13 @@ const DESTINS = {
                                 </p>
                             </li>
                         </ul>
+
+                        <Link
+                            :href="route('chronique.index')"
+                            class="mt-4 block text-right text-xs text-laiton-600 underline underline-offset-2 transition hover:text-laiton-500 dark:text-laiton-400 dark:hover:text-laiton-300"
+                        >
+                            Toute la Chronique →
+                        </Link>
                     </aside>
                 </div>
             </div>
