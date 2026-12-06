@@ -78,6 +78,49 @@ const routes = computed(() =>
         .filter(Boolean),
 );
 
+/**
+ * De quel côté du point va l'étiquette (true = dessous).
+ *
+ * Elle FUIT le voisin le plus proche : un lieu dont le voisin est
+ * au-dessus écrit son nom en dessous, et réciproquement. À hauteur
+ * égale, les voisins en x alternent. Ce n'est pas un placement parfait,
+ * c'est celui qui évite les chevauchements qu'on a vus : deux noms longs
+ * côte à côte, et deux lieux superposés en diagonale.
+ */
+const coteEtiquette = computed(() => {
+    const parX = [...lieux.value].sort((a, b) => a.x - b.x);
+    const rang = new Map(parX.map((lieu, i) => [lieu.id, i]));
+    const cote = new Map();
+
+    for (const lieu of lieux.value) {
+        let proche = null;
+        let meilleure = Infinity;
+
+        for (const autre of lieux.value) {
+            if (autre.id === lieu.id || Math.abs(autre.x - lieu.x) > 26) {
+                continue;
+            }
+
+            const distance =
+                Math.abs(autre.x - lieu.x) + Math.abs(autre.y - lieu.y);
+
+            if (distance < meilleure) {
+                meilleure = distance;
+                proche = autre;
+            }
+        }
+
+        cote.set(
+            lieu.id,
+            proche && Math.abs(proche.y - lieu.y) > 2
+                ? proche.y < lieu.y
+                : rang.get(lieu.id) % 2 === 0,
+        );
+    }
+
+    return cote;
+});
+
 /** Qui est où : les marqueurs par lieu, décalés quand on s'y retrouve. */
 const marqueurs = computed(() => {
     const parLieu = new Map();
@@ -294,9 +337,15 @@ const transformation = computed(
                                         />
                                         <text
                                             :x="lieu.x"
-                                            :y="lieu.y + 4.6 / zoom"
+                                            :y="
+                                                lieu.y +
+                                                (coteEtiquette.get(lieu.id)
+                                                    ? 4.6
+                                                    : -3.6) /
+                                                    zoom
+                                            "
                                             text-anchor="middle"
-                                            :font-size="3 / zoom"
+                                            :font-size="2.7 / zoom"
                                             class="fill-current"
                                             style="
                                                 font-family: inherit;
