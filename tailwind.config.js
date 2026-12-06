@@ -52,34 +52,57 @@ export default {
             },
 
             colors: {
-                // Le fond de page : un stone-50 réchauffé. Du blanc pur
-                // fatigue sur une soirée de lecture.
+                // Le fond de page : un vrai parchemin, pas un blanc casse.
+                // La refonte « La Veillee » (6 decembre 2026) a assume la
+                // teinte : c'est elle qui donne la matiere que l'ancien
+                // fond, trop proche du blanc, laissait vide.
                 parchemin: {
-                    50: '#fdfbf7',
-                    100: '#f8f4ec',
-                    200: '#efe7d9',
+                    50: '#fbf6ea',
+                    100: '#f0e7d3',
+                    200: '#e2d4b6',
+                    300: '#d2bf98',
                 },
 
-                // Le pendant sombre : une encre chaude, pas un gris bleute.
-                // Une veillee se joue a la lumiere d'une bougie, pas sous un
-                // ecran de terminal.
+                // Le pendant sombre : une encre BRUNE, celle d'une veillee a
+                // la bougie. Jamais de gris bleute, c'est la regle de la
+                // direction artistique.
                 encre: {
-                    700: '#2b2724',
-                    800: '#201d1b',
-                    900: '#171412',
-                    950: '#100e0d',
+                    700: '#3a2e21',
+                    800: '#241c13',
+                    900: '#1a140e',
+                    950: '#120d08',
                 },
 
                 // Le laiton des filets et des ornements. Il ne sert JAMAIS a
                 // un texte courant : c'est la ligne tiree a la regle sur une
-                // feuille de personnage, pas une couleur de lecture. L'ambre
-                // reste la seule couleur d'accent, celle qui dit « ici ».
+                // feuille de personnage, pas une couleur de lecture. A la
+                // veillee, il devient chandelle : plus clair, plus dore.
                 laiton: {
-                    300: '#d8c7a4',
-                    400: '#bda270',
-                    500: '#9c8350',
-                    600: '#7a653c',
-                    700: '#584829',
+                    300: '#e8cd92',
+                    400: '#d8a54e',
+                    500: '#b8842e',
+                    600: '#8f6320',
+                    700: '#6b4a1a',
+                },
+
+                // Le gris de l'application n'est pas un gris : c'est une
+                // encre delavee. `stone` est remappe en entier vers la gamme
+                // chaude, parce que c'est lui que tous les composants
+                // emploient pour le texte : un seul point de verite, et
+                // toute l'application se rechauffe d'un coup, reglages et
+                // pages de compte comprises.
+                stone: {
+                    50: '#faf5e9',
+                    100: '#f1e8d4',
+                    200: '#e3d6ba',
+                    300: '#d9cbae',
+                    400: '#a5916c',
+                    500: '#82704f',
+                    600: '#67553a',
+                    700: '#4d3e29',
+                    800: '#35291a',
+                    900: '#271e12',
+                    950: '#1a1309',
                 },
 
                 // La cire a cacheter. Reservee a ce qui ne se defait pas :

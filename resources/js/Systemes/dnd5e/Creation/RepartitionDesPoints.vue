@@ -81,7 +81,7 @@ const deleguer = () =>
 
 <template>
     <div
-        class="animate-apparait rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+        class="animate-apparait rounded-lg border border-parchemin-200 bg-parchemin-50 p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
     >
         <div class="flex flex-wrap items-baseline justify-between gap-2">
             <h3 class="titre-ouvrage text-lg">Placez vos points</h3>

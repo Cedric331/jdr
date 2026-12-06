@@ -67,8 +67,10 @@ const couleurs = {
     <!-- Un jet révélé après coup porte un filet à gauche : il n'est pas
          arrivé au moment où il a été lancé, et la table doit le savoir.
          C'est ce qui rend le secret vérifiable plutôt qu'opaque. -->
+    <!-- Les coins de laiton du jeton : c'est le cadre qui dit « pièce
+         frappée par le serveur », pas la couleur du verdict. -->
     <div
-        class="texte-jet mx-auto max-w-lg rounded-lg border px-4 py-3"
+        class="texte-jet jeton mx-auto max-w-lg rounded-lg border px-4 py-3"
         :class="[
             verdict
                 ? couleurs[verdict.ton]

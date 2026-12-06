@@ -23,12 +23,19 @@ defineProps({
      * en train de s'écrire ne se relit pas.
      */
     segments: { type: Array, default: null },
+
+    /**
+     * La lettrine du conteur : réservée à l'ouverture d'une scène. Posée
+     * partout, elle deviendrait un tic au lieu d'un seuil.
+     */
+    lettrine: { type: Boolean, default: false },
 });
 </script>
 
 <template>
     <p
         class="texte-recit whitespace-pre-wrap text-stone-800 dark:text-stone-200"
+        :class="{ lettrine }"
     >
         <template v-if="segments?.length">
             <template v-for="(part, i) in segments" :key="i">

@@ -238,7 +238,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
     <!-- La fiche rendue, et le dialogue avec le MJ. -->
     <div
         v-if="etat === 'prete' && fiche"
-        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:mx-0"
+        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-parchemin-50 p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:mx-0"
     >
         <h3 class="titre-ouvrage text-xl">{{ personnage.nom }}</h3>
         <p class="mt-0.5 text-stone-500 dark:text-stone-400">
@@ -303,7 +303,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
          et celui-ci décide de toute la campagne. -->
     <div
         v-if="tirage?.jets?.length"
-        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:mx-0"
+        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-parchemin-50 p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:mx-0"
     >
         <h3 class="mention flex items-baseline justify-between gap-2">
             <span>Vos dés ({{ tirage.expression }})</span>
@@ -351,7 +351,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
     <!-- Le va-et-vient avec le MJ. -->
     <div
         v-if="echanges.length"
-        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:mx-0"
+        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-parchemin-50 p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:mx-0"
     >
         <h3 class="mention">Le maître du jeu</h3>
         <ul class="mt-2 space-y-3">
@@ -384,7 +384,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
         @submit.prevent="envoyer"
     >
         <div
-            class="space-y-5 rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+            class="space-y-5 rounded-lg border border-parchemin-200 bg-parchemin-50 p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
         >
             <div>
                 <h3 class="titre-ouvrage text-lg">
@@ -609,7 +609,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                                     form.competences.length >=
                                         competencesAttendues.nombre
                                 "
-                                class="border-parchemin-300 dark:border-encre-600 rounded text-amber-600 focus:ring-amber-500 disabled:opacity-40 dark:bg-encre-900"
+                                class="dark:border-encre-600 rounded border-parchemin-300 text-amber-600 focus:ring-amber-500 disabled:opacity-40 dark:bg-encre-900"
                                 @change="basculerCompetence(c.cle)"
                             />
                             {{ c.libelle }}
@@ -666,7 +666,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
              défile désormais avec la page, comme le reste, et un test
              d'interface interdit le retour de la classe utilitaire. -->
         <section
-            class="rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
+            class="rounded-lg border border-parchemin-200 bg-parchemin-50 p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900"
         >
             <h3 class="titre-ouvrage text-lg">Choisissez votre classe</h3>
             <p class="mt-1 text-stone-600 dark:text-stone-400">
@@ -753,7 +753,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
     <!-- La retouche : mêmes dés, autre interprétation. -->
     <div
         v-if="etat === 'prete' && retouchesRestantes > 0"
-        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-white p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:mx-0"
+        class="mx-auto w-full max-w-3xl rounded-lg border border-parchemin-200 bg-parchemin-50 p-6 shadow-sm dark:border-encre-700 dark:bg-encre-900 2xl:mx-0"
     >
         <h3 class="mention">Quelque chose à corriger ?</h3>
         <p class="mt-1 text-stone-600 dark:text-stone-400">

@@ -31,7 +31,7 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
 <template>
     <div class="grain-papier min-h-screen bg-parchemin-100 dark:bg-encre-950">
         <nav
-            class="relative border-b border-parchemin-200 bg-parchemin-50/90 backdrop-blur dark:border-encre-700 dark:bg-encre-900/90"
+            class="linteau relative border-b border-parchemin-200 bg-parchemin-50/90 backdrop-blur dark:border-encre-700 dark:bg-encre-900/90"
         >
             <!-- Le filet de laiton sous la barre : un trait tire a la regle,
                  qui dit « document » la ou une simple bordure dit « bloc ». -->

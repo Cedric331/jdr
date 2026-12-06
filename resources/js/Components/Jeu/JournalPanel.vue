@@ -191,7 +191,7 @@ const basculer = (type) => {
                 type="search"
                 placeholder="Rechercher un nom, un lieu, une quête…"
                 aria-label="Rechercher dans le journal"
-                class="mb-2 w-full rounded border border-parchemin-200 bg-white/60 px-2 py-1 text-sm text-stone-800 placeholder:text-stone-400 focus:border-laiton-400 focus:outline-none dark:border-encre-700 dark:bg-encre-800/60 dark:text-stone-200 dark:placeholder:text-stone-500 dark:focus:border-laiton-600"
+                class="mb-2 w-full rounded border border-parchemin-200 bg-parchemin-50/60 px-2 py-1 text-sm text-stone-800 placeholder:text-stone-400 focus:border-laiton-400 focus:outline-none dark:border-encre-700 dark:bg-encre-800/60 dark:text-stone-200 dark:placeholder:text-stone-500 dark:focus:border-laiton-600"
             />
 
             <!-- Le filtre. Un second clic sur le même bouton le relâche :

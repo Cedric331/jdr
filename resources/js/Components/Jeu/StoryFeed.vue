@@ -482,16 +482,30 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                             : '',
                     ]"
                 >
+                    <!-- Le fleuron entre les tours : un filet de laiton et
+                         une marque, le seuil d'un chapitre plutôt qu'une
+                         ligne grise. -->
                     <template v-if="!debutsDeTour[entree.cle].premier">
                         <span
-                            class="h-px flex-1 bg-parchemin-200 dark:bg-encre-700"
+                            class="h-px flex-1 bg-gradient-to-r from-transparent to-laiton-500/40"
                             aria-hidden="true"
                         ></span>
-                        <span class="mention shrink-0">
+                        <span
+                            class="mention flex shrink-0 items-center gap-1.5"
+                        >
+                            <svg
+                                viewBox="0 0 24 24"
+                                class="h-3 w-3 fill-laiton-500/70"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    d="M12 2l2.2 5.2L19 9l-4 3.3L16.2 18 12 15l-4.2 3L9 12.3 5 9l4.8-1.8z"
+                                />
+                            </svg>
                             Tour {{ debutsDeTour[entree.cle].tour }}
                         </span>
                         <span
-                            class="h-px flex-1 bg-parchemin-200 dark:bg-encre-700"
+                            class="h-px flex-1 bg-gradient-to-l from-transparent to-laiton-500/40"
                             aria-hidden="true"
                         ></span>
                     </template>
@@ -559,10 +573,14 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                          en serif, et les actions des joueurs, plus compactes,
                          qui s'y intercalent. -->
                     <template v-if="estMj(entree.donnee)">
+                        <!-- La lettrine n'orne que l'OUVERTURE, le seul
+                             récit hors tour : sur chaque narration, elle
+                             deviendrait un tic. -->
                         <RecitDuMj
                             v-if="!replies.has(entree.donnee.id)"
                             :texte="entree.donnee.contenu"
                             :segments="entree.donnee.segments"
+                            :lettrine="(entree.donnee.tour ?? null) === null"
                         />
                         <!-- Replié, le récit garde sa première ligne : sans
                              elle, le fil deviendrait une suite de boutons

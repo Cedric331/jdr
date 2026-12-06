@@ -803,7 +803,7 @@ const copier = async () => {
              boutons pour déborder ; ils passent à la ligne au lieu de
              sortir de l'écran. -->
         <header
-            class="relative flex flex-wrap items-center gap-3 border-b border-parchemin-200 bg-parchemin-50 px-4 py-2.5 dark:border-encre-700 dark:bg-encre-900 sm:px-6"
+            class="linteau relative flex flex-wrap items-center gap-3 border-b border-parchemin-200 bg-parchemin-50 px-4 py-2.5 dark:border-encre-700 dark:bg-encre-900 sm:px-6"
         >
             <span
                 class="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-laiton-400/60 to-transparent dark:via-laiton-600/60"
@@ -1229,7 +1229,7 @@ const copier = async () => {
             <!-- Masqué sur grand écran uniquement : sur mobile il EST le
                  tiroir, et le masquer reviendrait à supprimer la fiche. -->
             <aside
-                class="police-panneau grain-papier fixed inset-y-0 right-0 z-20 flex w-80 transform flex-col border-l border-parchemin-200 bg-parchemin-50 transition-transform dark:border-encre-700 dark:bg-encre-900 lg:static lg:z-auto lg:w-[var(--jdr-largeur-panneau)] lg:translate-x-0"
+                class="police-panneau grain-papier exlibris fixed inset-y-0 right-0 z-20 flex w-80 transform flex-col border-l border-parchemin-200 bg-parchemin-50 transition-transform dark:border-encre-700 dark:bg-encre-900 lg:static lg:z-auto lg:w-[var(--jdr-largeur-panneau)] lg:translate-x-0"
                 :class="[
                     tiroirOuvert ? 'translate-x-0' : 'translate-x-full',
                     panneauOuvert ? '' : 'lg:hidden',

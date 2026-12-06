@@ -37,6 +37,26 @@
         @apply dark:bg-encre-900 dark:text-stone-300;
         text-rendering: optimizeLegibility;
         -webkit-font-smoothing: antialiased;
+        /* Le grain du papier, sur la page elle-meme : c'est la matiere qui
+           manquait quand le fond etait un aplat. Genere en SVG, rien n'est
+           telecharge. */
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)' opacity='0.05'/%3E%3C/svg%3E");
+    }
+
+    /* A la veillee, la lumiere tombe au centre de la table : une vignette
+       de chandelle, posee au-dessus de tout mais intangible. Sous les
+       modales (z-50) pour ne jamais assombrir un dialogue ouvert. */
+    .dark body::after {
+        content: '';
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 30;
+        background: radial-gradient(
+            ellipse 95% 75% at 50% 28%,
+            transparent 58%,
+            rgba(0, 0, 0, 0.28)
+        );
     }
 
     /* Sélection ambre plutôt que le bleu du système : c'est la seule
@@ -82,8 +102,108 @@
        l'ecart entre une carte dessinee et un rectangle gris : c'est le trait
        a l'encre qu'on tire au bord d'une feuille de personnage. */
     .feuille {
-        @apply rounded-lg border border-parchemin-200 bg-parchemin-50 shadow-feuille;
+        @apply grain-papier rounded-lg border border-parchemin-300 bg-parchemin-50 shadow-feuille;
         @apply dark:border-encre-700 dark:bg-encre-800 dark:shadow-feuille-sombre;
+    }
+
+    /* Le linteau : l'en-tete grave d'une salle ou d'une page. Un degrade
+       qui creuse legerement, et un double filet en bas, la gravure d'un
+       meuble plutot qu'une bordure de plus. */
+    .linteau {
+        @apply border-b border-parchemin-300 dark:border-encre-700;
+        background-image: linear-gradient(
+            to bottom,
+            theme('colors.parchemin.200 / 70%'),
+            theme('colors.parchemin.50 / 0%')
+        );
+        box-shadow: 0 2px 0 -1px theme('colors.parchemin.200');
+    }
+
+    .dark .linteau {
+        background-image: linear-gradient(
+            to bottom,
+            theme('colors.encre.950 / 80%'),
+            theme('colors.encre.900 / 0%')
+        );
+        box-shadow: 0 2px 0 -1px theme('colors.encre.700');
+    }
+
+    /* La lettrine : le signe le plus simple qu'un conteur prend la parole.
+       Posee sur l'OUVERTURE d'une scene seulement : sur chaque tour, elle
+       deviendrait un tic. */
+    .lettrine::first-letter {
+        float: left;
+        font-size: 3em;
+        line-height: 0.82;
+        padding: 0.06em 0.12em 0 0;
+        font-weight: 600;
+        color: theme('colors.laiton.600');
+    }
+
+    .dark .lettrine::first-letter {
+        color: theme('colors.laiton.400');
+    }
+
+    /* L'ex-libris : deux coins de laiton sur un panneau, la plaque collee
+       dans un livre relie. Le conteneur doit etre positionne. */
+    .exlibris {
+        position: relative;
+    }
+
+    .exlibris::before,
+    .exlibris::after {
+        content: '';
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        pointer-events: none;
+        border: 0 solid theme('colors.laiton.500 / 70%');
+    }
+
+    .exlibris::before {
+        top: 5px;
+        left: 5px;
+        border-top-width: 1.5px;
+        border-left-width: 1.5px;
+    }
+
+    .exlibris::after {
+        bottom: 5px;
+        right: 5px;
+        border-bottom-width: 1.5px;
+        border-right-width: 1.5px;
+    }
+
+    /* Le jeton : le cadre d'un jet de des, grave comme une piece. Deux
+       coins opposes suffisent, quatre feraient un cadre photo. */
+    .jeton {
+        position: relative;
+    }
+
+    .jeton::before,
+    .jeton::after {
+        content: '';
+        position: absolute;
+        width: 11px;
+        height: 11px;
+        pointer-events: none;
+        border: 0 solid theme('colors.laiton.500');
+    }
+
+    .jeton::before {
+        top: -1px;
+        left: -1px;
+        border-top-width: 2px;
+        border-left-width: 2px;
+        border-top-left-radius: 0.5rem;
+    }
+
+    .jeton::after {
+        bottom: -1px;
+        right: -1px;
+        border-bottom-width: 2px;
+        border-right-width: 2px;
+        border-bottom-right-radius: 0.5rem;
     }
 
     /* Le titre d'un document, pas d'une interface. Serif, legerement
