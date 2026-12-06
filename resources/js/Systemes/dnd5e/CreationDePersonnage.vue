@@ -58,15 +58,13 @@ const form = useForm({
 /** La clé serveur d'une classe : sans accents ni majuscules, « Rôdeur »
     devient « rodeur ». Le serveur fait pareil, les deux doivent coïncider. */
 const cleDeClasse = (nom) =>
-    nom
-        .trim()
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/\p{M}/gu, '');
+    nom.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 /** Ce que la classe choisie fait choisir au joueur : ses compétences... */
 const competencesAttendues = computed(
-    () => props.choix?.competences?.par_classe?.[cleDeClasse(form.classe)] ?? null,
+    () =>
+        props.choix?.competences?.par_classe?.[cleDeClasse(form.classe)] ??
+        null,
 );
 
 /** ...dans sa liste, ou parmi les dix-huit quand la classe dit « de votre
@@ -611,7 +609,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                                     form.competences.length >=
                                         competencesAttendues.nombre
                                 "
-                                class="rounded border-parchemin-300 text-amber-600 focus:ring-amber-500 disabled:opacity-40 dark:border-encre-600 dark:bg-encre-900"
+                                class="border-parchemin-300 dark:border-encre-600 rounded text-amber-600 focus:ring-amber-500 disabled:opacity-40 dark:bg-encre-900"
                                 @change="basculerCompetence(c.cle)"
                             />
                             {{ c.libelle }}
@@ -629,7 +627,10 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                     />
                 </div>
 
-                <div v-for="choixClasse in choixDeClasse" :key="choixClasse.cle">
+                <div
+                    v-for="choixClasse in choixDeClasse"
+                    :key="choixClasse.cle"
+                >
                     <InputLabel
                         :for="choixClasse.cle"
                         :value="choixClasse.libelle"
