@@ -2,7 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Enums\AuthorType;
+use App\Enums\MessageChannel;
 use App\Models\AiCall;
+use App\Models\Campaign;
+use App\Models\Message;
 
 /**
  * `jdr:diagnostic` relit `ai_calls` a la place de l'oeil humain.
@@ -91,5 +95,40 @@ it('dit quand la mesure n existe pas encore, plutot que d afficher des zeros', f
     $this->artisan('jdr:diagnostic')
         ->expectsOutputToContain('Pas encore mesuree')
         ->expectsOutputToContain('Pas encore mesures')
+        ->assertSuccessful();
+});
+
+/*
+ * Les narrations SANS accents, faute certaine et mesurable : un texte
+ * francais de plus de 300 signes sans un seul caractere accentue n'existe
+ * pas. Constate sur Haiku 5.5 a medium, des tours entiers sortaient ainsi
+ * malgre la regle du bloc prescriptif. Le serveur compte, gratuitement, la
+ * ou un humain devrait relire chaque seance.
+ */
+it('compte les narrations ecrites sans accents', function (): void {
+    AiCall::factory()->create([
+        'recit_signes' => 1_900, 'reflexion_signes' => 900,
+        'outils_signes' => 400, 'allers_retours' => 4, 'prompt_version' => 'v1',
+    ]);
+
+    $partie = Campaign::factory()->create();
+
+    Message::factory()->create([
+        'campaign_id' => $partie->id,
+        'author_type' => AuthorType::Mj,
+        'channel' => MessageChannel::Public,
+        'content' => str_repeat('Berwen s approche de la porte basse du moulin, le dos contre le mur. ', 6),
+    ]);
+
+    Message::factory()->create([
+        'campaign_id' => $partie->id,
+        'author_type' => AuthorType::Mj,
+        'channel' => MessageChannel::Public,
+        'content' => str_repeat('Aldric avance d une haie à l autre, sans quitter la piste des yeux. ', 6),
+    ]);
+
+    $this->artisan('jdr:diagnostic')
+        ->expectsOutputToContain('1 narration(s) sur 2 sans un seul accent')
+        ->expectsOutputToContain('sans aucun accent')
         ->assertSuccessful();
 });

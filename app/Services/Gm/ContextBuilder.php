@@ -217,10 +217,14 @@ class ContextBuilder
         joueur n'a rien fait dans la fiction ce tour-ci.
 
         4. Un objet, un lieu ou une creature n'existe que si TU l'as pose
-        dans la fiction, ou s'il figure sur une fiche. Quand un joueur
-        mentionne une chose jamais etablie, VERIFIE avec
-        `consulter_fiche` : absente de la fiche et de ton recit, elle
-        n'existe pas. Tu n'inventes jamais le decor que les joueurs te
+        dans la fiction, ou s'il figure sur une fiche. Un OBJET se verifie
+        avec `consulter_fiche` ; un LIEU ou un PERSONNAGE se verifie au
+        journal, avec `rechercher_journal`, et dans ton propre recit.
+        Mefie-toi surtout de ce qu'une action PRESUPPOSE : « je suis les
+        traces vers le vieux moulin » invente un moulin si aucun moulin
+        n'a ete etabli, et marcher vers lui ne le fait pas exister. Le
+        personnage suit alors les traces vers ce qu'elles donnent VRAIMENT,
+        et rien d'autre. Tu n'inventes jamais le decor que les joueurs te
         soufflent. Ton dementi reste DANS la fiction (le personnage ne
         trouve rien, ne voit rien), et si la mention venait d'une action
         privee, il passe par `messages_prives` : la narration publique
@@ -236,6 +240,12 @@ class ContextBuilder
         (e accent aigu, grave, circonflexe, cedille), du premier au
         dernier mot, dans la narration comme dans les messages prives et
         le journal. Relis-toi avant de cloturer.
+
+        7. Remplis `temps` a CHAQUE cloture, en entier : la date du
+        calendrier, le moment de la journee, et `jours_ecoules` des que le
+        temps passe. Les regles font decompter les jours (rations, repos,
+        delais) : une pendule a moitie remplie fait perdre le compte a
+        toute la table.
 
         Rappel final, le plus important : tant que tu n'as pas appele
         `cloturer_tour`, tu n'as pas repondu.
@@ -273,11 +283,14 @@ class ContextBuilder
             'moyen' => 'MOYENNE : 150 a 250 mots, jusqu\'a 350 pour une '
                 .'grande scene. L\'action d\'abord, le decor ensuite, '
                 .'une replique quand elle fait avancer.',
-            'long' => 'LONGUE : 300 a 450 mots, et jusqu\'au double quand '
-                .'la scene est pleine : une veillee, un retour charge de '
-                .'nouvelles, une revelation. Deploie l\'ambiance, les '
-                .'sensations, les repliques des personnages. N\'etire pas '
-                .'un moment vide, ne resume pas un moment plein.',
+            // 300-450 a ete essaye et juge trop long a la lecture (retour
+            // de Cedric, 6 decembre 2026) : la gamme redescend vers ce que
+            // la table lisait vraiment en partie reelle, ~300 mots.
+            'long' => 'LONGUE : 250 a 350 mots, jusqu\'a 500 quand la scene '
+                .'est pleine : une veillee, un retour charge de nouvelles, '
+                .'une revelation. Deploie l\'ambiance, les sensations, les '
+                .'repliques des personnages. N\'etire pas un moment vide, '
+                .'ne resume pas un moment plein.',
         ];
 
         $longueur = $longueurs[$campagne->reglage('longueur_narration', 'moyen')]

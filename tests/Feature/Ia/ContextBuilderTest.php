@@ -188,7 +188,7 @@ it('demande au MJ de raconter en maitre du jeu, pas en ecrivain', function (): v
         ->toContain('parait pour la premiere fois, dis en une ligne')
         ->toContain('Ce que vous savez')
         ->toContain('ce que ton texte veut dire')
-        ->toContain('300 a 450 mots')
+        ->toContain('250 a 350 mots')
         ->toContain('que fais-tu ?');
 });
 
@@ -201,7 +201,7 @@ it('rend les trois longueurs nettement distinctes', function (): void {
     $attendues = [
         'court' => '60 a 120 mots',
         'moyen' => '150 a 250 mots',
-        'long' => '300 a 450 mots',
+        'long' => '250 a 350 mots',
     ];
 
     foreach ($attendues as $reglage => $jauge) {
@@ -282,8 +282,17 @@ it('ajoute les regles de discipline pour un modele prescriptif', function (): vo
         ->toContain('se retranchent des PV')
         ->toContain('Une question hors-fiction n\'est PAS une action')
         ->toContain('inventes jamais le decor')
+        // Le moulin du banc : Haiku acceptait le lieu PRESUPPOSE par une
+        // action (« je suis les traces vers le vieux moulin »), et la
+        // regle disait de verifier la fiche, ou un lieu ne vit pas. Elle
+        // nomme desormais le piege et le bon outil.
+        ->toContain('ce qu\'une action PRESUPPOSE')
+        ->toContain('rechercher_journal')
         ->toContain('JAMAIS de coulisses dans `narration`')
-        ->toContain('TOUS ses accents');
+        ->toContain('TOUS ses accents')
+        // La pendule : Haiku remplissait la meteo mais ni la date ni les
+        // jours ecoules, ce que la section 15 fait pourtant decompter.
+        ->toContain('Remplis `temps` a CHAQUE cloture');
 });
 
 it('epargne les regles de discipline a un modele complet', function (): void {

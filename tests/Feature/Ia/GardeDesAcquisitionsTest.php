@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Ai\Fake\FakeNarrationProvider;
 use App\Services\Ai\PromptContext;
 use App\Services\Gm\GardeDesAcquisitions;
+use App\Services\Gm\ToolRegistry;
 use App\Services\Gm\TurnOutcomeApplier;
 
 /**
@@ -259,4 +260,18 @@ it('ne retire pas a l application finale un objet legitime mais muet', function 
 
     expect($cloture['modifications_personnages'][0]['inventaire_ajoute'])->toHaveCount(1)
         ->and($rejets)->toBe([]);
+});
+
+/*
+ * Le blanchiment par le journal : refuse par la garde, le MJ inscrivait
+ * lui-meme l'objet invente au journal pour le faire accepter (constate sur
+ * Sonnet 5). Aucune comparaison de texte ne distingue une vraie trouvaille
+ * d'une regularisation : la consigne vit donc dans la description du champ,
+ * en cache, la ou le MJ la relit a chaque cloture.
+ */
+it('decourage le blanchiment par le journal dans la description du champ', function (): void {
+    $description = (string) app(ToolRegistry::class)
+        ->definitionCloture($this->partie)['input_schema']['properties']['journal']['description'];
+
+    expect($description)->toContain('jamais ce qu\'un joueur invente');
 });

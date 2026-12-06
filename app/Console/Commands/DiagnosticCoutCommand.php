@@ -6,7 +6,10 @@ namespace App\Console\Commands;
 
 use App\Enums\AiCallStatus;
 use App\Enums\AiPurpose;
+use App\Enums\AuthorType;
+use App\Enums\MessageChannel;
 use App\Models\AiCall;
+use App\Models\Message;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 
@@ -67,6 +70,7 @@ class DiagnosticCoutCommand extends Command
         $alertes = [
             ...$this->toursChers($appels),
             ...$this->cloture($appels),
+            ...$this->accents($jours),
             ...$this->cache($appels),
             ...$this->sortie($appels),
             ...$this->allersRetours($appels),
@@ -160,6 +164,57 @@ class DiagnosticCoutCommand extends Command
         }
 
         return $alertes;
+    }
+
+    /**
+     * Les narrations ecrites SANS accents, une faute certaine et mesurable.
+     *
+     * Constate sur Haiku 5.5 a l'effort medium (banc du 6 decembre 2026) :
+     * des tours entiers sortent sans un seul accent malgre la regle du
+     * bloc prescriptif. Un texte francais de plus de 300 signes sans un
+     * seul caractere accentue n'existe pas : le serveur peut donc compter
+     * la faute, gratuitement, la ou un lecteur humain devrait relire
+     * chaque seance. Si le compteur monte, le rattrapage mecanique (une
+     * relance, comme la cloture) se decidera au vu du chiffre, pas d'une
+     * impression.
+     *
+     * @return array<int, string>
+     */
+    private function accents(int $jours): array
+    {
+        $narrations = Message::query()
+            ->where('author_type', AuthorType::Mj)
+            ->where('channel', MessageChannel::Public)
+            ->where('created_at', '>=', now()->subDays($jours))
+            ->when($this->option('campagne'), fn ($q, $id) => $q->where('campaign_id', $id))
+            ->pluck('content');
+
+        $longues = $narrations->filter(fn (string $t) => mb_strlen($t) > 300);
+
+        if ($longues->isEmpty()) {
+            return [];
+        }
+
+        $fautives = $longues->filter(
+            fn (string $t) => preg_match('/[\x{00C0}-\x{00FF}\x{0152}\x{0153}]/u', $t) !== 1,
+        )->count();
+
+        $this->newLine();
+        $this->line('  Accents');
+        $this->line(sprintf(
+            '    %d narration(s) sur %d sans un seul accent',
+            $fautives,
+            $longues->count(),
+        ));
+
+        if ($fautives === 0) {
+            return [];
+        }
+
+        return [sprintf(
+            '%d narration(s) ecrites sans aucun accent sur la fenetre : la regle du bloc prescriptif ne suffit pas, envisager le rattrapage mecanique si le chiffre se maintient.',
+            $fautives,
+        )];
     }
 
     /**

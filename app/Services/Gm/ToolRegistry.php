@@ -219,7 +219,14 @@ class ToolRegistry
                 'type' => 'array',
                 'description' => 'Faits durables a creer ou mettre a jour : PNJ '
                     .'rencontres et leur attitude, lieux et distances etablies, '
-                    .'objets, quetes. Une distance inscrite ici devient definitive.',
+                    .'objets, quetes. Une distance inscrite ici devient definitive. '
+                    // L'inscription au journal legitime une acquisition : sans
+                    // ce rappel, le MJ journalisait l'objet invente par un
+                    // joueur pour contourner le refus de la garde (constate
+                    // sur Sonnet 5, banc du 5 decembre 2026).
+                    .'Le journal inscrit ce que TU as decide de poser dans la '
+                    .'fiction, jamais ce qu\'un joueur invente : y inscrire un '
+                    .'objet pour faire accepter son ramassage est une faute.',
                 'items' => [
                     'type' => 'object',
                     'properties' => [

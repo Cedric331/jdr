@@ -103,7 +103,7 @@ const LONGUEURS = [
     {
         valeur: 'long',
         libelle: 'Longue',
-        aide: 'Autour de 400 mots, davantage quand la scène est pleine : ambiances, sensations, répliques.',
+        aide: 'Autour de 300 mots, davantage quand la scène est pleine : ambiances, sensations, répliques.',
     },
 ];
 
