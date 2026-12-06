@@ -24,6 +24,9 @@ const inscriptionOuverte = computed(
     () => page.props.inscriptionOuverte ?? false,
 );
 
+/** La chandelle du héros tient le halo : soufflée, la page s'assombrit. */
+const bougieAllumee = ref(true);
+
 /**
  * L'entrée en scène : chaque temps de la page apparaît une fois, en fondu,
  * quand il entre dans le champ. Mouvement éteint si le système le demande,
@@ -146,8 +149,14 @@ const ETOILES = [
             <!-- La lueur de la chandelle. Elle respire, plus lentement que
                  la flamme ne vacille : deux rythmes désynchronisés font une
                  vraie lumière. -->
+            <!-- Bougie soufflée, halo éteint : la lumière vient d'elle. -->
             <div
-                class="pointer-events-none absolute left-1/2 top-[38%] h-[26rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-500/15 blur-3xl motion-safe:animate-halo-respire"
+                class="pointer-events-none absolute left-1/2 top-[38%] h-[26rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-500/15 blur-3xl transition-opacity duration-1000"
+                :class="
+                    bougieAllumee
+                        ? 'motion-safe:animate-halo-respire'
+                        : 'opacity-10'
+                "
                 aria-hidden="true"
             ></div>
 
@@ -160,8 +169,12 @@ const ETOILES = [
             ></span>
 
             <div class="relative w-full max-w-xl">
+                <!-- On peut essayer de la souffler : elle résiste souvent,
+                     cède parfois, et se rallume toute seule. -->
                 <Chandelle
+                    eteignable
                     class="mx-auto h-24 w-auto text-laiton-400 motion-safe:animate-apparait"
+                    @allumee="bougieAllumee = $event"
                 />
 
                 <!-- La page force la nuit : la teinte de nuit est forcée

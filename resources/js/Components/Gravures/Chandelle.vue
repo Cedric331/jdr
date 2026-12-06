@@ -1,4 +1,6 @@
 <script setup>
+import { onBeforeUnmount, ref } from 'vue';
+
 /**
  * La chandelle, gravure de frontispice de l'accueil.
  *
@@ -7,13 +9,72 @@
  * dessin vit dans la page, conformément à la règle du projet sur les
  * ressources distantes.
  *
- * La flamme vacille et c'est le seul mouvement : une gravure qui bouge de
- * partout redevient un dessin animé. `motion-reduce` éteint la flamme.
+ * La flamme vacille, et quand elle est `eteignable`, on peut essayer de la
+ * souffler du bout de la souris : elle se couche, résiste le plus souvent,
+ * et cède parfois. Alors la fumée monte, la page le sait (`allumee`), et
+ * la flamme reprend d'elle-même quelques secondes plus tard. Ça ne sert à
+ * rien, et c'est exactement pour ça que c'est là. `motion-reduce` éteint
+ * le jeu entier, flamme comprise.
  */
-defineProps({
+const props = defineProps({
     /** La flamme immobile, pour les contextes où rien ne doit bouger. */
     immobile: { type: Boolean, default: false },
+    /** La souris peut essayer de la souffler. */
+    eteignable: { type: Boolean, default: false },
 });
+
+const emit = defineEmits(['allumee']);
+
+/**
+ * `calme` : elle vacille. `soufflee` : elle se couche sous le souffle et
+ * tient bon. `eteinte` : la fumée monte. `rallumee` : elle reprend, avec
+ * le petit sursaut d'une mèche encore chaude.
+ */
+const phase = ref('calme');
+
+/** Une chance sur trois : il faut s'y reprendre, sinon ce n'est pas un jeu. */
+const CHANCE_D_ETEINDRE = 0.34;
+const DUREE_ETEINTE = 3800;
+
+let minuteries = [];
+
+const poser = (action, delai) => minuteries.push(setTimeout(action, delai));
+
+onBeforeUnmount(() => minuteries.forEach(clearTimeout));
+
+const mouvementReduit = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+
+const souffler = () => {
+    if (!props.eteignable || props.immobile) return;
+    if (phase.value !== 'calme') return;
+    if (mouvementReduit()) return;
+
+    if (Math.random() < CHANCE_D_ETEINDRE) {
+        eteindre();
+
+        return;
+    }
+
+    phase.value = 'soufflee';
+    poser(() => {
+        if (phase.value === 'soufflee') phase.value = 'calme';
+    }, 450);
+};
+
+const eteindre = () => {
+    phase.value = 'eteinte';
+    emit('allumee', false);
+
+    poser(() => {
+        phase.value = 'rallumee';
+        emit('allumee', true);
+        poser(() => {
+            if (phase.value === 'rallumee') phase.value = 'calme';
+        }, 700);
+    }, DUREE_ETEINTE);
+};
 </script>
 
 <template>
@@ -26,11 +87,16 @@ defineProps({
         stroke-linejoin="round"
         aria-hidden="true"
     >
-        <!-- L'origine de la transformation est la base de la flamme : elle
+        <!-- L'origine des transformations est la base de la flamme : elle
              danse sur la mèche, elle ne tourne pas sur elle-même. -->
         <g
-            :class="immobile ? '' : 'motion-safe:animate-vacille'"
-            style="transform-origin: 50% 44%"
+            class="flamme"
+            :class="{
+                'motion-safe:animate-vacille': !immobile && phase === 'calme',
+                'flamme-soufflee': phase === 'soufflee',
+                'flamme-eteinte': phase === 'eteinte',
+                'flamme-rallumee': phase === 'rallumee',
+            }"
         >
             <path
                 d="M60 18 C70 34 75 44 75 56 C75 70 68 79 60 79 C52 79 45 70 45 56 C45 44 50 34 60 18Z"
@@ -38,6 +104,19 @@ defineProps({
             <path
                 d="M60 42 C64 49 66 54 66 59 C66 66 63 70 60 70 C57 70 54 66 54 59 C54 54 56 49 60 42Z"
                 stroke-width="1.5"
+            />
+        </g>
+
+        <!-- La fumée d'une mèche soufflée : deux volutes décalées, le temps
+             que la flamme reprenne. -->
+        <g v-if="phase === 'eteinte'" stroke-width="1.3">
+            <path
+                class="fumee"
+                d="M60 76 C56 68 64 62 60 54 C56 46 63 40 60 32"
+            />
+            <path
+                class="fumee fumee-seconde"
+                d="M61 74 C65 66 57 60 61 52 C65 44 58 38 61 30"
             />
         </g>
 
@@ -51,5 +130,124 @@ defineProps({
         <!-- Le bougeoir. -->
         <path d="M38 138h44l6 10H32z" />
         <path d="M28 158c0-6 14-10 32-10s32 4 32 10" stroke-width="1.8" />
+
+        <!-- La zone de souffle : invisible, un peu plus large que la
+             flamme, pour que la souris ait ses chances. -->
+        <circle
+            v-if="eteignable && !immobile"
+            class="zone-souffle"
+            cx="60"
+            cy="46"
+            r="36"
+            fill="transparent"
+            stroke="none"
+            @pointerenter="souffler"
+        />
     </svg>
 </template>
+
+<style scoped>
+.flamme {
+    transform-origin: 50% 44%;
+}
+
+/* Le souffle : elle se couche d'un coup et se redresse, sans s'éteindre.
+   C'est la résistance qui donne envie de réessayer. */
+@keyframes souffle {
+    0% {
+        transform: scaleY(1);
+    }
+    35% {
+        transform: scaleY(0.45) scaleX(1.15) rotate(10deg);
+        opacity: 0.8;
+    }
+    100% {
+        transform: scaleY(1);
+    }
+}
+
+.flamme-soufflee {
+    animation: souffle 0.45s ease-out;
+}
+
+/* L'extinction : elle s'écrase sur la mèche et disparaît. `forwards`
+   la garde éteinte tant que la phase dure. */
+@keyframes extinction {
+    0% {
+        transform: scaleY(1);
+        opacity: 1;
+    }
+    40% {
+        transform: scaleY(0.35) scaleX(1.2) rotate(-8deg);
+        opacity: 0.7;
+    }
+    100% {
+        transform: scaleY(0.02) scaleX(0.4);
+        opacity: 0;
+    }
+}
+
+.flamme-eteinte {
+    animation: extinction 0.3s ease-in forwards;
+}
+
+/* Le rallumage : le sursaut d'une mèche encore chaude, un peu trop haut,
+   puis la flamme reprend sa place. */
+@keyframes rallumage {
+    0% {
+        transform: scaleY(0.05) scaleX(0.4);
+        opacity: 0;
+    }
+    55% {
+        transform: scaleY(1.18) scaleX(1.05);
+        opacity: 1;
+    }
+    100% {
+        transform: scaleY(1);
+    }
+}
+
+.flamme-rallumee {
+    animation: rallumage 0.65s ease-out;
+}
+
+/* La volute : elle monte, ondule à peine, et se dissout. Deux passages,
+   le temps que la mèche reprenne. */
+@keyframes volute {
+    0% {
+        transform: translateY(6px);
+        opacity: 0;
+    }
+    18% {
+        opacity: 0.55;
+    }
+    100% {
+        transform: translateY(-26px);
+        opacity: 0;
+    }
+}
+
+.fumee {
+    transform-origin: 50% 100%;
+    animation: volute 1.9s ease-out 2;
+}
+
+.fumee-seconde {
+    animation-delay: 0.85s;
+    opacity: 0;
+}
+
+.zone-souffle {
+    pointer-events: all;
+    cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .flamme-soufflee,
+    .flamme-eteinte,
+    .flamme-rallumee,
+    .fumee {
+        animation: none;
+    }
+}
+</style>
