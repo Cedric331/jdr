@@ -90,6 +90,9 @@ class SheetSchema
     public const CHAMPS_DE_CREATION = [
         'peuple', 'origine', 'epoque', 'lieu_depart', 'role', 'motivation',
         'ambiance', 'nom',
+        // Homme ou femme, au choix du joueur, delegable (6 decembre 2026).
+        // Aucun effet chiffre : il guide le nom, la description et le recit.
+        'genre',
         // Ajoutes par la version 2 des regles : l'age (section 2) et les
         // deux talents (section 18). Tous deux ont un effet CHIFFRE, l'age
         // sur les caracteristiques et les talents sur les jets concernes.

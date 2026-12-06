@@ -112,6 +112,7 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
             // fortune le role que le MJ aura choisi.
             'peuple' => ['nullable', 'string', 'max:60'],
             'role' => ['nullable', 'string', 'max:60'],
+            'genre' => ['nullable', 'in:homme,femme'],
             'origine' => ['nullable', 'string', 'max:120'],
             'epoque' => ['nullable', 'string', 'max:120'],
             'lieu_depart' => ['nullable', 'string', 'max:120'],
@@ -748,6 +749,7 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
     {
         $libelles = [
             'peuple' => 'Peuple',
+            'genre' => 'Genre (ce choix s\'impose : nom, description et recit suivent)',
             'origine' => 'Origine',
             'epoque' => 'Epoque',
             'lieu_depart' => 'Lieu de depart',
@@ -794,6 +796,11 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
         if ((int) ($reponses['age'] ?? 0) <= 0) {
             $lignes[] = 'Age : AU CHOIX DU MJ, dans les bornes du peuple '
                 .'retenu (section 2 des regles).';
+        }
+
+        if (trim((string) ($reponses['genre'] ?? '')) === '') {
+            $lignes[] = 'Genre : AU CHOIX DU MJ, homme ou femme. Annonce-le '
+                .'au joueur avec le reste.';
         }
 
         if ($lignes !== [] && ! isset($reponses['nom'])) {

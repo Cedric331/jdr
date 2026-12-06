@@ -809,6 +809,7 @@ class SystemeDnd5e implements SystemeDeJeu
             'race' => 'Race',
             'sous_race' => 'Sous-race',
             'classe' => 'Classe',
+            'genre' => 'Genre (ce choix s\'impose : nom, description et recit suivent)',
             'historique' => 'Historique',
             'alignement' => 'Alignement',
             'nom' => 'Nom voulu',
@@ -847,6 +848,11 @@ class SystemeDnd5e implements SystemeDeJeu
             $lignes[] = 'Classe : AU CHOIX DU MJ, parmi les douze du document, '
                 .'avec le de de vie et les sauvegardes de cette classe. '
                 .'Choisis aussi ses competences de depart, en nombre exact.';
+        }
+
+        if (trim((string) ($reponses['genre'] ?? '')) === '') {
+            $lignes[] = 'Genre : AU CHOIX DU MJ, homme ou femme. Annonce-le '
+                .'au joueur avec le reste.';
         }
 
         // Les competences choisies, en libelles lisibles : elles s'imposent

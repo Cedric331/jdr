@@ -42,6 +42,7 @@ const form = useForm({
     race: reponses.race ?? '',
     sous_race: reponses.sous_race ?? '',
     classe: reponses.classe ?? '',
+    genre: reponses.genre ?? '',
     historique: reponses.historique ?? '',
     alignement: reponses.alignement ?? '',
     nom: reponses.nom ?? '',
@@ -213,6 +214,7 @@ const manques = computed(() => {
         }
     }
 
+    if (cePareilQueVide(form.genre)) liste.push('le genre');
     if (cePareilQueVide(form.alignement)) liste.push('l’alignement');
     if (cePareilQueVide(form.historique)) liste.push('le métier d’avant');
     if (cePareilQueVide(form.nom)) liste.push('le nom');
@@ -513,6 +515,41 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                         {{ raceChoisie.bonus }}.
                     </p>
                     <InputError class="mt-2" :message="form.errors.race" />
+                </div>
+
+                <!-- Homme ou femme, et « Au hasard » par défaut : aucun des
+                     deux n'est précoché, le MJ tranche si on ne dit rien.
+                     Pas d'effet chiffré : il guide le nom, la description
+                     et le récit. -->
+                <div>
+                    <InputLabel value="Genre" />
+                    <div
+                        class="mt-1 inline-flex overflow-hidden rounded-md border border-parchemin-200 dark:border-encre-700"
+                        role="radiogroup"
+                        aria-label="Genre du personnage"
+                    >
+                        <button
+                            v-for="g in [
+                                { valeur: '', libelle: 'Au hasard' },
+                                { valeur: 'femme', libelle: 'Femme' },
+                                { valeur: 'homme', libelle: 'Homme' },
+                            ]"
+                            :key="g.valeur"
+                            type="button"
+                            role="radio"
+                            :aria-checked="form.genre === g.valeur"
+                            class="px-3.5 py-2 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500"
+                            :class="
+                                form.genre === g.valeur
+                                    ? 'bg-laiton-500 font-medium text-parchemin-50 dark:bg-laiton-400 dark:text-encre-950'
+                                    : 'bg-parchemin-50 text-stone-600 hover:bg-parchemin-100 dark:bg-encre-900 dark:text-stone-400 dark:hover:bg-encre-800'
+                            "
+                            @click="form.genre = g.valeur"
+                        >
+                            {{ g.libelle }}
+                        </button>
+                    </div>
+                    <InputError class="mt-2" :message="form.errors.genre" />
                 </div>
 
                 <div v-if="sousRaces.length">

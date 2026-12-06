@@ -42,6 +42,10 @@ class CreationDnd5e
         'race' => 60,
         'sous_race' => 60,
         'classe' => 60,
+        // Homme ou femme, au choix du joueur, delegable comme le reste
+        // (demande de Cedric, 6 decembre 2026). Pas d'effet chiffre : il
+        // guide le nom, la description et le recit.
+        'genre' => 10,
         'historique' => 120,
         'alignement' => 60,
         'nom' => 60,
@@ -446,6 +450,7 @@ class CreationDnd5e
             'race' => ['nullable', 'string', 'max:60'],
             'sous_race' => ['nullable', 'string', 'max:60'],
             'classe' => ['nullable', 'string', 'max:60'],
+            'genre' => ['nullable', 'in:homme,femme'],
             'historique' => ['nullable', 'string', 'max:120'],
             'alignement' => ['nullable', 'string', 'max:60'],
             'nom' => ['nullable', 'string', 'max:60'],

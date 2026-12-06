@@ -235,6 +235,27 @@ it('refuse en boucle un age delegue hors des bornes du peuple', function (): voi
     expect(implode(' ', $refus))->toContain('age');
 });
 
+it('refuse un genre hors des deux proposes', function (): void {
+    $partie = partieDnd($this);
+
+    $this->actingAs($this->joueur)
+        ->post(route('parties.personnage.store', $partie->slug), [
+            'genre' => 'autre chose',
+        ])
+        ->assertSessionHasErrors('genre');
+});
+
+it('transmet le genre choisi au brief, et le delegue sinon', function (): void {
+    $systeme = app(SystemeDnd5e::class);
+    $tirage = ['valeurs' => [15, 14, 13, 12, 10, 8]];
+
+    expect($systeme->briefDeCreation($tirage, ['genre' => 'femme']))
+        ->toContain('femme')
+        ->not->toContain('Genre : AU CHOIX DU MJ')
+        ->and($systeme->briefDeCreation($tirage, []))
+        ->toContain('Genre : AU CHOIX DU MJ');
+});
+
 it('marque au brief ce qui est au choix du MJ', function (): void {
     $brief = app(SystemeDnd5e::class)->briefDeCreation(
         tirage: ['valeurs' => [15, 14, 13, 12, 10, 8]],
