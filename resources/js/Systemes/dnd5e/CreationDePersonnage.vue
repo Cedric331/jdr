@@ -589,7 +589,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                 <div>
                     <InputLabel
                         for="historique"
-                        value="Métier d'avant l'aventure (facultatif)"
+                        value="Métier"
                     />
                     <TextInput
                         id="historique"
