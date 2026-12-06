@@ -61,9 +61,9 @@ const stylePanneau = computed(() => ({
             <h2 class="titre-ouvrage mt-1 text-lg">Le confort des yeux</h2>
 
             <p class="mt-2 text-sm text-stone-600 dark:text-stone-400">
-                Ces réglages s'appliquent à toutes vos parties, et la salle de
-                jeu les reprend tels quels. Ils sont gardés dans ce navigateur :
-                le texte, lui, reste le même pour toute la table.
+                Ces réglages s'appliquent à toutes vos parties, et suivent votre
+                compte : réglés ici, vous les retrouverez sur vos autres
+                appareils. Le texte, lui, reste le même pour toute la table.
             </p>
         </header>
 
@@ -241,7 +241,7 @@ const stylePanneau = computed(() => ({
 
         <div class="mt-5 flex items-center justify-between gap-4">
             <p class="text-xs text-stone-500 dark:text-stone-500">
-                Chaque changement est enregistré aussitôt, dans ce navigateur.
+                Chaque changement est enregistré aussitôt.
             </p>
             <button
                 v-if="!auxValeursParDefaut"

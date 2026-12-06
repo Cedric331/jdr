@@ -1,4 +1,5 @@
 import { computed, ref, watch } from 'vue';
+import { sauvegarderAuCompte } from '@/Composables/reglagesDuCompte';
 
 /**
  * Le confort de lecture d'une partie.
@@ -147,17 +148,20 @@ export function useConfortDeLecture() {
         policeGardee(CLE_POLICE_PANNEAU, POLICE_PANNEAU_DEFAUT),
     );
 
-    watch(policeRecit, (v) => localStorage.setItem(CLE_POLICE_RECIT, v));
-    watch(policePanneau, (v) => localStorage.setItem(CLE_POLICE_PANNEAU, v));
+    // Chaque ecriture locale repart au compte, en silence et debouncee :
+    // c'est ce qui fait suivre les reglages d'un appareil a l'autre.
+    const garder = (cle, valeur) => {
+        localStorage.setItem(cle, String(valeur));
+        sauvegarderAuCompte();
+    };
 
-    watch(taille, (v) => localStorage.setItem(CLE_TAILLE, String(v)));
-    watch(largeurFil, (v) => localStorage.setItem(CLE_LARGEUR_FIL, v));
-    watch(largeurPanneau, (v) =>
-        localStorage.setItem(CLE_LARGEUR_PANNEAU, String(v)),
-    );
-    watch(largeurCombat, (v) =>
-        localStorage.setItem(CLE_LARGEUR_COMBAT, String(v)),
-    );
+    watch(policeRecit, (v) => garder(CLE_POLICE_RECIT, v));
+    watch(policePanneau, (v) => garder(CLE_POLICE_PANNEAU, v));
+
+    watch(taille, (v) => garder(CLE_TAILLE, v));
+    watch(largeurFil, (v) => garder(CLE_LARGEUR_FIL, v));
+    watch(largeurPanneau, (v) => garder(CLE_LARGEUR_PANNEAU, v));
+    watch(largeurCombat, (v) => garder(CLE_LARGEUR_COMBAT, v));
 
     /**
      * Les variables, posées une fois sur la salle.

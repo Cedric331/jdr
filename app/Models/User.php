@@ -43,6 +43,10 @@ class User extends Authenticatable implements FilamentUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            // La copie de compte des preferences d'affichage (theme,
+            // taille, largeurs, polices). Le navigateur reste la source
+            // immediate ; elle le resynchronise d'un appareil a l'autre.
+            'reglages_lecture' => 'array',
         ];
     }
 

@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue';
+import { sauvegarderAuCompte } from '@/Composables/reglagesDuCompte';
 
 const CLE = 'jdr.theme';
 
@@ -13,6 +14,13 @@ const media =
 const systemeEstSombre = ref(media?.matches ?? false);
 
 media?.addEventListener('change', (e) => (systemeEstSombre.value = e.matches));
+
+// Quand la copie de compte vient d'écraser le navigateur (connexion sur un
+// nouvel appareil), l'état du module relit le stockage : sans cela, la
+// bascule afficherait l'ancien thème jusqu'au prochain rechargement.
+window.addEventListener?.('jdr:reglages-hydrates', () => {
+    choix.value = localStorage.getItem(CLE) ?? 'systeme';
+});
 
 const sombre = computed(() =>
     choix.value === 'systeme'
@@ -45,6 +53,9 @@ export function useTheme() {
         choix.value = valeur;
         localStorage.setItem(CLE, valeur);
         appliquer();
+        // La copie de compte suit : un theme choisi ici se retrouve sur
+        // l'autre appareil a la prochaine connexion.
+        sauvegarderAuCompte();
     };
 
     const basculer = () => definir(sombre.value ? 'clair' : 'sombre');
