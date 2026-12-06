@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\CampaignRole;
+use App\Services\Jeu\HospitaliteService;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -33,6 +34,20 @@ class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /**
+     * Un compte qui part ne doit emporter ni la table des autres ni y
+     * laisser un personnage fantome. Sur l'evenement du MODELE, et non dans
+     * le controleur du compte : la suppression depuis l'administration
+     * passe par le meme chemin.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (self $joueur): void {
+            app(HospitaliteService::class)
+                ->avantSuppressionDuCompte($joueur);
+        });
+    }
 
     /**
      * @return array<string, string>

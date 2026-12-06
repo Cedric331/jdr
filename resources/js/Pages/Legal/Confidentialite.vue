@@ -98,12 +98,16 @@ defineProps({
         <h2>Vos droits</h2>
         <p>
             Vous pouvez corriger votre nom et votre adresse depuis « Mon compte
-            », et y supprimer votre compte : vos personnages, vos messages et
-            les parties que vous hébergez disparaissent avec lui. Seules
-            survivent les entrées de la Chronique du monde déjà publiées, qui
-            portent le nom d'un <em>personnage</em>, jamais le vôtre. Pour toute
-            autre demande (accès, portabilité, opposition), écrivez à l'adresse
-            de contact ; vous pouvez aussi saisir la CNIL (cnil.fr).
+            », et y supprimer votre compte : votre nom, votre adresse, votre
+            carnet et vos parties jouées en solitaire disparaissent avec lui, et
+            vos personnages sortent de l'histoire. Ce que les autres tables ont
+            déjà lu de vous (messages, récits) est conservé anonymisé,
+            l'histoire commune ne se troue pas, et les parties que vous
+            hébergiez passent à un autre joueur. Les entrées de la Chronique du
+            monde portent le nom d'un <em>personnage</em>, jamais le vôtre. Pour
+            toute autre demande (accès, portabilité, opposition, y compris
+            l'effacement de messages conservés), écrivez à l'adresse de contact
+            ; vous pouvez aussi saisir la CNIL (cnil.fr).
         </p>
     </DocumentPublic>
 </template>

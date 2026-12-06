@@ -175,20 +175,20 @@ Relevé le 6 décembre, comportement ACTUEL mesuré sur les clés étrangères :
   confidentialité annoncent que « personnages et messages disparaissent »,
   ce qui n'est vrai ni pour l'un ni pour l'autre.
 
-Proposition de Claude, à valider :
+Politique ARBITRÉE par Cédric puis construite le jour même
+(`HospitaliteService`, testée) :
 
-- [ ] **Joueur non hôte** : au lieu du fantôme, le PJ passe à un destin
-      « parti » (plus de ligne d'état au MJ, plus jamais attendu), un
-      message système prévient la table au tour suivant pour que la
-      fiction l'évacue, et les messages publics restent anonymisés
-      (« un joueur parti ») : l'histoire lue par la table ne se troue pas.
-- [ ] **Hôte** : suppression BLOQUÉE tant qu'il héberge une partie active
-      avec d'autres joueurs, avec deux sorties propres : transférer
-      l'hospitalité à un autre joueur (petite feature), ou terminer la
-      partie d'abord. Les brouillons et parties solo se suppriment avec
-      le compte, comme aujourd'hui.
-- [ ] Aligner la modale de suppression et la page de confidentialité sur
-      le comportement retenu.
+- [x] **Joueur non hôte** : son PJ passe à « disparu » (plus jamais
+      attendu, plus de ligne d'état au MJ), un message système prévient
+      la table, les messages publics restent anonymisés. Rien ne bouge
+      dans une partie terminée : le passé ne se réécrit pas.
+- [x] **Hôte** : pas de blocage. Il peut CONFIER la table à un autre
+      joueur à tout moment (réglages de la partie, « Hospitalité ») ; et
+      s'il supprime son compte, la table passe à un joueur AU HASARD, qui
+      pourra la confier à son tour. Une table sans personne d'autre part
+      avec le compte. Être hôte perdra de l'importance plus tard, c'est
+      l'arrangement d'attente.
+- [x] Modale de suppression et page de confidentialité alignées.
 
 ### Exploitation IA (famille 3), après de vraies séances
 

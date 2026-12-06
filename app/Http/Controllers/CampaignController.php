@@ -24,6 +24,7 @@ use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\CharacterService;
 use App\Services\Jeu\ChroniqueService;
 use App\Services\Jeu\FilDeLaPartie;
+use App\Services\Jeu\HospitaliteService;
 use App\Services\Jeu\TurnService;
 use App\Services\Voix\VoixDeLaPartie;
 use App\Systemes\Contrat\SystemeDeJeu;
@@ -739,5 +740,38 @@ class CampaignController extends Controller
         return redirect()
             ->route('parties.index')
             ->with('succes', "« {$titre} » a été supprimée.");
+    }
+
+    /**
+     * L'hote confie la table a un autre joueur.
+     *
+     * Confier n'est pas partir : l'ancien hote reste a la table, en joueur
+     * ordinaire, et le nouveau pourra confier a son tour. Etre hote ne
+     * doit jamais etre une prison (decision du 6 decembre 2026).
+     */
+    public function confierLHospitalite(
+        Request $request,
+        Campaign $partie,
+        HospitaliteService $hospitalite,
+    ): RedirectResponse {
+        $this->authorize('update', $partie);
+
+        $donnees = $request->validate([
+            'user_id' => ['required', 'integer'],
+        ]);
+
+        $heritier = $partie->members()->whereKey($donnees['user_id'])->first();
+
+        if ($heritier === null) {
+            return back()->withErrors(['user_id' => 'Ce joueur n\'est pas à la table.']);
+        }
+
+        try {
+            $hospitalite->transferer($partie, $heritier, Auth::user());
+        } catch (RuntimeException $e) {
+            return back()->withErrors(['user_id' => $e->getMessage()]);
+        }
+
+        return back()->with('succes', "{$heritier->name} est maintenant l'hôte de la table.");
     }
 }

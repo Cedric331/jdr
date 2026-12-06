@@ -77,6 +77,11 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/', [CampaignController::class, 'show'])->name('parties.show');
         Route::delete('/', [CampaignController::class, 'destroy'])->name('parties.destroy');
 
+        // L'hote peut confier la table a un autre joueur, a tout moment :
+        // etre hote ne doit jamais etre une prison (6 decembre 2026).
+        Route::post('/hote', [CampaignController::class, 'confierLHospitalite'])
+            ->name('parties.hote');
+
         // Creation du personnage. Les des sont lances par le serveur a la
         // premiere demande, et ne sont plus jamais relances : la limitation
         // de debit protege le budget, pas le hasard.

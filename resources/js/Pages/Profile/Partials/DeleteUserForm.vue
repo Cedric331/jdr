@@ -51,9 +51,11 @@ const closeModal = () => {
             </h2>
 
             <p class="mt-2 text-sm text-stone-600 dark:text-stone-400">
-                La suppression est définitive. Vos personnages et vos messages
-                disparaissent avec le compte, et les parties que vous hébergez
-                avec eux.
+                La suppression est définitive. Vos personnages sortent de
+                l'histoire, et les parties que vous hébergez passent à un autre
+                joueur de la table ; celles où vous jouez seul disparaissent. Ce
+                que la table a déjà lu de vous reste, anonymisé : l'histoire des
+                autres ne se troue pas.
             </p>
         </header>
 

@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+import { router, useForm, usePage } from '@inertiajs/vue3';
+import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
+import { useConfirmation } from '@/Composables/useConfirmation';
 
 /**
  * Les réglages de la partie, aux mains de l'hôte, en pleine séance.
@@ -28,6 +30,54 @@ onMounted(() => window.addEventListener('keydown', surEchap));
 onUnmounted(() => window.removeEventListener('keydown', surEchap));
 
 const reglages = computed(() => props.partie.reglages ?? null);
+
+/**
+ * Confier la table : l'hospitalité passe à un autre joueur, l'ancien hôte
+ * reste à la table en joueur ordinaire. Être hôte ne doit jamais être une
+ * prison. La question est posée en entier avant d'agir : après, ce panneau
+ * ne s'ouvrira plus pour celui qui vient de confier.
+ */
+const page = usePage();
+
+const heritiersPossibles = computed(() =>
+    (page.props.joueurs ?? []).filter(
+        (j) => j.id !== page.props.auth?.user?.id,
+    ),
+);
+
+const heritierId = ref('');
+
+const confirmation = useConfirmation();
+
+const confier = async () => {
+    const heritier = heritiersPossibles.value.find(
+        (j) => j.id === Number(heritierId.value),
+    );
+
+    if (!heritier) return;
+
+    const accorde = await confirmation.demander({
+        titre: `Confier la table à ${heritier.nom} ?`,
+        texte:
+            `${heritier.nom} devient l'hôte : réglages, invitations et fin ` +
+            'de partie passent entre ses mains. Vous restez à la table, en joueur.',
+        detail: 'Il pourra vous la confier de nouveau, de la même façon.',
+        action: 'Confier la table',
+    });
+
+    if (!accorde) return;
+
+    router.post(
+        route('parties.hote', props.partie.slug),
+        { user_id: heritier.id },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                ouvert.value = false;
+            },
+        },
+    );
+};
 
 /**
  * Quelques thèmes pour amorcer, pas une liste fermée.
@@ -516,6 +566,45 @@ const enregistrer = () => {
                             </label>
 
                             <div
+                                v-if="heritiersPossibles.length"
+                                class="mt-5 border-t border-parchemin-200 pt-4 dark:border-encre-700"
+                            >
+                                <span class="mention block">Hospitalité</span>
+                                <span
+                                    class="mt-1 block text-xs leading-relaxed text-stone-500 dark:text-stone-400"
+                                >
+                                    Confier la table : l'autre joueur devient
+                                    l'hôte, vous restez à la table.
+                                </span>
+                                <div class="mt-2 flex items-center gap-2">
+                                    <select
+                                        v-model="heritierId"
+                                        class="block w-full rounded-md border-parchemin-200 text-sm shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                                        aria-label="Joueur à qui confier la table"
+                                    >
+                                        <option value="">
+                                            Choisir un joueur…
+                                        </option>
+                                        <option
+                                            v-for="j in heritiersPossibles"
+                                            :key="j.id"
+                                            :value="j.id"
+                                        >
+                                            {{ j.nom }}
+                                        </option>
+                                    </select>
+                                    <button
+                                        type="button"
+                                        class="shrink-0 rounded-md border border-parchemin-200 px-3 py-1.5 text-sm text-stone-600 transition hover:border-laiton-400 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-40 dark:border-encre-700 dark:text-stone-400 dark:hover:border-laiton-500 dark:hover:text-stone-200"
+                                        :disabled="!heritierId"
+                                        @click="confier"
+                                    >
+                                        Confier
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div
                                 class="mt-6 flex justify-end gap-2 border-t border-parchemin-200 pt-4 dark:border-encre-700"
                             >
                                 <button
@@ -539,5 +628,11 @@ const enregistrer = () => {
                 </div>
             </Transition>
         </Teleport>
+
+        <ModaleDeConfirmation
+            :ouverte="confirmation.ouverte.value"
+            v-bind="confirmation.options.value"
+            @repondre="confirmation.repondre"
+        />
     </div>
 </template>
