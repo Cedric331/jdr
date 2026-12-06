@@ -6,6 +6,7 @@ namespace App\Services\Gm;
 
 use App\Enums\AuthorType;
 use App\Enums\CharacterStatus;
+use App\Enums\JournalType;
 use App\Enums\MemoryLevel;
 use App\Enums\MessageChannel;
 use App\Enums\SheetStatus;
@@ -13,6 +14,7 @@ use App\Enums\TurnStatus;
 use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Character;
+use App\Models\JournalEntry;
 use App\Models\Message;
 use App\Models\Turn;
 use App\Services\Ai\PromptBlock;
@@ -858,6 +860,8 @@ class ContextBuilder
             $this->secretEnJeu($actions),
             // La question de la montee de niveau, une fois par scene.
             $this->etapeDeProgression($tour, $campagne),
+            // Les fils laisses ouverts, au meme rythme : une fois par scene.
+            $this->quetesEnSuspens($tour, $campagne),
         ]));
 
         return implode("\n\n", $morceaux);
@@ -890,6 +894,52 @@ class ContextBuilder
         $rappel = $this->systemes->pourLaPartie($campagne)->rappelDEtape();
 
         return $rappel === null ? null : "<etape>{$rappel}</etape>";
+    }
+
+    /**
+     * Les quetes encore ouvertes, rappelees a l'oree d'une scene nouvelle.
+     *
+     * Au dixieme fil ouvert, le MJ oublie les premiers : une quete promise
+     * en seance deux ne revenait jamais, non par decision, mais par oubli.
+     * Le rappel tombe au premier tour d'une scene NOUVELLE, comme l'etape
+     * de progression : c'est le moment ou le MJ decide de quoi la scene
+     * sera faite, et des titres seuls suffisent, le journal porte le reste
+     * derriere `rechercher_journal`.
+     */
+    private function quetesEnSuspens(Turn $tour, Campaign $campagne): ?string
+    {
+        if ($tour->scene->turns()->count() > 1 || $campagne->scenes()->count() < 2) {
+            return null;
+        }
+
+        $soldees = [
+            'accomplie', 'accompli', 'reussie', 'echouee', 'abandonnee',
+            'terminee', 'resolue',
+        ];
+
+        $titres = $campagne->journalEntries()
+            ->where('type', JournalType::Quete)
+            ->get(['title', 'status'])
+            ->reject(fn (JournalEntry $q): bool => in_array(
+                str_replace(
+                    ['é', 'è', 'ê'], 'e',
+                    mb_strtolower(trim((string) $q->status)),
+                ),
+                $soldees,
+                true,
+            ))
+            ->map(fn (JournalEntry $q): string => '- '.$q->title
+                .(filled($q->status) ? " ({$q->status})" : ''))
+            ->take(8);
+
+        if ($titres->isEmpty()) {
+            return null;
+        }
+
+        return '<quetes_en_suspens>Fils encore ouverts au journal, a toi de '
+            .'voir lesquels cette scene peut faire avancer, ou solder par '
+            ."`journal.statut` :\n".$titres->implode("\n")
+            .'</quetes_en_suspens>';
     }
 
     /**

@@ -155,6 +155,24 @@ const typesPresents = computed(() => {
     }));
 });
 
+/**
+ * Une quête soldée n'est plus un fil ouvert : elle descend en bas de la
+ * liste et s'estompe. Au dixième fil, le panneau devenait une pile où ce
+ * qui reste à faire se noyait dans ce qui est fini.
+ */
+const STATUTS_SOLDES = new Set([
+    'accomplie',
+    'accompli',
+    'reussie',
+    'echouee',
+    'abandonnee',
+    'terminee',
+    'resolue',
+]);
+
+const soldee = (entree) =>
+    entree.type === 'quete' && STATUTS_SOLDES.has(plat(entree.statut).trim());
+
 /** Du plus récent au plus ancien : c'est ce qu'on vient de vivre. */
 const visibles = computed(() => {
     const aiguille = plat(recherche.value.trim());
@@ -165,7 +183,10 @@ const visibles = computed(() => {
             (aiguille === '' || correspond(e, aiguille)),
     );
 
-    return [...filtrees].reverse();
+    const recentes = [...filtrees].reverse();
+
+    // Partition stable : les fils ouverts d'abord, les soldés en pied.
+    return [...recentes.filter((e) => !soldee(e)), ...recentes.filter(soldee)];
 });
 
 const basculer = (type) => {
@@ -227,6 +248,7 @@ const basculer = (type) => {
                     v-for="entree in visibles"
                     :key="entree.id"
                     class="feuille relative overflow-hidden py-2.5 pl-4 pr-3"
+                    :class="soldee(entree) ? 'opacity-60' : ''"
                 >
                     <!-- La tranche du dossier : on reconnaît un PNJ d'un
                          lieu sans avoir à lire, et sans défaire l'ordre. -->

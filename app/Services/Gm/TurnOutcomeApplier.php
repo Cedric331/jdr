@@ -1398,7 +1398,10 @@ class TurnOutcomeApplier
                     'turn_id' => $tour?->id,
                     'title' => (string) ($entree['titre'] ?? $cle),
                     'content' => (string) ($entree['contenu'] ?? ''),
-                    'status' => $entree['statut'] ?? null,
+                    // Un statut omis ne defait pas celui qui existe : revoir
+                    // un PNJ sans redire « vivant » ne doit pas effacer
+                    // l'etiquette, et une quete accomplie le reste.
+                    'status' => $entree['statut'] ?? $existante?->status,
                     'meta' => $meta !== [] ? $meta : null,
                 ],
             );

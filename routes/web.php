@@ -136,6 +136,12 @@ Route::middleware('auth')->group(function (): void {
             ->middleware('throttle:notes')
             ->name('parties.fil');
 
+        // Chercher dans le fil : « comment s'appelait le forgeron ? ».
+        // En JSON comme le fil, et sous le meme quota.
+        Route::get('/recherche', [CampaignController::class, 'rechercher'])
+            ->middleware('throttle:notes')
+            ->name('parties.recherche');
+
         // Le carnet personnel. Sauvegarde automatique, donc son propre
         // quota : celui des messages est calibre sur ce qu'un joueur ECRIT
         // a la table, pas sur ce qu'il griffonne dans son coin.

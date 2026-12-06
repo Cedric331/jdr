@@ -875,6 +875,7 @@ const copier = async () => {
                 <div class="flex items-center gap-1.5">
                     <SommaireDeLaPartie
                         :sommaire="sommaire"
+                        :partie="partie.slug"
                         @sauter-au-tour="sauterAuTour"
                     />
 

@@ -145,6 +145,60 @@ class FilDeLaPartie
     }
 
     /**
+     * Chercher dans le fil : « comment s'appelait le forgeron, deja ? »
+     *
+     * Le MJ a sa recherche FULLTEXT dans le journal ; les joueurs n'avaient
+     * que le sommaire et leur memoire. On cherche ici dans ce que CE joueur
+     * peut lire, memes scopes que le fil, et chaque resultat porte son
+     * numero de tour : le sommaire sait deja y sauter.
+     *
+     * Un LIKE borne a la partie suffit : quelques milliers de lignes au
+     * pire, et l'index de campagne fait le gros du tri.
+     *
+     * @return list<array{tour: int|null, auteur: string, personnage: string|null, extrait: string}>
+     */
+    public function rechercher(Campaign $partie, User $utilisateur, string $terme): array
+    {
+        $terme = trim($terme);
+
+        if (mb_strlen($terme) < 2) {
+            return [];
+        }
+
+        return $partie->messages()
+            ->visiblePar($utilisateur)
+            ->where('content', 'like', '%'.addcslashes($terme, '%_\\').'%')
+            ->with(['user:id,name', 'character:id,name', 'turn:id,number'])
+            ->orderByDesc('id')
+            ->limit(20)
+            ->get()
+            ->map(fn (Message $m) => [
+                'tour' => $m->turn?->number,
+                'auteur' => $m->user?->name ?? $m->author_type->libelle(),
+                'personnage' => $m->character?->name,
+                'extrait' => $this->extrait($m->content, $terme),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * L'extrait autour de la premiere occurrence : assez pour se situer,
+     * jamais le message entier, une narration fait plusieurs paragraphes.
+     */
+    private function extrait(string $texte, string $terme): string
+    {
+        $texte = trim((string) preg_replace('/\s+/', ' ', $texte));
+        $position = mb_stripos($texte, $terme) ?: 0;
+
+        $debut = max(0, $position - 40);
+        $morceau = mb_substr($texte, $debut, 150);
+
+        return ($debut > 0 ? '… ' : '').$morceau
+            .($debut + 150 < mb_strlen($texte) ? ' …' : '');
+    }
+
+    /**
      * Restreint une requete a la fenetre de tours.
      *
      * @param  array<int, int>  $tours

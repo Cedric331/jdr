@@ -1,5 +1,6 @@
 <script setup>
-import { ref } from 'vue';
+import axios from 'axios';
+import { ref, watch } from 'vue';
 
 /**
  * Le sommaire de TOUTE la partie, scène par scène.
@@ -12,11 +13,16 @@ import { ref } from 'vue';
  *
  * Il ne porte que des numéros et des titres, jamais une ligne de texte :
  * mille tours tiennent ainsi dans quelques kilooctets, là où leur contenu
- * ferait des mégaoctets.
+ * ferait des mégaoctets. La RECHERCHE vit ici aussi : « comment s'appelait
+ * le forgeron ? » est une question de navigation, et le sommaire sait déjà
+ * sauter au tour trouvé.
  */
-defineProps({
+const props = defineProps({
     /** Les scènes et leurs numéros de tour, servis par le serveur. */
     sommaire: { type: Array, default: () => [] },
+
+    /** Le slug de la partie, pour la route de recherche. */
+    partie: { type: String, default: null },
 });
 
 const emit = defineEmits(['sauter-au-tour']);
@@ -27,6 +33,44 @@ const allerAuTour = (numero) => {
     ouvert.value = false;
     emit('sauter-au-tour', numero);
 };
+
+/*
+ * La recherche interroge le serveur : le fil du navigateur ne porte que
+ * dix tours, chercher dedans raterait tout le reste de la campagne. À la
+ * pause de frappe, jamais à la touche : chaque requête a un quota.
+ */
+const recherche = ref('');
+const resultats = ref(null);
+const chercheEnCours = ref(false);
+
+let debat = null;
+
+watch(recherche, (valeur) => {
+    clearTimeout(debat);
+
+    if (valeur.trim().length < 2) {
+        resultats.value = null;
+        return;
+    }
+
+    debat = setTimeout(async () => {
+        chercheEnCours.value = true;
+
+        try {
+            const reponse = await axios.get(
+                route('parties.recherche', props.partie),
+                { params: { q: valeur.trim() } },
+            );
+            resultats.value = reponse.data.resultats;
+        } catch {
+            // Quota atteint ou réseau coupé : on retombe sur le sommaire,
+            // la recherche est un confort, pas une porte.
+            resultats.value = null;
+        } finally {
+            chercheEnCours.value = false;
+        }
+    }, 450);
+});
 </script>
 
 <template>
@@ -95,7 +139,66 @@ const allerAuTour = (numero) => {
                         présent.
                     </p>
 
+                    <!-- La recherche : elle interroge toute la partie, pas
+                         seulement les dix tours chargés par le fil. -->
+                    <input
+                        v-if="partie"
+                        v-model="recherche"
+                        type="search"
+                        placeholder="Chercher un nom, un lieu, une réplique…"
+                        aria-label="Chercher dans le récit"
+                        class="mt-4 w-full rounded border border-parchemin-200 bg-parchemin-50/60 px-2.5 py-1.5 text-sm text-stone-800 placeholder:text-stone-400 focus:border-laiton-400 focus:outline-none dark:border-encre-700 dark:bg-encre-800/60 dark:text-stone-200 dark:placeholder:text-stone-500 dark:focus:border-laiton-600"
+                    />
+
+                    <div v-if="resultats !== null" class="mt-3">
+                        <p
+                            v-if="resultats.length === 0 && !chercheEnCours"
+                            class="text-sm italic text-stone-500 dark:text-stone-400"
+                        >
+                            Rien dans le récit pour «&nbsp;{{
+                                recherche.trim()
+                            }}&nbsp;».
+                        </p>
+
+                        <ul v-else class="space-y-2">
+                            <li
+                                v-for="(r, i) in resultats"
+                                :key="i"
+                            >
+                                <button
+                                    type="button"
+                                    class="w-full rounded border border-parchemin-200 px-3 py-2 text-left transition hover:border-laiton-400 dark:border-encre-700 dark:hover:border-laiton-600"
+                                    :disabled="r.tour === null"
+                                    :title="
+                                        r.tour === null
+                                            ? 'Avant le premier tour'
+                                            : `Aller au tour ${r.tour}`
+                                    "
+                                    @click="r.tour !== null && allerAuTour(r.tour)"
+                                >
+                                    <span
+                                        class="mention block text-laiton-600 dark:text-laiton-400"
+                                    >
+                                        {{
+                                            r.tour === null
+                                                ? 'Ouverture'
+                                                : `Tour ${r.tour}`
+                                        }}
+                                        ·
+                                        {{ r.personnage || r.auteur }}
+                                    </span>
+                                    <span
+                                        class="mt-0.5 block text-xs leading-relaxed text-stone-600 dark:text-stone-400"
+                                    >
+                                        {{ r.extrait }}
+                                    </span>
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+
                     <section
+                        v-show="resultats === null"
                         v-for="scene in sommaire"
                         :key="scene.numero"
                         class="mt-5"

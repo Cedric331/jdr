@@ -556,6 +556,31 @@ class CampaignController extends Controller
     }
 
     /**
+     * Chercher dans le fil, pour les joueurs.
+     *
+     * « Comment s'appelait le forgeron, deja ? » Le MJ a sa recherche dans
+     * le journal ; la table n'avait que sa memoire. On ne cherche que dans
+     * ce que CE joueur peut lire, et chaque resultat porte son numero de
+     * tour : le sommaire sait y sauter.
+     */
+    public function rechercher(Request $request, Campaign $partie): JsonResponse
+    {
+        $this->authorize('view', $partie);
+
+        $donnees = $request->validate([
+            'q' => ['required', 'string', 'max:120'],
+        ]);
+
+        return response()->json([
+            'resultats' => app(FilDeLaPartie::class)->rechercher(
+                $partie,
+                Auth::user(),
+                $donnees['q'],
+            ),
+        ]);
+    }
+
+    /**
      * Lancer la partie.
      *
      * Declenche l'unique appel qui ecrit la scene d'ouverture et pose le

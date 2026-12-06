@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import CroquisDeMelee from '@/Components/Jeu/CroquisDeMelee.vue';
 import PlanDeCombat from '@/Components/Jeu/PlanDeCombat.vue';
 import SectionRepliable from '@/Components/Jeu/SectionRepliable.vue';
 
@@ -80,6 +81,11 @@ const ranges = computed(() =>
 );
 
 const debout = computed(() => adversaires.value.filter((a) => !aTerre(a)));
+
+/** Les engagements dessinables : un adversaire debout, une cible nommée. */
+const melee = computed(() =>
+    adversaires.value.filter((a) => !aTerre(a) && a.au_contact_de),
+);
 
 /** Qui m'a pris pour cible : la question qu'on se pose en premier. */
 const surMoi = computed(() => {
@@ -166,6 +172,25 @@ const surMoi = computed(() => {
                         <span class="truncate">{{ nom }}</span>
                     </li>
                 </ol>
+            </SectionRepliable>
+
+            <!-- Le croquis de la mêlée : qui frappe qui, dessiné depuis ce
+                 que le serveur sait déjà. Pas un token de plus au MJ. -->
+            <SectionRepliable
+                v-if="melee.length"
+                titre="Mêlée"
+                cle="combat-croquis"
+            >
+                <template #resume>
+                    <span class="text-stone-500 dark:text-stone-400">
+                        {{ melee.length }}
+                        {{ melee.length > 1 ? 'engagements' : 'engagement' }}
+                    </span>
+                </template>
+                <CroquisDeMelee
+                    :adversaires="adversaires"
+                    :mon-personnage="monPersonnage"
+                />
             </SectionRepliable>
 
             <SectionRepliable
