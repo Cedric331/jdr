@@ -60,6 +60,42 @@ onMounted(() => {
 
 onBeforeUnmount(() => guetteur?.disconnect());
 
+/**
+ * Ce que le conteur fait pour la table : du vrai produit, pas des slogans.
+ * Chaque carte correspond à une mécanique qui existe (dés serveur, journal
+ * et résumés, messages privés, lecture à voix haute).
+ */
+const VEILLES = [
+    {
+        cle: 'des',
+        titre: 'Les dés ne mentent pas',
+        texte:
+            'Chaque jet est lancé par le serveur et affiché à toute la ' +
+            'table, avec sa difficulté. Jamais inventé, jamais arrangé.',
+    },
+    {
+        cle: 'memoire',
+        titre: "Il n'oublie rien",
+        texte:
+            'Les lieux, les visages et les promesses entrent au journal, ' +
+            "et le récit se souvient d'une séance à l'autre, des mois durant.",
+    },
+    {
+        cle: 'secret',
+        titre: 'Il garde les secrets',
+        texte:
+            "Agissez à l'oreille du MJ : la table n'en saura que ce que " +
+            'la fiction en montre, au moment où elle le montre.',
+    },
+    {
+        cle: 'voix',
+        titre: 'Il raconte à voix haute',
+        texte:
+            "La narration se lit, et peut s'écouter : le conteur pose sa " +
+            'voix sur le récit et joue ses personnages.',
+    },
+];
+
 /** Les trois temps d'un tour, racontés à qui n'a jamais joué. */
 const ETAPES = [
     {
@@ -267,6 +303,175 @@ const ETOILES = [
             </div>
         </section>
 
+        <!-- ==================== Quatrième temps : le conteur ==================== -->
+        <section
+            :ref="(el) => el && !temps.includes(el) && temps.push(el)"
+            class="entree-en-scene relative border-t border-encre-800 px-6 py-16"
+        >
+            <div class="mx-auto max-w-3xl text-center">
+                <p class="mention text-laiton-400">Le conteur veille</p>
+
+                <div class="mt-8 grid gap-4 text-left sm:grid-cols-2">
+                    <div
+                        v-for="veille in VEILLES"
+                        :key="veille.cle"
+                        class="rounded-lg border border-encre-700 bg-encre-900 p-5 shadow-feuille-sombre"
+                    >
+                        <Logo
+                            v-if="veille.cle === 'des'"
+                            class="h-6 w-6 text-laiton-400"
+                        />
+                        <svg
+                            v-else-if="veille.cle === 'memoire'"
+                            class="h-6 w-6 text-laiton-400"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.4"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M12 6.5C10 5 7 5 4 6.5v12c3-1.5 6-1.5 8 0 2-1.5 5-1.5 8 0v-12c-3-1.5-6-1.5-8 0z"
+                            />
+                            <path d="M12 6.5v12" />
+                        </svg>
+                        <svg
+                            v-else-if="veille.cle === 'secret'"
+                            class="h-6 w-6 text-laiton-400"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.4"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <rect
+                                x="3.5"
+                                y="5.5"
+                                width="17"
+                                height="13"
+                                rx="1.5"
+                            />
+                            <path d="M4.5 7.5 12 13l7.5-5.5" />
+                            <circle cx="12" cy="13" r="1.6" />
+                        </svg>
+                        <svg
+                            v-else
+                            class="h-6 w-6 text-laiton-400"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.4"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M4.5 10v4h3.5l4.5 3.5v-11L8 10z" />
+                            <path d="M15.5 9.5c1.4 1.4 1.4 3.6 0 5" />
+                            <path d="M18 7.5c2.4 2.4 2.4 6.6 0 9" />
+                        </svg>
+
+                        <h2 class="mt-3 font-medium text-stone-100">
+                            {{ veille.titre }}
+                        </h2>
+                        <p class="mt-1 text-sm leading-relaxed text-stone-400">
+                            {{ veille.texte }}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== Cinquième temps : un extrait ==================== -->
+        <section
+            :ref="(el) => el && !temps.includes(el) && temps.push(el)"
+            class="entree-en-scene relative border-t border-encre-800 px-6 py-16"
+        >
+            <div class="mx-auto max-w-2xl text-center">
+                <p class="mention text-laiton-400">Un tour, tel qu'on le lit</p>
+
+                <div
+                    class="mt-8 rounded-lg border border-encre-700 bg-encre-900 px-7 py-8 text-left shadow-feuille-sombre sm:px-10"
+                >
+                    <p
+                        class="lettrine font-serif text-base leading-relaxed text-stone-300 sm:text-lg"
+                    >
+                        La neige tient aux carreaux, et la salle commune sent la
+                        cire chaude et le pain. Près de l'âtre, un voyageur
+                        replie une carte, un peu trop vite pour un homme qui
+                        n'aurait rien à cacher.
+                    </p>
+                    <p
+                        class="mt-4 font-serif text-base italic leading-relaxed text-stone-300 sm:text-lg"
+                    >
+                        « On barre la porte à la nuit tombée, dit l'aubergiste
+                        sans lever les yeux. Si vous sortez, vous sortez pour de
+                        bon. »
+                    </p>
+
+                    <!-- Le jeton d'un jet, comme en salle : des chiffres
+                         vérifiables entre deux répliques. -->
+                    <div class="mt-6 flex justify-center">
+                        <p
+                            class="jeton relative px-6 py-2.5 text-center text-xs text-stone-400"
+                        >
+                            <span class="mention text-laiton-400">
+                                Elwen · Perception
+                            </span>
+                            <span class="mt-0.5 block">
+                                d20 + 3 =
+                                <strong class="text-laiton-300">17</strong>
+                                contre 14 : réussite
+                            </span>
+                        </p>
+                    </div>
+                </div>
+
+                <p class="mt-4 text-xs text-stone-500">
+                    Le récit du conteur, puis les dés, calculés par le serveur
+                    et montrés à toute la table.
+                </p>
+            </div>
+        </section>
+
+        <!-- ==================== L'appel final ==================== -->
+        <section
+            :ref="(el) => el && !temps.includes(el) && temps.push(el)"
+            class="entree-en-scene relative border-t border-encre-800 px-6 py-20 text-center"
+        >
+            <div
+                class="pointer-events-none absolute left-1/2 top-1/2 h-64 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-500/10 blur-3xl"
+                aria-hidden="true"
+            ></div>
+            <div class="relative mx-auto max-w-xl">
+                <p class="mention text-laiton-400">La table est dressée</p>
+                <h2
+                    class="mt-3 font-serif text-3xl leading-tight tracking-tight"
+                >
+                    Prenez place
+                </h2>
+                <div class="mt-8 flex justify-center">
+                    <Link
+                        v-if="inscriptionOuverte"
+                        :href="route('inscription.ouverte')"
+                        class="inline-flex items-center rounded-md border border-laiton-500 bg-gradient-to-b from-laiton-400 to-laiton-500 px-7 py-3 text-base font-semibold text-encre-950 shadow-sm transition hover:from-laiton-300 hover:to-laiton-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-encre-950"
+                    >
+                        Créer un compte
+                    </Link>
+                    <Link
+                        v-else
+                        :href="route('login')"
+                        class="inline-flex items-center rounded-md bg-parchemin-50 px-7 py-3 text-base font-medium text-encre-950 ring-1 ring-laiton-400/40 transition hover:bg-parchemin-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-encre-950"
+                    >
+                        Rejoindre la table
+                    </Link>
+                </div>
+            </div>
+        </section>
+
         <!-- ==================== Pied de page ==================== -->
         <footer class="relative border-t border-encre-800 px-6 py-10">
             <div class="mx-auto max-w-3xl">
@@ -322,5 +527,11 @@ const ETOILES = [
         transform: none;
         transition: none;
     }
+}
+
+/* La page force la nuit : la lettrine aussi. Sans cela, elle suivrait le
+   thème du visiteur et deviendrait un or éteint sur fond d'encre. */
+.entree-en-scene .lettrine::first-letter {
+    color: #d8a54e;
 }
 </style>
