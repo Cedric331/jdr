@@ -178,10 +178,12 @@ Relevé le 6 décembre, comportement ACTUEL mesuré sur les clés étrangères :
 Politique ARBITRÉE par Cédric puis construite le jour même
 (`HospitaliteService`, testée) :
 
-- [x] **Joueur non hôte** : son PJ passe à « disparu » (plus jamais
-      attendu, plus de ligne d'état au MJ), un message système prévient
-      la table, les messages publics restent anonymisés. Rien ne bouge
-      dans une partie terminée : le passé ne se réécrit pas.
+- [x] **Joueur non hôte** : son PJ devient un PNJ VIVANT que le MJ mène
+      (précision de Cédric : un personnage au fond d'un gouffre ne
+      s'évapore pas), sa ligne d'état arrive marquée « tu le mènes », il
+      ne retient plus la fin de partie et n'entre plus à la Chronique. Un
+      message système prévient la table, les messages publics restent
+      anonymisés. Rien ne bouge dans une partie terminée.
 - [x] **Hôte** : pas de blocage. Il peut CONFIER la table à un autre
       joueur à tout moment (réglages de la partie, « Hospitalité ») ; et
       s'il supprime son compte, la table passe à un joueur AU HASARD, qui
