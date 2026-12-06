@@ -41,11 +41,11 @@ const closeModal = () => {
 <template>
     <section class="space-y-6">
         <header>
-            <h2 class="text-lg font-medium text-stone-900 dark:text-stone-100">
-                Supprimer mon compte
+            <h2 class="mention text-cire-600 dark:text-cire-400">
+                Quitter la table
             </h2>
 
-            <p class="mt-1 text-sm text-stone-600 dark:text-stone-400">
+            <p class="mt-2 text-sm text-stone-600 dark:text-stone-400">
                 La suppression est définitive. Vos personnages et vos messages
                 disparaissent avec le compte, et les parties que vous hébergez
                 avec eux.

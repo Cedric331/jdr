@@ -36,11 +36,9 @@ const updatePassword = () => {
 <template>
     <section>
         <header>
-            <h2 class="text-lg font-medium text-stone-900 dark:text-stone-100">
-                Mot de passe
-            </h2>
+            <h2 class="mention">Mot de passe</h2>
 
-            <p class="mt-1 text-sm text-stone-600 dark:text-stone-400">
+            <p class="mt-2 text-sm text-stone-600 dark:text-stone-400">
                 Un mot de passe long et unique reste la meilleure protection.
             </p>
         </header>
@@ -115,7 +113,7 @@ const updatePassword = () => {
                 >
                     <p
                         v-if="form.recentlySuccessful"
-                        class="text-sm text-stone-600 dark:text-stone-400"
+                        class="text-sm text-lierre-600 dark:text-lierre-400"
                     >
                         Enregistré.
                     </p>

@@ -25,11 +25,9 @@ const form = useForm({
 <template>
     <section>
         <header>
-            <h2 class="text-lg font-medium text-stone-900 dark:text-stone-100">
-                Mon compte
-            </h2>
+            <h2 class="mention">Profil</h2>
 
-            <p class="mt-1 text-sm text-stone-600 dark:text-stone-400">
+            <p class="mt-2 text-sm text-stone-600 dark:text-stone-400">
                 Votre nom et votre adresse, tels que les verront les autres
                 joueurs.
             </p>
@@ -85,7 +83,7 @@ const form = useForm({
 
                 <div
                     v-show="status === 'verification-link-sent'"
-                    class="mt-2 text-sm font-medium text-green-600"
+                    class="mt-2 text-sm font-medium text-lierre-600 dark:text-lierre-400"
                 >
                     Un nouveau lien vient de vous être envoyé.
                 </div>
@@ -104,7 +102,7 @@ const form = useForm({
                 >
                     <p
                         v-if="form.recentlySuccessful"
-                        class="text-sm text-stone-600 dark:text-stone-400"
+                        class="text-sm text-lierre-600 dark:text-lierre-400"
                     >
                         Enregistré.
                     </p>
