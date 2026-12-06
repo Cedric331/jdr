@@ -209,7 +209,7 @@ const manques = computed(() => {
     }
 
     if (cePareilQueVide(form.alignement)) liste.push('l’alignement');
-    if (cePareilQueVide(form.historique)) liste.push('l’historique');
+    if (cePareilQueVide(form.historique)) liste.push('le métier d’avant');
     if (cePareilQueVide(form.nom)) liste.push('le nom');
     if (cePareilQueVide(form.motivation)) liste.push('la motivation');
     if (cePareilQueVide(form.description)) liste.push('la description');
@@ -582,21 +582,34 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                     </div>
                 </fieldset>
 
+                <!-- « Historique » est le mot du jeu, pas celui du joueur :
+                     un métier d'avant, lui, se comprend sans manuel. Des
+                     suggestions au clic, et le champ reste libre : c'est de
+                     la matière pour le passé que le MJ écrira. -->
                 <div>
                     <InputLabel
                         for="historique"
-                        value="Historique (facultatif)"
+                        value="Métier d'avant l'aventure (facultatif)"
                     />
                     <TextInput
                         id="historique"
                         v-model="form.historique"
                         type="text"
                         class="mt-1 block w-full"
-                        placeholder="soldat, érudit, criminel…"
+                        list="metiers-suggeres"
+                        placeholder="choisissez, ou inventez le vôtre"
                     />
+                    <datalist id="metiers-suggeres">
+                        <option
+                            v-for="metier in choix.metiers_suggeres ?? []"
+                            :key="metier"
+                            :value="metier"
+                        ></option>
+                    </datalist>
                     <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
-                        Son métier d'avant l'aventure : il teinte les
-                        compétences et l'équipement de départ.
+                        Ce qu'il faisait avant : le maître du jeu en tire ses
+                        compétences d'appoint, son équipement de départ et son
+                        passé.
                     </p>
                 </div>
 
@@ -621,8 +634,20 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                         v-model="form.motivation"
                         type="text"
                         class="mt-1 block w-full"
-                        placeholder="venger son clan, payer une dette…"
+                        list="motivations-suggerees"
+                        placeholder="choisissez, ou écrivez la vôtre"
                     />
+                    <!-- C'est la motivation qui noue le groupe à
+                         l'ouverture : des suggestions aident celui qui
+                         sèche, le champ reste libre pour celui qui sait. -->
+                    <datalist id="motivations-suggerees">
+                        <option
+                            v-for="motivation in choix.motivations_suggerees ??
+                            []"
+                            :key="motivation"
+                            :value="motivation"
+                        ></option>
+                    </datalist>
                 </div>
 
                 <div>
@@ -676,12 +701,21 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                     <InputLabel
                         :value="`Compétences maîtrisées (choisissez-en ${competencesAttendues.nombre})`"
                     />
+                    <!-- La reponse a « qu'est-ce que ca change ? » : le
+                         chiffre, et qui l'applique. Sans elle, la maitrise
+                         passe pour decorative. -->
                     <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
                         <template v-if="!competencesAttendues.parmi.length">
                             Le barde choisit librement, parmi les dix-huit.
                         </template>
-                        Laissez vide ce que vous voulez confier au maître du
-                        jeu.
+                        Une compétence maîtrisée ajoute
+                        <b class="text-stone-700 dark:text-stone-300"
+                            >+{{ choix.competences?.bonus_maitrise ?? 2 }}</b
+                        >
+                        à tous vos jets correspondants, en plus de votre
+                        caractéristique : le serveur l'applique lui-même, à
+                        chaque dé. Laissez vide ce que vous voulez confier au
+                        maître du jeu.
                     </p>
                     <!-- L'effet sous chaque nom, visible AVANT de cocher :
                          une infobulle au survol n'existe pas au doigt, et
@@ -703,11 +737,24 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                                 class="dark:border-encre-600 mt-0.5 rounded border-parchemin-300 text-amber-600 focus:ring-amber-500 disabled:opacity-40 dark:bg-encre-900"
                                 @change="basculerCompetence(c.cle)"
                             />
-                            <span class="min-w-0">
+                            <span class="min-w-0 flex-1">
                                 <span
-                                    class="block text-sm font-medium text-stone-800 dark:text-stone-200"
+                                    class="flex items-baseline justify-between gap-2"
                                 >
-                                    {{ c.libelle }}
+                                    <span
+                                        class="text-sm font-medium text-stone-800 dark:text-stone-200"
+                                    >
+                                        {{ c.libelle }}
+                                    </span>
+                                    <span
+                                        class="shrink-0 text-xs font-semibold tabular-nums text-laiton-600 dark:text-laiton-400"
+                                        title="Bonus de maîtrise au niveau 1"
+                                    >
+                                        +{{
+                                            choix.competences?.bonus_maitrise ??
+                                            2
+                                        }}
+                                    </span>
                                 </span>
                                 <span
                                     v-if="c.aide"

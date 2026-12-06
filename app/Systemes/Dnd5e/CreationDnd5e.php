@@ -113,6 +113,37 @@ class CreationDnd5e
     ];
 
     /**
+     * Des METIERS d'avant l'aventure, en inspiration.
+     *
+     * Le SRD ne porte qu'un historique (Acolyte) : le reste est une liste
+     * d'inspirations narratives, pas des entrees de regles. Le champ reste
+     * libre, et c'est le MJ qui en tire compétences et equipement de
+     * depart, sur le modele que le document donne.
+     *
+     * @var list<string>
+     */
+    public const METIERS_SUGGERES = [
+        'Acolyte', 'Soldat', 'Criminel', 'Érudit', 'Artisan', 'Noble',
+        'Marin', 'Charlatan', 'Ermite', 'Artiste', 'Enfant des rues',
+        'Héros du peuple',
+    ];
+
+    /**
+     * Des motivations, en inspiration : le champ reste libre.
+     *
+     * C'est la motivation qui noue le groupe a l'ouverture : une liste
+     * aide celui qui seche, sans brider celui qui sait.
+     *
+     * @var list<string>
+     */
+    public const MOTIVATIONS_SUGGEREES = [
+        'Venger un tort', 'Retrouver un proche disparu', 'Payer une dette',
+        'Fuir son passé', 'Gagner gloire et chansons', 'Faire fortune',
+        'Servir son dieu', 'Percer un secret ancien', 'Protéger les siens',
+        'Voir le monde',
+    ];
+
+    /**
      * Les choix d'aptitudes de niveau 1 que les regles donnent au JOUEUR.
      *
      * Seules les listes FERMEES d'options sont la : l'ennemi jure et le
@@ -194,10 +225,15 @@ class CreationDnd5e
                 'cle' => 'ancetre_draconique',
                 'libelle' => 'Ancêtre draconique',
                 'question' => 'Quel dragon coule dans votre sang ?',
-                'aide' => 'Vous parlez le draconique et impressionnez les '
-                    .'dragons. Le type de dégâts de votre ancêtre portera vos '
-                    .'futures aptitudes : résistance à ce type, souffle de '
-                    .'votre magie.',
+                // Precis, pas vendeur : au niveau 1, le choix du type fixe
+                // la langue et le capital sympathie aupres des dragons ;
+                // ses degats ne portent les aptitudes qu'a partir du
+                // niveau 6 (affinite elementaire). Promettre un souffle
+                // etait faux.
+                'aide' => 'Vous parlez le draconique, et votre prestance '
+                    .'impressionne les dragons. Le type choisi comptera en '
+                    .'grandissant : vos sorts de ce type frapperont plus '
+                    .'fort, et vous apprendrez à y résister.',
                 'options' => [
                     'Noir (acide)', 'Bleu (foudre)', 'Vert (poison)', 'Rouge (feu)',
                     'Blanc (froid)', 'Or (feu)', 'Argent (froid)', 'Bronze (foudre)',
@@ -374,7 +410,14 @@ class CreationDnd5e
                 // une infobulle au survol n'existe pas au doigt.
                 'aides' => self::AIDES_COMPETENCES,
                 'par_classe' => self::COMPETENCES_PAR_CLASSE,
+                // Le bonus de maitrise du niveau 1 : c'est LA reponse a
+                // « qu'est-ce que ca change ? », et elle s'affiche sur
+                // chaque carte. Le serveur le calcule par niveau, l'ecran
+                // ne recopie pas sa table.
+                'bonus_maitrise' => FicheDnd5e::bonusDeMaitrise(1),
             ],
+            'metiers_suggeres' => self::METIERS_SUGGERES,
+            'motivations_suggerees' => self::MOTIVATIONS_SUGGEREES,
             'choix_par_classe' => self::CHOIX_PAR_CLASSE,
             // Ce qu'il faut a l'ecran de repartition : les bornes, et les
             // libelles accentues des six caracteristiques, que le navigateur
