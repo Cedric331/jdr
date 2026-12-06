@@ -381,15 +381,18 @@ watch(jAiJoue, (fini) => {
             v-if="canaux.length > 1"
             class="mb-2 flex flex-wrap items-center gap-2"
         >
+            <!-- Les canaux en onglets de registre : le canal actif est
+                 souligné d'un filet de laiton, comme un signet, plutôt
+                 qu'encadré comme un bouton de plus. -->
             <button
                 v-for="canal in canaux"
                 :key="canal.valeur"
                 type="button"
-                class="mention rounded border px-2.5 py-1 transition"
+                class="mention border-b-2 px-1.5 pb-1 pt-0.5 transition"
                 :class="
                     form.canal === canal.valeur
-                        ? 'border-laiton-400 bg-parchemin-50 text-stone-900 dark:border-laiton-600 dark:bg-encre-800 dark:text-stone-100'
-                        : 'border-transparent text-stone-400 hover:text-stone-700 dark:text-stone-600 dark:hover:text-stone-300'
+                        ? 'border-laiton-500 text-laiton-600 dark:border-laiton-400 dark:text-laiton-400'
+                        : 'border-transparent text-stone-400 hover:border-parchemin-300 hover:text-stone-700 dark:text-stone-600 dark:hover:border-encre-700 dark:hover:text-stone-300'
                 "
                 @click="form.canal = canal.valeur"
             >

@@ -80,20 +80,28 @@ const couleurs = {
         role="status"
         :aria-label="resume"
     >
-        <div class="flex items-baseline gap-2">
-            <De class="h-4 w-4 shrink-0 self-center opacity-70" />
-
-            <span class="text-[11px] font-semibold uppercase tracking-[0.14em]">
-                {{ jet.revele ? 'Jet caché, révélé' : 'Jet de dés' }}
-            </span>
-
-            <span v-if="jet.personnage" class="truncate font-medium">
+        <!-- La composition du jeton : qui et quoi en petites capitales,
+             puis LE chiffre, grand et au centre, en laiton. C'est une piece
+             frappee par le serveur, pas une ligne de journal. -->
+        <div
+            class="flex items-baseline justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400"
+        >
+            <De class="h-3.5 w-3.5 shrink-0 self-center opacity-70" />
+            <span>{{ jet.revele ? 'Jet caché, révélé' : 'Jet de dés' }}</span>
+            <span v-if="jet.personnage" class="truncate normal-case">
                 · {{ jet.personnage }}
             </span>
+        </div>
 
+        <div class="mt-1 flex items-baseline justify-center gap-3">
+            <span
+                class="font-mono text-4xl font-bold leading-none text-laiton-600 dark:text-laiton-400"
+            >
+                {{ jet.total }}
+            </span>
             <span
                 v-if="verdict"
-                class="ml-auto shrink-0 rounded px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide"
+                class="shrink-0 rounded px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide"
                 :class="
                     jet.critique || jet.echecCritique
                         ? 'bg-parchemin-50 dark:bg-encre-900'
@@ -104,42 +112,34 @@ const couleurs = {
             </span>
         </div>
 
+        <!-- Le detail entier, comme les regles l'exigent (section 1) : un
+             jet dont on ne verrait que le resultat ne serait pas
+             verifiable. -->
+        <p class="mt-1 text-center font-mono text-xs opacity-80">
+            {{ jet.expression }} = {{ detail }}
+            <template
+                v-if="jet.difficulte !== null && jet.difficulte !== undefined"
+            >
+                · seuil {{ jet.difficulte }}
+            </template>
+        </p>
+
         <!-- La raison, ENTIERE et a taille de lecture.
 
              Le MJ y met souvent la table des issues (« 1-20 : rien avant
              une semaine ; 21-70 : une offre dans deux jours »). C'est elle
              qui donne son sens au resultat : la tronquer ou la reduire
              laisse le joueur devant un nombre muet. -->
-        <p v-if="jet.raison" class="mt-2">
-            {{ jet.raison }}
-        </p>
-
-        <!-- Le detail entier, comme les regles l'exigent (section 1) : un
-             jet dont on ne verrait que le resultat ne serait pas
-             verifiable. -->
-        <div
-            class="mt-2 flex items-center justify-between gap-3 border-t pt-2"
+        <p
+            v-if="jet.raison"
+            class="mt-2 border-t pt-2 text-center"
             :class="
                 verdict
                     ? 'border-current/20'
                     : 'border-parchemin-200 dark:border-encre-700'
             "
         >
-            <span class="font-mono text-xs opacity-80">
-                {{ jet.expression }} = {{ detail }}
-                <template
-                    v-if="
-                        jet.difficulte !== null && jet.difficulte !== undefined
-                    "
-                >
-                    · seuil {{ jet.difficulte }}
-                </template>
-            </span>
-
-            <!-- Le chiffre qu'on cherche des yeux. -->
-            <span class="font-mono text-3xl font-bold leading-none">
-                {{ jet.total }}
-            </span>
-        </div>
+            {{ jet.raison }}
+        </p>
     </div>
 </template>

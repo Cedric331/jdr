@@ -222,11 +222,14 @@ const gloseObjet = (objet) => {
 
 <template>
     <div v-if="fiche" class="texte-fiche space-y-5 p-4">
-        <div>
-            <h3 class="titre-ouvrage text-lg">
+        <!-- L'ex-libris : le nom au centre, en serif, sa lignée dessous, et
+             un filet de laiton court. La page de garde du personnage, pas
+             la première ligne d'une liste. -->
+        <div class="text-center">
+            <h3 class="titre-ouvrage text-xl">
                 {{ fiche.name }}
             </h3>
-            <p class="text-stone-500 dark:text-stone-400">
+            <p class="mention mt-0.5 normal-case tracking-normal">
                 {{ sheet.peuple }} · {{ sheet.role }}
                 <span v-if="sheet.statut"> · {{ sheet.statut }}</span>
                 <span v-if="sheet.age">
@@ -235,6 +238,10 @@ const gloseObjet = (objet) => {
                     ></span
                 >
             </p>
+            <span
+                class="mx-auto mt-2 block h-px w-16 bg-gradient-to-r from-transparent via-laiton-500/70 to-transparent"
+                aria-hidden="true"
+            ></span>
         </div>
 
         <!-- Les deux chiffres qu'on regarde pendant un combat, côte à côte :

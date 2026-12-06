@@ -830,13 +830,25 @@ const copier = async () => {
                 </svg>
             </Link>
 
-            <h1 class="titre-ouvrage truncate text-base">
-                {{ partie.titre }}
-            </h1>
+            <!-- La composition du linteau : le titre en serif, et sous son
+                 rang, le tour en petites capitales de laiton. C'est la
+                 page de garde de la séance, pas une barre d'outils. -->
+            <div class="flex min-w-0 items-baseline gap-3">
+                <h1 class="titre-ouvrage truncate text-lg">
+                    {{ partie.titre }}
+                </h1>
 
-            <span class="mention hidden sm:inline">
-                {{ partie.regles }}
-            </span>
+                <span
+                    v-if="store.tour?.numero"
+                    class="mention shrink-0 whitespace-nowrap"
+                >
+                    Tour {{ store.tour.numero }}
+                </span>
+
+                <span class="mention hidden shrink-0 lg:inline">
+                    · {{ partie.regles }}
+                </span>
+            </div>
 
             <!-- TROIS GROUPES, et non dix boutons alignés.
                  Ils n'ont ni le même maître ni la même fréquence : les

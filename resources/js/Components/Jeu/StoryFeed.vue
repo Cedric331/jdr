@@ -701,9 +701,12 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                             </div>
                         </div>
 
+                        <!-- Le filet de laiton : la voix d'un joueur se
+                             reconnaît à son bord avant de se lire, comme
+                             dans un manuscrit annoté en marge. -->
                         <p
                             v-else
-                            class="texte-action mt-0.5 whitespace-pre-wrap text-stone-600 dark:text-stone-400"
+                            class="texte-action mt-0.5 whitespace-pre-wrap border-l-2 border-laiton-500/50 pl-3 text-stone-600 dark:border-laiton-400/40 dark:text-stone-400"
                         >
                             {{ entree.donnee.contenu }}
                         </p>

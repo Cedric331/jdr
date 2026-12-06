@@ -239,9 +239,11 @@ const sacVide = computed(() => groupes.value.length === 0);
 
 <template>
     <div v-if="fiche" class="texte-fiche space-y-5 p-4">
-        <div>
-            <h3 class="titre-ouvrage text-lg">{{ fiche.name }}</h3>
-            <p class="text-stone-500 dark:text-stone-400">
+        <!-- L'ex-libris : le nom au centre, en serif, sa lignée dessous,
+             un filet de laiton court. Même page de garde que l'autre jeu. -->
+        <div class="text-center">
+            <h3 class="titre-ouvrage text-xl">{{ fiche.name }}</h3>
+            <p class="mention mt-0.5 normal-case tracking-normal">
                 {{ sheet.race
                 }}<template v-if="sheet.sous_race">
                     ({{ sheet.sous_race }})</template
@@ -259,6 +261,10 @@ const sacVide = computed(() => groupes.value.length === 0);
                 </Infobulle>
                 <span v-if="sheet.alignement"> · {{ sheet.alignement }}</span>
             </p>
+            <span
+                class="mx-auto mt-2 block h-px w-16 bg-gradient-to-r from-transparent via-laiton-500/70 to-transparent"
+                aria-hidden="true"
+            ></span>
         </div>
 
         <!-- LE BANDEAU VITAL.
