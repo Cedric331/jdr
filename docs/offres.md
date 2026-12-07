@@ -10,14 +10,30 @@ modèles, mais celui qui prend un modèle gourmand joue moins longtemps »*.
 
 ## 1. Ce qu'une partie coûte vraiment
 
-Tout ce qui suit vient d'`ai_calls`, sur les bancs des 4 au 6 décembre
-2026 : **533 narrations réelles**, pas une estimation.
+Tout ce qui suit vient d'`ai_calls` : **533 narrations** sur les bancs des
+4 au 6 décembre, et **37 narrations de production**, jouées par une vraie
+table les 2 au 5 décembre.
 
-| Modèle | Coût moyen d'un tour | Latence moyenne |
-|---|---|---|
-| Opus 5.5 | **0,104 $** | 30 s |
-| Sonnet 5.5 | **0,041 $** | 17 s |
-| Haiku 5.5 | **0,005 $** | 29 s |
+| Modèle | Au banc | **En production** | Latence |
+|---|---|---|---|
+| Opus 5.5 | 0,104 $ | **0,183 $** | 30 s |
+| Sonnet 5.5 | 0,041 $ | *0,071 $ (projeté)* | 17 s |
+| Haiku 5.5 | 0,005 $ | *0,008 $ (projeté)* | 29 s |
+
+### Une vraie table coûte 76 % de plus qu'un banc
+
+C'est la mesure la plus importante du document, et elle a failli ne pas
+être faite. Le banc joue des tours scriptés ; une vraie séance accumule
+du contexte, enchaîne trois allers-retours d'outils par tour, et le MJ y
+écrit plus long. **Opus mesuré en production : 0,183 $ le tour**, contre
+0,104 $ au banc, soit un coefficient de **1,76**.
+
+Seul Opus a ses deux mesures, puisque c'est le modèle de production. Les
+lignes Sonnet et Haiku ci-dessus appliquent le même coefficient : c'est
+une **projection**, à confirmer à la prochaine séance. Tout le chiffrage
+qui suit part des chiffres de production, jamais de ceux du banc — une
+offre bâtie sur un banc serait une offre qui perd de l'argent le jour où
+quelqu'un joue vraiment.
 
 Les appels qui ne sont pas des tours, mesurés de la même façon :
 
@@ -29,20 +45,21 @@ Les appels qui ne sont pas des tours, mesurés de la même façon :
 | Compactage de mémoire | toutes les quelques scènes | 0,007 $ |
 | Récapitulatif de séance | à la demande | 0,004 $ |
 
-**Une séance de deux heures fait trente tours.** Elle coûte donc :
+**Une séance de deux heures fait trente tours.** Aux coûts de production,
+elle coûte donc :
 
 | Modèle | Une séance | Un mois à 4 séances (120 tours) |
 |---|---|---|
-| Opus 5.5 | 3,13 $ | **12,45 $** (~11,50 €) |
-| Sonnet 5.5 | 1,24 $ | **4,90 $** (~4,50 €) |
-| Haiku 5.5 | 0,16 $ | **0,60 $** (~0,55 €) |
+| Opus 5.5 | 5,48 $ | **21,90 $** (~20,30 €) |
+| Sonnet 5.5 | 2,14 $ | **8,55 $** (~7,90 €) |
+| Haiku 5.5 | 0,25 $ | **0,99 $** (~0,92 €) |
 
 ### La voix coûte plus cher que le maître du jeu
 
 Une narration fait ~1 640 signes, une séance ~50 000. À ~15 $ le million
 de signes chez OpenAI, **une séance lue à voix haute coûte ~0,80 $**.
 
-C'est **cinq fois le prix du MJ en Haiku**, et les deux tiers de son prix
+C'est **trois fois le prix du MJ en Haiku**, et plus du tiers de son prix
 en Sonnet. Une offre qui inclurait la voix sans la compter perdrait sa
 marge sur ce poste et nulle part ailleurs. Trois garde-fous existent déjà
 (cache par empreinte du texte, catalogue court, `voix_imposee` par
@@ -70,8 +87,8 @@ il ne peut pas consommer plus que son enveloppe.
 Un token ne veut rien dire pour une table. La jauge annonce donc ce qui
 reste **dans le modèle en cours** :
 
-> Il vous reste **2 790 tours** avec Haiku, **324** avec Sonnet,
-> **127** avec Opus.
+> Il vous reste **1 585 tours** avec Haiku, **184** avec Sonnet,
+> **72** avec Opus.
 
 C'est honnête, lisible, et ça rend la mécanique évidente sans l'expliquer :
 choisir Opus, c'est voir la jauge fondre dix fois plus vite.
@@ -95,42 +112,44 @@ Hypothèses de calcul : TVA 20 % si Cédric y est assujetti (voir §5),
 commission Stripe 1,5 % + 0,25 €, **enveloppe = 50 % du net encaissé**,
 1 € = 1,08 $.
 
-| | Le Feu de camp | La Veillée | La Grande Table |
+| | Le Feu de camp | La Veillée | La Grande Table | La Table d'honneur |
+|---|---|---|---|---|
+| **Prix** | 5 € / mois | 15 € / mois | 30 € / mois | 50 € / mois |
+| Net encaissé | 3,84 € | 12,03 € | 24,30 € | 40,67 € |
+| Enveloppe d'API | 1,92 € (2,07 $) | 6,01 € (6,49 $) | 12,15 € (13,12 $) | 20,33 € (21,96 $) |
+| **Marge brute** | **1,92 €** | **6,01 €** | **12,15 €** | **20,33 €** |
+| Tours en Haiku 5.5 | ~250 | ~785 | ~1 585 | ~2 655 |
+| Tours en Sonnet 5.5 | ~29 | ~91 | ~184 | ~308 |
+| Tours en Opus 5.5 | ~11 | ~36 | ~72 | ~120 |
+
+**Aucun modèle n'est interdit à aucune offre**, comme demandé. Ce qui
+compte, c'est ce que chaque palier permet de **jouer** : une table
+hebdomadaire fait 120 tours par mois.
+
+| | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 |
 |---|---|---|---|
-| **Prix** | 5 € / mois | 15 € / mois | 30 € / mois |
-| Net encaissé | 3,84 € | 12,03 € | 24,30 € |
-| Enveloppe d'API | 1,92 € (2,07 $) | 6,01 € (6,49 $) | 12,15 € (13,12 $) |
-| **Marge brute** | **1,92 €** | **6,01 €** | **12,15 €** |
-| Tours en Haiku 5.5 | ~440 | ~1 380 | ~2 790 |
-| Tours en Sonnet 5.5 | ~51 | ~160 | ~324 |
-| Tours en Opus 5.5 | ~20 | ~63 | ~127 |
-| Séances de 2 h en Haiku | 15 | 46 | 93 |
-| Séances en Sonnet | 1,7 | 5,3 | 10,8 |
-| Séances en Opus | 0,7 | 2,1 | **4,2** |
-
-**Aucun modèle n'est interdit à aucune offre**, comme demandé. La ligne du
-bas raconte toute seule le positionnement :
-
-- **5 €** : une table hebdomadaire en Haiku, largement. Deux séances en
-  Sonnet pour voir la différence. Opus : le temps d'un essai.
-- **15 €** : une table hebdomadaire en Sonnet. Ou deux séances d'Opus pour
-  les grands moments.
-- **30 €** : une table hebdomadaire en **Opus**, le haut du catalogue, tout
-  le mois.
+| **5 €** | une table par semaine | une séance | le temps d'un essai |
+| **15 €** | six mois de jeu | une séance tous les dix jours | une séance |
+| **30 €** | deux ans de jeu | **une table par semaine** | deux séances et demie |
+| **50 €** | sans fin | deux tables par semaine | **une table par semaine** |
 
 C'est exactement la mécanique voulue : la liberté totale du modèle, et le
-modèle gourmand qui se paie en temps de jeu.
+modèle gourmand qui se paie en temps de jeu. Une correction importante
+par rapport au premier calcul : **aux coûts de production, 30 € ne porte
+pas une table hebdomadaire en Opus** ; il en faut 50. Le banc disait le
+contraire, et c'est sur lui qu'on se serait trompé.
 
-### Et au-dessus ?
+### Au-dessus, la clé du client
 
-Une table hebdomadaire **en Opus avec la voix** coûte 12,45 $ + 3,20 $ =
-15,65 $, soit ~14,50 € d'API. À 50 % de marge, il faut vendre ~35 € nets,
-donc **~42 € TTC**. Deux chemins, à trancher plus tard :
+Une table hebdomadaire **en Opus avec la voix** coûte 21,90 $ + 3,20 $ =
+25,10 $, soit ~23 € d'API par mois. À 50 % de marge, il faut vendre ~46 €
+nets, donc **~57 € TTC** : au-delà de ce qu'un particulier paie pour un
+loisir.
 
-1. **Une quatrième offre** (« La Table d'honneur », ~45 €) ;
-2. **La clé API du client** : il apporte sa clé Anthropic, on ne facture
-   que la plateforme (~10 €/mois). La couture est déjà prévue dans le
-   code, et c'est ce qui rend Opus soutenable sans risque de marge.
+Le chemin raisonnable est alors **la clé API du client** : il apporte sa
+clé Anthropic, on ne facture que la plateforme (~10 €/mois, marge
+intégrale, zéro risque). La couture est déjà prévue dans le code, et
+c'est ce qui rend Opus soutenable sans jamais vendre à perte.
 
 ---
 
@@ -203,7 +222,14 @@ mangent la marge sans apparaître nulle part.
 ## 6. Le risque qu'il faut nommer
 
 Le modèle économique tient **tant que le coût d'un tour reste celui qu'on
-mesure aujourd'hui**. Deux choses peuvent le casser :
+mesure aujourd'hui**. Trois choses peuvent le casser :
+
+- **Le banc ment de 76 %.** C'est déjà arrivé dans ce document : le
+  premier chiffrage, bâti sur les bancs, annonçait une table
+  hebdomadaire en Opus à 30 €. En production, il en faut 50. Aucun
+  chiffre d'offre ne doit plus venir d'un banc : seules comptent les
+  séances réelles, et il n'y en a eu que quatre jours.
+
 
 - **Un changement de tarif chez Anthropic.** Les prix vivent déjà dans
   `ai_prices`, modifiables sans déploiement, et `jdr:rapprocher-depense`
