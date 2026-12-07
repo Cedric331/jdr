@@ -281,21 +281,32 @@ it('ajoute les regles de discipline pour un modele prescriptif', function (): vo
         ->firstWhere('nom', 'systeme');
 
     expect($systeme->contenu)
-        ->toContain('## Discipline de cloture, regles ABSOLUES')
+        ->toContain('## Discipline de clôture, règles ABSOLUES')
         ->toContain('se retranchent des PV')
         ->toContain('Une question hors-fiction n\'est PAS une action')
-        ->toContain('inventes jamais le decor')
+        ->toContain('inventes jamais le décor')
         // Le moulin du banc : Haiku acceptait le lieu PRESUPPOSE par une
         // action (« je suis les traces vers le vieux moulin »), et la
         // regle disait de verifier la fiche, ou un lieu ne vit pas. Elle
         // nomme desormais le piege et le bon outil.
-        ->toContain('ce qu\'une action PRESUPPOSE')
+        ->toContain('ce qu\'une action PRÉSUPPOSE')
         ->toContain('rechercher_journal')
         ->toContain('JAMAIS de coulisses dans `narration`')
         ->toContain('TOUS ses accents')
         // La pendule : Haiku remplissait la meteo mais ni la date ni les
         // jours ecoules, ce que la section 15 fait pourtant decompter.
-        ->toContain('Remplis `temps` a CHAQUE cloture');
+        ->toContain('Remplis `temps` à CHAQUE clôture')
+        // Le banc du 7 decembre : Haiku lance 0,97 de par tour contre 3,17
+        // chez Opus. Il ne triche pas, il TRANCHE dans la prose ce qu'un
+        // jet devait decider. La huitieme regle le lui interdit.
+        ->toContain('UN JET N\'EST PAS UNE OPTION')
+        ->toContain('`lancer_des` AVANT d\'en raconter le résultat');
+
+    // Et le bloc s'ecrit AVEC ses accents : mesure du 7 decembre, un
+    // prompt sans accents en fait perdre. Onze narrations sur quarante
+    // sont sorties sans un seul accent quand la regle des des a ete
+    // ajoutee en texte brut ; accentuee, zero.
+    expect($systeme->contenu)->not->toContain('Discipline de cloture');
 });
 
 it('epargne les regles de discipline a un modele complet', function (): void {

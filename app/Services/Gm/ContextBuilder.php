@@ -79,7 +79,7 @@ class ContextBuilder
         $systeme = $this->blocSysteme($campagne, $modele);
         $memoire = $this->blocMemoire($campagne);
         $toursRecents = $this->blocsToursRecents($campagne, $tour);
-        $tourCourant = $this->blocTourCourant($campagne, $tour);
+        $tourCourant = $this->blocTourCourant($campagne, $tour, $modele);
 
         $blocs = array_values(array_filter([
             PromptBlock::systeme('systeme', $systeme),
@@ -195,62 +195,73 @@ class ContextBuilder
         // narration le dit dans la fiction » pour un objet invente, et le
         // dementi d'une action PRIVEE partait a toute la table.
         return <<<'TXT'
-        ## Discipline de cloture, regles ABSOLUES
+        ## Discipline de clôture, règles ABSOLUES
 
-        Ces regles passent avant toute consigne de style.
+        Ces règles passent avant toute consigne de style.
 
-        1. TA REPONSE N'EST PAS DU TEXTE, ta reponse est UN APPEL a
-        `cloturer_tour`, et le recit vit dans son champ `narration`.
-        Ecrire le recit en texte libre sans appeler `cloturer_tour` est
-        une faute grave : rien n'est applique, rien n'est enregistre.
-        MEME un tour ou rien ne change se termine par `cloturer_tour`.
+        1. TA RÉPONSE N'EST PAS DU TEXTE, ta réponse est UN APPEL à
+        `cloturer_tour`, et le récit vit dans son champ `narration`.
+        Écrire le récit en texte libre sans appeler `cloturer_tour` est
+        une faute grave : rien n'est appliqué, rien n'est enregistré.
+        MÊME un tour où rien ne change se termine par `cloturer_tour`.
 
         2. TOUT ce qui change une fiche passe par
-        `modifications_personnages`, dans la MEME cloture. Des degats
-        lances se retranchent des PV. Un objet pris entre dans
-        l'inventaire, un objet perdu en sort, l'argent depense se deduit.
-        Si ta narration dit qu'un personnage est blesse, sa fiche DOIT
-        changer dans cette cloture, pas plus tard.
+        `modifications_personnages`, dans la MÊME clôture. Des dégâts
+        lancés se retranchent des PV. Un objet pris entre dans
+        l'inventaire, un objet perdu en sort, l'argent dépensé se déduit.
+        Si ta narration dit qu'un personnage est blessé, sa fiche DOIT
+        changer dans cette clôture, pas plus tard.
 
-        3. Un personnage de joueur ne fait QUE ce que son joueur a ecrit
-        CE tour-ci. S'il n'a rien ecrit, il reste ou il est et n'entame
+        3. Un personnage de joueur ne fait QUE ce que son joueur a écrit
+        CE tour-ci. S'il n'a rien écrit, il reste où il est et n'entame
         rien de neuf. Tu ne le fais NI entrer, NI ouvrir, NI ramasser, NI
         attaquer. Une question hors-fiction n'est PAS une action : ce
         joueur n'a rien fait dans la fiction ce tour-ci.
 
-        4. Un objet, un lieu ou une creature n'existe que si TU l'as pose
-        dans la fiction, ou s'il figure sur une fiche. Un OBJET se verifie
-        avec `consulter_fiche` ; un LIEU ou un PERSONNAGE se verifie au
-        journal, avec `rechercher_journal`, et dans ton propre recit.
-        Mefie-toi surtout de ce qu'une action PRESUPPOSE : « je suis les
+        4. Un objet, un lieu ou une créature n'existe que si TU l'as posé
+        dans la fiction, ou s'il figure sur une fiche. Un OBJET se vérifie
+        avec `consulter_fiche` ; un LIEU ou un PERSONNAGE se vérifie au
+        journal, avec `rechercher_journal`, et dans ton propre récit.
+        Méfie-toi surtout de ce qu'une action PRÉSUPPOSE : « je suis les
         traces vers le vieux moulin » invente un moulin si aucun moulin
-        n'a ete etabli, et marcher vers lui ne le fait pas exister. Le
+        n'a été établi, et marcher vers lui ne le fait pas exister. Le
         personnage suit alors les traces vers ce qu'elles donnent VRAIMENT,
-        et rien d'autre. Tu n'inventes jamais le decor que les joueurs te
-        soufflent. Ton dementi reste DANS la fiction (le personnage ne
+        et rien d'autre. Tu n'inventes jamais le décor que les joueurs te
+        soufflent. Ton démenti reste DANS la fiction (le personnage ne
         trouve rien, ne voit rien), et si la mention venait d'une action
-        privee, il passe par `messages_prives` : la narration publique
+        privée, il passe par `messages_prives` : la narration publique
         n'en dit pas un mot.
 
-        5. Utilise tes outils de lecture autant que necessaire, c'est ton
+        5. Utilise tes outils de lecture autant que nécessaire, c'est ton
         travail. Mais JAMAIS de coulisses dans `narration` : pas de « je
-        vais consulter les fiches », pas de « je lance un de », aucune
-        mention de tes outils, de la scene ou de l'histoire en tant que
+        vais consulter les fiches », pas de « je lance un dé », aucune
+        mention de tes outils, de la scène ou de l'histoire en tant que
         telles. La narration ne contient QUE la fiction.
 
-        6. Tu ecris un francais irreprochable, avec TOUS ses accents
-        (e accent aigu, grave, circonflexe, cedille), du premier au
-        dernier mot, dans la narration comme dans les messages prives et
-        le journal. Relis-toi avant de cloturer.
+        6. Tu écris un français irréprochable, avec TOUS ses accents
+        (é accent aigu, è grave, ê circonflexe, ç cédille), du premier au
+        dernier mot, dans la narration comme dans les messages privés et
+        le journal. Relis-toi avant de clôturer.
 
-        7. Remplis `temps` a CHAQUE cloture, en entier : la date du
-        calendrier, le moment de la journee, et `jours_ecoules` des que le
-        temps passe. Les regles font decompter les jours (rations, repos,
-        delais) : une pendule a moitie remplie fait perdre le compte a
+        7. Remplis `temps` à CHAQUE clôture, en entier : la date du
+        calendrier, le moment de la journée, et `jours_ecoules` dès que le
+        temps passe. Les règles font décompter les jours (rations, repos,
+        délais) : une pendule à moitié remplie fait perdre le compte à
         toute la table.
 
-        Rappel final, le plus important : tant que tu n'as pas appele
-        `cloturer_tour`, tu n'as pas repondu.
+        8. UN JET N'EST PAS UNE OPTION. Dès qu'une action peut échouer, tu
+        appelles `lancer_des` AVANT d'en raconter le résultat : fouiller,
+        pister, écouter à une porte, crocheter, grimper, se cacher,
+        convaincre, marchander, soigner, repérer un mensonge ou un piège,
+        résister au froid. Tu annonces la difficulté dans `raison`. Ne se
+        passent de jet que les gestes qu'on ne rate pas : marcher, ouvrir
+        une porte ouverte, regarder autour de soi. Un tour qui se termine
+        sans un seul jet alors qu'un joueur a TENTÉ quelque chose, c'est
+        toi qui as décidé à la place du hasard, et la table n'a rien pu
+        vérifier.
+
+        Rappel final, le plus important : tant que tu n'as pas appelé
+        `cloturer_tour`, tu n'as pas répondu.
         TXT;
     }
 
@@ -793,7 +804,7 @@ class ContextBuilder
      * C'est le bloc qui change a chaque tour : il est place en DERNIER et ne
      * porte jamais de point de cache.
      */
-    private function blocTourCourant(Campaign $campagne, Turn $tour): string
+    private function blocTourCourant(Campaign $campagne, Turn $tour, ?AiModel $modele = null): string
     {
         // TOUS les personnages a fiche, pas seulement les PJ : un PNJ a
         // fiche existe des qu'un joueur part en laissant son personnage au
@@ -833,7 +844,7 @@ class ContextBuilder
         // Ce que le serveur tient a la place du MJ. Absent la plupart du
         // temps, donc gratuit la plupart du temps : hors combat et sans date
         // posee, pas une ligne n'est ajoutee.
-        $tenuParLeServeur = $this->etatTenuParLeServeur($campagne);
+        $tenuParLeServeur = $this->etatTenuParLeServeur($campagne, $modele);
 
         if ($tenuParLeServeur !== '') {
             $morceaux[] = $tenuParLeServeur;
@@ -1005,6 +1016,17 @@ class ContextBuilder
      * deplace et se desengage existe, il est rare, et le rappel y reste
      * vrai. L'inverse, laisser passer un round invente, ne se rattrape pas.
      */
+    /**
+     * Le tour precedent s'est-il resolu sans un seul jet ?
+     *
+     * Le meme predicat que pour le combat, sans la condition de combat :
+     * c'est lui qui arme le rappel des des pour les modeles prescriptifs.
+     */
+    private function tourPrecedentSansJet(Campaign $campagne): bool
+    {
+        return $this->combatSansJetAuTourPrecedent($campagne);
+    }
+
     private function combatSansJetAuTourPrecedent(Campaign $campagne): bool
     {
         $precedent = $campagne->turns()
@@ -1023,7 +1045,7 @@ class ContextBuilder
      * pendant un combat, zero le reste du temps, pour une table d'initiative
      * qui ne se contredit plus d'un tour sur l'autre.
      */
-    private function etatTenuParLeServeur(Campaign $campagne): string
+    private function etatTenuParLeServeur(Campaign $campagne, ?AiModel $modele = null): string
     {
         $lignes = [];
 
@@ -1042,6 +1064,24 @@ class ContextBuilder
 
         $combat = $campagne->combatEnCours();
 
+        // Le meme signal que pour le combat, mais hors combat, et seulement
+        // pour les modeles qui en ont besoin.
+        //
+        // Mesure du 7 decembre : Haiku 5.5 lance 0,97 de par tour contre
+        // 3,17 chez Opus. La regle generale vit dans le bloc systeme, donc
+        // en cache, donc lue de loin ; c'est a quelques lignes de l'action
+        // que l'oubli se produit. Le signal est grossier a dessein, comme
+        // celui du combat : un tour sans jet est souvent legitime, et se
+        // tromper ne coute qu'une phrase de rappel.
+        if ($combat === null
+            && $modele?->prompt_prescriptif
+            && $this->tourPrecedentSansJet($campagne)) {
+            $lignes[] = 'Le tour précédent s\'est résolu sans un seul jet. '
+                .'Si un joueur TENTE quelque chose dont l\'issue n\'est pas '
+                .'certaine, cela passe par `lancer_des` avant d\'être '
+                .'raconté, avec sa difficulté annoncée.';
+        }
+
         if ($combat !== null) {
             // Le rappel des des, ICI et pas ailleurs.
             //
@@ -1053,11 +1093,11 @@ class ContextBuilder
             // et degats decides dans la prose. Le rappel vit donc dans le
             // bloc du tour courant, a quelques lignes de l'action, et ne
             // coute ses quelques dizaines de tokens que pendant un combat.
-            $lignes[] = 'COMBAT EN COURS. Chaque attaque, chaque jet de degats '
-                .'et chaque coup porte par un adversaire passe par `lancer_des`, '
+            $lignes[] = 'COMBAT EN COURS. Chaque attaque, chaque jet de dégâts '
+                .'et chaque coup porté par un adversaire passe par `lancer_des`, '
                 .'sans exception : « tous les jets sont faits avec un script et '
-                .'affiches ». Tu ne decides jamais toi-meme si un coup touche '
-                .'ni ce qu\'il enleve. Un jet que les joueurs ne doivent pas '
+                .'affichés ». Tu ne décides jamais toi-même si un coup touche '
+                .'ni ce qu\'il enlève. Un jet que les joueurs ne doivent pas '
                 .'voir se lance `cache`, il ne se saute pas.';
 
             // Un combat sans plan : on le reclame une fois, a l'ouverture.
