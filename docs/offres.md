@@ -2,7 +2,9 @@
 
 Document de travail, pas une décision. Il pose les **coûts réels mesurés**,
 puis une mécanique d'abonnement qui garantit une marge quel que soit le
-modèle choisi par le client. La demande de Cédric, dans ses mots : *« il
+modèle choisi par le client. Révisé le 7 décembre au soir : **la voix
+payante n'entre pas dans les offres**, les abonnés n'ont que les voix
+gratuites. La demande de Cédric, dans ses mots : *« il
 me faut une marge, quelle qu'elle soit »*, et *« pas de limitation sur les
 modèles, mais celui qui prend un modèle gourmand joue moins longtemps »*.
 
@@ -54,18 +56,35 @@ elle coûte donc :
 | Sonnet 5.5 | 2,14 $ | **8,55 $** (~7,90 €) |
 | Haiku 5.5 | 0,25 $ | **0,99 $** (~0,92 €) |
 
-### La voix coûte plus cher que le maître du jeu
+### La voix payante sort de l'offre
 
-Une narration fait ~1 640 signes, une séance ~50 000. À ~15 $ le million
-de signes chez OpenAI, **une séance lue à voix haute coûte ~0,80 $**.
+**Décision de Cédric, 7 décembre 2026 : les abonnés n'ont que les voix
+gratuites.** La voix payante d'OpenAI reste réservée à l'administrateur,
+et le mécanisme qui la réservera vraiment se construira plus tard.
 
-C'est **trois fois le prix du MJ en Haiku**, et plus du tiers de son prix
-en Sonnet. Une offre qui inclurait la voix sans la compter perdrait sa
-marge sur ce poste et nulle part ailleurs. Trois garde-fous existent déjà
-(cache par empreinte du texte, catalogue court, `voix_imposee` par
-l'hôte), mais **la voix doit entrer dans le compteur**, pas à côté.
+C'est une bonne décision, et le chiffre dit pourquoi : une séance lue par
+OpenAI fait ~50 000 signes, soit **~0,80 $**, c'est-à-dire **trois fois
+le prix du MJ en Haiku** et plus du tiers de son prix en Sonnet. Incluse
+dans un abonnement, elle aurait mangé la marge sur ce poste et nulle part
+ailleurs. Elle n'entre donc **pas** dans l'enveloppe des offres
+ci-dessous, et tout le chiffrage s'en trouve allégé d'autant.
 
-Les illustrations se facturent au token comme un tour : même règle.
+Ce que l'abonné garde : **Piper**, la synthèse locale du conteneur `tts`,
+gratuite et sans accès à Internet, et à défaut la voix du navigateur. La
+qualité descend d'un cran, le jeu ne perd rien d'essentiel.
+
+**Mais le gratuit n'est pas sans coût, il change seulement de nature.**
+Piper consomme du processeur sur notre machine : mesuré à 26 s pour une
+narration avec `tom` sur une machine à **seize cœurs**, ramené à 13 s par
+la synthèse des phrases en parallèle. **Le VPS de production a deux
+cœurs et trois gigaoctets**, et il fait déjà tourner MySQL, Redis,
+Reverb, la file et PHP. Une table qui écoute, ça passe ; dix tables qui
+écoutent en même temps, non. Le poste « voix » quitte la facture d'API
+pour entrer dans celle de **l'infrastructure**, et c'est là qu'il faudra
+le surveiller.
+
+Les illustrations, elles, se facturent au token comme un tour, et
+l'interrupteur du module reste éteint par défaut : voir §5.
 
 ---
 
@@ -75,8 +94,10 @@ Les illustrations se facturent au token comme un tour : même règle.
 
 L'unité interne est **notre coût**, en centimes. Chaque appel l'inscrit
 déjà dans `ai_calls.cost_usd` : le compteur n'invente rien, il débite ce
-qui a été payé. Tout passe par lui, sans exception — narration, création
-de fiche, ouverture, épilogue, compactage, voix, images.
+qui a été payé. Tout passe par lui, sans exception : narration, création
+de fiche, ouverture, épilogue, compactage. La voix payante n'y est pas,
+puisqu'elle n'est pas dans l'offre ; les images y entreront le jour où
+elles s'ouvriront aux abonnés.
 
 **La marge est alors garantie par construction** : on vend une enveloppe
 qui vaut la moitié du prix de l'abonnement. Quoi que le client choisisse,
@@ -106,7 +127,7 @@ nombre de joueurs.
 
 ---
 
-## 3. Trois offres chiffrées
+## 3. Quatre offres chiffrées
 
 Hypothèses de calcul : TVA 20 % si Cédric y est assujetti (voir §5),
 commission Stripe 1,5 % + 0,25 €, **enveloppe = 50 % du net encaissé**,
@@ -141,15 +162,16 @@ contraire, et c'est sur lui qu'on se serait trompé.
 
 ### Au-dessus, la clé du client
 
-Une table hebdomadaire **en Opus avec la voix** coûte 21,90 $ + 3,20 $ =
-25,10 $, soit ~23 € d'API par mois. À 50 % de marge, il faut vendre ~46 €
-nets, donc **~57 € TTC** : au-delà de ce qu'un particulier paie pour un
-loisir.
+La voix payante étant sortie de l'offre, **le palier à 50 € porte
+exactement une table hebdomadaire en Opus** : 21,90 $ de coût mensuel
+pour 21,96 $ d'enveloppe. C'est juste, mais c'est juste.
 
-Le chemin raisonnable est alors **la clé API du client** : il apporte sa
-clé Anthropic, on ne facture que la plateforme (~10 €/mois, marge
-intégrale, zéro risque). La couture est déjà prévue dans le code, et
-c'est ce qui rend Opus soutenable sans jamais vendre à perte.
+Au-delà — deux séances par semaine en Opus, soit 43,80 $ par mois — il
+faudrait vendre ~100 € TTC, ce qu'aucun particulier ne paiera pour un
+loisir. Le chemin raisonnable est alors **la clé API du client** : il
+apporte sa clé Anthropic, on ne facture que la plateforme (~10 €/mois,
+marge intégrale, zéro risque d'API). La couture est déjà prévue dans le
+code, et c'est ce qui rend Opus soutenable sans jamais vendre à perte.
 
 ---
 
@@ -174,8 +196,9 @@ six mois de marge.
 en Haiku, soit **0,15 $**. C'est moins cher qu'un clic publicitaire, et
 c'est le seul moyen de montrer ce que le produit fait.
 
-**La voix et les images se débitent du même compteur.** Sinon elles
-mangent la marge sans apparaître nulle part.
+**Les images se débitent du même compteur**, si le module est un jour
+allumé pour les abonnés. La voix payante, elle, n'est plus un risque de
+marge : elle n'est pas dans l'offre.
 
 ---
 
@@ -190,16 +213,25 @@ mangent la marge sans apparaître nulle part.
    client). Cela change les chiffres du §3, pas la mécanique. Le net de
    24,30 € sur 30 € TTC est le même chiffre que celui relevé au banc du
    6 décembre : les deux calculs tombent juste.
-2. **Les prix exacts et les noms.** Les trois paliers ci-dessus sont une
-   proposition qui tombe juste sur les usages réels ; 5/15/30 était son
-   exemple, et il fonctionne.
+2. **Les prix exacts et les noms.** Les quatre paliers ci-dessus sont une
+   proposition qui tombe juste sur les usages réels ; 5/15/30 était ton
+   exemple, et le quatrième à 50 € est né de la mesure de production.
 3. **Le taux de marge.** 50 % est un point de départ confortable. À 40 %,
    l'enveloppe grossit d'un cinquième et l'offre devient plus généreuse ;
    à 60 %, c'est l'inverse. Le reste du document ne change pas.
-4. **La voix : incluse ou en option ?** Elle coûte plus que le MJ en
-   Haiku. Trois réponses possibles : incluse et débitée du compteur
-   (simple, honnête), réservée aux deux offres hautes (plus vendeur), ou
-   en supplément mensuel.
+4. **Les images suivent-elles la voix ?** Elles passent par la même clé
+   OpenAI, et elles se facturent au token. Deux réponses cohérentes :
+   réservées à l'administrateur comme la voix, ou ouvertes aux abonnés et
+   débitées de leur enveloppe. Le module est éteint par défaut, rien ne
+   presse, mais la question est la même et mérite la même réponse.
+5. **Quand réserver vraiment la voix payante.** Aujourd'hui en
+   production, `VOIX_MOTEUR=openai` et l'interrupteur
+   `voix_openai_enabled` est **allumé** : la voix payante est servie à
+   quiconque joue, pas seulement à l'administrateur. Sans abonné, cela
+   ne coûte rien ; le jour où il y en a, il faudra soit couper
+   l'interrupteur global (tout le monde retombe sur Piper, y compris
+   toi), soit ajouter la condition de rôle dans `VoixDeLaPartie`, qui
+   est le seul point où la voix d'une partie se résout.
 
 ### À construire (rien n'existe aujourd'hui)
 
