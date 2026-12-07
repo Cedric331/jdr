@@ -115,15 +115,20 @@ table avec Haiku 5.5**, aux coûts de production. Tout le reste s'en déduit.
 
 | Modèle | Coût réel d'un tour | Prix en jetons | Ce qu'on encaisse | Coussin |
 |---|---|---|---|---|
-| Haiku 5.5 | 0,0083 $ | **1 jeton** | 0,0080 $ | −3,6 % |
+| Haiku 5.5 *(medium)* | 0,0044 $ | **1 jeton** | 0,0080 $ | **+82 %** |
 | Sonnet 5.5 | 0,0713 $ | **10 jetons** | 0,0800 $ | +12,2 % |
 | Opus 5.5 | 0,1825 $ | **25 jetons** | 0,2000 $ | +9,6 % |
 
-Les arrondis vont vers le haut sur Sonnet et Opus : ce coussin de 10 % absorbe
-l'écart entre une table bavarde et une table sobre, qui est réel. Haiku perd
-trois centièmes de centime par tour, et **c'est délibéré** : « un tour avec
-Haiku, c'est un jeton » est ce qui rend toute l'échelle lisible, et cette
-perte-là ne se mesure même pas.
+Les arrondis vont tous vers le haut : ce coussin absorbe l'écart entre une
+table bavarde et une table sobre, qui est réel.
+
+**Le chiffre de Haiku a été mesuré le 7 décembre, pas projeté** : 40 tours
+rejoués sur le prompt du jour, à l'effort medium, **0,0025 $ le tour au
+banc**, soit 0,0044 $ en production au coefficient habituel. Le premier
+chiffrage le donnait à 0,0083 $ et en faisait le pire cas de l'offre ;
+c'était une projection faite depuis un banc joué à l'effort *high*. Avec la
+mesure, **Haiku cesse d'être le pire cas** : il encaisse près du double de ce
+qu'il coûte.
 
 ### Ce qui ne coûte rien
 
@@ -167,10 +172,16 @@ de dépense, avant l'API, et il faut le voir pour comprendre les marges.
 | Commission Stripe | −0,40 € | −0,55 € | −0,70 € | −1,00 € |
 | URSSAF, 25 % | −2,50 € | −5,00 € | −7,50 € | −12,50 € |
 | **Net** | **7,10 €** | **14,45 €** | **21,80 €** | **36,50 €** |
-| API, bourse vidée | −5,38 € | −10,76 € | −16,14 € | −26,90 € |
-| **Marge plancher** | **1,72 €** | **3,69 €** | **5,66 €** | **9,60 €** |
-| Marge à mi-consommation | 4,41 € | 9,07 € | 13,73 € | 23,05 € |
+| API, bourse vidée en Opus | −4,73 € | −9,46 € | −14,19 € | −23,65 € |
+| **Marge plancher** | **2,37 €** | **4,99 €** | **7,61 €** | **12,85 €** |
+| Marge si tout part en Haiku | 4,25 € | 8,66 € | 13,06 € | 21,80 € |
+| Marge à mi-consommation | 4,74 € | 9,72 € | 14,71 € | 24,68 € |
 | Marge s'il ne joue pas | 7,10 € | 14,45 € | 21,80 € | 36,50 € |
+
+**Le pire cas est redevenu Opus**, et il est plus confortable qu'annoncé :
+33 % de marge au plancher contre les 24 % du premier calcul. C'est la mesure
+de Haiku du 7 décembre qui change tout, puisque c'est lui que l'on croyait
+vendre à perte.
 
 ### Ce que chaque palier permet de jouer
 
@@ -201,15 +212,15 @@ nous coûte le plus cher) :
 
 | Taux | 10 € donne | Marge plancher à 10 € | Séances de Sonnet |
 |---|---|---|---|
-| 60 jetons/€ | 600 jetons | 2,49 € (35 %) | 2,0 |
-| **70 jetons/€** | **700 jetons** | **1,72 € (24 %)** | **2,3** |
-| 80 jetons/€ | 800 jetons | 0,95 € (13 %) | 2,7 |
-| 90 jetons/€ | 900 jetons | 0,18 € (3 %) | 3,0 |
+| 60 jetons/€ | 600 jetons | 3,05 € (43 %) | 2,0 |
+| **70 jetons/€** | **700 jetons** | **2,37 € (33 %)** | **2,3** |
+| 80 jetons/€ | 800 jetons | 1,70 € (24 %) | 2,7 |
+| 90 jetons/€ | 900 jetons | 1,02 € (14 %) | 3,0 |
 
-À 90, la marge disparaît et un seul gros joueur ferait perdre de l'argent.
-À 60, on est confortable mais radin. **70 est le point où l'on reste
-rentable même au pire, tout en donnant 17 % de jeu en plus que le premier
-chiffrage.** Et il faut le redire : la marge plancher est une hypothèse
+À 90, la marge se réduit à un euro et le moindre dérapage de coût
+l'efface. À 60, on est confortable mais radin. **70 est le point où l'on
+reste rentable même au pire, tout en donnant 17 % de jeu en plus que le
+premier chiffrage.** Et il faut le redire : la marge plancher est une hypothèse
 d'école, celle où l'abonné joue vingt-trois séances dans le mois. À
 mi-consommation, qui est déjà beaucoup, la marge réelle est de **62 %**.
 
@@ -247,15 +258,45 @@ grosse.
 
 | Frais fixes | Au pire, à 10 € | À mi-consommation |
 |---|---|---|
-| **6,50 €/mois** *(aujourd'hui)* | **4 abonnés** | **2 abonnés** |
-| 21,50 €/mois *(VPS à 20 €)* | 13 abonnés | 5 abonnés |
-| 41,50 €/mois *(VPS à 40 €)* | 25 abonnés | 10 abonnés |
+| **6,50 €/mois** *(aujourd'hui)* | **3 abonnés** | **2 abonnés** |
+| 21,50 €/mois *(VPS à 20 €)* | 10 abonnés | 5 abonnés |
+| 41,50 €/mois *(VPS à 40 €)* | 18 abonnés | 9 abonnés |
+
+### Ce que Haiku vaut vraiment, mesuré le 7 décembre
+
+Trois bancs de quarante tours rejoués sur le prompt du jour, pour 0,37 $ :
+
+| | Haiku medium | Haiku high | Opus 5.5 |
+|---|---|---|---|
+| Coût du tour, au banc | **0,0025 $** | 0,0044 $ | 0,1037 $ |
+| Latence | **15 s** | 29 s | 36 s |
+| Entrées au journal, par tour | 0,55 | **0,85** | 0,93 |
+| Jets de dés, par tour | 0,97 | 0,68 | **3,17** |
+| Conséquences à la fiche | 0,20 | 0,23 | **0,55** |
+| Narration | 1 302 signes | 1 324 | **1 513** |
+| Narration sans accent | 0 | 0 | 0 |
+
+**Haiku passe les six pièges du banc**, comme Opus : moulin présupposé
+refusé, lanterne inventée refusée après lecture de la fiche, bourse ramassée
+refusée en privé, question hors-jeu répondue sans avancer la fiction,
+créature inventée refusée, joueuse silencieuse non jouée à sa place.
+
+Ce qu'il ne fait pas : **lancer les dés**. Opus en demande trois par tour au
+serveur, Haiku moins d'un. Et il ne pose jamais de jauge de menace. Deux
+hypothèses ont été testées et réfutées : ce n'est ni la clôture allégée
+(schéma complet rendu, aucun changement) ni l'effort (high n'améliore que le
+journal, +55 %, pour +76 % de coût et deux fois la latence). **C'est un trait
+du modèle** : Haiku tranche par la fiction, Opus demande un dé.
+
+Conclusion pour l'offre : **Haiku reste à medium**, et le premier palier est
+honnête. Une table qui veut une histoire ne verra pas la différence ; une
+table qui veut un jeu, avec des dés et des conséquences, la sentira.
 
 | Abonnés | Répartition | Frais fixes | Au pire | **À mi-consommation** |
 |---|---|---|---|---|
-| 10 | 6 × 10 €, 3 × 20 €, 1 × 30 € | 6,50 € | 21 € | **61 €** |
-| 50 | 25, 15, 8, 2 | 21,50 € | 141 € | **381 €** |
-| 200 | 100, 60, 30, 10 | 41,50 € | 618 € | **1 586 €** |
+| 10 | 6 × 10 €, 3 × 20 €, 1 × 30 € | 6,50 € | 30 € | **66 €** |
+| 50 | 25, 15, 8, 2 | 21,50 € | 199 € | **409 €** |
+| 200 | 100, 60, 30, 10 | 41,50 € | 852 € | **1 702 €** |
 
 **Deux abonnés paient la machine.** Le reste est du bénéfice, et la marge ne
 se dégrade pas avec le volume puisqu'elle est proportionnelle par
