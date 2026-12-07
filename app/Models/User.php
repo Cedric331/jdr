@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\CampaignRole;
+use App\Mail\MotDePasseModifie;
 use App\Services\Jeu\HospitaliteService;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * @property int $id
@@ -25,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $email_verified_at
  * @property string $password
  * @property bool $is_admin
+ * @property ?array<string, bool> $notifications
  * @property ?Carbon $created_at
  * @property ?Carbon $updated_at
  */
@@ -47,6 +50,22 @@ class User extends Authenticatable implements FilamentUser
             app(HospitaliteService::class)
                 ->avantSuppressionDuCompte($joueur);
         });
+
+        // Le seul courriel qui s'adresse a quelqu'un qui n'a peut-etre
+        // rien demande, et c'est tout son interet : un compte vole se
+        // reconnait a ce message. Sur l'evenement du modele, donc quel
+        // que soit le chemin : reglages, lien de reinitialisation,
+        // administration.
+        static::updated(function (self $joueur): void {
+            if (! $joueur->wasChanged('password')) {
+                return;
+            }
+
+            Mail::to($joueur)->queue(new MotDePasseModifie(
+                prenom: $joueur->name,
+                lienOubli: route('password.request'),
+            ));
+        });
     }
 
     /**
@@ -62,6 +81,9 @@ class User extends Authenticatable implements FilamentUser
             // taille, largeurs, polices). Le navigateur reste la source
             // immediate ; elle le resynchronise d'un appareil a l'autre.
             'reglages_lecture' => 'array',
+            // Les familles de courriels que ce compte accepte. Null vaut
+            // « toutes » : rejoindre une table ne demande aucun reglage.
+            'notifications' => 'array',
         ];
     }
 
@@ -80,7 +102,7 @@ class User extends Authenticatable implements FilamentUser
     public function campaigns(): BelongsToMany
     {
         return $this->belongsToMany(Campaign::class)
-            ->withPivot(['role', 'active', 'last_seen_at'])
+            ->withPivot(['role', 'active', 'last_seen_at', 'notifications'])
             ->withTimestamps();
     }
 

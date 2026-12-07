@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Mail\CourrierDEssai;
 use App\Models\ChronicleEntry;
 use App\Models\User;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Les obligations d'un site devenu public (6 decembre 2026) : des pages
@@ -42,6 +46,43 @@ it('envoie l essai de courrier par le transport configure', function (): void {
 
     $this->artisan('jdr:courrier-essai', ['adresse' => 'cedric@exemple.fr'])
         ->assertSuccessful();
+
+    // L'essai passe par le MEME gabarit que les courriels du jeu : il
+    // verifie le transport, et montre ce que les joueurs recevront.
+    Mail::assertSent(CourrierDEssai::class, fn ($mail) => $mail->hasTo('cedric@exemple.fr'));
+});
+
+/**
+ * Les deux courriels que Laravel ecrit a notre place partaient en anglais
+ * (« Hello! », « Reset Password ») sur une application entierement
+ * francaise, et celui du mot de passe est le premier qu'un joueur public
+ * recoit. Ils sont reecrits dans notre gabarit.
+ */
+it('ecrit en francais le courriel de mot de passe oublie', function (): void {
+    $joueur = User::factory()->create(['email' => 'cedric@exemple.fr']);
+
+    Notification::fake();
+
+    $this->post(route('password.email'), ['email' => $joueur->email]);
+
+    Notification::assertSentTo($joueur, ResetPassword::class, function ($notification) use ($joueur) {
+        $courriel = $notification->toMail($joueur);
+
+        expect($courriel->subject)->toContain('mot de passe')
+            ->and($courriel->markdown)->toBe('mail.mot-de-passe-oublie')
+            ->and($courriel->viewData['lien'])->toContain('reset-password');
+
+        return true;
+    });
+});
+
+it('ecrit en francais le courriel de verification d adresse', function (): void {
+    $joueur = User::factory()->unverified()->create();
+
+    $courriel = (new VerifyEmail)->toMail($joueur);
+
+    expect($courriel->subject)->toContain('confirmez votre adresse')
+        ->and($courriel->markdown)->toBe('mail.verifier-adresse');
 });
 
 it('reserve la Chronique entiere aux joueurs connectes', function (): void {

@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Mail\InvitationALaTable;
 use App\Models\Campaign;
 use App\Models\Invitation;
 use App\Services\Invitations\InvitationService;
+use App\Systemes\Registre;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -17,10 +20,15 @@ class InvitationController extends Controller
 {
     public function __construct(
         private readonly InvitationService $invitations,
+        private readonly Registre $systemes,
     ) {}
 
     /**
-     * L'hote fabrique un lien d'invitation a sa partie.
+     * L'hote invite a sa partie.
+     *
+     * Sans adresse, il fabrique un lien partageable qu'il colle ou il
+     * veut. Avec une adresse, le courriel part a sa place : un lien nu
+     * dans une conversation ne dit ni qui invite, ni a quoi.
      */
     public function store(Request $request, Campaign $partie): RedirectResponse
     {
@@ -30,17 +38,38 @@ class InvitationController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
         ]);
 
+        $adresse = $donnees['email'] ?? null;
+
         $invitation = $this->invitations->pourUnePartie(
             campagne: $partie,
             parrain: Auth::user(),
-            email: $donnees['email'] ?? null,
+            email: $adresse,
         );
 
-        return back()->with('invitation', [
-            'lien' => route('invitations.rejoindre', $invitation->token),
+        $lien = route('invitations.rejoindre', $invitation->token);
+
+        if ($adresse !== null) {
+            // Des scalaires, et le lien EN CLAIR : la base n'en garde que
+            // l'empreinte, il n'existe qu'ici.
+            Mail::to($adresse)->send(new InvitationALaTable(
+                titre: $partie->title,
+                hote: Auth::user()->name,
+                jeu: $this->systemes->pourLaPartie($partie)->nom(),
+                lien: $lien,
+                expireLe: $invitation->expires_at?->translatedFormat('j F Y') ?? '',
+            ));
+        }
+
+        $retour = back()->with('invitation', [
+            'lien' => $lien,
             'expire' => $invitation->expires_at?->toIso8601String(),
             'utilisations' => $invitation->max_uses,
+            'envoyeeA' => $adresse,
         ]);
+
+        return $adresse === null
+            ? $retour
+            : $retour->with('succes', "Invitation envoyée à {$adresse}.");
     }
 
     /**

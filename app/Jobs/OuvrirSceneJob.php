@@ -10,6 +10,7 @@ use App\Enums\CampaignStatus;
 use App\Enums\MessageChannel;
 use App\Enums\SceneStatus;
 use App\Events\MessagePosted;
+use App\Mail\PartieCommence;
 use App\Models\Campaign;
 use App\Models\Message;
 use App\Models\Scene;
@@ -21,11 +22,14 @@ use App\Services\Gm\CostGuard;
 use App\Services\Gm\ScenePromptBuilder;
 use App\Services\Gm\TamponDeNarration;
 use App\Services\Gm\TurnOutcomeApplier;
+use App\Services\Jeu\PreferencesDeNotification;
 use App\Services\Jeu\TurnService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -208,6 +212,38 @@ class OuvrirSceneJob implements ShouldQueue
 
         // Le premier tour s'ouvre sur la scene qui vient d'etre posee.
         $tours->ouvrir($campagne->fresh(), $scene);
+
+        $this->annoncerLOuverture($campagne, $resultat->narration);
+    }
+
+    /**
+     * Prevenir la table que le recit a commence.
+     *
+     * C'est le moment le plus attendu d'une table asynchrone, et le seul
+     * que personne ne peut prevoir : chacun cree sa fiche, puis attend
+     * que l'hote lance. La scene s'ecrit en une minute d'appel, souvent
+     * apres que tout le monde a ferme l'onglet.
+     */
+    private function annoncerLOuverture(Campaign $campagne, string $narration): void
+    {
+        // Les premieres lignes seulement : le courriel donne envie
+        // d'ouvrir la salle, il ne la remplace pas.
+        $extrait = trim(Str::limit(trim($narration), 400));
+
+        $preferences = app(PreferencesDeNotification::class);
+
+        foreach ($campagne->members as $joueur) {
+            if (! $preferences->veut($joueur, 'lancement', $campagne)) {
+                continue;
+            }
+
+            Mail::to($joueur)->queue(new PartieCommence(
+                titre: $campagne->title,
+                prenom: $joueur->name,
+                scene: $extrait,
+                lienPartie: route('parties.show', $campagne->slug),
+            ));
+        }
     }
 
     private function prevenir(Campaign $campagne, string $raison): void

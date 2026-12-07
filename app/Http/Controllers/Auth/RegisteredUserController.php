@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Mail\BienvenueAuSeuil;
 use App\Models\AppSetting;
 use App\Models\User;
 use App\Services\Invitations\InvitationService;
@@ -12,6 +13,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rules;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -51,6 +53,13 @@ class RegisteredUserController extends Controller
         );
 
         event(new Registered($utilisateur));
+
+        // Le mot de bienvenue ne part QUE par cette porte : l'invite, lui,
+        // vient de recevoir son invitation.
+        Mail::to($utilisateur)->queue(new BienvenueAuSeuil(
+            prenom: strtok($utilisateur->name, ' ') ?: $utilisateur->name,
+            lien: route('parties.index'),
+        ));
 
         Auth::login($utilisateur);
 

@@ -6,12 +6,15 @@ namespace App\Services\Invitations;
 
 use App\Enums\CampaignRole;
 use App\Enums\CampaignStatus;
+use App\Mail\JoueurARejoint;
 use App\Models\Campaign;
 use App\Models\Invitation;
 use App\Models\User;
 use App\Services\Jeu\MessageService;
+use App\Services\Jeu\PreferencesDeNotification;
 use App\Services\Jeu\TurnService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -94,7 +97,9 @@ class InvitationService
      */
     public function accepter(Invitation $invitation, User $utilisateur): ?Campaign
     {
-        return DB::transaction(function () use ($invitation, $utilisateur): ?Campaign {
+        $arrive = false;
+
+        $campagne = DB::transaction(function () use ($invitation, $utilisateur, &$arrive): ?Campaign {
             // La validite se verifie SOUS verrou, dans la transaction : deux
             // acceptations simultanees du meme lien se comptaient toutes les
             // deux sous le plafond et le depassaient d'une unite.
@@ -122,6 +127,8 @@ class InvitationService
             if ($dejaMembre) {
                 return $campagne;
             }
+
+            $arrive = true;
 
             // Une histoire close ne se rejoint pas. Une partie EN COURS,
             // si, depuis le 6 decembre 2026 : une campagne de trois mois
@@ -163,6 +170,31 @@ class InvitationService
 
             return $campagne;
         });
+
+        // HORS transaction : un courriel part en file, et une file qui
+        // depose pendant une transaction peut traiter le job avant le
+        // commit. L'hote est le seul prevenu, et seulement s'il y a
+        // vraiment quelqu'un de nouveau a la table.
+        if ($arrive && $campagne !== null) {
+            $hote = $campagne->owner;
+
+            $aPrevenir = $hote !== null
+                && $hote->id !== $utilisateur->id
+                && app(PreferencesDeNotification::class)
+                    ->veut($hote, 'table', $campagne);
+
+            if ($aPrevenir) {
+                Mail::to($hote)->queue(new JoueurARejoint(
+                    titre: $campagne->title,
+                    prenom: $hote->name,
+                    arrivant: $utilisateur->name,
+                    lienPartie: route('parties.show', $campagne->slug),
+                    partieLancee: $campagne->status !== CampaignStatus::Brouillon,
+                ));
+            }
+        }
+
+        return $campagne;
     }
 
     public function revoquer(Invitation $invitation): void

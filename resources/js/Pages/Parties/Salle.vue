@@ -718,16 +718,38 @@ watch(ONGLETS, (liste) => {
 
 const lienInvitation = ref(null);
 const copie = ref(false);
+const emailInvite = ref('');
+const invitationEnvoyee = ref(null);
 
-const inviter = () =>
+/**
+ * Inviter : un lien à coller, ou un courriel qui part.
+ *
+ * Sans adresse, l'hôte récupère un lien partageable, bon pour cinq
+ * entrées : c'est ce qu'on colle dans la conversation du groupe. Avec une
+ * adresse, l'invitation part d'ici, personnelle et à usage unique, et le
+ * courriel dit qui invite et à quoi, ce qu'un lien nu ne dit jamais.
+ */
+const inviter = (adresse = null) =>
     router.post(
         route('parties.invitations.store', props.partie.slug),
-        {},
+        adresse ? { email: adresse } : {},
         {
             preserveScroll: true,
             onSuccess: () => {
-                lienInvitation.value =
-                    page.props.flash?.invitation?.lien ?? null;
+                const invitation = page.props.flash?.invitation ?? null;
+
+                invitationEnvoyee.value = invitation?.envoyeeA ?? null;
+
+                // Un lien personnel ne se colle pas dans un groupe : il ne
+                // vaut qu'une entrée, et il est déjà parti chez son
+                // destinataire.
+                if (!invitation?.envoyeeA) {
+                    lienInvitation.value = invitation?.lien ?? null;
+                }
+
+                if (invitation?.envoyeeA) {
+                    emailInvite.value = '';
+                }
             },
         },
     );
@@ -976,24 +998,64 @@ const copier = async () => {
         </div>
 
         <div
-            v-if="lienInvitation && partie.peutInviter"
-            class="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm dark:border-amber-900/60 dark:bg-amber-950/40 sm:px-6"
+            v-if="(lienInvitation || invitationEnvoyee) && partie.peutInviter"
+            class="flex flex-col gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm dark:border-amber-900/60 dark:bg-amber-950/40 sm:px-6"
         >
-            <span class="text-amber-900 dark:text-amber-200"
-                >Lien d'invitation :</span
+            <div
+                v-if="lienInvitation"
+                class="flex flex-wrap items-center gap-2"
             >
-            <code
-                class="flex-1 truncate rounded bg-parchemin-50 px-2 py-1 text-xs text-stone-700 dark:bg-encre-800 dark:text-stone-300"
+                <span class="text-amber-900 dark:text-amber-200"
+                    >Lien d'invitation :</span
+                >
+                <code
+                    class="flex-1 truncate rounded bg-parchemin-50 px-2 py-1 text-xs text-stone-700 dark:bg-encre-800 dark:text-stone-300"
+                >
+                    {{ lienInvitation }}
+                </code>
+                <button
+                    type="button"
+                    class="rounded bg-amber-600 px-2.5 py-1 text-xs text-white transition hover:bg-amber-500"
+                    @click="copier"
+                >
+                    {{ copie ? 'Copié' : 'Copier' }}
+                </button>
+            </div>
+
+            <!-- Ou l'envoyer soi-même : le courriel dit qui invite, à quoi,
+                 et jusqu'à quand le lien vaut. -->
+            <form
+                class="flex flex-wrap items-center gap-2"
+                @submit.prevent="inviter(emailInvite)"
             >
-                {{ lienInvitation }}
-            </code>
-            <button
-                type="button"
-                class="rounded bg-amber-600 px-2.5 py-1 text-xs text-white transition hover:bg-amber-500"
-                @click="copier"
-            >
-                {{ copie ? 'Copié' : 'Copier' }}
-            </button>
+                <label
+                    class="text-amber-900 dark:text-amber-200"
+                    for="invitation-courriel"
+                >
+                    Par courriel :
+                </label>
+                <input
+                    id="invitation-courriel"
+                    v-model="emailInvite"
+                    type="email"
+                    placeholder="adresse@exemple.fr"
+                    class="min-w-0 flex-1 rounded border-parchemin-300 bg-parchemin-50 px-2 py-1 text-xs text-stone-700 focus:border-laiton-400 focus:ring-laiton-400 dark:border-encre-700 dark:bg-encre-800 dark:text-stone-300"
+                />
+                <button
+                    type="submit"
+                    class="rounded bg-amber-600 px-2.5 py-1 text-xs text-white transition hover:bg-amber-500 disabled:opacity-50"
+                    :disabled="!emailInvite"
+                >
+                    Envoyer
+                </button>
+
+                <span
+                    v-if="invitationEnvoyee"
+                    class="text-xs text-lierre-700 dark:text-lierre-400"
+                >
+                    Invitation envoyée à {{ invitationEnvoyee }}.
+                </span>
+            </form>
         </div>
 
         <div class="flex flex-1 overflow-hidden">

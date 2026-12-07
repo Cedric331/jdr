@@ -8,9 +8,11 @@ use App\Enums\CampaignRole;
 use App\Enums\CampaignStatus;
 use App\Enums\CharacterKind;
 use App\Enums\CharacterStatus;
+use App\Mail\TableConfiee;
 use App\Models\Campaign;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 
 /**
@@ -76,6 +78,18 @@ class HospitaliteService
                 "{$nouvelHote->name} devient l'hôte de la table."
                 .($ancienHote !== null ? " {$ancienHote->name} reste à la table, en joueur." : ''),
             );
+        }
+
+        // L'heritier ne l'a pas forcement demande : quand un compte part,
+        // la table lui tombe dessus. Il se reveille responsable du budget
+        // qu'elle depense et de sa fin, il faut qu'il le sache.
+        if (app(PreferencesDeNotification::class)->veut($nouvelHote, 'table', $partie)) {
+            Mail::to($nouvelHote)->queue(new TableConfiee(
+                titre: $partie->title,
+                prenom: $nouvelHote->name,
+                ancienHote: $ancienHote?->name,
+                lienPartie: route('parties.show', $partie->slug),
+            ));
         }
     }
 

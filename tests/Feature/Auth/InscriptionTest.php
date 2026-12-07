@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use App\Enums\CampaignStatus;
+use App\Mail\BienvenueAuSeuil;
 use App\Models\AppSetting;
 use App\Models\Campaign;
 use App\Models\Invitation;
 use App\Models\User;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * L'inscription a deux portes : la publique, gouvernee par un interrupteur
@@ -50,6 +52,8 @@ it('fait disparaitre le formulaire public quand l interrupteur est coupe', funct
 });
 
 it('cree un compte par la porte publique, sans partie a rejoindre', function (): void {
+    Mail::fake();
+
     $this->post(route('inscription.ouverte.store'), [
         'name' => 'Baldric',
         'email' => 'baldric@exemple.fr',
@@ -66,6 +70,35 @@ it('cree un compte par la porte publique, sans partie a rejoindre', function ():
     expect($compte)->not->toBeNull()
         ->and($compte->email_verified_at)->not->toBeNull()
         ->and($compte->campaigns()->count())->toBe(0);
+
+    // Celui qui arrive de lui-meme n'a recu aucun courriel : le mot de
+    // bienvenue est le premier, et il dit par ou commencer.
+    Mail::assertQueued(BienvenueAuSeuil::class, function ($courriel) use ($compte) {
+        expect($courriel->prenom)->toBe('Baldric');
+
+        return $courriel->hasTo($compte->email);
+    });
+});
+
+/**
+ * L'invite, lui, vient de recevoir son invitation : deux courriels en
+ * trente secondes seraient du bruit.
+ */
+it('n envoie pas le mot de bienvenue a qui entre par une invitation', function (): void {
+    Mail::fake();
+
+    $invitation = Invitation::factory()->create(['email' => null]);
+
+    $this->post(route('inscription.store', $invitation->token), [
+        'name' => 'Berwen',
+        'email' => 'berwen@exemple.fr',
+        'password' => 'motdepasse-solide',
+        'password_confirmation' => 'motdepasse-solide',
+    ]);
+
+    $this->assertAuthenticated();
+
+    Mail::assertNothingQueued();
 });
 
 it('refuse la soumission publique quand l interrupteur est coupe', function (): void {

@@ -12,6 +12,7 @@ use App\Enums\SheetStatus;
 use App\Enums\TurnStatus;
 use App\Jobs\RecapSeanceJob;
 use App\Mail\PartieEnCorbeille;
+use App\Mail\PartieRestauree;
 use App\Models\AiModel;
 use App\Models\AppSetting;
 use App\Models\Campaign;
@@ -835,6 +836,20 @@ class CampaignController extends Controller
 
         if ($partie->enCorbeille()) {
             $partie->update(['pending_deletion_at' => null]);
+
+            // Une boucle qui s'ouvre doit se refermer : chaque joueur a
+            // recu l'annonce d'une fin, certains ont exporte pour rien.
+            // Memes destinataires que la mise a la corbeille.
+            $partie->members()
+                ->whereKeyNot(Auth::id())
+                ->get()
+                ->each(fn (User $joueur) => Mail::to($joueur)->queue(
+                    new PartieRestauree(
+                        titre: $partie->title,
+                        prenom: $joueur->name,
+                        lienPartie: route('parties.show', $partie->slug),
+                    ),
+                ));
         }
 
         return back()->with('succes', "« {$partie->title} » est restaurée.");

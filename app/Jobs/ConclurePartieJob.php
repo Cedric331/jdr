@@ -16,6 +16,7 @@ use App\Enums\SheetStatus;
 use App\Enums\TurnStatus;
 use App\Events\MessagePosted;
 use App\Events\PartieTerminee;
+use App\Mail\HistoireClose;
 use App\Models\Campaign;
 use App\Models\Character;
 use App\Models\ChronicleEntry;
@@ -27,11 +28,13 @@ use App\Services\Ai\NarrationResult;
 use App\Services\Gm\ConclusionPromptBuilder;
 use App\Services\Gm\CostGuard;
 use App\Services\Gm\TamponDeNarration;
+use App\Services\Jeu\PreferencesDeNotification;
 use App\Systemes\Registre;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
@@ -227,6 +230,43 @@ class ConclurePartieJob implements ShouldQueue
         }
 
         PartieTerminee::dispatch($campagne->fresh());
+
+        $this->annoncerLaFin($campagne->fresh());
+    }
+
+    /**
+     * Prevenir la table que l'histoire est close.
+     *
+     * L'epilogue arrive apres un dernier appel, parfois une minute apres
+     * que l'hote a ferme la table : les autres ne le lisent jamais si
+     * rien ne les rappelle. Et deux choses ne valent que maintenant : le
+     * livre a relier, et l'entree de Chronique qui attend leur accord.
+     */
+    private function annoncerLaFin(Campaign $campagne): void
+    {
+        $preferences = app(PreferencesDeNotification::class);
+
+        foreach ($campagne->members as $joueur) {
+            if (! $preferences->veut($joueur, 'fin', $campagne)) {
+                continue;
+            }
+
+            // La meme regle que la salle : l'entree suit le PERSONNAGE,
+            // pas le compte, et elle n'attend que si elle est en brouillon.
+            $aConfirmer = ChronicleEntry::query()
+                ->where('campaign_id', $campagne->id)
+                ->where('published', false)
+                ->whereHas('character', fn ($q) => $q->where('user_id', $joueur->id))
+                ->exists();
+
+            Mail::to($joueur)->queue(new HistoireClose(
+                titre: $campagne->title,
+                prenom: $joueur->name,
+                lienPartie: route('parties.show', $campagne->slug),
+                lienLivre: route('parties.livre', $campagne->slug),
+                chroniqueAConfirmer: $aConfirmer,
+            ));
+        }
     }
 
     /**

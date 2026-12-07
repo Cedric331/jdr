@@ -7,6 +7,8 @@ use App\Enums\CampaignRole;
 use App\Enums\CampaignStatus;
 use App\Enums\SheetStatus;
 use App\Jobs\OuvrirSceneJob;
+use App\Mail\InvitationALaTable;
+use App\Mail\PartieCommence;
 use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Character;
@@ -20,6 +22,7 @@ use App\Services\Gm\TurnOutcomeApplier;
 use App\Services\Invitations\InvitationService;
 use App\Services\Jeu\TurnService;
 use App\Services\Rules\RulesImporter;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 
 beforeEach(function (): void {
@@ -192,6 +195,60 @@ it('reserve la creation d invitations a l hote', function (): void {
         ->assertSessionHas('invitation');
 
     expect($partie->invitations()->count())->toBe(1);
+});
+
+/**
+ * L'hote invite aussi PAR COURRIEL (7 decembre 2026) : un lien nu colle
+ * dans une conversation ne dit ni qui invite, ni a quoi. L'invitation
+ * nominative ne vaut qu'une entree.
+ */
+it('envoie l invitation par courriel quand l hote donne une adresse', function (): void {
+    Mail::fake();
+
+    $partie = Campaign::factory()->create([
+        'owner_id' => $this->hote->id,
+        'status' => CampaignStatus::Brouillon,
+        'title' => 'La Compagnie du Val',
+    ]);
+    $partie->members()->attach($this->hote->id, ['role' => CampaignRole::Hote->value]);
+
+    $this->actingAs($this->hote)
+        ->post(route('parties.invitations.store', $partie), [
+            'email' => 'invite@exemple.fr',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('succes');
+
+    // Le courriel part en FILE, comme les autres : la reponse de l'hote
+    // ne doit pas attendre un serveur SMTP.
+    Mail::assertQueued(InvitationALaTable::class, function ($courriel) use ($partie) {
+        expect($courriel->titre)->toBe($partie->title)
+            ->and($courriel->hote)->toBe($this->hote->name)
+            // Le lien part EN CLAIR : la base n'en garde que l'empreinte.
+            ->and($courriel->lien)->toContain('/rejoindre/')
+            ->and($courriel->envelope()->subject)->toContain('vous invite');
+
+        return $courriel->hasTo('invite@exemple.fr');
+    });
+
+    expect($partie->invitations()->first()->max_uses)->toBe(1);
+});
+
+it('n envoie aucun courriel pour un simple lien partageable', function (): void {
+    Mail::fake();
+
+    $partie = Campaign::factory()->create([
+        'owner_id' => $this->hote->id,
+        'status' => CampaignStatus::Brouillon,
+    ]);
+    $partie->members()->attach($this->hote->id, ['role' => CampaignRole::Hote->value]);
+
+    $this->actingAs($this->hote)
+        ->post(route('parties.invitations.store', $partie))
+        ->assertSessionMissing('succes');
+
+    Mail::assertNothingQueued();
+    Mail::assertNothingSent();
 });
 
 /**
@@ -385,6 +442,8 @@ it('revoque les liens d invitation quand la scene s ouvre', function (): void {
         ->avecPrix(3, 15)
         ->create(['model_id' => 'modele-lancement', 'min_cacheable_tokens' => 10]);
 
+    Mail::fake();
+
     $hote = User::factory()->create();
     $partie = Campaign::factory()->create([
         'owner_id' => $hote->id,
@@ -411,4 +470,12 @@ it('revoque les liens d invitation quand la scene s ouvre', function (): void {
     expect($partie->fresh()->status)->toBe(CampaignStatus::EnCours)
         ->and($invitation->fresh()->revoked_at)->not->toBeNull()
         ->and($invitation->fresh()->estValide())->toBeFalse();
+
+    // Le moment le plus attendu d'une table asynchrone, et le seul que
+    // personne ne peut prevoir : la scene s'ecrit en une minute d'appel,
+    // souvent apres que tout le monde a ferme l'onglet.
+    Mail::assertQueued(
+        PartieCommence::class,
+        fn ($courriel) => $courriel->hasTo($hote->email),
+    );
 });

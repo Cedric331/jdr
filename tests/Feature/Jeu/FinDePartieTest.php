@@ -10,6 +10,7 @@ use App\Enums\ChronicleFate;
 use App\Enums\SceneStatus;
 use App\Enums\TurnStatus;
 use App\Jobs\ConclurePartieJob;
+use App\Mail\HistoireClose;
 use App\Models\AiCall;
 use App\Models\AiModel;
 use App\Models\Campaign;
@@ -28,6 +29,7 @@ use App\Services\Gm\CostGuard;
 use App\Services\Gm\TurnOutcomeApplier;
 use App\Services\Jeu\CampaignService;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * Une partie a une fin, et cette fin s'ecrit.
@@ -159,6 +161,8 @@ it('ecrit l epilogue, ferme le tour, la scene et la partie', function (): void {
         ],
     );
 
+    Mail::fake();
+
     (new ConclurePartieJob($this->partie->id, 'L\'hote met un terme a la partie.'))
         ->handle(
             app(ConclusionPromptBuilder::class),
@@ -167,6 +171,15 @@ it('ecrit l epilogue, ferme le tour, la scene et la partie', function (): void {
         );
 
     $this->partie->refresh();
+
+    // L'epilogue arrive apres un dernier appel, parfois une minute apres
+    // que l'hote a ferme la table : sans courriel, les autres ne le
+    // lisent jamais.
+    Mail::assertQueued(HistoireClose::class, function ($courriel) {
+        expect($courriel->lienLivre)->toContain('/livre');
+
+        return true;
+    });
 
     expect($this->partie->status)->toBe(CampaignStatus::Terminee)
         ->and($this->tour->fresh()->status)->toBe(TurnStatus::Resolu)

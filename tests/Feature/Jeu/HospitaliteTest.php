@@ -7,9 +7,11 @@ use App\Enums\CampaignRole;
 use App\Enums\CampaignStatus;
 use App\Enums\CharacterKind;
 use App\Enums\CharacterStatus;
+use App\Mail\TableConfiee;
 use App\Models\Campaign;
 use App\Models\Character;
 use App\Models\User;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * L'hospitalite d'une table, et le depart d'un compte (politique arbitree
@@ -32,6 +34,8 @@ function tableADeux($test): array
 }
 
 it('laisse l hote confier la table a un autre joueur', function (): void {
+    Mail::fake();
+
     [$partie, $hote, $joueur] = tableADeux($this);
 
     $this->actingAs($hote)
@@ -50,6 +54,14 @@ it('laisse l hote confier la table a un autre joueur', function (): void {
     // La table est prevenue par un message systeme.
     expect($partie->messages()->where('author_type', AuthorType::Systeme)
         ->where('content', 'like', '%Brenna devient l\'hôte%')->exists())->toBeTrue();
+
+    // Et l'heritier par courriel : il se reveille responsable d'une table,
+    // de ce qu'elle depense et de sa fin.
+    Mail::assertQueued(TableConfiee::class, function ($courriel) use ($joueur) {
+        expect($courriel->ancienHote)->toBe('Aldric');
+
+        return $courriel->hasTo($joueur->email);
+    });
 });
 
 it('refuse le transfert a qui n est pas l hote, ou hors de la table', function (): void {

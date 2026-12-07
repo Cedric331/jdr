@@ -6,6 +6,7 @@ use App\Enums\CampaignRole;
 use App\Enums\CampaignStatus;
 use App\Enums\MessageChannel;
 use App\Mail\PartieEnCorbeille;
+use App\Mail\PartieRestauree;
 use App\Models\Campaign;
 use App\Models\DiceRoll;
 use App\Models\Message;
@@ -58,12 +59,27 @@ it('ne previent pas deux fois si on remet une partie deja en corbeille', functio
 });
 
 it('laisse le proprietaire restaurer une partie en corbeille', function (): void {
+    Mail::fake();
+
     $this->partie->update(['pending_deletion_at' => now()]);
 
     $this->actingAs($this->hote)
         ->post(route('parties.restaurer', $this->partie));
 
     expect($this->partie->fresh()->enCorbeille())->toBeFalse();
+
+    // Une boucle qui s'ouvre se referme : chaque joueur a recu l'annonce
+    // d'une fin, certains ont exporte pour rien.
+    Mail::assertQueued(
+        PartieRestauree::class,
+        fn ($courriel) => $courriel->hasTo($this->joueur->email),
+    );
+
+    // L'hote s'est ravise lui-meme : il n'a pas besoin qu'on le lui dise.
+    Mail::assertNotQueued(
+        PartieRestauree::class,
+        fn ($courriel) => $courriel->hasTo($this->hote->email),
+    );
 });
 
 it('refuse la restauration a un simple joueur', function (): void {
