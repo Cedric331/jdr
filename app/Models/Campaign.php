@@ -196,7 +196,7 @@ class Campaign extends Model
     public function members(): BelongsToMany
     {
         return $this->belongsToMany(User::class)
-            ->withPivot(['role', 'active', 'last_seen_at'])
+            ->withPivot(['role', 'active', 'last_seen_at', 'notifications'])
             ->withTimestamps();
     }
 

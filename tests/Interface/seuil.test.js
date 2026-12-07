@@ -74,6 +74,22 @@ describe('Le registre des parties', () => {
         expect(page.find('svg').exists()).toBe(true);
     });
 
+    it('porte la cloche des notifications sur chaque partie', () => {
+        const page = mount(Index, {
+            ...coquilles,
+            props: {
+                parties: [unePartie()],
+                famillesDeNotification: [
+                    { cle: 'relance', libelle: 'La table vous attend', aide: '' },
+                ],
+            },
+        });
+
+        expect(
+            page.find('[aria-label^="Notifications de"]').exists(),
+        ).toBe(true);
+    });
+
     it('ne montre aucun onglet quand un seul etat est represente', () => {
         const page = mount(Index, {
             ...coquilles,

@@ -1,6 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import CarteAuTrait from '@/Components/Gravures/CarteAuTrait.vue';
+import ClocheDeNotifications from '@/Components/Jeu/ClocheDeNotifications.vue';
 import EmblemeMonde from '@/Components/Gravures/EmblemeMonde.vue';
 import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
@@ -9,6 +10,10 @@ import { useConfirmation } from '@/Composables/useConfirmation';
 
 const props = defineProps({
     parties: Array,
+    // Les familles de courriels et le reglage du compte : la cloche de
+    // chaque carte affine ce que le compte a deja decide.
+    famillesDeNotification: { type: Array, default: () => [] },
+    notificationsDuCompte: { type: Object, default: () => ({}) },
     // Les dernieres lignes publiees de la Chronique du monde (section 12),
     // la seule histoire qui franchit la frontiere d'une partie.
     chronique: { type: Array, default: () => [] },
@@ -412,8 +417,19 @@ const DESTINS = {
                                     </Link>
 
                                     <span
-                                        class="absolute bottom-4 right-4 flex gap-2"
+                                        class="absolute bottom-4 right-4 flex items-center gap-2"
                                     >
+                                        <!-- La cloche de la table : chacun
+                                             choisit ce qu'elle lui écrira,
+                                             et seulement pour lui. -->
+                                        <ClocheDeNotifications
+                                            :partie="partie"
+                                            :familles="famillesDeNotification"
+                                            :choix-du-compte="
+                                                notificationsDuCompte
+                                            "
+                                        />
+
                                         <!-- Une histoire close se relie : le
                                              livre est le souvenir qu'on
                                              montre. -->

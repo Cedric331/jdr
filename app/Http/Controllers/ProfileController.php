@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\Jeu\PreferencesDeNotification;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -17,11 +18,22 @@ class ProfileController extends Controller
     /**
      * Display the user's profile form.
      */
-    public function edit(Request $request): Response
-    {
+    public function edit(
+        Request $request,
+        PreferencesDeNotification $preferences,
+    ): Response {
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => session('status'),
+            // Les familles de courriels viennent du serveur, pas du
+            // gabarit : l'ecran du compte et celui du registre doivent
+            // proposer exactement les memes, et un seul endroit les
+            // nomme.
+            'notifications' => [
+                'familles' => $preferences->familles(),
+                'choix' => $preferences->pourLeCompte($request->user()),
+                'incompressibles' => PreferencesDeNotification::INCOMPRESSIBLES,
+            ],
         ]);
     }
 
@@ -38,6 +50,28 @@ class ProfileController extends Controller
      * un navigateur avec une vieille version du script ne doit pas voir
      * ses reglages rejetes parce qu'il envoie une cle de plus.
      */
+    /**
+     * Les familles de courriels que ce compte accepte.
+     *
+     * En JSON et sans redirection, comme les reglages de lecture : une
+     * case a cochee ne doit pas faire rendre toute la page.
+     */
+    public function notifications(
+        Request $request,
+        PreferencesDeNotification $preferences,
+    ): JsonResponse {
+        $donnees = $request->validate([
+            'notifications' => ['required', 'array'],
+        ]);
+
+        $preferences->enregistrerPourLeCompte(
+            $request->user(),
+            $donnees['notifications'],
+        );
+
+        return response()->json(status: 204);
+    }
+
     public function lecture(Request $request): JsonResponse
     {
         $donnees = $request->validate([

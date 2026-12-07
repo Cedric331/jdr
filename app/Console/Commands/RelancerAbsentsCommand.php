@@ -9,6 +9,7 @@ use App\Enums\TurnParticipationStatus;
 use App\Enums\TurnStatus;
 use App\Mail\TableVousAttend;
 use App\Models\Turn;
+use App\Services\Jeu\PreferencesDeNotification;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Mail;
@@ -47,6 +48,7 @@ class RelancerAbsentsCommand extends Command
             ->get();
 
         $envoyees = 0;
+        $preferences = app(PreferencesDeNotification::class);
 
         foreach ($tours as $tour) {
             $prets = $tour->participants()
@@ -58,6 +60,13 @@ class RelancerAbsentsCommand extends Command
                 ->get();
 
             foreach ($absents as $joueur) {
+                // Un joueur qui a coupe les relances n'est PAS marque :
+                // s'il les rallume, le tour en cours doit pouvoir le
+                // rappeler comme les autres.
+                if (! $preferences->veut($joueur, 'relance', $tour->campaign)) {
+                    continue;
+                }
+
                 Mail::to($joueur)->queue(new TableVousAttend(
                     titre: $tour->campaign->title,
                     prenom: $joueur->name,

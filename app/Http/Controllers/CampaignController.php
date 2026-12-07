@@ -30,6 +30,7 @@ use App\Services\Jeu\ExportDeCampagne;
 use App\Services\Jeu\FilDeLaPartie;
 use App\Services\Jeu\HospitaliteService;
 use App\Services\Jeu\LivreDeCampagne;
+use App\Services\Jeu\PreferencesDeNotification;
 use App\Services\Jeu\TurnService;
 use App\Services\Voix\VoixDeLaPartie;
 use App\Systemes\Contrat\SystemeDeJeu;
@@ -53,11 +54,18 @@ class CampaignController extends Controller
         private readonly Registre $systemes,
     ) {}
 
-    public function index(): Response
+    public function index(PreferencesDeNotification $preferences): Response
     {
         $utilisateur = Auth::user();
 
         return Inertia::render('Parties/Index', [
+            // Les familles de courriels, nommees par le serveur : le
+            // registre et l'ecran du compte doivent proposer les memes.
+            'famillesDeNotification' => $preferences->familles(),
+            // Et le reglage du COMPTE : ce qu'il coupe, aucune table ne
+            // le rallume, et la cloche doit le dire plutot que de laisser
+            // cocher une case sans effet.
+            'notificationsDuCompte' => $preferences->pourLeCompte($utilisateur),
             // Les dernieres lignes de la Chronique du monde : la seule
             // histoire qui franchit la frontiere d'une partie. Elle meuble
             // le registre avec du vrai jeu, pas du decor, et rappelle que
@@ -108,6 +116,10 @@ class CampaignController extends Controller
                         ?->translatedFormat('j F'),
                     'peutRestaurer' => $partie->enCorbeille()
                         && $utilisateur->can('restaurer', $partie),
+                    // Les courriels que CE joueur accepte pour CETTE
+                    // table : la cloche de la carte les ouvre sans
+                    // recharger quoi que ce soit.
+                    'notifications' => $preferences->pourLaPartie($utilisateur, $partie),
                 ]),
         ]);
     }
@@ -853,6 +865,34 @@ class CampaignController extends Controller
         }
 
         return back()->with('succes', "« {$partie->title} » est restaurée.");
+    }
+
+    /**
+     * Les notifications de CETTE table, pour celui qui demande.
+     *
+     * Le compte donne la regle generale, la table l'affine, et il suffit
+     * qu'un des deux dise non. Chacun ne regle QUE pour lui : il n'y a
+     * aucun chemin vers les preferences d'un autre, pas meme pour
+     * l'hote.
+     */
+    public function notifications(
+        Request $request,
+        Campaign $partie,
+        PreferencesDeNotification $preferences,
+    ): JsonResponse {
+        $this->authorize('view', $partie);
+
+        $donnees = $request->validate([
+            'notifications' => ['required', 'array'],
+        ]);
+
+        $preferences->enregistrerPourLaPartie(
+            Auth::user(),
+            $partie,
+            $donnees['notifications'],
+        );
+
+        return response()->json(status: 204);
     }
 
     /**

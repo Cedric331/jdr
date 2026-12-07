@@ -2,17 +2,23 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import DeleteUserForm from './Partials/DeleteUserForm.vue';
 import PreferencesLecture from './Partials/PreferencesLecture.vue';
+import PreferencesNotifications from './Partials/PreferencesNotifications.vue';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm.vue';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm.vue';
 import { Head } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
-defineProps({
+const props = defineProps({
     mustVerifyEmail: {
         type: Boolean,
     },
     status: {
         type: String,
+    },
+    /** Familles de courriels, choix du compte, et ce qui ne se coupe pas. */
+    notifications: {
+        type: Object,
+        default: () => ({ familles: [], choix: {}, incompressibles: [] }),
     },
 });
 
@@ -32,6 +38,7 @@ const SECTIONS = [
     { ancre: 'profil', libelle: 'Profil' },
     { ancre: 'mot-de-passe', libelle: 'Mot de passe' },
     { ancre: 'lecture', libelle: 'Lecture et thème' },
+    { ancre: 'notifications', libelle: 'Notifications' },
     { ancre: 'quitter', libelle: 'Quitter la table', grave: true },
 ];
 
@@ -122,6 +129,21 @@ const choisir = (ancre) => {
                         class="feuille grain-papier p-6 sm:p-9"
                     >
                         <PreferencesLecture />
+                    </section>
+
+                    <section
+                        v-show="ongletActif === 'notifications'"
+                        id="section-notifications"
+                        role="tabpanel"
+                        class="feuille grain-papier p-6 sm:p-9"
+                    >
+                        <PreferencesNotifications
+                            :familles="props.notifications.familles"
+                            :choix="props.notifications.choix"
+                            :incompressibles="
+                                props.notifications.incompressibles
+                            "
+                        />
                     </section>
 
                     <!-- La zone grave porte la cire dès sa bordure : on sait
