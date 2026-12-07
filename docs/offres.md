@@ -5,10 +5,12 @@ puis une monnaie du site — le **jeton** — qui garantit une marge quel que
 soit le modèle choisi par le client, sans jamais lui parler d'euros ni de
 tokens d'API.
 
-Révisé le 7 décembre au soir, deux fois : **la voix payante n'entre pas
-dans les offres** (les abonnés n'ont que les voix gratuites), et le
-chiffrage passe de l'enveloppe en euros au **jeton**, à la demande de
-Cédric. La demande de Cédric, dans ses mots : *« il
+Révisé trois fois le 7 décembre : **la voix payante n'entre pas dans les
+offres** (les abonnés n'ont que les voix gratuites) ; le chiffrage passe
+de l'enveloppe en euros au **jeton** ; et la fiscalité réelle entre dans
+le calcul, **franchise de TVA mais 25 % d'URSSAF**, avec des frais fixes
+bien plus bas que supposé. Le taux de change passe de 60 à **70 jetons
+par euro** : 17 % de jeu en plus, et toujours rentable au pire. La demande de Cédric, dans ses mots : *« il
 me faut une marge, quelle qu'elle soit »*, et *« pas de limitation sur les
 modèles, mais celui qui prend un modèle gourmand joue moins longtemps »*.
 
@@ -147,75 +149,74 @@ besoin de retenir.
 
 ---
 
-## 3. Les abonnements : 1 € = 60 jetons
+## 3. Les abonnements : 1 € = 70 jetons
 
 Le même taux à tous les paliers. Pas de « quel palier est le plus
-avantageux » : seul le volume change, et chacun tombe juste sur une façon de
-jouer.
+avantageux » : seul le volume change.
+
+**Ce qui reste vraiment**, et qui n'a rien à voir avec le premier
+chiffrage : Cédric est en **franchise de TVA** (auto-entreprise sous le
+seuil), donc rien n'est reversé à ce titre, mais il paie **25 % d'URSSAF
+sur le chiffre d'affaires**, tous les trimestres. C'est le premier poste
+de dépense, avant l'API, et il faut le voir pour comprendre les marges.
 
 | | Le Feu de camp | La Veillée | La Grande Table | La Table d'honneur |
 |---|---|---|---|---|
 | **Prix** | 10 € / mois | 20 € / mois | 30 € / mois | 50 € / mois |
-| **Jetons par mois** | **600** | **1 200** | **1 800** | **3 000** |
-| Net encaissé | 7,93 € | 16,12 € | 24,30 € | 40,67 € |
-| Coût d'API, enveloppe vidée | 4,61 € | 9,22 € | 13,83 € | 23,06 € |
-| **Marge plancher** | **3,32 €** | **6,89 €** | **10,47 €** | **17,61 €** |
-| Marge si la moitié est jouée | 5,63 € | 11,51 € | 17,38 € | 29,14 € |
-| Marge si l'abonné ne joue pas | 7,93 € | 16,12 € | 24,30 € | 40,67 € |
-
-### Trois choses que ce tableau dit, et qu'il faut lire lentement
-
-**Le modèle choisi ne change pas ce que ça nous coûte.** C'est tout l'objet
-du tarif en jetons : 600 jetons coûtent la même chose qu'ils partent en 600
-tours de Haiku, 60 de Sonnet ou 24 d'Opus. L'abonné arbitre entre la qualité
-et la durée ; notre facture, elle, ne bouge pas.
-
-**Le pire cas n'est pas Opus, c'est Haiku.** Contre-intuitif, et c'est la
-conséquence du seul arrondi vers le bas de l'échelle : 600 tours de Haiku
-nous coûtent 4,61 €, contre 4,06 € pour 24 tours d'Opus. L'écart est de
-cinquante-cinq centimes, et il est assumé — mais c'est bien celui-là qu'il
-faut inscrire au plancher. À noter : le coût de Haiku en production est une
-**projection**, la seule mesure réelle étant celle d'Opus ; la première
-séance jouée en Haiku tranchera, et elle jouera probablement en notre
-faveur.
-
-**Et cette dépense est un PLAFOND, pas un coût.** Un abonné qui joue la
-moitié de son enveloppe nous laisse 5,63 € sur 10 € ; un abonné qui s'abonne
-et ne joue pas nous laisse 7,93 €. C'est là que vit la vraie rentabilité :
-le tableau ci-dessus est l'hypothèse où **tout le monde** vide sa bourse
-jusqu'au dernier jeton, et personne ne fait ça.
+| **Jetons par mois** | **700** | **1 400** | **2 100** | **3 500** |
+| Commission Stripe | −0,40 € | −0,55 € | −0,70 € | −1,00 € |
+| URSSAF, 25 % | −2,50 € | −5,00 € | −7,50 € | −12,50 € |
+| **Net** | **7,10 €** | **14,45 €** | **21,80 €** | **36,50 €** |
+| API, bourse vidée | −5,38 € | −10,76 € | −16,14 € | −26,90 € |
+| **Marge plancher** | **1,72 €** | **3,69 €** | **5,66 €** | **9,60 €** |
+| Marge à mi-consommation | 4,41 € | 9,07 € | 13,73 € | 23,05 € |
+| Marge s'il ne joue pas | 7,10 € | 14,45 € | 21,80 € | 36,50 € |
 
 ### Ce que chaque palier permet de jouer
 
-Une table hebdomadaire, c'est quatre séances par mois.
+Une table hebdomadaire, c'est quatre séances de deux heures par mois.
 
 | | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 |
 |---|---|---|---|
-| **10 €** | **20 séances** : une table par semaine, et de la marge | 2 séances | une demi-séance |
-| **20 €** | 40 séances | **4 séances : une table par semaine** | 1,6 séance |
-| **30 €** | 60 séances | 6 séances : une table par semaine, large | 2,4 séances |
-| **50 €** | 100 séances | 10 séances | **4 séances : une table par semaine** |
+| **10 €** · 700 jetons | **23 séances** | 2,3 séances | une séance |
+| **20 €** · 1 400 jetons | 47 séances | **4,7 séances : une table par semaine** | 1,9 séance |
+| **30 €** · 2 100 jetons | 70 séances | 7 séances | 2,8 séances |
+| **50 €** · 3 500 jetons | 117 séances | 11,7 séances | **4,7 séances : une table par semaine** |
 
-Chaque palier a sa phrase, et elle est vraie :
+**Le premier palier est un palier Haiku, et il est généreux** : vingt-trois
+séances par mois, soit cinq fois ce que joue une table hebdomadaire. Un
+abonné à 10 € qui joue en Haiku ne verra jamais le fond de sa bourse. La
+frustration n'arrive que s'il choisit un modèle gourmand, et c'est
+exactement la mécanique voulue : il voit le prix avant de choisir, et il
+arbitre.
 
-- **10 €** : jouer chaque semaine avec Haiku, toute l'année, et goûter
-  Sonnet deux fois par mois.
-- **20 €** : **une table par semaine avec Sonnet**, le bon équilibre du
-  catalogue.
-- **30 €** : la même, sans jamais compter, avec des pointes en Opus.
-- **50 €** : **une table par semaine avec Opus**, le haut du catalogue.
+**Et si quelqu'un veut Sonnet chaque semaine, c'est 20 €.** La phrase est
+simple, elle est vraie, et elle vend le palier du milieu toute seule.
 
-### Les recharges : 1 € = 50 jetons
+### Pourquoi 70 jetons, et pas 60 ni 80
 
-Un peu moins généreuses que l'abonnement, pour que l'abonnement reste le bon
-plan — c'est la règle de toutes les boutiques, et elle est honnête tant
-qu'elle est affichée.
+Le taux de change est le seul vrai curseur. Voici ce qu'il donne, à la
+marge plancher (l'hypothèse où l'abonné vide sa bourse par le chemin qui
+nous coûte le plus cher) :
 
-| Pack | Jetons | Net encaissé | Marge |
+| Taux | 10 € donne | Marge plancher à 10 € | Séances de Sonnet |
 |---|---|---|---|
-| 5 € | 250 | 3,84 € | 1,99 € |
-| 10 € | 500 | 7,93 € | 4,23 € |
-| 20 € | 1 000 | 16,12 € | 8,71 € |
+| 60 jetons/€ | 600 jetons | 2,49 € (35 %) | 2,0 |
+| **70 jetons/€** | **700 jetons** | **1,72 € (24 %)** | **2,3** |
+| 80 jetons/€ | 800 jetons | 0,95 € (13 %) | 2,7 |
+| 90 jetons/€ | 900 jetons | 0,18 € (3 %) | 3,0 |
+
+À 90, la marge disparaît et un seul gros joueur ferait perdre de l'argent.
+À 60, on est confortable mais radin. **70 est le point où l'on reste
+rentable même au pire, tout en donnant 17 % de jeu en plus que le premier
+chiffrage.** Et il faut le redire : la marge plancher est une hypothèse
+d'école, celle où l'abonné joue vingt-trois séances dans le mois. À
+mi-consommation, qui est déjà beaucoup, la marge réelle est de **62 %**.
+
+### Les recharges : 1 € = 60 jetons
+
+Un peu moins généreuses que l'abonnement, pour qu'il reste le bon plan :
+**5 € pour 300 jetons**, **10 € pour 600**, **20 € pour 1 200**.
 
 ### Les quatre règles de la bourse
 
@@ -225,62 +226,76 @@ qu'elle est affichée.
    qui partent d'un coup.
 2. **Les jetons de recharge, eux, restent.** Ils ont été payés en plus, les
    retirer serait du vol. Ils se consomment **en dernier**, après l'enveloppe
-   du mois : sinon on achèterait une recharge pour consommer une enveloppe qui
-   allait expirer.
+   du mois : sinon on achèterait une recharge pour brûler des jetons qui
+   allaient expirer.
 3. **À zéro, la table s'arrête** et propose une recharge. Elle ne bascule pas
    en silence sur un modèle moins cher : cela changerait la voix du conteur en
    pleine campagne.
-4. **Un avertissement à 80 %**, dans la salle et par courriel — la famille de
-   notifications existe déjà.
+4. **Un avertissement à 80 %**, dans la salle et par courriel.
 
 ---
 
 ## 3 bis. Est-ce rentable ?
 
-La marge plancher est de **42 % du net dans l'hypothèse la plus prudente**,
-celle où chaque abonné brûle jusqu'au dernier jeton, et sur le chemin le
-plus coûteux pour nous. En vrai, peu le feront : à mi-consommation, la marge
-est de **71 %**.
+Oui, et **jamais à perte** : quoi que fasse l'abonné, la marge reste
+positive. C'est la garantie que donne une enveloppe libellée en coût réel.
 
-Restent les **frais fixes**, qui ne dépendent pas du nombre d'abonnés :
-le VPS, le domaine, les sauvegardes. Ils se franchissent, ils ne se
-répartissent pas en pourcentage.
+Les **frais fixes** sont bien plus bas que je ne l'avais supposé : le VPS
+actuel coûte 5 € par mois, le domaine 15 à 20 € par an. Soit **6,50 € par
+mois aujourd'hui**, et autour de 21,50 € avec une machine quatre fois plus
+grosse.
 
-| Frais fixes | Au pire | À mi-consommation |
+| Frais fixes | Au pire, à 10 € | À mi-consommation |
 |---|---|---|
-| 15 €/mois *(le VPS actuel, 2 cœurs)* | 5 abonnés à 10 € | 3 abonnés |
-| 30 €/mois | 9 à 10 € | 6 abonnés |
-| 60 €/mois *(un VPS qui tient dix tables)* | 19 à 10 € | 11 abonnés |
-| 120 €/mois | 37 à 10 € | 22 abonnés |
+| **6,50 €/mois** *(aujourd'hui)* | **4 abonnés** | **2 abonnés** |
+| 21,50 €/mois *(VPS à 20 €)* | 13 abonnés | 5 abonnés |
+| 41,50 €/mois *(VPS à 40 €)* | 25 abonnés | 10 abonnés |
 
-Et ce que cela donne, toujours au pire :
-
-| Abonnés | Répartition | Frais fixes | **Au pire** | **À mi-consommation** |
+| Abonnés | Répartition | Frais fixes | Au pire | **À mi-consommation** |
 |---|---|---|---|---|
-| 10 | 6 × 10 €, 3 × 20 €, 1 × 30 € | 15 € | **36 €** | **71 €** |
-| 50 | 25, 15, 8, 2 | 60 € | **245 €** | **451 €** |
-| 200 | 100, 60, 30, 10 | 120 € | **1 116 €** | **1 946 €** |
+| 10 | 6 × 10 €, 3 × 20 €, 1 × 30 € | 6,50 € | 21 € | **61 €** |
+| 50 | 25, 15, 8, 2 | 21,50 € | 141 € | **381 €** |
+| 200 | 100, 60, 30, 10 | 41,50 € | 618 € | **1 586 €** |
 
-**Le seuil est bas, et c'est la bonne nouvelle** : cinq abonnés au premier
-palier suffisent à payer la machine. Tout ce qui vient ensuite est du
-bénéfice, et la marge ne se dégrade pas avec le volume puisqu'elle est
-proportionnelle par construction. Le seul poste qui grossit par paliers est
-le VPS, et il grossit bien plus lentement que le chiffre d'affaires.
+**Deux abonnés paient la machine.** Le reste est du bénéfice, et la marge ne
+se dégrade pas avec le volume puisqu'elle est proportionnelle par
+construction.
+
+### Le poste qu'il faut surveiller n'est pas l'API
+
+À mi-consommation, sur un abonnement à 10 €, l'**URSSAF coûte 2,50 €** et
+l'API 2,69 € : les deux pèsent le même poids. Deux conséquences.
+
+D'abord, **vérifier le taux exact** : 25 % est le chiffre donné, mais une
+prestation de services relevant des BIC cotise à 21,2 % (plus 0,1 % de
+formation), et les BNC à 24,6 %. Quatre points d'écart, c'est 0,40 € par
+abonnement à 10 € — davantage que la marge que l'on gagnerait en passant de
+70 à 65 jetons par euro.
+
+Ensuite, **le seuil de la franchise de TVA**. Au-delà (37 500 € de
+recettes pour les prestations de services en 2026, à confirmer), la TVA
+s'applique et le prix affiché devient un TTC : à 10 €, le net tomberait de
+7,10 € à **5,85 €**, pour un pire cas d'API à 5,38 €. La marge plancher
+passerait de 1,72 € à **0,47 €**, et elle deviendrait négative au moindre
+dérapage de coût. Ce jour-là, il faudra soit monter les prix de 20 %, soit
+baisser le taux de change. Cela n'arrivera pas avant plusieurs centaines
+d'abonnés, mais c'est la seule falaise du modèle, et il vaut mieux l'avoir
+vue de loin.
 
 ## 4. Trois choses que l'écran doit dire
 
 **Le prix s'affiche AVANT de choisir.** Le sélecteur de modèle annonce son
-tarif : « Sonnet 5.5 — 10 jetons le tour ». Sans cela, le joueur découvre
+tarif : « Sonnet 5.5, 10 jetons le tour ». Sans cela, le joueur découvre
 le coût de son choix en voyant sa bourse fondre, et c'est le moment où un
 produit perd sa confiance.
 
-**La bourse se lit en jetons ET en jeu.** « 1 200 jetons » ne dit rien ;
-« 1 200 jetons, soit 4 séances avec Sonnet » dit tout. La conversion se
+**La bourse se lit en jetons ET en jeu.** « 1 400 jetons » ne dit rien ;
+« 1 400 jetons, soit près de cinq séances avec Sonnet » dit tout. La conversion se
 fait dans le modèle en cours, et elle change quand on change de modèle :
 c'est la démonstration la plus claire de la mécanique.
 
 **L'essai est gratuit et borné** : une partie de découverte, trente tours
-en Haiku, soit **30 jetons** et quinze centimes de dollar pour nous. Moins
+en Haiku, soit **30 jetons** et vingt-cinq centimes de dollar pour nous. Moins
 cher qu'un clic publicitaire, et c'est le seul moyen de montrer ce que le
 produit fait.
 
@@ -294,23 +309,17 @@ n'a pas de prix : les abonnés ont Piper.
 
 ### À trancher par Cédric
 
-1. **Le statut fiscal.** En franchise de TVA (micro-entreprise sous le
-   seuil), les montants nets sont 20 % plus hauts : à 10 €, le net passe
-   de 7,93 € à 9,60 €, et la marge de 3,49 € à 5,16 €. On peut alors soit
-   garder les jetons et encaisser la différence, soit donner **72 jetons
-   par euro** au lieu de 60 et rendre l'offre nettement plus généreuse à
-   marge égale. Au-dessus du seuil, c'est le **guichet OSS** en B2C
-   européen (TVA du pays du client). Cela change le taux de change, pas la
-   mécanique.
-2. **Le montant des frais fixes.** Le VPS, le domaine, les sauvegardes :
-   il me faut le vrai chiffre pour que le tableau du §3 bis cesse d'être
-   une hypothèse. C'est la seule donnée du document que je n'ai pas pu
-   mesurer.
-3. **Le taux de change.** 60 jetons par euro donne 45 % de marge brute.
-   À 70 jetons, l'offre devient franchement généreuse et la marge tombe à
-   36 % ; à 50 jetons, elle monte à 54 % mais le premier palier perd son
-   argument. 60 est le point où chaque palier tombe juste sur une façon
-   de jouer, et c'est pour cela qu'il est proposé.
+1. **Le taux de change définitif.** 70 jetons par euro est la
+   proposition : rentable au pire, généreux en vrai. Le tableau du §3
+   montre ce que donnent 60, 80 et 90, et le curseur se déplace d'un
+   chiffre dans une colonne de la base, sans toucher au code.
+2. **Le taux exact de l'URSSAF.** 25 % est le chiffre donné ; les
+   prestations de services cotisent à 21,2 % en BIC et 24,6 % en BNC. Un
+   expert-comptable tranchera en cinq minutes, et quatre points d'écart
+   valent plus que le réglage du taux de change.
+3. **Les prix et les noms.** 10 / 20 / 30 / 50 € tombent juste sur les
+   façons de jouer ; les quatre noms sont une proposition, pas une
+   décision.
 4. **Les images suivent-elles la voix ?** Elles passent par la même clé
    OpenAI, et elles se facturent au token. Deux réponses cohérentes :
    réservées à l'administrateur comme la voix, ou ouvertes aux abonnés et
