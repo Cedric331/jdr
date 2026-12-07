@@ -158,8 +158,32 @@ jouer.
 | **Prix** | 10 € / mois | 20 € / mois | 30 € / mois | 50 € / mois |
 | **Jetons par mois** | **600** | **1 200** | **1 800** | **3 000** |
 | Net encaissé | 7,93 € | 16,12 € | 24,30 € | 40,67 € |
-| Coût d'API au pire | 4,44 € | 8,89 € | 13,33 € | 22,22 € |
-| **Marge brute** | **3,49 €** | **7,23 €** | **10,97 €** | **18,44 €** |
+| Coût d'API, enveloppe vidée | 4,61 € | 9,22 € | 13,83 € | 23,06 € |
+| **Marge plancher** | **3,32 €** | **6,89 €** | **10,47 €** | **17,61 €** |
+| Marge si la moitié est jouée | 5,63 € | 11,51 € | 17,38 € | 29,14 € |
+| Marge si l'abonné ne joue pas | 7,93 € | 16,12 € | 24,30 € | 40,67 € |
+
+### Trois choses que ce tableau dit, et qu'il faut lire lentement
+
+**Le modèle choisi ne change pas ce que ça nous coûte.** C'est tout l'objet
+du tarif en jetons : 600 jetons coûtent la même chose qu'ils partent en 600
+tours de Haiku, 60 de Sonnet ou 24 d'Opus. L'abonné arbitre entre la qualité
+et la durée ; notre facture, elle, ne bouge pas.
+
+**Le pire cas n'est pas Opus, c'est Haiku.** Contre-intuitif, et c'est la
+conséquence du seul arrondi vers le bas de l'échelle : 600 tours de Haiku
+nous coûtent 4,61 €, contre 4,06 € pour 24 tours d'Opus. L'écart est de
+cinquante-cinq centimes, et il est assumé — mais c'est bien celui-là qu'il
+faut inscrire au plancher. À noter : le coût de Haiku en production est une
+**projection**, la seule mesure réelle étant celle d'Opus ; la première
+séance jouée en Haiku tranchera, et elle jouera probablement en notre
+faveur.
+
+**Et cette dépense est un PLAFOND, pas un coût.** Un abonné qui joue la
+moitié de son enveloppe nous laisse 5,63 € sur 10 € ; un abonné qui s'abonne
+et ne joue pas nous laisse 7,93 €. C'est là que vit la vraie rentabilité :
+le tableau ci-dessus est l'hypothèse où **tout le monde** vide sa bourse
+jusqu'au dernier jeton, et personne ne fait ça.
 
 ### Ce que chaque palier permet de jouer
 
@@ -213,27 +237,29 @@ qu'elle est affichée.
 
 ## 3 bis. Est-ce rentable ?
 
-La marge brute est de **45 % du net dans l'hypothèse la plus prudente**,
-celle où chaque abonné brûle jusqu'au dernier jeton. En vrai, peu le feront.
+La marge plancher est de **42 % du net dans l'hypothèse la plus prudente**,
+celle où chaque abonné brûle jusqu'au dernier jeton, et sur le chemin le
+plus coûteux pour nous. En vrai, peu le feront : à mi-consommation, la marge
+est de **71 %**.
 
 Restent les **frais fixes**, qui ne dépendent pas du nombre d'abonnés :
 le VPS, le domaine, les sauvegardes. Ils se franchissent, ils ne se
 répartissent pas en pourcentage.
 
-| Frais fixes | Il faut, pour rentrer dans ses frais |
-|---|---|
-| 15 €/mois *(le VPS actuel, 2 cœurs)* | 5 abonnés à 10 €, ou 2 à 30 € |
-| 30 €/mois | 9 à 10 €, ou 3 à 30 € |
-| 60 €/mois *(un VPS qui tient dix tables)* | 18 à 10 €, ou 6 à 30 € |
-| 120 €/mois | 35 à 10 €, ou 11 à 30 € |
+| Frais fixes | Au pire | À mi-consommation |
+|---|---|---|
+| 15 €/mois *(le VPS actuel, 2 cœurs)* | 5 abonnés à 10 € | 3 abonnés |
+| 30 €/mois | 9 à 10 € | 6 abonnés |
+| 60 €/mois *(un VPS qui tient dix tables)* | 19 à 10 € | 11 abonnés |
+| 120 €/mois | 37 à 10 € | 22 abonnés |
 
 Et ce que cela donne, toujours au pire :
 
-| Abonnés | Répartition | Frais fixes | **Bénéfice mensuel** |
-|---|---|---|---|
-| 10 | 6 × 10 €, 3 × 20 €, 1 × 30 € | 15 € | **39 €** |
-| 50 | 25, 15, 8, 2 | 60 € | **260 €** |
-| 200 | 100, 60, 30, 10 | 120 € | **1 176 €** |
+| Abonnés | Répartition | Frais fixes | **Au pire** | **À mi-consommation** |
+|---|---|---|---|---|
+| 10 | 6 × 10 €, 3 × 20 €, 1 × 30 € | 15 € | **36 €** | **71 €** |
+| 50 | 25, 15, 8, 2 | 60 € | **245 €** | **451 €** |
+| 200 | 100, 60, 30, 10 | 120 € | **1 116 €** | **1 946 €** |
 
 **Le seuil est bas, et c'est la bonne nouvelle** : cinq abonnés au premier
 palier suffisent à payer la machine. Tout ce qui vient ensuite est du
