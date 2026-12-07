@@ -6,6 +6,7 @@ import PremierePartie from '@/Components/Jeu/PremierePartie.vue';
 import ReglagesPartie from '@/Components/Jeu/ReglagesPartie.vue';
 import ReglagesVoix from '@/Components/Jeu/ReglagesVoix.vue';
 import JournalPanel from '@/Components/Jeu/JournalPanel.vue';
+import AvisAmbiance from '@/Components/Jeu/AvisAmbiance.vue';
 import AvisJournal from '@/Components/Jeu/AvisJournal.vue';
 import BlocNotes from '@/Components/Jeu/BlocNotes.vue';
 import BandeauRecap from '@/Components/Jeu/BandeauRecap.vue';
@@ -1438,6 +1439,10 @@ const copier = async () => {
         <!-- Le journal s'enrichit sans rien dire : le MJ y inscrit les PNJ,
              les lieux et les quêtes pendant qu'on lit le récit. -->
         <AvisJournal :avis="store.journalRecu" @vu="store.journalRecu = null" />
+
+        <!-- Et le décor sonore change sans rien dire : muet par défaut, il
+             passerait inaperçu chez qui ne l'a jamais allumé. -->
+        <AvisAmbiance />
 
         <ModaleDeConfirmation
             :ouverte="confirmation.ouverte.value"

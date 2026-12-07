@@ -1,34 +1,38 @@
 <script setup>
 import ModaleDeReglages from '@/Components/Jeu/ModaleDeReglages.vue';
+import {
+    ATTENUATION_SOUS_LA_VOIX,
+    useAmbiance,
+} from '@/Composables/useAmbiance';
 import { usePartieStore } from '@/Stores/partie';
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, inject, onUnmounted, ref, watch } from 'vue';
 
 /**
  * Le lecteur d'ambiance sonore.
  *
- * Le MJ pose le décor (taverne, pluie, combat) à la clôture ; chaque
+ * Le MJ pose le décor (taverne, pluie, orage) à la clôture ; chaque
  * joueur choisit d'écouter ou non, et à quel volume. L'écoute ne
  * s'impose jamais : c'est une préférence personnelle, gardée dans le
- * navigateur comme le thème ou le timbre de la voix.
+ * navigateur comme le thème ou le timbre de la voix, et elle est MUETTE
+ * par défaut.
  *
- * Les changements se font en FONDU : une taverne qui se coupe net au
- * profit d'une forêt casse l'immersion qu'elle devait servir.
+ * Le son tourne EN BOUCLE tant que le décor ne change pas, et les
+ * changements se font en FONDU : une taverne qui se coupe net au profit
+ * d'une forêt casse l'immersion qu'elle devait servir.
  */
 const store = usePartieStore();
+const { active, volume } = useAmbiance();
+
+/**
+ * La voix du maître du jeu, posée sur la salle.
+ *
+ * L'ambiance lui cède le passage : pendant qu'elle parle, le décor
+ * descend sans s'éteindre. Un orage à plein volume sous une narration
+ * lue à voix haute, c'est la narration qu'on perd.
+ */
+const voix = inject('voix', null);
 
 const ouvert = ref(false);
-
-const CLE_ACTIVE = 'jdr.ambiance.active';
-const CLE_VOLUME = 'jdr.ambiance.volume';
-
-const active = ref(localStorage.getItem(CLE_ACTIVE) === '1');
-const volume = ref(
-    Math.min(
-        1,
-        Math.max(0, parseFloat(localStorage.getItem(CLE_VOLUME)) || 0.35),
-    ),
-);
-
 const enLecture = ref(false);
 
 /** Un seul élément audio, en boucle, jamais dans le document. */
@@ -38,18 +42,22 @@ lecteur.preload = 'none';
 
 let fondu = null;
 
+/** Le volume que le décor doit avoir À CET INSTANT. */
+const cible = () =>
+    volume.value * (voix?.enLecture?.value ? ATTENUATION_SOUS_LA_VOIX : 1);
+
 /** Glisse le volume vers une cible : le décor entre et sort en fondu. */
-const glisserVers = (cible, puis) => {
+const glisserVers = (vers, puis) => {
     clearInterval(fondu);
 
-    const pas = (cible - lecteur.volume) / 12;
+    const pas = (vers - lecteur.volume) / 12;
 
     fondu = setInterval(() => {
         const prochain = lecteur.volume + pas;
         const fini =
-            (pas >= 0 && prochain >= cible) || (pas < 0 && prochain <= cible);
+            (pas >= 0 && prochain >= vers) || (pas < 0 && prochain <= vers);
 
-        lecteur.volume = Math.min(1, Math.max(0, fini ? cible : prochain));
+        lecteur.volume = Math.min(1, Math.max(0, fini ? vers : prochain));
 
         if (fini) {
             clearInterval(fondu);
@@ -70,11 +78,13 @@ const eteindre = () => {
  * l'ambiance active) : on retente au premier clic, une fois, en silence.
  */
 const jouerDesQuePossible = () => {
-    lecteur
-        .play()
+    // `play()` rend une promesse sur les navigateurs recents, et RIEN sur
+    // les anciens : on normalise, sinon le repli silencieux du refus
+    // d'autoplay devient une erreur non rattrapee.
+    Promise.resolve(lecteur.play())
         .then(() => {
             enLecture.value = true;
-            glisserVers(volume.value);
+            glisserVers(cible());
         })
         .catch(() => {
             window.addEventListener('pointerdown', () => accorder(), {
@@ -110,19 +120,25 @@ const accorder = () => {
     }
 };
 
-watch(active, (valeur) => {
-    localStorage.setItem(CLE_ACTIVE, valeur ? '1' : '0');
-    accorder();
-});
+watch(active, () => accorder());
 
-watch(volume, (valeur) => {
-    localStorage.setItem(CLE_VOLUME, String(valeur));
-
+watch(volume, () => {
     if (enLecture.value) {
         clearInterval(fondu);
-        lecteur.volume = valeur;
+        lecteur.volume = cible();
     }
 });
+
+// La voix prend la parole, ou la rend : le décor suit, en fondu, pour ne
+// pas trahir le passage par un saut de niveau.
+watch(
+    () => voix?.enLecture?.value,
+    () => {
+        if (enLecture.value) {
+            glisserVers(cible());
+        }
+    },
+);
 
 watch(
     () => store.ambiance,
@@ -137,6 +153,8 @@ onUnmounted(() => {
 });
 
 const joue = computed(() => active.value && enLecture.value && store.ambiance);
+
+const pourcentage = computed(() => Math.round(volume.value * 100));
 </script>
 
 <template>
@@ -173,7 +191,7 @@ const joue = computed(() => active.value && enLecture.value && store.ambiance);
         <ModaleDeReglages
             :ouverte="ouvert"
             titre="Ambiance sonore"
-            chapeau="Le maître du jeu pose le décor sonore de la scène. L'écouter est votre choix, pas le sien : ce réglage ne vaut que pour vous."
+            chapeau="Le maître du jeu pose le décor sonore de la scène, et il tourne en boucle jusqu'à ce qu'il en change. L'écouter est votre choix, pas le sien : ce réglage ne vaut que pour vous."
             @fermer="ouvert = false"
         >
             <label class="mt-4 flex items-center justify-between gap-3">
@@ -188,8 +206,13 @@ const joue = computed(() => active.value && enLecture.value && store.ambiance);
             </label>
 
             <label class="mt-4 block">
-                <span class="text-sm text-stone-700 dark:text-stone-300">
+                <span
+                    class="flex items-baseline justify-between text-sm text-stone-700 dark:text-stone-300"
+                >
                     Volume
+                    <span class="mention text-stone-500 dark:text-stone-400">
+                        {{ pourcentage }} %
+                    </span>
                 </span>
                 <input
                     v-model.number="volume"
@@ -201,6 +224,11 @@ const joue = computed(() => active.value && enLecture.value && store.ambiance);
                     :disabled="!active"
                 />
             </label>
+
+            <p class="mt-2 text-xs text-stone-500 dark:text-stone-400">
+                Le décor reste volontairement bas : il passe derrière le récit,
+                et s'efface encore pendant que la voix du maître du jeu parle.
+            </p>
 
             <p class="mt-4 text-xs text-stone-500 dark:text-stone-400">
                 <template v-if="store.ambiance">
