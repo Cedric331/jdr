@@ -1,10 +1,14 @@
 # Les offres — premier chiffrage, 7 décembre 2026
 
 Document de travail, pas une décision. Il pose les **coûts réels mesurés**,
-puis une mécanique d'abonnement qui garantit une marge quel que soit le
-modèle choisi par le client. Révisé le 7 décembre au soir : **la voix
-payante n'entre pas dans les offres**, les abonnés n'ont que les voix
-gratuites. La demande de Cédric, dans ses mots : *« il
+puis une monnaie du site — le **jeton** — qui garantit une marge quel que
+soit le modèle choisi par le client, sans jamais lui parler d'euros ni de
+tokens d'API.
+
+Révisé le 7 décembre au soir, deux fois : **la voix payante n'entre pas
+dans les offres** (les abonnés n'ont que les voix gratuites), et le
+chiffrage passe de l'enveloppe en euros au **jeton**, à la demande de
+Cédric. La demande de Cédric, dans ses mots : *« il
 me faut une marge, quelle qu'elle soit »*, et *« pas de limitation sur les
 modèles, mais celui qui prend un modèle gourmand joue moins longtemps »*.
 
@@ -88,117 +92,175 @@ l'interrupteur du module reste éteint par défaut : voir §5.
 
 ---
 
-## 2. La mécanique proposée
+## 2. Le jeton, monnaie du site
 
-### Un compteur unique, adossé au coût réel
+**Le client ne doit jamais voir un prix d'API.** Il voit des jetons, il sait
+ce que coûte un tour dans chaque modèle, et il choisit. C'est la demande de
+Cédric, et c'est aussi la bonne réponse technique, pour une raison qui n'est
+pas évidente :
 
-L'unité interne est **notre coût**, en centimes. Chaque appel l'inscrit
-déjà dans `ai_calls.cost_usd` : le compteur n'invente rien, il débite ce
-qui a été payé. Tout passe par lui, sans exception : narration, création
-de fiche, ouverture, épilogue, compactage. La voix payante n'y est pas,
-puisqu'elle n'est pas dans l'offre ; les images y entreront le jour où
-elles s'ouvriront aux abonnés.
+> **Le jeton isole le client du fournisseur.** Si Anthropic change ses
+> tarifs demain, on change le prix en jetons d'un modèle depuis Filament,
+> comme on change déjà une ligne d'`ai_prices`. Le prix de l'abonnement, lui,
+> ne bouge pas. Sans cette monnaie intermédiaire, chaque mouvement d'un
+> fournisseur imposerait soit une perte de marge, soit une renégociation
+> avec tous les abonnés.
 
-**La marge est alors garantie par construction** : on vend une enveloppe
-qui vaut la moitié du prix de l'abonnement. Quoi que le client choisisse,
-il ne peut pas consommer plus que son enveloppe.
+### L'étalon
 
-### Ce que le joueur voit : des tours, pas des tokens
+**1 jeton = 0,008 $ de coût d'API**, c'est-à-dire exactement **un tour de
+table avec Haiku 5.5**, aux coûts de production. Tout le reste s'en déduit.
 
-Un token ne veut rien dire pour une table. La jauge annonce donc ce qui
-reste **dans le modèle en cours** :
+| Modèle | Coût réel d'un tour | Prix en jetons | Ce qu'on encaisse | Coussin |
+|---|---|---|---|---|
+| Haiku 5.5 | 0,0083 $ | **1 jeton** | 0,0080 $ | −3,6 % |
+| Sonnet 5.5 | 0,0713 $ | **10 jetons** | 0,0800 $ | +12,2 % |
+| Opus 5.5 | 0,1825 $ | **25 jetons** | 0,2000 $ | +9,6 % |
 
-> Il vous reste **1 585 tours** avec Haiku, **184** avec Sonnet,
-> **72** avec Opus.
+Les arrondis vont vers le haut sur Sonnet et Opus : ce coussin de 10 % absorbe
+l'écart entre une table bavarde et une table sobre, qui est réel. Haiku perd
+trois centièmes de centime par tour, et **c'est délibéré** : « un tour avec
+Haiku, c'est un jeton » est ce qui rend toute l'échelle lisible, et cette
+perte-là ne se mesure même pas.
 
-C'est honnête, lisible, et ça rend la mécanique évidente sans l'expliquer :
-choisir Opus, c'est voir la jauge fondre dix fois plus vite.
+### Ce qui ne coûte rien
 
-### Qui paie : l'hôte
+**On ne facture que ce que le joueur demande.** Le compactage de mémoire
+(0,007 $), les résumés de scène et le récapitulatif de séance (0,004 $) sont
+du ménage que le serveur fait pour lui-même : ils sont **offerts**. Facturer
+un joueur pour un entretien qu'il n'a pas demandé se défend mal, et cela
+représente quelques jetons par mois.
 
-Une table est **un appel par tour**, pas un par joueur. C'est donc l'hôte
-qui porte l'abonnement, et **les joueurs invités ne paient rien**. C'est
-aussi ce qui fait entrer du monde : on est invité gratuitement, on y prend
-goût, on finit par vouloir sa propre table.
+Les gestes qui comptent, eux, ont leur prix, toujours selon le modèle :
 
-Conséquence à assumer : l'hôte d'une table à cinq paie autant que celui
-d'une table à deux. C'est cohérent avec le coût réel, qui ne dépend pas du
-nombre de joueurs.
+| Geste | Haiku | Sonnet | Opus |
+|---|---|---|---|
+| Un tour de table | 1 | 10 | 25 |
+| Créer un personnage | 1 | 5 | 10 |
+| Ouvrir la partie | 1 | 5 | 10 |
+| Écrire l'épilogue | 1 | 2 | 5 |
+| Mémoire, résumés, récap | offert | offert | offert |
+
+Une **séance de deux heures**, trente tours, coûte donc **30 jetons en
+Haiku, 300 en Sonnet, 750 en Opus**. C'est la seule phrase qu'un joueur a
+besoin de retenir.
 
 ---
 
-## 3. Quatre offres chiffrées
+## 3. Les abonnements : 1 € = 60 jetons
 
-Hypothèses de calcul : TVA 20 % si Cédric y est assujetti (voir §5),
-commission Stripe 1,5 % + 0,25 €, **enveloppe = 50 % du net encaissé**,
-1 € = 1,08 $.
+Le même taux à tous les paliers. Pas de « quel palier est le plus
+avantageux » : seul le volume change, et chacun tombe juste sur une façon de
+jouer.
 
 | | Le Feu de camp | La Veillée | La Grande Table | La Table d'honneur |
 |---|---|---|---|---|
-| **Prix** | 5 € / mois | 15 € / mois | 30 € / mois | 50 € / mois |
-| Net encaissé | 3,84 € | 12,03 € | 24,30 € | 40,67 € |
-| Enveloppe d'API | 1,92 € (2,07 $) | 6,01 € (6,49 $) | 12,15 € (13,12 $) | 20,33 € (21,96 $) |
-| **Marge brute** | **1,92 €** | **6,01 €** | **12,15 €** | **20,33 €** |
-| Tours en Haiku 5.5 | ~250 | ~785 | ~1 585 | ~2 655 |
-| Tours en Sonnet 5.5 | ~29 | ~91 | ~184 | ~308 |
-| Tours en Opus 5.5 | ~11 | ~36 | ~72 | ~120 |
+| **Prix** | 10 € / mois | 20 € / mois | 30 € / mois | 50 € / mois |
+| **Jetons par mois** | **600** | **1 200** | **1 800** | **3 000** |
+| Net encaissé | 7,93 € | 16,12 € | 24,30 € | 40,67 € |
+| Coût d'API au pire | 4,44 € | 8,89 € | 13,33 € | 22,22 € |
+| **Marge brute** | **3,49 €** | **7,23 €** | **10,97 €** | **18,44 €** |
 
-**Aucun modèle n'est interdit à aucune offre**, comme demandé. Ce qui
-compte, c'est ce que chaque palier permet de **jouer** : une table
-hebdomadaire fait 120 tours par mois.
+### Ce que chaque palier permet de jouer
+
+Une table hebdomadaire, c'est quatre séances par mois.
 
 | | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 |
 |---|---|---|---|
-| **5 €** | une table par semaine | une séance | le temps d'un essai |
-| **15 €** | six mois de jeu | une séance tous les dix jours | une séance |
-| **30 €** | deux ans de jeu | **une table par semaine** | deux séances et demie |
-| **50 €** | sans fin | deux tables par semaine | **une table par semaine** |
+| **10 €** | **20 séances** : une table par semaine, et de la marge | 2 séances | une demi-séance |
+| **20 €** | 40 séances | **4 séances : une table par semaine** | 1,6 séance |
+| **30 €** | 60 séances | 6 séances : une table par semaine, large | 2,4 séances |
+| **50 €** | 100 séances | 10 séances | **4 séances : une table par semaine** |
 
-C'est exactement la mécanique voulue : la liberté totale du modèle, et le
-modèle gourmand qui se paie en temps de jeu. Une correction importante
-par rapport au premier calcul : **aux coûts de production, 30 € ne porte
-pas une table hebdomadaire en Opus** ; il en faut 50. Le banc disait le
-contraire, et c'est sur lui qu'on se serait trompé.
+Chaque palier a sa phrase, et elle est vraie :
 
-### Au-dessus, la clé du client
+- **10 €** : jouer chaque semaine avec Haiku, toute l'année, et goûter
+  Sonnet deux fois par mois.
+- **20 €** : **une table par semaine avec Sonnet**, le bon équilibre du
+  catalogue.
+- **30 €** : la même, sans jamais compter, avec des pointes en Opus.
+- **50 €** : **une table par semaine avec Opus**, le haut du catalogue.
 
-La voix payante étant sortie de l'offre, **le palier à 50 € porte
-exactement une table hebdomadaire en Opus** : 21,90 $ de coût mensuel
-pour 21,96 $ d'enveloppe. C'est juste, mais c'est juste.
+### Les recharges : 1 € = 50 jetons
 
-Au-delà — deux séances par semaine en Opus, soit 43,80 $ par mois — il
-faudrait vendre ~100 € TTC, ce qu'aucun particulier ne paiera pour un
-loisir. Le chemin raisonnable est alors **la clé API du client** : il
-apporte sa clé Anthropic, on ne facture que la plateforme (~10 €/mois,
-marge intégrale, zéro risque d'API). La couture est déjà prévue dans le
-code, et c'est ce qui rend Opus soutenable sans jamais vendre à perte.
+Un peu moins généreuses que l'abonnement, pour que l'abonnement reste le bon
+plan — c'est la règle de toutes les boutiques, et elle est honnête tant
+qu'elle est affichée.
+
+| Pack | Jetons | Net encaissé | Marge |
+|---|---|---|---|
+| 5 € | 250 | 3,84 € | 1,99 € |
+| 10 € | 500 | 7,93 € | 4,23 € |
+| 20 € | 1 000 | 16,12 € | 8,71 € |
+
+### Les quatre règles de la bourse
+
+1. **Les jetons de l'abonnement se renouvellent** à la date anniversaire, et
+   **ne se reportent pas**. Une enveloppe qui s'accumule devient une dette :
+   six mois sans jouer, puis une campagne en Opus, et c'est six mois de marge
+   qui partent d'un coup.
+2. **Les jetons de recharge, eux, restent.** Ils ont été payés en plus, les
+   retirer serait du vol. Ils se consomment **en dernier**, après l'enveloppe
+   du mois : sinon on achèterait une recharge pour consommer une enveloppe qui
+   allait expirer.
+3. **À zéro, la table s'arrête** et propose une recharge. Elle ne bascule pas
+   en silence sur un modèle moins cher : cela changerait la voix du conteur en
+   pleine campagne.
+4. **Un avertissement à 80 %**, dans la salle et par courriel — la famille de
+   notifications existe déjà.
 
 ---
 
-## 4. Les règles qui protègent la marge
+## 3 bis. Est-ce rentable ?
 
-**Le dépassement bloque, il ne bascule pas.** Quand l'enveloppe est vide,
-la table s'arrête et propose une recharge. Basculer en silence sur un
-modèle moins cher changerait la voix du conteur en pleine campagne, ce que
-le projet refuse déjà par ailleurs (`AiModel::moinsCherPour()` existe et
-reste **éteint** par défaut). Un avertissement à 80 % évite la surprise.
+La marge brute est de **45 % du net dans l'hypothèse la plus prudente**,
+celle où chaque abonné brûle jusqu'au dernier jeton. En vrai, peu le feront.
 
-**Les recharges se vendent à part** : un pack de 5 € qui ajoute 2,50 €
-d'enveloppe, sans changer l'abonnement. Même marge, et c'est le poste qui
-rattrape les mois chargés.
+Restent les **frais fixes**, qui ne dépendent pas du nombre d'abonnés :
+le VPS, le domaine, les sauvegardes. Ils se franchissent, ils ne se
+répartissent pas en pourcentage.
 
-**Pas de report d'enveloppe**, ou un seul mois de report maximum. Une
-enveloppe qui s'accumule devient une dette : un client qui ne joue pas
-pendant six mois puis lance une campagne en Opus consommerait d'un coup
-six mois de marge.
+| Frais fixes | Il faut, pour rentrer dans ses frais |
+|---|---|
+| 15 €/mois *(le VPS actuel, 2 cœurs)* | 5 abonnés à 10 €, ou 2 à 30 € |
+| 30 €/mois | 9 à 10 €, ou 3 à 30 € |
+| 60 €/mois *(un VPS qui tient dix tables)* | 18 à 10 €, ou 6 à 30 € |
+| 120 €/mois | 35 à 10 €, ou 11 à 30 € |
+
+Et ce que cela donne, toujours au pire :
+
+| Abonnés | Répartition | Frais fixes | **Bénéfice mensuel** |
+|---|---|---|---|
+| 10 | 6 × 10 €, 3 × 20 €, 1 × 30 € | 15 € | **39 €** |
+| 50 | 25, 15, 8, 2 | 60 € | **260 €** |
+| 200 | 100, 60, 30, 10 | 120 € | **1 176 €** |
+
+**Le seuil est bas, et c'est la bonne nouvelle** : cinq abonnés au premier
+palier suffisent à payer la machine. Tout ce qui vient ensuite est du
+bénéfice, et la marge ne se dégrade pas avec le volume puisqu'elle est
+proportionnelle par construction. Le seul poste qui grossit par paliers est
+le VPS, et il grossit bien plus lentement que le chiffre d'affaires.
+
+## 4. Trois choses que l'écran doit dire
+
+**Le prix s'affiche AVANT de choisir.** Le sélecteur de modèle annonce son
+tarif : « Sonnet 5.5 — 10 jetons le tour ». Sans cela, le joueur découvre
+le coût de son choix en voyant sa bourse fondre, et c'est le moment où un
+produit perd sa confiance.
+
+**La bourse se lit en jetons ET en jeu.** « 1 200 jetons » ne dit rien ;
+« 1 200 jetons, soit 4 séances avec Sonnet » dit tout. La conversion se
+fait dans le modèle en cours, et elle change quand on change de modèle :
+c'est la démonstration la plus claire de la mécanique.
 
 **L'essai est gratuit et borné** : une partie de découverte, trente tours
-en Haiku, soit **0,15 $**. C'est moins cher qu'un clic publicitaire, et
-c'est le seul moyen de montrer ce que le produit fait.
+en Haiku, soit **30 jetons** et quinze centimes de dollar pour nous. Moins
+cher qu'un clic publicitaire, et c'est le seul moyen de montrer ce que le
+produit fait.
 
-**Les images se débitent du même compteur**, si le module est un jour
-allumé pour les abonnés. La voix payante, elle, n'est plus un risque de
-marge : elle n'est pas dans l'offre.
+Les images, si le module s'ouvre un jour aux abonnés, auront leur prix en
+jetons comme le reste. La voix payante n'est pas dans l'offre, donc elle
+n'a pas de prix : les abonnés ont Piper.
 
 ---
 
@@ -207,18 +269,22 @@ marge : elle n'est pas dans l'offre.
 ### À trancher par Cédric
 
 1. **Le statut fiscal.** En franchise de TVA (micro-entreprise sous le
-   seuil), les montants nets sont 20 % plus hauts : l'enveloppe à 5 €
-   passe de 1,92 € à 2,34 €, et la marge avec. Au-dessus du seuil, la TVA
-   s'applique, et en B2C européen c'est le **guichet OSS** (TVA du pays du
-   client). Cela change les chiffres du §3, pas la mécanique. Le net de
-   24,30 € sur 30 € TTC est le même chiffre que celui relevé au banc du
-   6 décembre : les deux calculs tombent juste.
-2. **Les prix exacts et les noms.** Les quatre paliers ci-dessus sont une
-   proposition qui tombe juste sur les usages réels ; 5/15/30 était ton
-   exemple, et le quatrième à 50 € est né de la mesure de production.
-3. **Le taux de marge.** 50 % est un point de départ confortable. À 40 %,
-   l'enveloppe grossit d'un cinquième et l'offre devient plus généreuse ;
-   à 60 %, c'est l'inverse. Le reste du document ne change pas.
+   seuil), les montants nets sont 20 % plus hauts : à 10 €, le net passe
+   de 7,93 € à 9,60 €, et la marge de 3,49 € à 5,16 €. On peut alors soit
+   garder les jetons et encaisser la différence, soit donner **72 jetons
+   par euro** au lieu de 60 et rendre l'offre nettement plus généreuse à
+   marge égale. Au-dessus du seuil, c'est le **guichet OSS** en B2C
+   européen (TVA du pays du client). Cela change le taux de change, pas la
+   mécanique.
+2. **Le montant des frais fixes.** Le VPS, le domaine, les sauvegardes :
+   il me faut le vrai chiffre pour que le tableau du §3 bis cesse d'être
+   une hypothèse. C'est la seule donnée du document que je n'ai pas pu
+   mesurer.
+3. **Le taux de change.** 60 jetons par euro donne 45 % de marge brute.
+   À 70 jetons, l'offre devient franchement généreuse et la marge tombe à
+   36 % ; à 50 jetons, elle monte à 54 % mais le premier palier perd son
+   argument. 60 est le point où chaque palier tombe juste sur une façon
+   de jouer, et c'est pour cela qu'il est proposé.
 4. **Les images suivent-elles la voix ?** Elles passent par la même clé
    OpenAI, et elles se facturent au token. Deux réponses cohérentes :
    réservées à l'administrateur comme la voix, ou ouvertes aux abonnés et
@@ -235,13 +301,19 @@ marge : elle n'est pas dans l'offre.
 
 ### À construire (rien n'existe aujourd'hui)
 
-- **Le compteur** : une table de crédits par compte, débitée par
-  `CostGuard` après chaque appel. Les fondations sont là : chaque appel
-  connaît déjà son coût réel.
+- **Le prix en jetons au registre des modèles** : une colonne
+  `ai_models.cout_jetons`, pilotable depuis Filament comme `ai_prices`.
+  C'est elle qui absorbe un changement de tarif chez Anthropic sans
+  toucher au prix des abonnements, et c'est la pièce qui doit exister en
+  premier.
+- **La bourse** : un solde de jetons par compte, en deux poches (ceux du
+  mois, ceux des recharges), débité après chaque appel. Les fondations
+  sont là : `CostGuard` s'exécute déjà avant et après chaque appel, et
+  chaque appel connaît son coût réel.
 - **L'abonnement** : Laravel Cashier + Stripe, webhooks, portail client,
   factures. C'est le gros morceau.
-- **La jauge dans l'interface** : au registre et dans la salle, avec la
-  conversion en tours selon le modèle choisi.
+- **La bourse dans l'interface** : au registre et dans la salle, en
+  jetons et en séances, avec l'avertissement à 80 %.
 - **Le choix du modèle par l'hôte** : il existe déjà
   (`settings.modele_narration`), il faut l'exposer proprement avec son
   coût annoncé.
