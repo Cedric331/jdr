@@ -219,20 +219,43 @@
         @apply dark:text-laiton-400;
     }
 
-    /* La réplique d'un personnage, dans le récit du MJ.
-
-       L'italique seul ne la détachait pas assez : sur un paragraphe plein,
-       la table relisait pour trouver où la voix commence (constaté par
-       Cédric le 6 décembre 2026). Un lavis de laiton très pâle la souligne
-       sur sa propre ligne, en italique, et rien d'autre : le lavis de
-       laiton essayé d'abord a été rejeté par Cédric (7 décembre 2026),
-       un fond sous du texte qu'on lit deux heures est une surcharge. La
-       réplique garde la couleur et la taille du récit ; seule la ligne
-       d'air au-dessus et au-dessous la détache de la narration. */
+    /* La réplique d'un personnage, dans le récit du MJ : sur sa propre
+       ligne, en italique, et rien d'autre. Le lavis de laiton essayé
+       d'abord a été rejeté par Cédric (7 décembre 2026) : un fond sous du
+       texte qu'on lit deux heures est une surcharge. La réplique garde la
+       couleur et la taille du récit ; seule la ligne d'air au-dessus et
+       au-dessous la détache de la narration. */
     .replique-du-mj {
         display: block;
         font-style: italic;
         margin: 1em 0;
+    }
+
+    /* Les gestes du récit (Écouter, Copier, Replier), sous chaque
+       narration. De simples mots gris, ils se confondaient avec le texte
+       qu'ils servent : les voici en petites capitales d'interface, une
+       icône au trait devant, le laiton au survol. Pas de fond au repos :
+       la barre doit se taire sous un récit qu'on lit deux heures. */
+    .action-du-recit {
+        @apply inline-flex items-center gap-1.5 rounded px-1 py-1;
+        @apply text-[11px] font-medium uppercase tracking-[0.08em];
+        @apply text-stone-400 transition dark:text-stone-500;
+        @apply hover:text-laiton-600 dark:hover:text-laiton-400;
+        @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500;
+    }
+
+    .action-du-recit svg {
+        @apply opacity-60 transition;
+    }
+
+    .action-du-recit:hover svg {
+        @apply opacity-100;
+    }
+
+    /* Le séparateur des gestes : le losange de la maison, pas un point de
+       ponctuation. */
+    .separateur-de-gestes {
+        @apply h-1 w-1 rotate-45 bg-laiton-400/50 dark:bg-laiton-500/40;
     }
 
     /* La narration. Elle porte le réglage de taille : c'est elle qu'on lit

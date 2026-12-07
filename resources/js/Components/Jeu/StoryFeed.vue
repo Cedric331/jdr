@@ -613,7 +613,7 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                              l'opposé de « Écouter » : trois actions sur un
                              même récit, à deux endroits de l'écran. -->
                         <div
-                            class="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1"
+                            class="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1"
                         >
                             <BoutonEcoute
                                 v-if="entree.donnee.canal !== 'prive_mj'"
@@ -621,19 +621,23 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                                 :cle="entree.cle"
                             />
 
-                            <!-- Un point, pas un trait : il sépare sans
-                                 découper, et disparaît quand il n'y a rien
-                                 à séparer. -->
+                            <!-- Le losange de la maison en séparateur : il
+                                 sépare sans découper, et disparaît quand il
+                                 n'y a rien à séparer. -->
                             <span
                                 v-if="entree.donnee.canal !== 'prive_mj'"
-                                class="select-none px-0.5 text-xs text-stone-300 dark:text-stone-600"
+                                class="separateur-de-gestes select-none"
                                 aria-hidden="true"
-                                >·</span
-                            >
+                            ></span>
 
                             <button
                                 type="button"
-                                class="rounded-md px-2 py-1 text-xs text-stone-400 transition hover:bg-parchemin-100 hover:text-stone-700 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-300"
+                                class="action-du-recit"
+                                :class="
+                                    copie === entree.donnee.id
+                                        ? 'text-lierre-600 dark:text-lierre-400'
+                                        : ''
+                                "
                                 :title="
                                     copie === entree.donnee.id
                                         ? 'Récit copié'
@@ -646,6 +650,43 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                                     )
                                 "
                             >
+                                <!-- Copié : la coche remplace les feuillets,
+                                     le geste a répondu. -->
+                                <svg
+                                    v-if="copie === entree.donnee.id"
+                                    class="h-3.5 w-3.5"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path d="m5 12 5 5 9-10" />
+                                </svg>
+                                <svg
+                                    v-else
+                                    class="h-3.5 w-3.5"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.6"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <rect
+                                        x="9"
+                                        y="9"
+                                        width="11"
+                                        height="12"
+                                        rx="1.5"
+                                    />
+                                    <path
+                                        d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h8A1.5 1.5 0 0 1 14 4.5V5"
+                                    />
+                                </svg>
                                 {{
                                     copie === entree.donnee.id
                                         ? 'Copié'
@@ -653,9 +694,14 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                                 }}
                             </button>
 
+                            <span
+                                class="separateur-de-gestes select-none"
+                                aria-hidden="true"
+                            ></span>
+
                             <button
                                 type="button"
-                                class="rounded-md px-2 py-1 text-xs text-stone-400 transition hover:bg-parchemin-100 hover:text-stone-700 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-300"
+                                class="action-du-recit"
                                 :aria-expanded="!replies.has(entree.donnee.id)"
                                 :title="
                                     replies.has(entree.donnee.id)
@@ -664,6 +710,25 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                                 "
                                 @click="basculerLeRecit(entree.donnee.id)"
                             >
+                                <!-- Le chevron pointe là où le texte ira :
+                                     vers le haut pour se replier, vers le
+                                     bas pour se redéployer. -->
+                                <svg
+                                    class="h-3.5 w-3.5"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        v-if="replies.has(entree.donnee.id)"
+                                        d="m6 9 6 6 6-6"
+                                    />
+                                    <path v-else d="m6 15 6-6 6 6" />
+                                </svg>
                                 {{
                                     replies.has(entree.donnee.id)
                                         ? 'Déplier'

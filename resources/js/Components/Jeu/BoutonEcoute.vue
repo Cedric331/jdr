@@ -42,15 +42,11 @@ const preparer = () => voix?.prechauffer?.(props.cle);
     <!-- Pas de marge propre : le bouton vit desormais dans la barre
          d'actions du recit, aux cotes de « Copier » et « Replier ».
          C'est l'appelant qui pose l'espacement. -->
-    <div v-if="voix?.supportee.value" class="flex items-center gap-1">
+    <div v-if="voix?.supportee.value" class="flex items-center gap-2">
         <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition"
-            :class="
-                actif
-                    ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200'
-                    : 'text-stone-400 hover:bg-parchemin-100 hover:text-stone-700 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-300'
-            "
+            class="action-du-recit"
+            :class="actif ? 'text-laiton-600 dark:text-laiton-400' : ''"
             :aria-label="libelle"
             :title="libelle"
             @pointerenter="preparer"
@@ -60,12 +56,12 @@ const preparer = () => voix?.prechauffer?.(props.cle);
             <!-- Le dé pendant la fabrication du son : le même signe
                  d'attente que partout ailleurs, plutôt qu'un bouton qui
                  ne répond pas. -->
-            <DeQuiRoule v-if="prepare" class="h-4 w-4" />
+            <DeQuiRoule v-if="prepare" class="h-3.5 w-3.5" />
 
             <!-- Haut-parleur : muet au repos, avec ses ondes à la lecture. -->
             <svg
                 v-else
-                class="h-4 w-4"
+                class="h-3.5 w-3.5"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -95,10 +91,26 @@ const preparer = () => voix?.prechauffer?.(props.cle);
         <button
             v-if="actif"
             type="button"
-            class="rounded-md px-2 py-1 text-xs text-amber-900 transition hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/50"
+            class="action-du-recit text-laiton-600 dark:text-laiton-400"
             :aria-label="voix.enPause.value ? 'Reprendre' : 'Mettre en pause'"
             @click="voix.basculerPause()"
         >
+            <svg
+                class="h-3.5 w-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                aria-hidden="true"
+            >
+                <template v-if="voix.enPause.value">
+                    <path d="M8 5.5v13l10-6.5z" stroke-linejoin="round" />
+                </template>
+                <template v-else>
+                    <path d="M9 5.5v13M15 5.5v13" />
+                </template>
+            </svg>
             {{ voix.enPause.value ? 'Reprendre' : 'Pause' }}
         </button>
     </div>
