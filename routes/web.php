@@ -58,12 +58,25 @@ Route::get('/rejoindre/{token}', [InvitationController::class, 'rejoindre'])
 Route::middleware('auth')->group(function (): void {
     // Les boucles d'ambiance sonore : du decor, pas un secret de partie,
     // mais derriere un compte quand meme.
+    // Le nom d'une ambiance EST le nom du fichier depose, et ce jeu se
+    // joue en francais : « Foret de nuit.ogg » s'appelle « Forêt de
+    // nuit ». Une contrainte en ASCII le listait au catalogue puis
+    // rendait 404 a l'ecoute. Ce qui ferme la porte aux traversees n'est
+    // pas cette expression mais la comparaison au catalogue REEL dans
+    // AmbianceSonore ; on exclut ici ce qui ne peut pas etre un nom de
+    // fichier, rien de plus.
     Route::get('/ambiances/{nom}', [AmbianceController::class, 'ecouter'])
-        ->where('nom', '[A-Za-z0-9 _\'-]+')
+        ->where('nom', '[^/\\\\]+')
         ->name('ambiances.ecouter');
 
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profil', [ProfileController::class, 'update'])->name('profile.update');
+    // Les familles de courriels que ce compte accepte. En JSON, comme
+    // les reglages de lecture : une redirection Inertia rendrait toute
+    // la page pour une case a cocher.
+    Route::patch('/profil/notifications', [ProfileController::class, 'notifications'])
+        ->name('profile.notifications');
+
     // Les reglages de lecture, en JSON et sans redirection : ils partent en
     // silence a chaque changement, comme le carnet.
     Route::patch('/profil/lecture', [ProfileController::class, 'lecture'])
@@ -87,6 +100,11 @@ Route::middleware('auth')->group(function (): void {
         // le proprietaire peut se raviser.
         Route::post('/restaurer', [CampaignController::class, 'restaurer'])
             ->name('parties.restaurer');
+
+        // Les notifications de CETTE table : le compte donne la regle,
+        // la table l'affine. Reglable par chaque membre, pour lui seul.
+        Route::patch('/notifications', [CampaignController::class, 'notifications'])
+            ->name('parties.notifications');
 
         // Ses donnees, en un fichier : la portabilite promise par la page
         // de confidentialite, en libre service. C'est aussi le lien que

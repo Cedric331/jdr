@@ -10,6 +10,7 @@ use App\Models\Turn;
 use App\Models\User;
 use App\Services\Gm\ToolRegistry;
 use App\Services\Gm\TurnOutcomeApplier;
+use App\Services\Jeu\AmbianceSonore;
 
 /**
  * L'ambiance sonore : une bibliotheque de fichiers deposee sur le serveur,
@@ -101,4 +102,20 @@ it('sert le fichier a un compte, et refuse les noms inventes', function (): void
 
     $this->get(route('ambiances.ecouter', 'taverne'))
         ->assertRedirect(route('login'));
+});
+
+/**
+ * Le nom d'une ambiance EST le nom du fichier, et ce jeu se joue en
+ * francais : une contrainte de route en ASCII listait « Forêt de nuit »
+ * au catalogue, le proposait au joueur, puis rendait 404 a l'ecoute.
+ */
+it('sert une ambiance dont le nom porte des accents', function (): void {
+    file_put_contents($this->dossier.'/Forêt de nuit.ogg', 'faux-son');
+
+    expect(app(AmbianceSonore::class)->catalogue())
+        ->toContain('Forêt de nuit');
+
+    $this->actingAs($this->joueur)
+        ->get(route('ambiances.ecouter', 'Forêt de nuit'))
+        ->assertOk();
 });
