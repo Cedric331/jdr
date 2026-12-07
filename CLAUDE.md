@@ -1411,7 +1411,10 @@ mêmes scopes que le fil. Une partie **terminée ne se supprime plus** :
 c'est elle qui garantit l'accès aux données pour toujours, et c'est pour
 elle qu'existe le **livre de la campagne** (`parties/{slug}/livre`), le
 récit public relié en chapitres pour l'impression. La **fiche** a sa page
-d'impression aussi, chacun la sienne. Seul le récit **public** entre dans
+d'impression aussi, chacun la sienne ; ses libellés sont **traduits**, pas
+repris des clés de la fiche, qui voyagent sans accent jusqu'au MJ et
+donnaient « DEFENSE » à côté de « EXPÉRIENCE » sur une feuille de papier.
+Seul le récit **public** entre dans
 un livre : il se prête.
 
 **La table accueille encore après le lancement.** Les invitations ne se
@@ -1441,12 +1444,167 @@ le catalogue réel. L'écoute est un **choix par joueur**, en fondu, gardée
 dans le navigateur ; le nom venu du navigateur n'entre jamais tel quel
 dans un chemin.
 
+**Le décor est au MJ, le son est au joueur** (arbitrage du 7 décembre
+2026). Le MJ déclare l'ambiance à la clôture, elle tourne **en boucle**
+jusqu'à ce qu'il en change ; le joueur décide s'il l'entend et à quel
+volume. Trois réglages par défaut, et aucun n'est neutre :
+
+- **muet**, parce qu'un son qui démarre tout seul chez quelqu'un qui ne
+  l'attendait pas se fait couper une fois pour toutes ;
+- **bas** (15 %), parce que c'est un filet derrière le récit et non une
+  bande originale : même un orage ne doit être qu'une présence ;
+- et il **s'efface encore pendant que la voix du MJ parle** (35 % de son
+  niveau, en fondu). Le reste du jeu paie cette voix au caractère : la
+  couvrir d'un son gratuit serait le pire des échanges.
+
+Muet par défaut, l'ambiance ne s'annoncerait jamais toute seule : un
+**avis la nomme** quand le MJ la pose, à côté de celui du journal, et
+propose de l'écouter d'un geste à qui ne l'a pas allumée. Il ne paraît
+qu'au **changement** : à l'ouverture de la salle, le décor en cours n'est
+pas une nouvelle. Les préférences vivent dans `useAmbiance`, hors du
+lecteur, parce que l'avis et le panneau les partagent, et que deux copies
+finissent par se contredire.
+
 **Et trois outils de séance, gratuits** : le **croquis de mêlée** (qui
 frappe qui, dessiné depuis `au_contact_de`, seul dessin du combat en
 clôture allégée), les **quêtes qui se soldent** (statut conservé aux mises
 à jour, fils ouverts rappelés au MJ à l'orée de chaque scène, une fois par
 scène), et la **recherche dans le fil** pour les joueurs, dans le
 sommaire, qui ne voit que ce que le demandeur peut lire.
+
+Le nom d'une ambiance **est** le nom du fichier déposé, donc il porte des
+accents : « Forêt de nuit ». Une contrainte de route en ASCII le listait
+au catalogue, le proposait au joueur et au MJ, puis rendait 404 à
+l'écoute. Ce qui ferme la porte aux traversées n'est pas cette
+expression, c'est la comparaison au **catalogue réel** dans
+`AmbianceSonore` ; la route ne refuse plus que ce qui ne peut pas être un
+nom de fichier.
+
+## Le courrier porte la même main que le site
+
+Quatre courriels partent du jeu, et depuis le 7 décembre 2026 ils sont
+dans la direction de **La Veillée** : parchemin, encre brune, filet au
+losange, sceau de laiton. Le thème vit dans
+`resources/views/vendor/mail/html/themes/veillee.css`, déclaré par
+`config/mail.php`, et le thème `default` de Laravel reste à côté, intact.
+
+Un courriel n'est pas une page, et trois règles en découlent : **aucune
+police téléchargée** (piles système, comme les pages d'impression),
+**aucune image** (un logo distant est bloqué par défaut dans la moitié
+des clients, et une lettre qui s'ouvre sur un cadre vide fait moins bonne
+figure qu'une lettre qui s'ouvre sur son nom), et **des tableaux**, pas
+de mise en page moderne. Les teintes sont recopiées de
+`tailwind.config.js` en dur, parce que l'inliner ne sait pas lire une
+variable CSS.
+
+**Les deux courriels que Laravel écrit à notre place partaient en
+anglais.** « Hello! », « Reset Password », « Regards » : c'est le
+**premier** courriel qu'un joueur public reçoit, et il arrivait dans une
+autre langue que le jeu. `ResetPassword::toMailUsing()` et
+`VerifyEmail::toMailUsing()` les réécrivent dans notre gabarit et notre
+voix. Ils ne sont pas traduits, ils sont réécrits : une traduction mot à
+mot de Laravel aurait gardé le ton d'un formulaire.
+
+`jdr:courrier-essai` passe par **le même gabarit** que les autres. Un
+essai en texte brut aurait validé le transport sans jamais révéler qu'une
+feuille de style ne suivait pas.
+
+Douze courriels sortent du jeu, et aucun n'en sort autrement :
+
+| Courriel | Qui le déclenche | Pour qui |
+|---|---|---|
+| Mot de passe oublié | le joueur, depuis la connexion | lui |
+| Mot de passe **modifié** | l'événement du modèle `User` | lui |
+| Confirmer son adresse | le branchement à venir de la vérification | lui |
+| Bienvenue | une inscription par la porte **publique** | lui |
+| Invitation à une table | l'hôte, quand il donne une adresse | l'invité |
+| Un joueur a rejoint | une invitation acceptée | **l'hôte seul** |
+| Le récit commence | `OuvrirSceneJob`, scène d'ouverture écrite | la table |
+| La table vous attend | `jdr:relancer-absents`, 24 h | les absents |
+| L'histoire est close | `ConclurePartieJob`, épilogue écrit | la table |
+| La table vous est confiée | transfert d'hospitalité, ou compte supprimé | l'héritier |
+| Partie mise à la corbeille | l'hôte qui supprime | les autres |
+| Partie restaurée | l'hôte qui se ravise | les autres |
+| *(Essai de courrier)* | `jdr:courrier-essai` | l'exploitant |
+
+Quatre règles les tiennent tous, et chacune a coûté quelque chose :
+
+- Ils ne portent que des **scalaires**, pas de modèle : ils partent en
+  file, et la partie peut avoir été purgée, ou l'invitation révoquée,
+  avant que le worker ne les traite.
+- Ils se déclenchent sur le **fait**, pas sur le geste : le mot de passe
+  modifié part de l'événement du modèle, donc aussi depuis le lien de
+  réinitialisation et depuis l'administration ; la table confiée part du
+  service d'hospitalité, donc aussi quand un compte disparaît et que la
+  table passe à quelqu'un qui ne l'a pas demandé.
+- **Aucun ne se répète** : le mot de bienvenue ne part que par la porte
+  publique (l'invité vient d'en recevoir une, deux courriels en trente
+  secondes seraient du bruit), l'hôte n'est prévenu d'une arrivée qu'à la
+  **première**, et celui qui a agi n'est jamais prévenu de son propre
+  geste.
+- Et **un test tient la concordance à la place de la vigilance**
+  (`tests/Feature/CourrielsTest.php`) : il parcourt `app/Mail`, refuse
+  tout Mailable qui rendrait une vue hors du gabarit commun, vérifie que
+  chaque gabarit s'ouvre sur `<x-mail::message>`, rend un courriel entier
+  pour voir la couleur du parchemin et le pied en français dans le HTML
+  livré, et interdit `Mail::raw()` dans tout `app/`. Un courriel neuf qui
+  arriverait en anglais ou dans le thème d'usine fait rougir la suite au
+  lieu de partir chez un joueur.
+
+Les trois teintes de bouton ne sont pas décoratives : **laiton** pour
+l'action principale, **lierre** pour une action secondaire (relier le
+livre), **cire** pour celle qui ne se défait pas (reprendre la main sur
+un compte). C'est la même grammaire que dans la salle.
+
+### Chacun choisit ce qu'on lui écrit
+
+Douze courriels, et aucun ne se coupait. **Deux étages, comme les images
+et la voix** : le **compte** donne la règle générale (`users.notifications`,
+onglet « Notifications » des réglages), la **table** l'affine
+(`campaign_user.notifications`, la cloche de chaque carte du registre).
+Il suffit qu'un des deux dise non. `PreferencesDeNotification` est le
+**seul** point qui tranche : les deux écrans et les cinq endroits qui
+postent passent par lui, sinon l'un promettrait ce que l'autre refuse.
+
+**Null vaut OUI**, des deux côtés, et c'est ce qui rend le réglage
+indolore : rejoindre une table ne demande aucun geste pour être prévenu
+de ce qui s'y passe, et une famille ajoutée demain arrive allumée chez
+tout le monde sans migration de données.
+
+Quatre familles, pas douze : on règle une **intention**, pas un
+courriel. Le récit commence, la table vous attend, l'histoire est close,
+les mouvements de la table (une arrivée, l'hospitalité confiée).
+
+**Deux choses ne se coupent pas, et l'écran le dit** plutôt que de le
+taire : les courriels qui protègent le compte (mot de passe oublié ou
+modifié), et l'avertissement avant la suppression d'une partie, qui est
+le seul délai pour emporter ses données, promis par la page de
+confidentialité. Un réglage qui les cacherait laisserait croire qu'on
+peut tout éteindre.
+
+Une table **ne rallume pas** ce que le compte a éteint : la case est
+verrouillée et explique pourquoi, au lieu de se laisser cocher sans
+effet. Et la cloche se **barre** dès qu'une famille est coupée : on voit
+d'un coup d'œil, sur le registre entier, quelle table ne vous écrira
+pas.
+
+Un joueur qui a coupé les relances **n'est pas marqué** `relance_envoyee_at` :
+s'il les rallume, le tour en cours doit pouvoir le rappeler comme les
+autres.
+
+**L'invitation part d'ici, ou pas du tout.** L'hôte fabriquait un lien et
+se débrouillait pour le transmettre : tenable entre amis qui s'écrivent
+déjà, plus du tout dès qu'on invite quelqu'un qu'on connaît moins, et un
+lien nu ne dit ni qui invite, ni à quoi. Donner une adresse envoie le
+courriel ; le lien reste disponible, et les deux ne valent pas la même
+chose : le lien partagé ouvre **cinq** entrées, l'invitation nominative
+une seule.
+
+Piège d'exploitation : les courriels du jeu partent **en file**, donc
+c'est le **worker** qui les rend. Une modification du thème ou de
+`config/mail.php` ne se voit qu'après son redémarrage, et un worker resté
+sur l'ancienne configuration envoie des lettres à l'ancienne mise en page
+sans que rien n'échoue.
 
 ## Sécurité
 
@@ -1640,7 +1798,7 @@ se resynthétise à l'identique.
 
 **État : les quatre phases sont écrites et le parcours de jeu est complet,
 de la création d'une partie à son épilogue.**
-1 160 tests, 14 611 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
+1 181 tests, 14 737 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
 tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 `FakeSummaryProvider` sont liés en test et tant que `ANTHROPIC_API_KEY` est vide.
 

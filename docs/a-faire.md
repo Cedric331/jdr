@@ -244,7 +244,19 @@ Cédric, et construite dans la foulée (commits du 7 décembre) :
 - [x] **Ambiance sonore** : bibliothèque de fichiers dans
       `storage/app/ambiances` (à remplir par Cédric : le nom du fichier
       est le nom de l'ambiance), champ `ambiance` à la clôture, écoute
-      opt-in par joueur avec fondu.
+      opt-in par joueur avec fondu. Arbitrage du 7 décembre : muette et
+      basse par défaut (15 %), effacée sous la voix du MJ, et un avis la
+      nomme quand le MJ la pose.
+
+Ajouté le 7 décembre, après le courrier :
+
+- [x] **Les douze courriels dans La Veillée**, en français, un test de
+      concordance qui refuse tout courriel hors gabarit
+      (`tests/Feature/CourrielsTest.php`).
+- [x] **Les préférences de notification, à deux étages** : le compte
+      (onglet « Notifications ») et chaque table (cloche du registre),
+      quatre familles, tout coché par défaut. Ne se coupent jamais : la
+      sécurité du compte et l'avertissement de corbeille.
 
 Refusés par Cédric, à ne pas rouvrir sans lui :
 
