@@ -206,10 +206,15 @@ Politique ARBITRÉE par Cédric puis construite le jour même
 - [ ] **Durcir la non-fuite des messages privés si récidive** : aujourd'hui
       `GardeDuSecret` coupe la redite mot pour mot, la paraphrase reste
       tenue par la consigne seule.
-- [ ] **Reconsidérer `longueur_narration`** après la prochaine séance,
-      maintenant que le MJ n'a plus le droit de suggérer ni de jouer à la
-      place des joueurs (voir la mesure de 4 123 tokens de sortie moyenne
-      plus haut).
+- [x] **`longueur_narration` : question fermée** *(7 décembre 2026)*. La
+      mesure est tombée avant la séance, sur 509 narrations : le récit
+      pèse **13 % de la sortie** sur Opus 5.5 et Sonnet 5.5, 4,6 % sur
+      Haiku 5.5 ; la **réflexion facturée et jamais rendue** en pèse 74 à
+      91 %. Raccourcir le récit d'un tiers économiserait deux à trois
+      pour cent d'un tour en rognant ce que la table vient chercher. On
+      n'y touche pas, et on ne rouvre pas. Le levier est la réflexion
+      (`ai_models.effort`, déjà à medium sur Haiku 5.5) et la taille des
+      formulaires de clôture (déjà allégés sur les petits modèles).
 - [ ] **La liste des « petits bugs » de Cédric**, annoncée début décembre,
       toujours attendue.
 

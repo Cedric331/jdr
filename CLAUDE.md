@@ -732,10 +732,31 @@ que le garde puisse filtrer phrase par phrase pendant la diffusion. Cela
 demande un outil de plus, une consigne de plus, et une vérification contre
 l'API vivante : rien à écrire à l'aveugle dans un chemin facturé.
 
-Le seul levier qui raccourcit vraiment un tour reste donc **ce que le MJ
-écrit** : `longueur_narration` pour le récit, et la taille des
-formulaires de clôture pour le reste. Les trois compteurs sont là pour
-dire lequel des deux a grossi.
+**Les trois compteurs ont parlé, et ils ferment la question.** Mesuré
+sur 509 narrations (bancs des 4 au 6 décembre, conversion signes vers
+tokens à 4 pour 1, approximation assumée) :
+
+| Modèle | Récit | Formulaires | Réflexion facturée, jamais rendue |
+|---|---|---|---|
+| Opus 5.5 | 13,1 % | 12,9 % | **74,0 %** |
+| Sonnet 5.5 | 13,6 % | 9,9 % | **76,5 %** |
+| Haiku 5.5 | 4,6 % | 4,8 % | **90,6 %** |
+| Sonnet 5 | 28,9 % | 15,0 % | 56,1 % |
+| Haiku 4.5 | 28,4 % | 25,5 % | 46,1 % |
+
+La génération 5.5 **réfléchit trois fois plus** que la précédente, et
+c'est elle qui tient la facture. Sur Opus, `longueur_narration`
+gouverne **13 % de la sortie** : le ramener d'un tiers économiserait
+4 % de la sortie, soit deux à trois pour cent du prix d'un tour, en
+rognant exactement ce que la table vient chercher. **Ce n'est pas un
+levier, et la question ne se rouvre pas** (décision du 7 décembre 2026,
+cohérente avec celle du 5 sur `effort`).
+
+Ce qui reste : la réflexion, réglée par `effort` **par modèle** au
+registre, et la taille des formulaires de clôture, déjà allégée pour les
+petits modèles. `reflexion_signes` vaut toujours zéro et ce n'est pas un
+bug : les modèles à effort ne renvoient pas leur raisonnement en blocs,
+ils le facturent. L'invisible se déduit, il ne se lit pas.
 
 ### Mesure et plafonds
 
