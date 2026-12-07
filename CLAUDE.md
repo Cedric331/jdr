@@ -459,6 +459,25 @@ suffit pas : il a fallu des verrous. Le registre porte donc aussi :
   même tour à 2). Plafond à 5 pour Sonnet et Haiku, 8 pour Opus qui ne
   dépasse jamais 3 de lui-même.
 
+**Le prompt écrit AVEC ses accents**, et ce n'est pas une coquetterie.
+Le bloc de discipline exigeait « un français irréprochable, avec TOUS
+ses accents » et était lui-même écrit sans un seul. Mesuré le 7 décembre
+sur Haiku 5.5 : une consigne ajoutée en texte brut a fait rendre **onze
+narrations sur quarante sans aucun accent**, par blocs de douze tours
+consécutifs, et 64 % des tours portant le rappel non accentué contre
+14 % des autres. Le modèle imite le registre du texte le plus proche de
+sa sortie, puis se copie lui-même dans les tours récents. Les consignes
+du projet sont donc accentuées, même si le code autour ne l'est pas.
+
+**Ce qui ne se gagne pas par une consigne : les dés.** Haiku 5.5 lance
+0,8 à 1,5 dé par tour selon l'exécution, Opus 3,17, sur le même script.
+Une huitième règle impérative (« un jet n'est pas une option ») a été
+ajoutée et **n'a pas déplacé le chiffre au-delà de la variance** :
+quatre exécutions du même scénario donnent 0,78, 0,97, 1,32 et 1,45. Ce
+n'est ni l'effort (testé), ni la clôture allégée (testée) : c'est un
+trait du modèle, qui tranche dans la prose ce qu'un jet devait décider.
+Le combler demanderait un verrou côté serveur, pas une consigne de plus.
+
 Et trois verrous dans le code, parce qu'une règle qui dépend de la
 vigilance du modèle n'est pas une règle : **la réponse en texte seul est
 impossible** pour un modèle prescriptif (`tool_choice: any`, et la clôture
