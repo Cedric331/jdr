@@ -115,4 +115,25 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Markdown Mail Settings
+    |--------------------------------------------------------------------------
+    |
+    | Le theme « veillee » habille le courrier comme le reste du jeu :
+    | parchemin, encre brune et laiton. Les gabarits publies dans
+    | resources/views/vendor/mail portent l'en-tete au losange et un pied
+    | en francais ; le theme « default » de Laravel reste a cote, intact,
+    | pour comparaison.
+    |
+    */
+
+    'markdown' => [
+        'theme' => 'veillee',
+
+        'paths' => [
+            resource_path('views/vendor/mail'),
+        ],
+    ],
+
 ];

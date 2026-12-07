@@ -31,8 +31,11 @@ use App\Services\Gm\Tools\ListerLesEntrees;
 use App\Services\Gm\Tools\RechercherJournal;
 use App\Systemes\Contrat\SystemeDeJeu;
 use App\Systemes\Registre;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
@@ -158,6 +161,40 @@ class AppServiceProvider extends ServiceProvider
         Vite::prefetch(concurrency: 3);
 
         $this->limiterLeDebit();
+        $this->traduireLesCourrielsDeCompte();
+    }
+
+    /**
+     * Les deux courriels que Laravel ecrit a notre place.
+     *
+     * Ils partaient en ANGLAIS (« Hello! », « Reset Password »), sur une
+     * application entierement francaise, et c'est le premier courriel
+     * qu'un joueur public recoit. Les voici dans notre gabarit et dans
+     * notre voix, sans passer par des fichiers de langue : le texte
+     * d'origine n'est pas traduit, il est reecrit.
+     */
+    private function traduireLesCourrielsDeCompte(): void
+    {
+        ResetPassword::toMailUsing(function (object $notifiable, string $jeton): MailMessage {
+            $lien = url(route('password.reset', [
+                'token' => $jeton,
+                'email' => $notifiable->getEmailForPasswordReset(),
+            ], false));
+
+            return (new MailMessage)
+                ->subject(config('app.name').' : votre nouveau mot de passe')
+                ->markdown('mail.mot-de-passe-oublie', [
+                    'adresse' => $notifiable->getEmailForPasswordReset(),
+                    'lien' => $lien,
+                    'minutes' => config('auth.passwords.'.config('auth.defaults.passwords').'.expire'),
+                ]);
+        });
+
+        VerifyEmail::toMailUsing(function (object $notifiable, string $lien): MailMessage {
+            return (new MailMessage)
+                ->subject(config('app.name').' : confirmez votre adresse')
+                ->markdown('mail.verifier-adresse', ['lien' => $lien]);
+        });
     }
 
     /**

@@ -23,6 +23,8 @@ registre, jusqu'au dernier jour.
 
 <x-mail::subcopy>
 Si le bouton ne répond pas, copiez ce lien dans votre navigateur :
-{{ $lienExport }} — ou retrouvez la partie ici : {{ $lienPartie }}
+{{ $lienExport }}
+
+Retrouvez la partie ici : {{ $lienPartie }}
 </x-mail::subcopy>
 </x-mail::message>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Mail\CourrierDEssai;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -29,7 +30,7 @@ class EssaiDeCourrierCommand extends Command
         $transport = (string) config('mail.default');
 
         if (in_array($transport, ['log', 'array'], true)) {
-            $this->warn("MAIL_MAILER={$transport} : rien ne partira vers une vraie boite.");
+            $this->warn("MAIL_MAILER={$transport} : rien ne partira vers une vraie boîte.");
             $this->line('Renseignez un transport SMTP dans le .env (voir docs/deploiement.md), '
                 .'puis relancez la commande.');
 
@@ -37,22 +38,18 @@ class EssaiDeCourrierCommand extends Command
         }
 
         try {
-            Mail::raw(
-                "Ceci est l'essai de courrier de La table.\n\n"
-                ."S'il vous est parvenu, le transport de production fonctionne : "
-                .'la recuperation de mot de passe et les courriels a venir partiront.',
-                function ($message) use ($adresse): void {
-                    $message->to($adresse)->subject('La table : essai de courrier');
-                },
-            );
+            // Le MEME gabarit que les courriels du jeu : l'essai verifie
+            // le transport, et montre du meme coup ce que les joueurs
+            // recevront.
+            Mail::to($adresse)->send(new CourrierDEssai($transport));
         } catch (Throwable $e) {
-            $this->error('L\'envoi a echoue : '.$e->getMessage());
+            $this->error('L\'envoi a échoué : '.$e->getMessage());
 
             return self::FAILURE;
         }
 
-        $this->info("Essai envoye a {$adresse} via « {$transport} ». Verifiez la boite "
-            .'(et le dossier indesirable).');
+        $this->info("Essai envoyé à {$adresse} via « {$transport} ». Vérifiez la boîte "
+            .'(et le dossier indésirable).');
 
         return self::SUCCESS;
     }
