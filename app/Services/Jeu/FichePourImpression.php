@@ -29,12 +29,19 @@ class FichePourImpression
         'bonus_maitrise', 'xp',
     ];
 
+    /**
+     * Les cles d'une fiche sont sans accent, parce qu'elles voyagent en
+     * JSON jusqu'au MJ ; la feuille imprimee, elle, est du francais lu
+     * par un joueur. Sans cette table, elle affichait « ETATS »,
+     * « DEFENSE » et « DEXTERITE » a cote de « EXPÉRIENCE ».
+     */
     private const LIBELLES = [
         'pv' => 'Points de vie',
         'ca' => 'Classe d\'armure',
         'xp' => 'Expérience',
         'dv' => 'Dés de vie',
         'des_de_vie' => 'Dés de vie',
+        'de_de_vie' => 'Dé de vie',
         'argent_pa' => 'Argent (PA)',
         'argent_po' => 'Argent (PO)',
         'perception_passive' => 'Perception passive',
@@ -43,6 +50,32 @@ class FichePourImpression
         'pv_max' => 'PV maximum',
         'emplacements_de_sorts' => 'Emplacements de sorts',
         'dd_sorts' => 'DD des sorts',
+        'age' => 'Âge',
+        'age_categorie' => 'Catégorie d\'âge',
+        'bonus_attaque' => 'Bonus d\'attaque',
+        'caracteristique' => 'Caractéristique',
+        'caracteristiques' => 'Caractéristiques',
+        'competences' => 'Compétences',
+        'dd_sauvegarde' => 'DD de sauvegarde',
+        'defaut' => 'Défaut',
+        'defense' => 'Défense',
+        'degats' => 'Dégâts',
+        'dex_max' => 'Dextérité maximum',
+        'dexterite' => 'Dextérité',
+        'epuisement' => 'Épuisement',
+        'etats' => 'États',
+        'maitrises' => 'Maîtrises',
+        'max' => 'Maximum',
+        'occupes' => 'Occupés',
+        'ombre_lumiere' => 'Ombre et Lumière',
+        'prepares' => 'Préparés',
+        'quantite' => 'Quantité',
+        'resume' => 'Résumé',
+        'role' => 'Rôle',
+        'sauvegardes' => 'Sauvegardes',
+        'sequelles' => 'Séquelles',
+        'solidite' => 'Solidité',
+        'unite' => 'Unité',
     ];
 
     /**
