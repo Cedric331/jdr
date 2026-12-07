@@ -1,7 +1,7 @@
-# Les offres — premier chiffrage, 7 décembre 2026
+# Les offres, premier chiffrage du 7 décembre 2026
 
 Document de travail, pas une décision. Il pose les **coûts réels mesurés**,
-puis une monnaie du site — le **jeton** — qui garantit une marge quel que
+puis une monnaie du site, le **jeton**, qui garantit une marge quel que
 soit le modèle choisi par le client, sans jamais lui parler d'euros ni de
 tokens d'API.
 
@@ -39,7 +39,7 @@ du contexte, enchaîne trois allers-retours d'outils par tour, et le MJ y
 Seul Opus a ses deux mesures, puisque c'est le modèle de production. Les
 lignes Sonnet et Haiku ci-dessus appliquent le même coefficient : c'est
 une **projection**, à confirmer à la prochaine séance. Tout le chiffrage
-qui suit part des chiffres de production, jamais de ceux du banc — une
+qui suit part des chiffres de production, jamais de ceux du banc : une
 offre bâtie sur un banc serait une offre qui perd de l'argent le jour où
 quelqu'un joue vraiment.
 
@@ -269,7 +269,7 @@ l'API 2,69 € : les deux pèsent le même poids. Deux conséquences.
 D'abord, **vérifier le taux exact** : 25 % est le chiffre donné, mais une
 prestation de services relevant des BIC cotise à 21,2 % (plus 0,1 % de
 formation), et les BNC à 24,6 %. Quatre points d'écart, c'est 0,40 € par
-abonnement à 10 € — davantage que la marge que l'on gagnerait en passant de
+abonnement à 10 €, davantage que la marge que l'on gagnerait en passant de
 70 à 65 jetons par euro.
 
 Ensuite, **le seuil de la franchise de TVA**. Au-delà (37 500 € de
