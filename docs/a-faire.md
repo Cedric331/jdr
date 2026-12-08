@@ -250,6 +250,104 @@ en entier. Et c'est l'occasion d'**ajouter d'autres mondes libres de
 droit** à côté de D&D, ce que Cédric veut de toute façon pour étoffer le
 choix.
 
+#### Elle reste, mais pour l'administrateur seul (8 décembre 2026)
+
+Cédric ne veut plus la supprimer : **elle reste jouable, par lui**. Ce
+n'est pas la même chose que dépubliée. Aujourd'hui `rulesets.published_at`
+à nul veut dire « proposée à personne », lui compris ; il faut un **troisième
+état**, une version réservée à l'administration, visible à la création
+d'une partie pour un compte `is_admin` et pour lui seul. C'est petit, et
+c'est le premier geste à faire : il met le problème juridique en sommeil
+sans rien détruire, et laisse le temps d'étudier la suite.
+
+#### Ce que le droit protège, et ce qu'il ne protège pas
+
+La distinction décide de tout le reste : **l'expression est protégée, pas
+les ingrédients**. Les elfes, les nains, les dragons, les anneaux maudits
+et les magiciens ne sont pas de Tolkien, il les a pris aux mythes
+germaniques et nordiques, qui sont dans le domaine public. Ce qui est à
+lui, ce sont les noms propres, les cartes, les langues construites et
+l'intrigue. Cédric le dit dans ses mots : « un monde avec des elfes, des
+nains, etc., c'est pas privé ça ».
+
+Le rehabillage décrit plus haut n'est donc pas un pis-aller : il retire
+exactement ce qui est protégé et garde tout le reste.
+
+#### La piste la plus solide : remonter à la source de Tolkien
+
+Il voudrait « un univers qui parle aux gens » comme la Terre du Milieu.
+La réponse la plus directe est d'aller **là où Tolkien a puisé** : les
+Eddas, la saga des Völsungs, Beowulf. On y trouve, libres de droit, les
+elfes (*álfar*), les nains forgerons (*dvergar*), un **anneau maudit**
+(Andvaranaut), un **dragon couché sur l'or** (Fáfnir), un arbre-monde et
+une fin du monde annoncée. Ce n'est pas une imitation de Tolkien, c'est
+son matériau, et cela se dit sans rougir à un client.
+
+Autres fonds entièrement libres, cités pour l'étude : la **matière de
+Bretagne** (Arthur, Merlin, le Graal), les **Mille et Une Nuits**, le
+mythe grec, le gothique du XIXᵉ, le mythe de Lovecraft, l'**âge hyborien**
+de Howard.
+
+Deux pièges à ne pas confondre, et ils se vérifient avant de s'engager :
+le domaine public **dépend du pays** (en France, soixante-dix ans après la
+mort de l'auteur, ce qui ne dit rien des États-Unis), et une **marque**
+survit au droit d'auteur : le monde de Howard peut être libre quand le
+nom « Conan » ne l'est pas.
+
+#### Les systèmes réutilisables commercialement
+
+De mémoire, et **à vérifier contre le texte de chaque licence avant de
+s'engager** : le SRD D&D 5.1 et 5.2 en CC-BY-4.0 (déjà en place),
+Pathfinder 2 sous licence ORC, le Basic Roleplaying de Chaosium sous ORC,
+Fate Core en CC-BY, la lignée Into the Odd / Knave / Cairn en CC-BY-SA,
+le SRD de Dungeon World, Open Legend. Ne sont **pas** libres : Savage
+Worlds, GURPS, les jeux de Free League, les Chroniques Oubliées.
+
+Toutes ces licences imposent une **attribution** en bonne et due forme,
+et l'ORC a ses propres mentions. C'est une vérification à faire avant la
+première ligne de code, pas après la première vente.
+
+#### Le critère décisif n'est pas le goût, c'est le coût par tour
+
+C'est le point que l'étude ne doit pas manquer, et il est propre à ce
+projet : **un système lourd coûte plus cher à chaque tour**. Plus de
+règles, c'est un prompt condensé plus gros relu quatre fois par tour, plus
+d'allers-retours `consulter_regle` qui relisent chacun tout le préfixe, une
+fiche plus large dans la ligne d'état, et un schéma de `cloturer_tour` plus
+chargé. Comme les tours se vendent en jetons, le choix du système est une
+**décision commerciale** autant qu'un choix de jeu.
+
+Conséquence : Pathfinder 2 serait la table la plus chère qu'on puisse
+offrir, et un jeu léger de la famille Cairn ou Fate coûterait **moins cher
+par tour que D&D**. Un système léger n'est pas un lot de consolation, c'est
+peut-être l'offre d'entrée.
+
+#### Écrire nos propres règles, l'argument réel
+
+Il l'envisage, et c'est la seule option dont les règles peuvent être
+**conçues pour un MJ joué par une IA et pour le coût d'un tour** : aucun
+jeu existant n'a été écrit avec cette contrainte. Il a déjà la preuve
+qu'il sait le faire, ce sont les 2 519 lignes de la Terre du Milieu.
+Contre : un nom connu rassure l'acheteur, « je sais jouer à D&D », quand
+un jeu maison doit faire ses preuves.
+
+**La synthèse se propose d'elle-même** : garder la mécanique qu'il a déjà
+écrite et lui donner un monde original d'inspiration nordique. La même
+opération règle le problème juridique et donne le deuxième univers.
+
+#### Ce que coûte un système dans ce code, mesuré
+
+À savoir avant de promettre quoi que ce soit : le contrat
+`Systemes/Contrat/SystemeDeJeu` compte **35 méthodes** ; D&D pèse 4 506
+lignes de PHP plus le pack SRD traduit en JSON (`docs/regles-dnd5e/`), la
+Terre du Milieu 2 519 ; s'y ajoutent un écran de création en Vue
+(`resources/js/Systemes/`, 4 053 lignes pour les deux systèmes actuels) et
+un document de règles à écrire puis à importer.
+
+Un troisième système se compte donc en **semaines, pas en jours**, et
+c'est l'argument le plus fort en faveur du rehabillage : il livre un monde
+neuf sans réécrire une ligne de mécanique.
+
 ### 1 bis. Deux correctifs de fiche, pour demain en premier
 
 Constatés sur la fiche réelle de Cédric le 8 décembre (Thalorin
