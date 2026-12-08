@@ -57,6 +57,13 @@ const choix = {
             },
         ],
     },
+    langue_supplementaire: {
+        libelle: 'Langue supplémentaire',
+        question: 'Quelle langue supplémentaire parlez-vous ?',
+        aide: 'Votre peuple vous donne une langue de plus.',
+        par_race: { humain: ['Nain', 'Elfe', 'Gobelin'] },
+        par_sous_race: { 'haut-elfe': ['Nain', 'Gobelin'] },
+    },
     tirage: { expression: '4d6dl1', jets: 6, explication: 'Six fois 4d6.' },
     repartition: {
         min: 3,
@@ -232,6 +239,32 @@ describe('les choix que les règles donnent au joueur', () => {
         expect(ecran.vm.form.ennemi_jure).toBe('');
         expect(ecran.text()).toContain('choisissez-en 2');
         expect(ecran.text()).not.toContain('Ennemi juré');
+    });
+
+    it('propose la langue supplémentaire au peuple qui l’accorde, et à lui seul', async () => {
+        const ecran = monter(null);
+
+        // Sans race : rien. Le MJ posait « Nain » sans demander, c'est le
+        // bug du 8 décembre 2026.
+        expect(ecran.text()).not.toContain('Langue supplémentaire');
+
+        ecran.vm.form.race = 'Humain';
+        await ecran.vm.$nextTick();
+
+        expect(ecran.text()).toContain('Langue supplémentaire');
+
+        const selecteur = ecran.find('#langue_supplementaire');
+        await selecteur.setValue('Elfe');
+        expect(ecran.vm.form.langue_supplementaire).toBe('Elfe');
+
+        // Changer de peuple change la liste : l'elfe du choix humain n'est
+        // pas offert au haut-elfe, le choix tombe au lieu de partir se
+        // faire refuser.
+        ecran.vm.form.race = 'Elfe';
+        ecran.vm.form.sous_race = 'Haut-elfe';
+        await ecran.vm.$nextTick();
+
+        expect(ecran.vm.form.langue_supplementaire).toBe('');
     });
 });
 

@@ -275,6 +275,51 @@ it('laisse un choix d aptitude vide au MJ et refuse ce qui sort du document', fu
         ->and($horsListe['message'])->toContain('paladins');
 });
 
+/*
+ * « Une langue supplementaire de votre choix » : le trait du haut-elfe et
+ * la ligne des races humaine et demi-elfe parlent au joueur, et le MJ la
+ * posait d'office (« Nain » sur un haut-elfe, constate le 8 decembre 2026).
+ */
+it('accepte la langue du peuple qui l accorde, et la laisse deleguable', function (): void {
+    expect($this->creation->refus([
+        'race' => 'Elfe', 'sous_race' => 'Haut-elfe', 'classe' => 'Magicien',
+        'langue_supplementaire' => 'Nain',
+    ]))->toBeNull()
+        ->and($this->creation->refus([
+            'race' => 'Humain', 'classe' => 'Guerrier',
+            'langue_supplementaire' => 'Elfe',
+        ]))->toBeNull()
+        // Vide : le choix est delegue au MJ, comme les autres.
+        ->and($this->creation->refus([
+            'race' => 'Elfe', 'sous_race' => 'Haut-elfe', 'classe' => 'Magicien',
+        ]))->toBeNull();
+});
+
+it('refuse la langue hors liste, ou donnee a un peuple qui n en offre pas', function (): void {
+    // Le haut-elfe parle deja l'elfique : il n'est pas dans sa liste.
+    $dejaParlee = $this->creation->refus([
+        'race' => 'Elfe', 'sous_race' => 'Haut-elfe', 'classe' => 'Magicien',
+        'langue_supplementaire' => 'Elfe',
+    ]);
+
+    $sansDroit = $this->creation->refus([
+        'race' => 'Nain', 'classe' => 'Guerrier',
+        'langue_supplementaire' => 'Gnome',
+    ]);
+
+    $sansRace = $this->creation->refus([
+        'classe' => 'Guerrier',
+        'langue_supplementaire' => 'Gnome',
+    ]);
+
+    expect($dejaParlee['champ'])->toBe('langue_supplementaire')
+        ->and($dejaParlee['message'])->toContain('Elfe')
+        ->and($sansDroit['champ'])->toBe('langue_supplementaire')
+        ->and($sansDroit['message'])->toContain('ne donne pas')
+        ->and($sansRace['champ'])->toBe('langue_supplementaire')
+        ->and($sansRace['message'])->toContain('race');
+});
+
 it('garde la liste des competences au nettoyage', function (): void {
     $propres = $this->creation->nettoyer([
         'race' => 'Humain', 'classe' => 'Guerrier',

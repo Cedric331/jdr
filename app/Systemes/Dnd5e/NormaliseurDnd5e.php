@@ -187,6 +187,27 @@ class NormaliseurDnd5e
 
         $fiche['aptitudes'] = array_values((array) ($fiche['aptitudes'] ?? []));
 
+        // La langue supplementaire de la race est un choix du joueur, comme
+        // les competences : si la fiche rendue ne la porte pas, le serveur
+        // l'ajoute. Validee contre la liste du pack avant l'envoi, elle n'a
+        // rien a reverifier ici.
+        $langue = trim((string) ($reponses['langue_supplementaire'] ?? ''));
+
+        if ($langue !== '') {
+            $langues = (array) ($fiche['langues'] ?? []);
+            $connues = array_map(
+                static fn (mixed $l): string => mb_strtolower(trim((string) $l)),
+                $langues,
+            );
+
+            if (! in_array(mb_strtolower($langue), $connues, true)) {
+                $langues[] = $langue;
+                $corrections[] = "Langue supplementaire remise sur le choix du joueur : {$langue}.";
+            }
+
+            $fiche['langues'] = array_values($langues);
+        }
+
         return $fiche;
     }
 
@@ -537,6 +558,32 @@ class NormaliseurDnd5e
 
         ksort($emplacements);
 
+        $prepares = array_values(array_filter(
+            array_map(static fn (mixed $s): string => trim((string) $s), (array) ($sorts['prepares'] ?? [])),
+            static fn (string $s): bool => $s !== '',
+        ));
+
+        // L'incantation appartient a la table de progression de la classe,
+        // pas au gout du MJ : un rodeur de niveau 1 n'a ni emplacement ni
+        // sort prepare, quoi qu'en dise la fiche rendue (constate en vraie
+        // partie le 8 decembre 2026). Le refus l'a deja dit au MJ ; ce
+        // filet s'applique s'il n'a pas corrige, parce qu'une regle qui
+        // depend de la vigilance du modele n'est pas une regle. Les tours
+        // de magie (`mineurs`) restent : un trait racial peut en donner.
+        $debut = FicheDnd5e::debutDIncantation((string) ($fiche['classe'] ?? ''));
+        $niveau = max(1, (int) ($fiche['niveau'] ?? 1));
+
+        if (isset(FicheDnd5e::CLASSES[FicheDnd5e::normaliserLeNom((string) ($fiche['classe'] ?? ''))])
+            && ($debut === null || $niveau < $debut)
+            && ($emplacements !== [] || $prepares !== [])) {
+            $corrections[] = $debut === null
+                ? 'Emplacements et sorts prepares retires : la classe ne lance pas de sorts.'
+                : "Emplacements et sorts prepares retires : l'incantation de la classe "
+                    ."commence au niveau {$debut}.";
+            $emplacements = [];
+            $prepares = [];
+        }
+
         $fiche['sorts'] = [
             'caracteristique' => $carac,
             'dd_sauvegarde' => 8 + $maitrise + $mod,
@@ -545,10 +592,7 @@ class NormaliseurDnd5e
                 array_map(static fn (mixed $s): string => trim((string) $s), (array) ($sorts['mineurs'] ?? [])),
                 static fn (string $s): bool => $s !== '',
             )),
-            'prepares' => array_values(array_filter(
-                array_map(static fn (mixed $s): string => trim((string) $s), (array) ($sorts['prepares'] ?? [])),
-                static fn (string $s): bool => $s !== '',
-            )),
+            'prepares' => $prepares,
             'emplacements' => $emplacements,
         ];
 

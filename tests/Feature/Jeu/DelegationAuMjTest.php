@@ -168,6 +168,30 @@ it('remet le de de vie et les sauvegardes sur ceux de la classe', function (): v
         ->and(implode(' ', $corrections))->toContain('classe');
 });
 
+it('remet la langue supplementaire sur le choix du joueur', function (): void {
+    [$fiche, $corrections] = app(NormaliseurDnd5e::class)->normaliser(
+        fiche: [
+            'race' => 'Elfe',
+            'sous_race' => 'Haut-elfe',
+            'classe' => 'Magicien',
+            'genre' => 'homme',
+            // Le MJ a pose « Nain » d'office (constate le 8 decembre 2026) :
+            // le choix du joueur s'impose, sans perdre les langues acquises.
+            'langues' => ['Commun', 'Elfe', 'Nain'],
+            'caracteristiques' => [
+                'force' => 8, 'dexterite' => 14, 'constitution' => 12,
+                'intelligence' => 15, 'sagesse' => 13, 'charisme' => 10,
+            ],
+        ],
+        tirage: ['valeurs' => [15, 14, 13, 12, 10, 8], 'bonus_race' => []],
+        reponses: ['langue_supplementaire' => 'Draconique'],
+    );
+
+    expect($fiche['langues'])->toContain('Draconique')
+        ->and($fiche['langues'])->toContain('Commun')
+        ->and(implode(' ', $corrections))->toContain('Draconique');
+});
+
 it('refuse en boucle une race hors document quand elle est deleguee', function (): void {
     $refus = app(SystemeDnd5e::class)->refusDeFiche(
         fiche: ['race' => 'Pixie', 'classe' => 'Guerrier'],

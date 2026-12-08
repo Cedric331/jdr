@@ -223,6 +223,37 @@ class FicheDnd5e
         'magicien' => ['cle' => 'wizard', 'de' => 6, 'sauvegardes' => ['intelligence', 'sagesse']],
     ];
 
+    /**
+     * Le niveau ou chaque classe GAGNE l'incantation.
+     *
+     * C'est `spellcasting.level` du pack (5e-SRD-Classes.json), verifie par
+     * le meme test de fidelite que les races. Une classe absente ne lance
+     * JAMAIS de sorts. Constate sur une fiche reelle le 8 decembre 2026 :
+     * un rodeur de niveau 1 rendu avec deux emplacements et deux sorts
+     * prepares, quand le document ne lui donne rien avant le niveau 2. Le
+     * tour de magie d'un trait racial (« Sort mineur » du haut-elfe) reste
+     * legitime, lui : il ne passe ni par un emplacement ni par un sort
+     * prepare.
+     */
+    public const INCANTATION = [
+        'barde' => 1,
+        'clerc' => 1,
+        'druide' => 1,
+        'ensorceleur' => 1,
+        'magicien' => 1,
+        'occultiste' => 1,
+        'paladin' => 2,
+        'rodeur' => 2,
+    ];
+
+    /**
+     * Le niveau ou cette classe commence a lancer des sorts, nul si jamais.
+     */
+    public static function debutDIncantation(string $classe): ?int
+    {
+        return self::INCANTATION[self::normaliserLeNom($classe)] ?? null;
+    }
+
     /** Les neuf alignements, pour que le joueur choisisse sans deviner. */
     public const ALIGNEMENTS = [
         'Loyal Bon', 'Neutre Bon', 'Chaotique Bon',
@@ -501,8 +532,12 @@ class FicheDnd5e
                         ],
                         'emplacements' => [
                             'type' => 'object',
-                            'description' => 'Emplacements MAXIMUM par rang, pour le '
-                                .'niveau 1 : par exemple { "1": 2 }.',
+                            'description' => 'Emplacements MAXIMUM par rang, UNIQUEMENT '
+                                .'si la classe lance des sorts a ce niveau : un magicien '
+                                .'niveau 1 a { "1": 2 }, un rodeur ou un paladin niveau 1 '
+                                .'n\'en a AUCUN, leur incantation commence au niveau 2. '
+                                .'Un tour de magie racial va dans `mineurs`, sans '
+                                .'emplacement ni sort prepare.',
                         ],
                     ],
                 ],

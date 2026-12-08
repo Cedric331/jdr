@@ -198,6 +198,68 @@ it('accorde les competences de chaque classe au document du pack', function (): 
         ->toContain('de votre choix');
 });
 
+/**
+ * Le niveau d'entree en incantation de chaque classe est `spellcasting.level`
+ * du pack. Un rodeur a qui le code donnerait des emplacements au niveau 1
+ * jouerait avec des sorts que le document lui refuse, et personne a la table
+ * n'aurait de quoi s'en apercevoir.
+ */
+it('accorde le debut d incantation de chaque classe au pack', function (): void {
+    $pack = collect(donneesDuPack('5e-SRD-Classes.json'))->keyBy('index');
+
+    foreach (FicheDnd5e::CLASSES as $nom => $classe) {
+        $attendu = $pack[$classe['cle']]['spellcasting']['level'] ?? null;
+
+        expect(FicheDnd5e::INCANTATION[$nom] ?? null)->toBe(
+            $attendu,
+            "Le debut d'incantation de « {$nom} » ne correspond pas au pack.",
+        );
+    }
+});
+
+/**
+ * Les langues offertes par un peuple viennent de `language_options` (races)
+ * et du trait « Langue supplementaire » (sous-races). L'humain a l'elfe en
+ * option ; le demi-elfe et le haut-elfe non, ils le parlent deja.
+ */
+it('accorde les langues au choix de chaque peuple au pack', function (): void {
+    $attendues = [];
+
+    foreach (donneesDuPack('5e-SRD-Races.json') as $race) {
+        $options = data_get($race, 'language_options.from.options', []);
+
+        if ($options !== []) {
+            $attendues['race'][$race['index']] = array_map(
+                static fn (array $o): string => $o['item']['name'],
+                $options,
+            );
+        }
+    }
+
+    foreach (donneesDuPack('5e-SRD-Traits.json') as $trait) {
+        $options = data_get($trait, 'language_options.from.options', []);
+
+        foreach ($options !== [] ? $trait['subraces'] : [] as $sousRace) {
+            $attendues['sous_race'][$sousRace['index']] = array_map(
+                static fn (array $o): string => $o['item']['name'],
+                $options,
+            );
+        }
+    }
+
+    // Les tables du code, re-indexees par la cle anglaise du pack.
+    $portees = [
+        'race' => collect(CreationDnd5e::LANGUE_PAR_RACE)
+            ->mapWithKeys(fn (array $langues, string $nom) => [FicheDnd5e::RACES[$nom]['cle'] => $langues]),
+        'sous_race' => collect(CreationDnd5e::LANGUE_PAR_SOUS_RACE)
+            ->mapWithKeys(fn (array $langues, string $nom) => [FicheDnd5e::SOUS_RACES[$nom]['cle'] => $langues]),
+    ];
+
+    foreach ($attendues as $famille => $listes) {
+        expect($portees[$famille]->all())->toEqualCanonicalizing($listes);
+    }
+});
+
 it('accorde les choix d aptitudes de niveau 1 au document du pack', function (): void {
     $sources = [
         'rodeur' => 'ranger',

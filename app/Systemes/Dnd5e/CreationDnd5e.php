@@ -56,6 +56,9 @@ class CreationDnd5e
         'terrain' => 40,
         'style_de_combat' => 40,
         'ancetre_draconique' => 40,
+        // Le choix de la RACE : « une langue supplementaire de votre
+        // choix » (humain, demi-elfe, haut-elfe).
+        'langue_supplementaire' => 40,
     ];
 
     /**
@@ -248,6 +251,58 @@ class CreationDnd5e
     ];
 
     /**
+     * La langue supplementaire que la race ou la sous-race ACCORDE.
+     *
+     * « Vous parlez, lisez et ecrivez une langue supplementaire de votre
+     * choix » : le document le dit au JOUEUR, et le MJ la posait sans
+     * demander (constate le 8 decembre 2026 : « Nain » inscrit d'office
+     * sur un haut-elfe). Les listes sont RECOPIEES du pack et verifiees
+     * par le test de fidelite, comme les bonus de race : l'humain a
+     * l'elfe en option, le demi-elfe et le haut-elfe non, ils le parlent
+     * deja.
+     *
+     * @var array<string, list<string>>
+     */
+    public const LANGUE_PAR_RACE = [
+        'humain' => [
+            'Nain', 'Elfe', 'Géant', 'Gnome', 'Gobelin', 'Halfelin', 'Orc',
+            'Abyssal', 'Céleste', 'Draconique', 'Profond', 'Infernal',
+            'Primordial', 'Sylvain', 'Commun des profondeurs',
+        ],
+        'demi-elfe' => [
+            'Nain', 'Géant', 'Gnome', 'Gobelin', 'Halfelin', 'Orc',
+            'Abyssal', 'Céleste', 'Draconique', 'Profond', 'Infernal',
+            'Primordial', 'Sylvain', 'Commun des profondeurs',
+        ],
+    ];
+
+    /** @var array<string, list<string>> */
+    public const LANGUE_PAR_SOUS_RACE = [
+        'haut-elfe' => [
+            'Nain', 'Géant', 'Gnome', 'Gobelin', 'Halfelin', 'Orc',
+            'Abyssal', 'Céleste', 'Draconique', 'Profond', 'Infernal',
+            'Primordial', 'Sylvain', 'Commun des profondeurs',
+        ],
+    ];
+
+    /**
+     * Les langues qu'une race ou une sous-race donnee offre au choix,
+     * vide si aucune. La sous-race l'emporte : c'est elle qui porte le
+     * trait chez le haut-elfe.
+     *
+     * @return list<string>
+     */
+    public static function languesOffertes(string $race, string $sousRace = ''): array
+    {
+        $race = FicheDnd5e::normaliserLeNom($race);
+        $sousRace = FicheDnd5e::normaliserLeNom($sousRace);
+
+        return self::LANGUE_PAR_SOUS_RACE[$sousRace]
+            ?? self::LANGUE_PAR_RACE[$race]
+            ?? [];
+    }
+
+    /**
      * Ce que chaque race implique en jeu, en une phrase.
      *
      * Le bonus chiffre est deja affiche a cote du nom ; la phrase dit le
@@ -423,6 +478,17 @@ class CreationDnd5e
             'metiers_suggeres' => self::METIERS_SUGGERES,
             'motivations_suggerees' => self::MOTIVATIONS_SUGGEREES,
             'choix_par_classe' => self::CHOIX_PAR_CLASSE,
+            // La langue supplementaire appartient au joueur comme les
+            // competences : l'ecran la demande quand la race ou la
+            // sous-race l'accorde, au lieu de laisser le MJ la poser.
+            'langue_supplementaire' => [
+                'libelle' => 'Langue supplémentaire',
+                'question' => 'Quelle langue supplémentaire parlez-vous ?',
+                'aide' => 'Votre peuple vous donne une langue de plus, à votre '
+                    .'choix : vous la parlez, la lisez et l\'écrivez.',
+                'par_race' => self::LANGUE_PAR_RACE,
+                'par_sous_race' => self::LANGUE_PAR_SOUS_RACE,
+            ],
             // Ce qu'il faut a l'ecran de repartition : les bornes, et les
             // libelles accentues des six caracteristiques, que le navigateur
             // ne doit pas recopier.
@@ -469,6 +535,7 @@ class CreationDnd5e
             'terrain' => ['nullable', 'string', 'max:40'],
             'style_de_combat' => ['nullable', 'string', 'max:40'],
             'ancetre_draconique' => ['nullable', 'string', 'max:40'],
+            'langue_supplementaire' => ['nullable', 'string', 'max:40'],
         ];
     }
 
@@ -518,6 +585,32 @@ class CreationDnd5e
                 return ['champ' => 'sous_race', 'message' => 'La sous-race « '
                     .ucfirst($sousRace).' » appartient aux '
                     .ucfirst($connue['race']).'s, pas aux '.ucfirst($race).'s.'];
+            }
+        }
+
+        // La langue supplementaire depend de la race comme les competences
+        // dependent de la classe : sans race, elle ne se verifie pas, et
+        // toutes les races ne l'accordent pas.
+        $langue = trim((string) ($reponses['langue_supplementaire'] ?? ''));
+
+        if ($langue !== '') {
+            if ($race === '') {
+                return ['champ' => 'langue_supplementaire', 'message' => 'La langue '
+                    .'supplémentaire dépend de la race : choisissez-la d\'abord, ou '
+                    .'laissez les deux au maître du jeu.'];
+            }
+
+            $offertes = self::languesOffertes($race, $sousRace);
+
+            if ($offertes === []) {
+                return ['champ' => 'langue_supplementaire', 'message' => 'Ce peuple ne '
+                    .'donne pas de langue supplémentaire au choix dans ce document.'];
+            }
+
+            if (! in_array($langue, $offertes, true)) {
+                return ['champ' => 'langue_supplementaire', 'message' => 'La langue « '
+                    .$langue.' » n\'est pas offerte à ce peuple. Au choix : '
+                    .$this->enumerer($offertes).'.'];
             }
         }
 

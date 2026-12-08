@@ -279,7 +279,11 @@ it('calcule le DD et le bonus d attaque des sorts', function (): void {
             ],
         ]),
         tirageBrut(['valeurs' => [18, 14, 13, 12, 10, 8]]),
-        reponsesBrutes(),
+        // La reponse du joueur doit dire Magicien elle aussi : elle
+        // s'impose a la fiche, et un Guerrier impose verrait ses
+        // emplacements retires par le verrou d'incantation (8 decembre
+        // 2026), ce qui est un autre test.
+        ['race' => 'Nain', 'classe' => 'Magicien'],
     );
 
     // Intelligence 18 (+4) et maitrise +3 au niveau 5.

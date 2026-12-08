@@ -183,8 +183,62 @@ class SystemeDnd5e implements SystemeDeJeu
         return [
             ...$this->refusDesChoixDelegues($fiche, $reponses),
             ...$this->refusDeCopieDesJets($fiche, $tirage, $reponses),
+            ...$this->refusDeMagieHorsNiveau($fiche),
             ...$this->refusDesLignesMuettes($fiche, $rulesetId),
         ];
+    }
+
+    /**
+     * Aucun emplacement avant le niveau ou la classe gagne l'incantation.
+     *
+     * Constate sur une fiche reelle le 8 decembre 2026 : un rodeur de
+     * niveau 1 rendu avec « Incantation », deux sorts prepares et deux
+     * emplacements, quand sa table de progression ne lui donne rien avant
+     * le niveau 2. Le tour de magie d'un trait racial reste permis : il
+     * vit dans `mineurs` et ne consomme aucun emplacement.
+     *
+     * @param  array<string, mixed>  $fiche
+     * @return array<int, string>
+     */
+    private function refusDeMagieHorsNiveau(array $fiche): array
+    {
+        $classe = FicheDnd5e::normaliserLeNom((string) ($fiche['classe'] ?? ''));
+
+        if (! isset(FicheDnd5e::CLASSES[$classe])) {
+            // Classe inconnue : c'est le refus des choix delegues qui parle.
+            return [];
+        }
+
+        $debut = FicheDnd5e::debutDIncantation($classe);
+        $niveau = max(1, (int) ($fiche['niveau'] ?? 1));
+
+        if ($debut !== null && $niveau >= $debut) {
+            return [];
+        }
+
+        $sorts = (array) ($fiche['sorts'] ?? []);
+
+        $emplacements = array_filter(
+            (array) ($sorts['emplacements'] ?? []),
+            static fn (mixed $v): bool => (int) (is_array($v) ? ($v['max'] ?? 0) : $v) > 0,
+        );
+        $prepares = array_filter(
+            array_map(static fn (mixed $s): string => trim((string) $s), (array) ($sorts['prepares'] ?? [])),
+            static fn (string $s): bool => $s !== '',
+        );
+
+        if ($emplacements === [] && $prepares === []) {
+            return [];
+        }
+
+        $raison = $debut === null
+            ? "La classe {$classe} ne lance jamais de sorts"
+            : "La classe {$classe} ne lance aucun sort avant le niveau {$debut} "
+                ."(table de progression du document), et la fiche est au niveau {$niveau}";
+
+        return ["{$raison} : retire les emplacements et les sorts prepares. Un tour "
+            .'de magie venu d\'un trait racial reste permis, dans `mineurs`, sans '
+            .'emplacement ni sort prepare.'];
     }
 
     /**
@@ -821,6 +875,9 @@ class SystemeDnd5e implements SystemeDeJeu
             'terrain' => 'Terrain d\'Explorateur-ne choisi par le joueur',
             'style_de_combat' => 'Style de combat choisi par le joueur',
             'ancetre_draconique' => 'Ancetre draconique choisi par le joueur',
+            // Le choix de la race (« une langue supplementaire de votre
+            // choix ») : il s'impose au MJ, qui le reporte dans `langues`.
+            'langue_supplementaire' => 'Langue supplementaire choisie par le joueur (mets-la dans `langues`)',
             'description' => 'En quelques mots',
             'precisions' => 'Precisions demandees apres relecture',
         ];

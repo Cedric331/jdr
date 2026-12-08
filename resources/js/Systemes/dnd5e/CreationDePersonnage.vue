@@ -57,6 +57,7 @@ const form = useForm({
     terrain: reponses.terrain ?? '',
     style_de_combat: reponses.style_de_combat ?? '',
     ancetre_draconique: reponses.ancetre_draconique ?? '',
+    langue_supplementaire: reponses.langue_supplementaire ?? '',
 });
 
 /** La clé serveur d'une classe : sans accents ni majuscules, « Rôdeur »
@@ -128,6 +129,33 @@ const raceChoisie = computed(() =>
         (r) => r.nom.toLowerCase() === form.race.trim().toLowerCase(),
     ),
 );
+
+/** La langue supplémentaire que le peuple choisi accorde (« une langue de
+    votre choix », humain, demi-elfe, haut-elfe). La sous-race l'emporte,
+    comme côté serveur : c'est elle qui porte le trait chez le haut-elfe.
+    Vide pour les peuples qui n'en donnent pas : le bloc n'apparaît pas. */
+const languesOffertes = computed(() => {
+    const l = props.choix?.langue_supplementaire;
+
+    if (!l) return [];
+
+    return (
+        l.par_sous_race?.[cleDeClasse(form.sous_race)] ??
+        l.par_race?.[cleDeClasse(form.race)] ??
+        []
+    );
+});
+
+/** Changer de peuple change la liste : une langue qui n'est plus offerte
+    partirait se faire refuser. */
+watch(languesOffertes, (offertes) => {
+    if (
+        form.langue_supplementaire &&
+        !offertes.includes(form.langue_supplementaire)
+    ) {
+        form.langue_supplementaire = '';
+    }
+});
 
 /** Les sous-races de la race choisie, et elles seules : un haut-elfe nain
     n'existe pas, et le proposer serait inviter à se faire refuser. */
@@ -211,6 +239,13 @@ const cles = computed(() => {
         if (cePareilQueVide(form[choixClasse.cle])) vus.add(choixClasse.cle);
     }
 
+    if (
+        languesOffertes.value.length &&
+        cePareilQueVide(form.langue_supplementaire)
+    ) {
+        vus.add('langue_supplementaire');
+    }
+
     for (const cle of [
         'sous_race',
         'alignement',
@@ -253,6 +288,13 @@ const manques = computed(() => {
         if (cePareilQueVide(form[choixClasse.cle])) {
             liste.push(choixClasse.libelle.toLowerCase());
         }
+    }
+
+    if (
+        languesOffertes.value.length &&
+        cePareilQueVide(form.langue_supplementaire)
+    ) {
+        liste.push('la langue supplémentaire');
     }
 
     if (cePareilQueVide(form.alignement)) liste.push('l’alignement');
@@ -606,6 +648,42 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                     <ChampDelegue
                         v-if="signale && cles.has('sous_race')"
                         accord="La sous-race"
+                    />
+                </div>
+
+                <!-- La langue supplémentaire est un choix du JOUEUR (« une
+                     langue de votre choix », humain, demi-elfe, haut-elfe) :
+                     le MJ la posait sans demander. Le bloc n'existe que si
+                     le peuple choisi l'accorde. -->
+                <div v-if="languesOffertes.length">
+                    <InputLabel
+                        for="langue_supplementaire"
+                        :value="choix.langue_supplementaire.libelle"
+                    />
+                    <select
+                        id="langue_supplementaire"
+                        v-model="form.langue_supplementaire"
+                        class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
+                    >
+                        <option value="">Au choix du maître du jeu</option>
+                        <option
+                            v-for="langue in languesOffertes"
+                            :key="langue"
+                            :value="langue"
+                        >
+                            {{ langue }}
+                        </option>
+                    </select>
+                    <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                        {{ choix.langue_supplementaire.aide }}
+                    </p>
+                    <InputError
+                        class="mt-2"
+                        :message="form.errors.langue_supplementaire"
+                    />
+                    <ChampDelegue
+                        v-if="signale && cles.has('langue_supplementaire')"
+                        accord="La langue supplémentaire"
                     />
                 </div>
 
