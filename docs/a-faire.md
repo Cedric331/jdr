@@ -218,6 +218,81 @@ Politique ARBITRÉE par Cédric puis construite le jour même
 - [ ] **La liste des « petits bugs » de Cédric**, annoncée début décembre,
       toujours attendue.
 
+## À garder pour plus tard, relevé du 8 décembre 2026
+
+Cinq chantiers posés par Cédric, aucun pour aujourd'hui. Ils sont ici pour
+qu'on puisse les ressortir quand il demandera « qu'est-ce qu'il reste à
+faire ».
+
+### 1. La Terre du Milieu n'est pas libre de droit
+
+**Le problème, et il est juridique** : l'univers de Tolkien est protégé,
+et le site deviendra commercial. On ne peut pas vendre l'accès à des
+parties qui s'y déroulent. Le pack D&D, lui, est sous SRD 5.1 en
+CC-BY-4.0, donc sain.
+
+**Ce qu'il ne faut PAS faire : tout jeter.** Mesuré le 8 décembre :
+
+- en production, le ruleset `terre-du-milieu` est **dépublié et porte
+  zéro partie**. Rien à migrer, rien à casser ;
+- `app/Systemes/TerreDuMilieu/` fait **2 519 lignes** de mécanique
+  entièrement originale, écrite par Cédric : talents, langues, Ombre et
+  Lumière, charge, solidité, âges. Une trentaine de noms propres de
+  Tolkien seulement y apparaissent, et presque tous dans des exemples ;
+- c'est **`docs/regles.md`** qui porte l'univers : 70 occurrences, dont
+  « Tolkien » neuf fois et « Terre du Milieu » onze.
+
+**Donc : un rehabillage, pas une suppression.** Réécrire le document de
+règles avec des noms propres originaux (peuples, lieux, langues, la
+nomenclature d'Ombre et Lumière), renommer le système, puis réimporter :
+l'import crée une nouvelle version et n'écrase rien. La mécanique survit
+en entier. Et c'est l'occasion d'**ajouter d'autres mondes libres de
+droit** à côté de D&D, ce que Cédric veut de toute façon pour étoffer le
+choix.
+
+### 2. Le nombre de joueurs se choisit à la création
+
+Un plafond posé par l'hôte. Le moteur gère N joueurs sans limite depuis
+la décision 1 de CLAUDE.md ; il s'agit d'un réglage de table, pas d'une
+contrainte technique.
+
+### 3. Qui paie les tours : l'hôte, ou toute la table
+
+Deux modes à la création :
+
+- **l'hôte assume tout**, le comportement d'aujourd'hui ;
+- **le partage équitable** : un tour chacun, à tour de rôle, chaque
+  joueur payant le tour qui lui revient.
+
+**Le cas à trancher avant d'écrire une ligne** : que se passe-t-il quand
+le joueur dont c'est le tour de payer n'a plus de jetons ? Trois réponses
+possibles, et aucune n'est évidente. On passe au suivant et il paiera
+double plus tard ; l'hôte comble le trou ; ou la table s'arrête, ce qui
+punit quatre personnes pour une bourse vide. À articuler avec les règles
+de la bourse de `docs/offres.md` (l'enveloppe du mois ne se reporte pas,
+les recharges restent).
+
+### 4. La création de partie cache ce qui ne sera pas vendu
+
+Les illustrations et la voix payante passent par OpenAI et ne seront pas
+proposées aux abonnés (décision du 7 décembre : les abonnés n'ont que les
+voix gratuites). L'écran de création les propose encore : il faut les
+masquer, et revoir les informations qui les accompagnent.
+
+### 5. L'illustration sans la facturer : le MJ écrit le prompt
+
+Idée de Cédric, et elle est bonne parce qu'elle ne coûte rien : plutôt
+que de générer l'image, le MJ **propose un prompt tout prêt** en fin de
+narration quand la scène le mérite, et un lien ouvre ChatGPT (ou le
+service de son choix) dans un nouvel onglet. Le joueur génère l'image
+avec sa propre IA, sur son propre compte.
+
+Ce que ça change par rapport au module actuel : zéro appel facturé, zéro
+quota à tenir, et la couture existe déjà (le champ `demande_image` de la
+clôture porte la consigne). Il suffirait de rendre le texte au lieu de
+l'envoyer à un fournisseur. À garder même sur la version payante, comme
+solution de repli quand le module images est éteint.
+
 ## Le Cabinet des idées — arbitrage du 6 décembre 2026, construit le 7
 
 Revue produit complète proposée par Claude, arbitrée point par point par
