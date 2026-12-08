@@ -450,19 +450,25 @@ suffit pas : il a fallu des verrous. Le registre porte donc aussi :
   place d'un joueur, toujours clôturer, aucune coulisse dans la narration,
   tous les accents). Opus n'en reçoit pas : les principes lui suffisent,
   et le sur-script le dégrade.
-- **`cloture_allegee`** : le schéma de `cloturer_tour` perd ses sections
-  les plus complexes (menaces, compagnons, jets différés, plan tactique,
-  routes de la carte) pour les petits modèles, qui les remplissent mal
-  jusqu'à oublier la clôture entière. **`jets_reveles` reste** (audit du
-  8 décembre 2026) : un tableau d'entiers, le plus plat des champs, et
-  sans lui un jet caché fait par ce modèle ne pouvait jamais être révélé,
-  quand la §16 promet que tout jet qui compte finit montré. Les rappels du
-  tour courant suivent le même partage : l'**état** (suite, menaces) part
-  à tous, le MJ raconte avec ; l'**instruction** de mise à jour ne part
-  qu'aux modèles qui ont le champ, une consigne inexécutable étant payée à
-  chaque tour pour semer la confusion. Et quand `CostGuard` bascule vers
-  un autre modèle, les **outils suivent** (`avecModele` reçoit les
-  définitions reconstruites), sinon Haiku recevait le schéma complet.
+- **`cloture_allegee`** : le schéma de `cloturer_tour` n'ampute plus le
+  jeu, il **aplatit ses formulaires** (audit Haiku du 8 décembre 2026 :
+  Haiku est le modèle principal, tout doit marcher avec lui). La leçon du
+  banc du 5 décembre reste la loi, les petits modèles remplissent mal les
+  GROS formulaires jusqu'à oublier la clôture entière ; la réponse n'est
+  plus de retirer, mais de servir des **tableaux plats à consigne courte,
+  le serveur portant la structure** : menaces sans comptabilité (cle,
+  titre, avance_de, ecartee — la jauge est tenue par le serveur, 4 étapes
+  d'office), compagnons à cinq champs (nom, pv, pv_max, nombre, mort — les
+  défauts viennent de la table), `jets_reveles` (tableau d'entiers) et
+  `jets_differes` (déjà plat, et c'est l'échappatoire de `GardeDesJets`)
+  entiers, carte réduite à positions et faits (les routes se déduisent des
+  déplacements). Seul le **plan tactique** disparaît, une grille ne
+  s'aplatit pas : le serveur la **pose d'office** dès que des positions
+  arrivent sans plan (vrai pour tous les modèles, des pions sans terrain
+  étaient jetés en silence), et l'allégé ne fait que placer les pions.
+  Quand `CostGuard` bascule vers un autre modèle, les **outils suivent**
+  (`avecModele` reçoit les définitions reconstruites), sinon Haiku
+  recevait le schéma complet.
 - **`allers_retours_max`** : sous `tool_choice: any`, Sonnet fouille
   jusqu'au plafond de la boucle (un tour à 8 allers coûte cinq fois le
   même tour à 2). Plafond à 5 pour Sonnet et Haiku, 8 pour Opus qui ne

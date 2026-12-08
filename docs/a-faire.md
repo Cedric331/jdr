@@ -913,6 +913,29 @@ que l'allégé possède.
       désormais la vraie valeur (16 000, inatteignable tant que la clé vit
       dans `REGLAGES_PAR_DEFAUT`).
 
+**Deuxième passe, même jour : plus rien n'est hors de portée.** Cédric a
+demandé que menaces, compagnons et plan marchent aussi avec Haiku. La
+réponse n'est pas de lui rendre les gros formulaires que le banc l'a vu
+rater, c'est la recette de la carte, généralisée :
+
+- [x] **menaces, version plate** : cle, titre, avance_de, ecartee. Le
+      serveur tient la jauge (4 étapes d'office) et dit quand elle est
+      pleine ; pas d'étapes à compter, pas de note.
+- [x] **compagnons, cinq champs** : nom, pv, pv_max, nombre, mort. Les
+      défauts (valeur de combat, genre, loyauté) viennent de la table,
+      la mort reste irréversible pour tous.
+- [x] **jets_differes rendu entier** : il était déjà plat, et c'est
+      l'échappatoire de `GardeDesJets` — la retirer fermait à Haiku la
+      seule porte de sortie du garde.
+- [x] **le plan tactique posé par le serveur** : une grille ne s'aplatit
+      pas, alors dès que des positions arrivent sans plan, le serveur pose
+      une grille simple taillée sur les cases déclarées — vrai pour TOUS
+      les modèles, des pions sans terrain étaient jetés en silence — et
+      l'allégé ne fait que placer les pions (`combat.positions`, tableau
+      plat). Le décor reste aux modèles complets.
+- [x] Les rappels du tour courant redeviennent uniformes, sauf celui du
+      plan, qui demande à l'allégé les pions et promet la grille.
+
 **Ce que l'audit laisse ouvert, en connaissance de cause :**
 
 - Les trois verrous mécaniques (`tool_choice: any`, clôture forcée, refus
@@ -920,10 +943,11 @@ que l'allégé possède.
   `tool_choice` : il reste le bloc prescriptif, la relance unique et
   `allers_retours_max`. C'est l'architecture assumée, et la production ne
   montre aucun tour muet.
-- `menaces`, `compagnons`, `jets_differes` et le plan de combat restent
-  hors de portée de Haiku : une suite ou une jauge posée par un modèle
-  complet est **gelée** s'il reprend la partie. Documenté, affiché au MJ
-  comme état, à rouvrir seulement si une vraie séance en souffre.
+- Les versions plates regonflent un peu le formulaire que l'allégé devait
+  maigrir : c'est le pari inverse du 5 décembre, pris sciemment parce que
+  chaque champ est plat et optionnel. **À surveiller au premier
+  `jdr:diagnostic` après une vraie séance Haiku** : si `cloture_rendue`
+  recule ou si les relances montent, on retaille.
 - `max_output_default` du registre n'est lu nulle part (colonne
   décorative) et `config('jdr.prompt.max_tokens')` est mort ; l'estimation
   de CostGuard compte 16 000 tokens de sortie même pour Haiku, prudence
