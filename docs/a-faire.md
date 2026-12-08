@@ -368,6 +368,48 @@ Elfique d'office ; c'est la sous-race qui ouvre le choix. Le formulaire
 doit le proposer quand la race ou la sous-race l'accorde, comme il
 propose déjà les compétences et les choix d'aptitude.
 
+### 1 septies. BUG — l'incise se retrouve seule à la ligne
+
+Relevé par Cédric le 8 décembre, dans une vraie narration. Le MJ écrit :
+
+> « Je suis le seul survivant, à ce qu'il paraît. », dit-il d'une voix basse.
+
+et l'écran rend la réplique, puis un blanc, puis « , dit-il d'une voix
+basse. » **seul sur sa ligne**, commençant par une virgule. Ce morceau
+appartient visiblement à la phrase d'avant.
+
+**La cause est connue et c'est notre propre décision** :
+`.replique-du-mj` est en `display: block` avec `margin: 1em 0`
+(`resources/css/app.css`). Une réplique prend donc toujours sa ligne, ce
+qui est juste quand le MJ lui donne son propre paragraphe, et faux dès
+qu'elle est **enchâssée dans une phrase** : « … », dit-il, ou
+Il se pencha : « … ».
+
+**La règle à écrire** : une réplique prend sa ligne **seulement si elle est
+seule sur la sienne**, c'est-à-dire si ce qui la précède jusqu'au saut de
+ligne précédent est vide, et de même après. Sinon elle reste **dans le fil
+du texte**, en italique, sans marge. Pas de liste de verbes d'incise à
+entretenir (« dit-il », « murmura-t-elle », « répondit le garde ») : la
+mise en page du MJ dit déjà ce qu'il voulait.
+
+**La décision se prend côté SERVEUR**, dans `DecoupageNarration::marquer()`,
+qui porterait un drapeau de plus par partie (`seule`), et `RecitDuMj.vue`
+n'appliquerait le bloc que sur lui. C'est la règle du projet : le découpage
+est tranché à un seul endroit, sinon on finit par *entendre* une réplique
+là où on n'en *voit* pas.
+
+**Second ordre à ne pas manquer** : le rognage du blanc de bordure, dans
+`RecitDuMj.vue`, ne doit alors s'appliquer qu'autour des répliques
+**seules**. Appliqué à une réplique enchâssée, il collerait
+« Il se pencha : » à son guillemet ouvrant, et on aurait remplacé un bug
+par un autre.
+
+L'invariant de `marquer()` ne bouge pas, et il est déjà testé : concaténer
+les parties redonne le texte exact. À couvrir dans
+`tests/Unit/Voix/DecoupageNarrationTest.php` (la réplique enchâssée garde
+son incise) et dans `tests/Interface/` (le composant ne met pas en bloc une
+réplique suivie d'une incise).
+
 ### 1 ter. Le MJ sert le monde, pas la commande du joueur
 
 **Constaté par Cédric le 8 décembre.** Il avait répondu « explorer le
