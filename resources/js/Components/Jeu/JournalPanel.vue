@@ -45,11 +45,11 @@ const SINGULIERS = {
  */
 const TRANCHES = {
     pnj: 'bg-laiton-400',
-    lieu: 'bg-emerald-600',
-    objet: 'bg-amber-500',
-    quete: 'bg-sky-600',
-    evenement: 'bg-cire-500',
-    faction: 'bg-violet-500',
+    lieu: 'bg-lierre-500',
+    objet: 'bg-laiton-600',
+    quete: 'bg-cire-400',
+    evenement: 'bg-stone-400',
+    faction: 'bg-lierre-700',
 };
 
 /**
@@ -58,18 +58,27 @@ const TRANCHES = {
  * La couleur n'est pas un ornement : l'attitude décide de l'accueil, des
  * prix et des jets de Charisme. On doit voir d'un coup d'œil qui nous
  * veut du mal.
+ *
+ * La palette est celle de la maison, et la grammaire celle des boutons du
+ * courrier : LIERRE pour ce qui est vivant ou accompli, LAITON pour ce qui
+ * hésite, CIRE pour ce qui est perdu ou hostile, parchemin/encre pour le
+ * neutre. Les teintes d'usine (emerald, amber, sky) demandaient en plus
+ * des nuances de cire qui n'existaient pas : « mort » se lisait rouge sur
+ * rouge, et rien n'échouait à la compilation (bug du 8 décembre 2026).
+ * Chaque paire fond/texte est vérifiée au contraste, >= 5:1 dans les deux
+ * thèmes.
  */
 const TONS_ATTITUDE = {
     'allié fidèle':
-        'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
+        'bg-lierre-200 text-lierre-700 dark:bg-lierre-700/50 dark:text-lierre-300',
     'allie fidele':
-        'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
-    amical: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300',
+        'bg-lierre-200 text-lierre-700 dark:bg-lierre-700/50 dark:text-lierre-300',
+    amical: 'bg-lierre-100 text-lierre-700 dark:bg-lierre-700/30 dark:text-lierre-300',
     neutre: 'bg-parchemin-200 text-stone-700 dark:bg-encre-700 dark:text-stone-300',
     méfiant:
-        'bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200',
+        'bg-laiton-300/50 text-laiton-700 dark:bg-laiton-700/40 dark:text-laiton-300',
     mefiant:
-        'bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200',
+        'bg-laiton-300/50 text-laiton-700 dark:bg-laiton-700/40 dark:text-laiton-300',
     hostile: 'bg-cire-100 text-cire-700 dark:bg-cire-700/40 dark:text-cire-300',
     'ennemi juré':
         'bg-cire-200 text-cire-700 dark:bg-cire-700/60 dark:text-cire-200',
@@ -79,13 +88,14 @@ const TONS_ATTITUDE = {
 
 /** Les statuts qu'on rencontre, et ce qu'ils veulent dire d'un coup d'œil. */
 const TONS_STATUT = {
-    'en cours': 'bg-sky-100 text-sky-900 dark:bg-sky-950/50 dark:text-sky-200',
+    'en cours':
+        'bg-laiton-300/50 text-laiton-700 dark:bg-laiton-700/40 dark:text-laiton-300',
     accomplie:
-        'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
+        'bg-lierre-200 text-lierre-700 dark:bg-lierre-700/50 dark:text-lierre-300',
     accompli:
-        'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
+        'bg-lierre-200 text-lierre-700 dark:bg-lierre-700/50 dark:text-lierre-300',
     réussie:
-        'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
+        'bg-lierre-200 text-lierre-700 dark:bg-lierre-700/50 dark:text-lierre-300',
     échouée: 'bg-cire-100 text-cire-700 dark:bg-cire-700/40 dark:text-cire-300',
     echouee: 'bg-cire-100 text-cire-700 dark:bg-cire-700/40 dark:text-cire-300',
     abandonnée:

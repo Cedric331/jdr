@@ -108,7 +108,17 @@ export default {
                 // La cire a cacheter. Reservee a ce qui ne se defait pas :
                 // supprimer une partie, clore une histoire. Une couleur qui
                 // ne sert qu'a cela garde son pouvoir d'arret.
+                //
+                // Les teintes claires (100-300) servent de FOND d'etiquette
+                // (« mort », « hostile ») : elles manquaient, les classes
+                // echouaient en silence, et « mort » se lisait rouge sur
+                // rouge (bug du 8 decembre 2026). Chaque paire fond/texte
+                // des etiquettes a ete verifiee au contraste, >= 5:1 dans
+                // les deux themes.
                 cire: {
+                    100: '#f2dcd8',
+                    200: '#e5bcb5',
+                    300: '#cd8277',
                     400: '#b4493f',
                     500: '#9a3a31',
                     600: '#7e2d26',
@@ -119,8 +129,12 @@ export default {
                 // verts d'usine (emerald, green) etaient les dernieres
                 // couleurs froides de l'application ; celui-ci est un vert
                 // de tapisserie, assourdi, qui tient sur le parchemin comme
-                // sur l'encre (Le Seuil, 6 decembre 2026).
+                // sur l'encre (Le Seuil, 6 decembre 2026). Les teintes
+                // claires portent les fonds d'etiquette, comme pour la cire.
                 lierre: {
+                    100: '#e6ecdf',
+                    200: '#cdd9c2',
+                    300: '#abbf9c',
                     400: '#8aa07b',
                     500: '#6b8459',
                     600: '#52673f',
