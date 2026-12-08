@@ -260,6 +260,17 @@ d'une partie pour un compte `is_admin` et pour lui seul. C'est petit, et
 c'est le premier geste à faire : il met le problème juridique en sommeil
 sans rien détruire, et laisse le temps d'étudier la suite.
 
+- [x] **Construit le 8 décembre 2026.** `rulesets.reserved_at`, exclusif de
+      `published_at` : réserver dépublie, publier dé-réserve, et une
+      coquille ne se réserve pas plus qu'elle ne se publie. L'action vit
+      dans la liste des règles (« Réserver à l'administration »), l'écran
+      de création le dit à l'admin qui le voit, et le refus servi à un
+      hôte ordinaire ne distingue pas une réservée d'un brouillon :
+      annoncer ce qu'on cache reviendrait à ne plus le cacher. **Reste un
+      geste de production** : réserver la version `terre-du-milieu` depuis
+      Filament (elle y est aujourd'hui dépubliée, donc invisible même pour
+      Cédric).
+
 #### Ce que le droit protège, et ce qu'il ne protège pas
 
 La distinction décide de tout le reste : **l'expression est protégée, pas
@@ -350,6 +361,17 @@ neuf sans réécrire une ligne de mécanique.
 
 ### 1 bis. Deux correctifs de fiche, pour demain en premier
 
+- [x] **Traités le 8 décembre 2026.** Le verrou des emplacements :
+      `FicheDnd5e::INCANTATION` (recopie de `spellcasting.level` du pack,
+      tenue par le test de fidélité), un refus dans `refusDeFiche()` qui
+      rend la fiche au MJ, et le filet dans `NormaliseurDnd5e::magie()`
+      qui retire emplacements et sorts préparés si le refus n'a pas
+      suffi ; le tour de magie racial (`mineurs`) survit. La langue :
+      `langue_supplementaire` au questionnaire quand la race ou la
+      sous-race l'accorde (humain, demi-elfe, haut-elfe, listes du pack
+      vérifiées), refusée hors liste, imposée à `fiche.langues` par le
+      normaliseur sans retirer les langues acquises.
+
 Constatés sur la fiche réelle de Cédric le 8 décembre (Thalorin
 Feuillevive, Haut-elfe Rôdeur **niveau 1**), vérifiés contre le pack SRD.
 
@@ -369,6 +391,14 @@ doit le proposer quand la race ou la sous-race l'accorde, comme il
 propose déjà les compétences et les choix d'aptitude.
 
 ### 1 septies. BUG — l'incise se retrouve seule à la ligne
+
+- [x] **Corrigé le 8 décembre 2026**, exactement comme spécifié plus bas :
+      `marquer()` porte `seule` (vraie quand rien d'autre que du blanc ne
+      borde la réplique jusqu'aux sauts de ligne voisins), `RecitDuMj.vue`
+      ne met en bloc et ne rogne le blanc que sur les répliques seules,
+      l'enchâssée reste en italique dans le fil (`.replique-en-ligne`).
+      L'invariant de concaténation est conservé, couvert en Unit et dans
+      `tests/Interface/recit.test.js`.
 
 Relevé par Cédric le 8 décembre, dans une vraie narration. Le MJ écrit :
 
@@ -411,6 +441,17 @@ son incise) et dans `tests/Interface/` (le composant ne met pas en bloc une
 réplique suivie d'une incise).
 
 ### 1 octies. BUG — les étiquettes du journal sont illisibles
+
+- [x] **Corrigé le 8 décembre 2026.** La cire et le lierre gagnent leurs
+      teintes claires (100-300), toutes les étiquettes de
+      `JournalPanel.vue` passent à la palette maison (lierre : vivant ou
+      accompli ; laiton : méfiant, en cours ; cire : perdu ou hostile ;
+      parchemin/encre : neutre), chaque paire fond/texte vérifiée au
+      contraste, >= 5:1 dans les deux thèmes.
+      `tests/Interface/journal-etiquettes.test.js` ferme la famille : il
+      refuse toute nuance absente du thème et toute palette d'usine dans
+      ce fichier. Les autres composants employant encore emerald/amber/sky
+      (34 occurrences dans Salle.vue, etc.) restent un chantier séparé.
 
 Relevé par Cédric le 8 décembre : « mort » s'affiche en rouge sur rouge,
 « autant te dire que pour le deviner, c'est galère ».
@@ -459,6 +500,18 @@ lignes du tableau sont cassées de la même façon, et Cédric dit avoir vu
 
 ### 1 nonies. La carte : dézoomer, et des points qui racontent
 
+- [x] **Traité le 8 décembre 2026, mesure comprise.** Le dézoom :
+      `ZOOM_MIN` à 0,5, et le recentrage suit le seuil (sous 1, toute la
+      toile tient dans le cadre). Les points : `carte.faits` à la clôture
+      (`lieu`, `texte`), huit faits au plus par lieu, 200 signes chacun,
+      un point de cire sur le lieu et l'infobulle téléportée au survol, au
+      clavier et au doigt. **Et la mesure a tranché** : en production,
+      3 lieux, **0 lien, 0 position** — le MJ ne remplit pas le champ. La
+      correction est donc bien côté serveur : l'ouverture de scène pose la
+      compagnie entière sur son premier lieu journalisé
+      (`CarteDuMonde::poserLaCompagnie`), sans jamais téléporter un fanion
+      déjà placé ; il ne reste au MJ qu'à déclarer les déplacements.
+
 Quatre demandes de Cédric le 8 décembre, et **deux sont déjà écrites** :
 c'est la première chose à vérifier avant d'écrire une ligne.
 
@@ -501,6 +554,17 @@ Ne pas aller plus loin que ça : Cédric le dit lui-même pour les
 pointillés, « si c'est pas possible, ne va pas trop loin ».
 
 ### 1 decies. Le canal privé doit se voir, et se reprendre
+
+- [x] **Traité le 8 décembre 2026.** Le canal retombe en public à la
+      validation (même crochet que le micro), le bouton dit le
+      destinataire (« Envoyer à la table », « Envoyer au MJ », « Envoyer
+      aux joueurs »), et le fond du champ distingue les TROIS canaux dans
+      la palette maison : page nue en public, laiton sourd au privé,
+      lierre sourd en messagerie, le piège en miroir compris. Le retrait
+      existait déjà mais sans ses bornes : `MessagePolicy::delete()` le
+      resserre au seul `prive_mj` (le contrôleur l'appelle désormais au
+      lieu d'`update`), un public ou un hors-jeu ne se rattrape plus, et
+      le fil ne propose « Retirer » que sur ce qui l'est (`retirable`).
 
 Demande de Cédric le 8 décembre : il écrit au MJ en privé en croyant
 parler à la table. Trois gestes, et un quatrième qu'il faut nommer.
@@ -551,6 +615,13 @@ doivent donc distinguer les **trois** canaux, pas seulement signaler le
 privé.
 
 ### 1 ter. Le MJ sert le monde, pas la commande du joueur
+
+- [x] **Traité le 8 décembre 2026**, dans `ScenePromptBuilder` : « UN SEUL
+      INTERDIT », dériver l'adversaire et le décor des avantages
+      mécaniques, avec le levier explicitement gardé (situer le métier au
+      passé ou au présent pour nouer le groupe, l'« ancien soldat » de la
+      note). Le reste du bloc des histoires n'a pas bougé. Le cache de
+      l'ouverture saute une fois, prix d'une consigne amendée.
 
 **Constaté par Cédric le 8 décembre.** Il avait répondu « explorer le
 monde », « à l'aise en forêt », « ennemis jurés : morts-vivants », et le
@@ -609,6 +680,13 @@ mécaniques, sans toucher au reste.
 
 ### 1 quater. L'introduction ouvre des pistes, elle n'impose pas une quête
 
+- [x] **Traité le 8 décembre 2026.** « PLUSIEURS PISTES, AUCUNE IMPOSÉE »
+      dans la consigne (panneau de missions, rumeur, inconnu qui observe,
+      « c'est toi qui t'adaptes, pas l'inverse »), et « l'accroche » a
+      disparu du prompt comme du schéma d'`ouvrir_scene`, remplacée par
+      les pistes ouvertes. Testé : plus aucune « une accroche » au
+      singulier ne peut revenir sans faire rougir la suite.
+
 Même origine. L'ouverture doit dire **ce que le personnage faisait juste
 avant, où il est, pourquoi**, et poser le décor : une auberge, un panneau
 de missions, une rumeur entendue. **Plusieurs pistes, aucune imposée.**
@@ -625,6 +703,14 @@ la consigne de fin parle de « l'accroche » au singulier. C'est ce mot
 qu'il faut revoir, en pistes au pluriel.
 
 ### 1 quinquies. La dictée se ferme toute seule
+
+- [x] **Traité le 8 décembre 2026**, les deux pièges évités comme écrits
+      plus bas : `arreter()` dans le `onSuccess` de l'envoi, et un
+      minuteur de quinze secondes qui ne se réarme QUE sur `onresult`,
+      jamais sur le cycle `onend` → relance, et qui tombe par `arreter()`.
+      Les textes du bouton et du bandeau disent la nouvelle règle. Couvert
+      dans `tests/Interface/composeur.test.js`, faux moteur et fausses
+      horloges compris.
 
 Deux manques relevés par Cédric le 8 décembre, et ils vont ensemble : le
 micro reste ouvert alors que plus personne ne parle.
@@ -664,6 +750,15 @@ jsdom, et les deux comportements (fermeture à l'envoi, fermeture au
 silence) sont exactement le genre de chose qu'aucun test PHP ne voit.
 
 ### 1 sexies. Le temps qu'il fait se voit, il ne se lit pas
+
+- [x] **Traité le 8 décembre 2026**, par le premier chemin : mots-clés
+      reconnus côté navigateur (orage avant pluie, « pluie d'orage »
+      montre l'orage), icônes SVG dessinées dans `EtatDeLaTable.vue`,
+      `aria-hidden`, un mot inconnu ne donne AUCUNE icône et le texte
+      reste la source. Pour le moment du jour, la version SOBRE est en
+      place (soleil le jour, lune le soir) ; teinter le bandeau de l'heure
+      reste à montrer à Cédric s'il veut comparer, mais c'est la même
+      famille que le lavis déjà rejeté.
 
 Idée de Cédric, 8 décembre : le bandeau du haut porte déjà la date, le
 moment du jour et la météo, mais sous forme d'une ligne de texte
