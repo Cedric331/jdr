@@ -68,19 +68,22 @@ class MessageController extends Controller
     }
 
     /**
-     * Retirer son propre message, aux memes conditions.
+     * Retirer son propre message PRIVE AU MJ, avant la validation.
      *
-     * Une suppression franche, et non un masquage : ce message n'a jamais
-     * ete lu par le MJ ni par le reste de la table au moment ou le tour se
-     * resoudra. Il n'y a pas d'histoire a preserver.
+     * Une suppression franche, et non un masquage : le tour se resout en un
+     * seul appel, a la fin, donc le MJ n'a encore rien lu et rien bati
+     * dessus. Un masquage obligerait `ContextBuilder` a l'ecarter, et un
+     * filtre de plus sur le chemin du prompt est exactement la ou les
+     * fuites se logent. Le public, lui, est deja parti a toute la table en
+     * direct : il ne se rattrape pas, et la policy le refuse.
      */
     public function destroy(Campaign $partie, Message $message): RedirectResponse
     {
         abort_unless($message->campaign_id === $partie->id, 404);
 
-        // L'hote masque n'importe quel message ; un joueur retire le sien
-        // tant qu'il n'a pas valide.
-        if (Auth::user()->can('update', $message)) {
+        // L'hote masque n'importe quel message ; un joueur retire son
+        // message prive tant qu'il n'a pas valide.
+        if (Auth::user()->can('delete', $message)) {
             $this->messages->retirer($message);
 
             return back();

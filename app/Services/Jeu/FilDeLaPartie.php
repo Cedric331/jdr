@@ -252,6 +252,9 @@ class FilDeLaPartie
                 'date' => $m->created_at->format(DATE_RFC3339_EXTENDED),
                 // Tant qu'on n'a pas valide, on peut se corriger.
                 'modifiable' => $utilisateur->can('update', $m),
+                // Le retrait est plus etroit : son message PRIVE au MJ
+                // seulement, un public est deja parti a toute la table.
+                'retirable' => $utilisateur->can('delete', $m),
             ])
             ->values()
             ->all();

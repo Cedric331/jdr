@@ -32,6 +32,14 @@ beforeEach(function (): void {
         'user_id' => $this->joueur->id,
     ]);
 
+    // Le tiers a sa fiche AVANT l'ouverture du tour : il en est un vrai
+    // participant, et les refus se verifient sur un joueur ordinaire, pas
+    // sur l'hote, a qui le masquage reste ouvert.
+    Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->tiers->id,
+    ]);
+
     $this->tour = app(TurnService::class)->ouvrir($this->partie);
 
     $this->message = app(MessageService::class)->poster(
@@ -51,14 +59,59 @@ it('laisse corriger son message tant que le tour n est pas valide', function ():
     expect($this->message->fresh()->content)->toBe('Je pousse la porte avec prudence.');
 });
 
-it('laisse retirer son message, franchement et non en le masquant', function (): void {
-    // Au moment ou le tour se resoudra, ce message n'aura ete lu ni par le
-    // MJ ni par la table : il n'y a pas d'histoire a preserver.
+it('laisse retirer son message prive au MJ, franchement et non en le masquant', function (): void {
+    // Le tour se resout en UN appel, a la fin : au moment du retrait, le MJ
+    // n'a rien lu et rien bati dessus. Et une vraie suppression plutot
+    // qu'un masquage : un message masque reste en base et obligerait
+    // `ContextBuilder` a l'ecarter, un filtre de plus sur le chemin du
+    // prompt est exactement la ou les fuites se logent.
+    $prive = app(MessageService::class)->poster(
+        $this->partie,
+        $this->joueur,
+        'Je fouille la bourse du marchand sans que les autres le voient.',
+        MessageChannel::PriveMj,
+    );
+
     $this->actingAs($this->joueur)
-        ->delete(route('parties.messages.destroy', [$this->partie, $this->message]))
+        ->delete(route('parties.messages.destroy', [$this->partie, $prive]))
         ->assertRedirect();
 
-    expect(Message::find($this->message->id))->toBeNull();
+    expect(Message::find($prive->id))->toBeNull();
+});
+
+it('refuse de retirer un message public, deja parti a toute la table', function (): void {
+    // Les bornes du retrait ne se negocient pas (8 decembre 2026) : un
+    // message public est parti en direct chez tous les joueurs, il ne se
+    // rattrape pas. La correction, elle, reste ouverte. Verifie sur un
+    // joueur ordinaire : l'hote, lui, garde le masquage.
+    $duTiers = app(MessageService::class)->poster(
+        $this->partie,
+        $this->tiers,
+        'Je reste en arriere.',
+    );
+
+    $this->actingAs($this->tiers)
+        ->delete(route('parties.messages.destroy', [$this->partie, $duTiers]))
+        ->assertForbidden();
+
+    expect(Message::find($duTiers->id))->not->toBeNull();
+});
+
+it('refuse de retirer un message prive apres avoir valide', function (): void {
+    $prive = app(MessageService::class)->poster(
+        $this->partie,
+        $this->tiers,
+        'Je garde la carte pour moi.',
+        MessageChannel::PriveMj,
+    );
+
+    $this->actingAs($this->tiers)->post(route('parties.tour.valider', $this->partie));
+
+    $this->actingAs($this->tiers)
+        ->delete(route('parties.messages.destroy', [$this->partie, $prive]))
+        ->assertForbidden();
+
+    expect(Message::find($prive->id))->not->toBeNull();
 });
 
 it('refuse de corriger apres avoir valide son tour', function (): void {
@@ -110,13 +163,24 @@ it('annonce a l ecran quels messages sont encore modifiables', function (): void
         'Je reste en arriere.',
     );
 
+    $prive = app(MessageService::class)->poster(
+        $this->partie,
+        $this->joueur,
+        'Je glisse la lettre dans ma manche.',
+        MessageChannel::PriveMj,
+    );
+
     $this->actingAs($this->joueur)
         ->get(route('parties.show', $this->partie))
-        ->assertInertia(function ($page) use ($duTiers) {
+        ->assertInertia(function ($page) use ($duTiers, $prive) {
             $messages = collect($page->toArray()['props']['messages']);
 
             expect($messages->firstWhere('id', $this->message->id)['modifiable'])->toBeTrue()
-                ->and($messages->firstWhere('id', $duTiers->id)['modifiable'])->toBeFalse();
+                ->and($messages->firstWhere('id', $duTiers->id)['modifiable'])->toBeFalse()
+                // Le retrait est plus etroit que la correction : le prive
+                // au MJ seulement, un public ne se rattrape pas.
+                ->and($messages->firstWhere('id', $this->message->id)['retirable'])->toBeFalse()
+                ->and($messages->firstWhere('id', $prive->id)['retirable'])->toBeTrue();
         });
 });
 

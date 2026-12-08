@@ -122,10 +122,26 @@ class MessagePolicy
             ->exists();
     }
 
-    /** Retirer son message obeit aux memes regles que le corriger. */
+    /**
+     * Retirer son message : le PRIVE AU MJ seulement, et il disparait pour
+     * de bon.
+     *
+     * C'est permis pour une raison precise, qu'il faut ecrire pour qu'on ne
+     * le refuse pas demain au nom d'une autre regle : « un message se lit
+     * et se masque, il ne se reecrit pas » protege ce que le MJ a DEJA LU
+     * et sur quoi il a pu batir un tour. Or un tour se resout en un seul
+     * appel, a la fin : avant la resolution, le MJ n'a rien lu, et le
+     * message prive peut disparaitre sans mentir a personne.
+     *
+     * Les bornes ne se negocient pas (8 decembre 2026) : SON message,
+     * `prive_mj` seulement, avant la validation et la resolution. Un
+     * message public est deja parti a toute la table en direct, il ne se
+     * rattrape pas ; le hors-jeu non plus.
+     */
     public function delete(User $user, Message $message): bool
     {
-        return $this->update($user, $message);
+        return $message->channel === MessageChannel::PriveMj
+            && $this->update($user, $message);
     }
 
     /** Masquer un message : reserve a l'hote. */

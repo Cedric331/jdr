@@ -776,16 +776,21 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                             {{ entree.donnee.contenu }}
                         </p>
 
-                        <!-- Se corriger, tant que le tour n'est pas validé. -->
+                        <!-- Se corriger, tant que le tour n'est pas validé.
+                             Le retrait est plus étroit (`retirable`) : le
+                             privé au MJ seulement, que personne n'a encore
+                             lu. Un public est déjà parti à toute la table. -->
                         <div
                             v-if="
-                                entree.donnee.modifiable &&
+                                (entree.donnee.modifiable ||
+                                    entree.donnee.retirable) &&
                                 partie &&
                                 !actionsVerrouillees
                             "
                             class="mt-1 flex gap-2 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100"
                         >
                             <button
+                                v-if="entree.donnee.modifiable"
                                 type="button"
                                 class="rounded px-1.5 py-0.5 text-xs text-stone-400 transition hover:bg-parchemin-100 hover:text-stone-700 dark:text-stone-500 dark:hover:bg-encre-700 dark:hover:text-stone-300"
                                 @click="commencerLEdition(entree.donnee)"
@@ -793,8 +798,9 @@ const estSysteme = (m) => m.auteurType === 'systeme';
                                 Corriger
                             </button>
                             <button
+                                v-if="entree.donnee.retirable"
                                 type="button"
-                                class="rounded px-1.5 py-0.5 text-xs text-stone-400 transition hover:bg-red-50 hover:text-red-700 dark:text-stone-500 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+                                class="rounded px-1.5 py-0.5 text-xs text-stone-400 transition hover:bg-cire-100 hover:text-cire-700 dark:text-stone-500 dark:hover:bg-cire-700/40 dark:hover:text-cire-300"
                                 @click="retirer(entree.donnee)"
                             >
                                 Retirer
