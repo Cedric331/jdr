@@ -467,7 +467,10 @@ class SystemeDnd5e implements SystemeDeJeu
      */
     public function normaliserLInventaire(array $inventaire, array &$corrections): array
     {
-        return $inventaire;
+        // Pas de table de solidite en D&D (les chiffres vivent au pack),
+        // mais le meme redressement de forme qu'a la creation : un objet
+        // ramasse en jeu sous la cle `objet` deviendrait muet partout.
+        return FicheDnd5e::redresserLesObjets($inventaire);
     }
 
     public function prochainPalier(int $niveau): int

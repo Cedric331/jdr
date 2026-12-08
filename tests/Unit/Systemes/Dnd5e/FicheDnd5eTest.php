@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Systemes\Dnd5e\FicheDnd5e;
 use App\Systemes\Dnd5e\NormaliseurDnd5e;
+use App\Systemes\Dnd5e\SystemeDnd5e;
 
 /**
  * La fiche de D&D 5e : ce qui s'y trouve, et ce qui s'en deduit.
@@ -290,6 +291,44 @@ it('calcule le DD et le bonus d attaque des sorts', function (): void {
     expect($fiche['sorts']['dd_sauvegarde'])->toBe(8 + 3 + 4)
         ->and($fiche['sorts']['bonus_attaque'])->toBe(3 + 4)
         ->and($fiche['sorts']['emplacements'][1])->toBe(['max' => 4, 'restants' => 4]);
+});
+
+/**
+ * Au banc du 8 decembre 2026, Haiku a rendu huit objets sous la cle
+ * `objet` au lieu de `nom` : survol, garde des acquisitions, charge et
+ * livre devenaient muets sans que rien n'echoue. Le schema exige `nom`
+ * desormais, et le serveur redresse les synonymes, ceinture et bretelles.
+ */
+it('redresse les objets dont la cle du nom a derive', function (): void {
+    [$fiche] = $this->normaliseur->normaliser(
+        ficheBrute([
+            'inventaire' => [
+                ['objet' => 'Épée longue', 'note' => '1d8 tranchant'],
+                ['name' => 'Bouclier'],
+                ['nom' => 'Rations (1 jour)', 'quantite' => 3],
+                'Vêtements communs',
+            ],
+        ]),
+        tirageBrut(),
+        reponsesBrutes(),
+    );
+
+    expect($fiche['inventaire'][0])->toBe(['note' => '1d8 tranchant', 'nom' => 'Épée longue'])
+        ->and($fiche['inventaire'][1])->toBe(['nom' => 'Bouclier'])
+        ->and($fiche['inventaire'][2]['nom'])->toBe('Rations (1 jour)')
+        // Une chaine nue reste une chaine : elle est toleree partout.
+        ->and($fiche['inventaire'][3])->toBe('Vêtements communs');
+});
+
+it('redresse aussi l objet ramasse en cours de partie', function (): void {
+    $corrections = [];
+
+    $inventaire = app(SystemeDnd5e::class)->normaliserLInventaire(
+        [['objet' => 'Corde de chanvre (15 mètres)']],
+        $corrections,
+    );
+
+    expect($inventaire[0]['nom'])->toBe('Corde de chanvre (15 mètres)');
 });
 
 it('efface la rubrique magie d un personnage qui ne lance rien', function (): void {

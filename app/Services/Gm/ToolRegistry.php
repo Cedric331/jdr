@@ -195,7 +195,18 @@ class ToolRegistry
                                 .'parler au survol : le nom EXACT d\'une entree des '
                                 .'regles, ou une `note` disant ce que c\'est, son '
                                 .'effet, et son prix s\'il a une valeur.',
-                            'items' => ['type' => 'object'],
+                            // Proprietes NOMMEES : en « object » nu, Haiku
+                            // ecrivait `objet` au lieu de `nom` et l'objet
+                            // devenait muet partout (banc du 8 decembre).
+                            'items' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'nom' => ['type' => 'string'],
+                                    'quantite' => ['type' => 'integer'],
+                                    'note' => ['type' => 'string'],
+                                ],
+                                'required' => ['nom'],
+                            ],
                         ],
                         'inventaire_retire' => ['type' => 'array', 'items' => ['type' => 'string']],
                         'etats' => ['type' => 'array', 'items' => ['type' => 'string']],

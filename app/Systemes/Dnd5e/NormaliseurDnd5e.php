@@ -89,7 +89,12 @@ class NormaliseurDnd5e
 
         $fiche['xp'] = max(0, (int) ($fiche['xp'] ?? 0));
         $fiche['argent_po'] = max(0, (int) ($fiche['argent_po'] ?? 0));
-        $fiche['inventaire'] = array_values((array) ($fiche['inventaire'] ?? []));
+        // Le nom d'un objet vit sous `nom`, quoi que le modele ait ecrit :
+        // sous une autre cle, l'objet est muet au survol, invisible de la
+        // garde et absent du compte de charge (banc du 8 decembre 2026).
+        $fiche['inventaire'] = FicheDnd5e::redresserLesObjets(
+            (array) ($fiche['inventaire'] ?? []),
+        );
         $fiche['langues'] = array_values(array_unique(array_filter(
             array_map(static fn (mixed $l): string => trim((string) $l), (array) ($fiche['langues'] ?? [])),
             static fn (string $l): bool => $l !== '',

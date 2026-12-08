@@ -262,6 +262,39 @@ class FicheDnd5e
     ];
 
     /**
+     * Redresse les objets d'inventaire dont la cle du nom a derive.
+     *
+     * Le schema exige `nom`, et le serveur ne s'en remet pas a la
+     * vigilance du modele : au banc du 8 decembre 2026, Haiku a rendu huit
+     * objets sous la cle `objet`, et tout ce qui lit l'inventaire (survol,
+     * garde des acquisitions, charge, livre) devenait muet sans que rien
+     * n'echoue. Les synonymes connus sont ramenes a `nom` ; une chaine nue
+     * reste une chaine, elle est toleree partout.
+     *
+     * @param  array<int, mixed>  $inventaire
+     * @return array<int, mixed>
+     */
+    public static function redresserLesObjets(array $inventaire): array
+    {
+        return array_values(array_map(static function (mixed $objet): mixed {
+            if (! is_array($objet) || trim((string) ($objet['nom'] ?? '')) !== '') {
+                return $objet;
+            }
+
+            foreach (['objet', 'name', 'item', 'titre', 'intitule'] as $synonyme) {
+                if (trim((string) ($objet[$synonyme] ?? '')) !== '') {
+                    $objet['nom'] = trim((string) $objet[$synonyme]);
+                    unset($objet[$synonyme]);
+
+                    break;
+                }
+            }
+
+            return $objet;
+        }, $inventaire));
+    }
+
+    /**
      * Le nom normalise d'une race ou d'une classe repondue librement.
      *
      * Le joueur repond ce qu'il veut : « Nain », « nain », « NAIN ». On
@@ -545,7 +578,25 @@ class FicheDnd5e
                     'type' => 'array',
                     'description' => 'L\'equipement de depart de la classe et de '
                         .'l\'historique.',
-                    'items' => ['type' => 'object'],
+                    // Les proprietes sont NOMMEES : laisse libre (« object »
+                    // nu), Haiku ecrivait `objet` au lieu de `nom`, et tout
+                    // ce qui lit l'inventaire (survol, garde, charge, livre)
+                    // devenait muet (banc du 8 decembre 2026). Le serveur
+                    // normalise en plus les synonymes, ceinture et
+                    // bretelles.
+                    'items' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'nom' => ['type' => 'string'],
+                            'quantite' => ['type' => 'integer'],
+                            'note' => [
+                                'type' => 'string',
+                                'description' => 'Obligatoire pour tout objet '
+                                    .'qui n\'est pas une entree du pack.',
+                            ],
+                        ],
+                        'required' => ['nom'],
+                    ],
                 ],
                 'argent_po' => ['type' => 'integer', 'description' => 'En pieces d\'or.'],
                 'traits' => ['type' => 'string'],
