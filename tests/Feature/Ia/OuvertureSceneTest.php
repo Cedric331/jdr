@@ -13,6 +13,7 @@ use App\Models\AiCall;
 use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Character;
+use App\Models\MapPlace;
 use App\Models\Ruleset;
 use App\Models\User;
 use App\Services\Ai\Contracts\NarrationProvider;
@@ -101,6 +102,26 @@ it('ecrit la scene, pose le journal et ouvre le premier tour en un appel', funct
     $trace = AiCall::sole();
     expect($trace->purpose)->toBe(AiPurpose::OuvertureScene)
         ->and($trace->status)->toBe(AiCallStatus::Ok);
+});
+
+/**
+ * Mesure en production le 8 decembre 2026 : zero position sur toutes les
+ * parties, le MJ ne remplit pas `carte.positions` de lui-meme et la carte
+ * restait sans fanions. L'ouverture pose donc la compagnie sur le premier
+ * lieu qu'elle journalise, comme le lieu l'est deja : il ne reste au MJ
+ * qu'a declarer les deplacements.
+ */
+it('pose la compagnie sur le lieu d ouverture, pour que la carte ait ses fanions', function (): void {
+    $this->mj->repondra(narration: 'Il pleut sur Bree.', cloture: ouverture());
+
+    lancerOuverture($this->partie->id);
+
+    $lieu = MapPlace::query()
+        ->where('campaign_id', $this->partie->id)
+        ->where('cle', 'poney fringant')
+        ->sole();
+
+    expect($this->pj->fresh()->map_place_id)->toBe($lieu->id);
 });
 
 it('ne donne aucun outil de lecture au MJ pour ouvrir', function (): void {
@@ -248,6 +269,52 @@ it('demande a l ouverture la ligne d ancrage et l appel final par nom', function
         ->toContain('ligne courte et nue qui pose le moment et le lieu')
         ->toContain('appelle par son nom chaque personnage')
         ->toContain('que fais-tu ?');
+});
+
+/**
+ * Constate le 8 decembre 2026 : « explorer le monde », « a l'aise en
+ * foret », « ennemis jures : morts-vivants », et le MJ a servi une
+ * campagne de chasse aux morts-vivants en foret. Un ennemi jure et un
+ * terrain de predilection disent ou le personnage est bon, pas ce que le
+ * monde contient : les servir au joueur, c'est lui rendre sa commande.
+ * L'interdit est etroit a dessein : le metier et le passe restent le
+ * materiau du MJ, une consigne trop large serait enfreinte partout comme
+ * l'a ete l'interdit de jouer a la place des joueurs.
+ */
+it('interdit de deriver le decor des avantages mecaniques, et d eux seuls', function (): void {
+    $systeme = collect(app(ScenePromptBuilder::class)->construire($this->partie)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    expect($systeme->contenu)
+        ->toContain('UN SEUL INTERDIT')
+        ->toContain('AVANTAGES MECANIQUES')
+        ->toContain('ennemi jure')
+        ->toContain('terrain de predilection')
+        // Et le levier que le MJ garde : situer le metier au passe ou au
+        // present, pour nouer le groupe.
+        ->toContain('ancien soldat');
+});
+
+/**
+ * Meme origine : l'ouverture doit poser PLUSIEURS pistes, aucune imposee.
+ * Le joueur explore le monde comme il veut, et c'est le MJ qui s'adapte,
+ * pas l'inverse. « L'accroche » au singulier invitait a mettre LA quete
+ * dans les bras de la table au premier tour.
+ */
+it('demande des pistes au pluriel, aucune imposee', function (): void {
+    $systeme = collect(app(ScenePromptBuilder::class)->construire($this->partie)->blocs)
+        ->firstWhere('nom', 'systeme');
+
+    expect($systeme->contenu)
+        ->toContain('PLUSIEURS PISTES, AUCUNE IMPOSEE')
+        ->toContain('c\'est toi qui t\'adaptes')
+        ->not->toContain('une accroche');
+
+    $outil = app(ScenePromptBuilder::class)->construire($this->partie)->outils[0];
+
+    expect($outil['input_schema']['properties']['journal']['description'])
+        ->toContain('les pistes ouvertes')
+        ->not->toContain('accroche');
 });
 
 /**

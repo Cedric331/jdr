@@ -19,9 +19,9 @@ use RuntimeException;
  * Assemble le prompt de la scene d'ouverture.
  *
  * Cet appel n'a lieu qu'une fois par partie, mais il est le plus
- * structurant : ce qu'il pose, le lieu, les PNJ, l'accroche, sera relu a
- * chaque tour depuis le journal. Mal ouvert, chaque tour suivant paie la
- * reparation.
+ * structurant : ce qu'il pose, le lieu, les PNJ, les pistes ouvertes, sera
+ * relu a chaque tour depuis le journal. Mal ouvert, chaque tour suivant
+ * paie la reparation.
  *
  * Il reutilise le bloc systeme de la narration pour que le prefixe mis en
  * cache ici serve aux tours qui suivent.
@@ -32,7 +32,7 @@ class ScenePromptBuilder
 
     /*
      * La scene d'ouverture est le PREMIER texte que la table lit, et elle
-     * pose le lieu, les PNJ et l'accroche. 1600 la coupait net. Un plafond
+     * pose le lieu, les PNJ et les pistes. 1600 la coupait net. Un plafond
      * n'est pas un quota : l'elever ne coute rien tant que le MJ ecrit
      * court, et evite le seul cas vraiment cher, une reponse tronquee qui
      * n'applique aucune cloture et se paie pour rien.
@@ -109,9 +109,9 @@ class ScenePromptBuilder
                     'journal' => [
                         'type' => 'array',
                         'description' => 'Ce que la scene installe et que tu devras retrouver '
-                            .'plus tard : le lieu, les PNJ presents, l\'accroche. Ces entrees '
-                            .'se consultent ensuite par outil, elles ne sont pas reinjectees '
-                            .'a chaque tour.',
+                            .'plus tard : le lieu, les PNJ presents, les pistes ouvertes. '
+                            .'Ces entrees se consultent ensuite par outil, elles ne sont pas '
+                            .'reinjectees a chaque tour.',
                         // Meme forme que dans `cloturer_tour` : les entrees
                         // posees ici seront mises a jour par les tours
                         // suivants, et une forme differente creerait des
@@ -194,9 +194,13 @@ class ScenePromptBuilder
         On n'y attarde pas : le contexte, puis le jeu.
 
         Pose ensuite un lieu precis, un moment, une raison d'etre la. Mets
-        en scene au moins un personnage non joueur avec qui parler, et une
-        accroche a laquelle les joueurs puissent repondre des leur premier
-        tour. Ne resous rien : tu installes, ils agissent.
+        en scene au moins un personnage non joueur avec qui parler, et
+        PLUSIEURS PISTES, AUCUNE IMPOSEE : un panneau de missions, une
+        rumeur entendue, un inconnu qui observe. Les joueurs explorent le
+        monde comme ils veulent et c'est toi qui t'adaptes, pas l'inverse :
+        tu peux avoir une grande intrigue en tete et y amener la table plus
+        tard, mais tu ne la mets pas dans leurs bras au premier tour. Ne
+        resous rien : tu installes, ils agissent.
 
         COMMENCE AU MOMENT PRESENT : rien n'a encore ete joue. Le trajet
         qui amene chacun dans la scene, la route, l'arrivee, la porte
@@ -214,6 +218,18 @@ class ScenePromptBuilder
         fait la, et un joueur doit reconnaitre SON personnage dans ta scene,
         pas un aventurier interchangeable.
 
+        UN SEUL INTERDIT : ne deduis jamais l'adversaire ni le decor des
+        AVANTAGES MECANIQUES des fiches, l'ennemi jure, le
+        terrain de predilection. Ils disent ou un personnage est bon, pas ce que le
+        monde contient : servir une chasse aux morts-vivants en foret au
+        rodeur qui a coche les deux, c'est lui rendre sa propre commande et
+        lui retirer le jeu qu'il venait chercher. Ces avantages joueront
+        d'eux-memes le jour ou la situation les mettra en jeu. Le metier,
+        le peuple et le passe, eux, restent a toi : tiens-en compte, et
+        reste libre de les situer au passe ou au present, un « soldat »
+        peut etre un ancien soldat recrute pour autre chose, si c'est ce
+        qu'il faut pour nouer le groupe.
+
         ET DIS POURQUOI ILS SONT ENSEMBLE. Plusieurs personnages au meme
         endroit, ce n'est pas un hasard : invente le lien concret qui les
         reunit ici et maintenant, un lien credible avec le passe et la
@@ -227,16 +243,16 @@ class ScenePromptBuilder
 
         Ne lance aucun de. Rien ne se joue encore.
 
-        Et finis comme un tour : apres l'accroche, en toute derniere ligne,
-        appelle par son nom chaque personnage : « Aldren, que fais-tu ?
-        Durgan, que fais-tu ? ». La question d'un PNJ dans la scene ne
-        remplace pas cet appel : c'est lui qui dit a chaque joueur que
-        c'est a lui d'ecrire.
+        Et finis comme un tour : une fois les pistes posees, en toute
+        derniere ligne, appelle par son nom chaque personnage : « Aldren,
+        que fais-tu ? Durgan, que fais-tu ? ». La question d'un PNJ dans la
+        scene ne remplace pas cet appel : c'est lui qui dit a chaque joueur
+        que c'est a lui d'ecrire.
 
         Termine par l'outil `ouvrir_scene`, qui enregistre le titre de la
         scene et ce qu'elle installe. Mets au journal le lieu, les PNJ et
-        l'accroche : tu pourras les relire ensuite par outil, sans les
-        reecrire a chaque tour.
+        les pistes ouvertes : tu pourras les relire ensuite par outil, sans
+        les reecrire a chaque tour.
         TXT;
     }
 
