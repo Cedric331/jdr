@@ -41,7 +41,7 @@ class CampaignService
      */
     public function creer(User $hote, array $donnees): Campaign
     {
-        $ruleset = $this->reglesPour($donnees);
+        $ruleset = $this->reglesPour($hote, $donnees);
 
         return DB::transaction(function () use ($hote, $donnees, $ruleset): Campaign {
             $campagne = Campaign::create([
@@ -75,14 +75,20 @@ class CampaignService
      * « dnd5e-srd v4 ». Le numero de version est une affaire d'import, pas
      * une question a poser a quelqu'un qui veut jouer ce soir.
      *
+     * Une version RESERVEE a l'administration n'est servie qu'a un hote
+     * admin : pour tout autre compte, elle n'existe pas, et le message ne
+     * la distingue pas d'un brouillon, pour ne pas annoncer ce qu'on cache.
+     *
      * @param  array<string, mixed>  $donnees
      */
-    private function reglesPour(array $donnees): Ruleset
+    private function reglesPour(User $hote, array $donnees): Ruleset
     {
+        $admin = (bool) $hote->is_admin;
+
         if (isset($donnees['ruleset_id'])) {
             $version = Ruleset::query()
                 ->whereKey($donnees['ruleset_id'])
-                ->whereNotNull('published_at')
+                ->proposableA($admin)
                 ->first();
 
             if ($version === null) {
@@ -95,7 +101,7 @@ class CampaignService
         }
 
         $systeme = (string) ($donnees['systeme'] ?? config('jdr.systeme_par_defaut', 'terre-du-milieu'));
-        $version = Ruleset::derniereVersionDuSysteme($systeme);
+        $version = Ruleset::derniereVersionDuSysteme($systeme, avecReservees: $admin);
 
         if ($version === null) {
             throw new RuntimeException(

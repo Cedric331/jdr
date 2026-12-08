@@ -10,9 +10,8 @@ use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 
 /**
@@ -67,10 +66,22 @@ class RulesetsTable
                     ->label('Parties')
                     ->counts('campaigns')
                     ->description('épinglées à cette version'),
-                IconColumn::make('published_at')
-                    ->label('Publiée')
-                    ->boolean()
-                    ->getStateUsing(fn (Ruleset $record) => $record->published_at !== null),
+                // Trois etats, pas deux : une version RESERVEE n'est
+                // proposee qu'aux comptes administrateurs. C'est ce qui
+                // garde une lignee jouable par son auteur sans la publier.
+                TextColumn::make('etat')
+                    ->label('État')
+                    ->badge()
+                    ->getStateUsing(fn (Ruleset $record) => match (true) {
+                        $record->published_at !== null => 'Publiée',
+                        $record->estReservee() => 'Réservée',
+                        default => 'Brouillon',
+                    })
+                    ->color(fn (string $state) => match ($state) {
+                        'Publiée' => 'success',
+                        'Réservée' => 'warning',
+                        default => 'gray',
+                    }),
                 TextColumn::make('source_path')
                     ->label('Fichier source')
                     ->placeholder('—')
@@ -81,15 +92,20 @@ class RulesetsTable
                     ->sortable(),
             ])
             ->filters([
-                TernaryFilter::make('published_at')
-                    ->label('Publiée')
+                SelectFilter::make('etat')
+                    ->label('État')
                     ->placeholder('Toutes')
-                    ->trueLabel('Publiées')
-                    ->falseLabel('Brouillons')
-                    ->queries(
-                        true: fn ($query) => $query->whereNotNull('published_at'),
-                        false: fn ($query) => $query->whereNull('published_at'),
-                    ),
+                    ->options([
+                        'publiee' => 'Publiées',
+                        'reservee' => 'Réservées',
+                        'brouillon' => 'Brouillons',
+                    ])
+                    ->query(fn ($query, array $data) => match ($data['value'] ?? null) {
+                        'publiee' => $query->whereNotNull('published_at'),
+                        'reservee' => $query->whereNull('published_at')->whereNotNull('reserved_at'),
+                        'brouillon' => $query->whereNull('published_at')->whereNull('reserved_at'),
+                        default => $query,
+                    }),
             ])
             ->recordActions([
                 // Lecture seule : une version se relit, elle ne se reecrit
@@ -123,12 +139,58 @@ class RulesetsTable
                             return;
                         }
 
+                        // Publier leve la reserve : les deux etats
+                        // s'excluent, sinon la version serait a la fois
+                        // offerte a tous et cachee au public.
                         $record->update([
                             'published_at' => $record->published_at === null ? now() : null,
+                            'reserved_at' => null,
                         ]);
 
                         Notification::make()
                             ->title($record->published_at === null ? 'Dépubliée.' : 'Publiée.')
+                            ->success()
+                            ->send();
+                    }),
+                Action::make('reserver')
+                    ->label(fn (Ruleset $record) => $record->estReservee()
+                        ? 'Ne plus réserver'
+                        : 'Réserver à l\'administration')
+                    ->icon(fn (Ruleset $record) => $record->estReservee()
+                        ? 'heroicon-m-lock-open'
+                        : 'heroicon-m-lock-closed')
+                    ->color(fn (Ruleset $record) => $record->estReservee() ? 'gray' : 'warning')
+                    ->requiresConfirmation()
+                    ->modalDescription(fn (Ruleset $record) => $record->estReservee()
+                        ? 'La version redevient un brouillon : plus personne ne '
+                            .'pourra y créer de partie. Les parties déjà épinglées '
+                            .'ne sont pas touchées.'
+                        : 'Seuls les comptes administrateurs verront ce jeu à la '
+                            .'création d\'une partie. Si la version était publiée, '
+                            .'elle cesse de l\'être.')
+                    ->action(function (Ruleset $record): void {
+                        // Une version creuse reservee serait proposee a
+                        // l'administrateur, qui jouerait sans regles : le
+                        // meme garde que pour la publication.
+                        if (! $record->estReservee() && ! $record->estPubliable()) {
+                            Notification::make()
+                                ->title('Réservation refusée')
+                                ->body((string) $record->motifDeNonPublication())
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        $record->update([
+                            'reserved_at' => $record->estReservee() ? null : now(),
+                            'published_at' => null,
+                        ]);
+
+                        Notification::make()
+                            ->title($record->estReservee()
+                                ? 'Réservée à l\'administration.'
+                                : 'Rendue au brouillon.')
                             ->success()
                             ->send();
                     }),

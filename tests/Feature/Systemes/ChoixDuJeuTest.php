@@ -110,6 +110,82 @@ it('ne propose a la creation que les jeux qui ont une version publiee', function
 
 /*
 |--------------------------------------------------------------------------
+| Le troisieme etat : reservee a l'administration
+|--------------------------------------------------------------------------
+|
+| Decision du 8 decembre 2026 : la Terre du Milieu reste jouable par
+| l'administrateur seul, le temps d'etudier la question des droits. Une
+| version RESERVEE n'est ni publiee ni un brouillon : elle n'existe que
+| pour un compte `is_admin`.
+*/
+
+it('cache un jeu reserve a un hote ordinaire, a l ecran comme a la creation', function (): void {
+    Ruleset::query()->where('systeme', 'autre-monde')->update([
+        'published_at' => null,
+        'reserved_at' => now(),
+    ]);
+
+    $reponse = $this->actingAs($this->hote)->get(route('parties.create'));
+    $jeux = collect($reponse->viewData('page')['props']['jeux'])->pluck('cle')->all();
+
+    expect($jeux)->toBe(['terre-du-milieu']);
+
+    // Le message ne distingue pas une version reservee d'un brouillon :
+    // annoncer ce qu'on cache reviendrait a ne plus le cacher.
+    expect(fn () => app(CampaignService::class)->creer($this->hote, [
+        'title' => 'Interdit',
+        'systeme' => 'autre-monde',
+    ]))->toThrow(RuntimeException::class, 'autre-monde');
+});
+
+it('refuse a un hote ordinaire une version reservee nommee par son identifiant', function (): void {
+    $reservee = Ruleset::factory()->reservee()->create([
+        'slug' => 'autre-monde',
+        'systeme' => 'autre-monde',
+        'version' => 99,
+    ]);
+
+    expect(fn () => app(CampaignService::class)->creer($this->hote, [
+        'title' => 'Interdit',
+        'ruleset_id' => $reservee->id,
+    ]))->toThrow(RuntimeException::class);
+});
+
+it('propose un jeu reserve a un administrateur, marque comme tel', function (): void {
+    Ruleset::query()->where('systeme', 'autre-monde')->update([
+        'published_at' => null,
+        'reserved_at' => now(),
+    ]);
+
+    $admin = User::factory()->create(['is_admin' => true]);
+
+    $reponse = $this->actingAs($admin)->get(route('parties.create'));
+    $jeux = collect($reponse->viewData('page')['props']['jeux']);
+
+    expect($jeux->pluck('cle')->all())->toBe(['terre-du-milieu', 'autre-monde'])
+        ->and($jeux->firstWhere('cle', 'autre-monde')['reservee'])->toBeTrue()
+        ->and($jeux->firstWhere('cle', 'terre-du-milieu')['reservee'])->toBeFalse();
+});
+
+it('laisse un administrateur creer une partie sur une version reservee', function (): void {
+    Ruleset::query()->where('systeme', 'autre-monde')->update([
+        'published_at' => null,
+        'reserved_at' => now(),
+    ]);
+
+    $admin = User::factory()->create(['is_admin' => true]);
+
+    $partie = app(CampaignService::class)->creer($admin, [
+        'title' => 'La table de l\'auteur',
+        'systeme' => 'autre-monde',
+    ]);
+
+    expect($partie->ruleset->systeme)->toBe('autre-monde')
+        ->and($partie->ruleset->estReservee())->toBeTrue();
+});
+
+/*
+|--------------------------------------------------------------------------
 | A5 : la Chronique ne franchit pas la frontiere d'un monde
 |--------------------------------------------------------------------------
 */

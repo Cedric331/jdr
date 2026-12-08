@@ -52,6 +52,9 @@ class RulesetForm
                 DateTimePicker::make('published_at')
                     ->label('Publiée le')
                     ->helperText('Se change depuis la liste, par « Publier » ou « Dépublier ».'),
+                DateTimePicker::make('reserved_at')
+                    ->label('Réservée à l\'administration le')
+                    ->helperText('Se change depuis la liste. Réservée, la version n\'est proposée qu\'aux comptes administrateurs.'),
             ]);
     }
 }

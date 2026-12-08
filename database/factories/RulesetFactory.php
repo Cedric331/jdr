@@ -42,6 +42,15 @@ class RulesetFactory extends Factory
         return $this->state(fn () => ['published_at' => null]);
     }
 
+    /** Version reservee : seul un compte administrateur la voit. */
+    public function reservee(): static
+    {
+        return $this->state(fn () => [
+            'published_at' => null,
+            'reserved_at' => now(),
+        ]);
+    }
+
     public function version(int $version): static
     {
         return $this->state(fn () => ['version' => $version]);

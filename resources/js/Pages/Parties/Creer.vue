@@ -99,12 +99,22 @@ const reglesChoisies = computed(() => jeuChoisi.value?.regles ?? null);
                                 :key="jeu.cle"
                                 :value="jeu.cle"
                             >
-                                {{ jeu.nom }}
+                                {{ jeu.nom
+                                }}{{
+                                    jeu.reservee
+                                        ? ' — réservé à l’administration'
+                                        : ''
+                                }}
                             </option>
                         </select>
                         <p
                             class="mt-1 text-xs text-stone-500 dark:text-stone-400"
                         >
+                            <template v-if="jeuChoisi?.reservee">
+                                Ce jeu n’est proposé qu’aux comptes
+                                administrateurs : vous le voyez parce que vous
+                                en êtes un.
+                            </template>
                             <template v-if="reglesChoisies">
                                 Règles épinglées :
                                 <strong>{{ reglesChoisies }}</strong>.

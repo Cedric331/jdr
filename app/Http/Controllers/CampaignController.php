@@ -128,6 +128,11 @@ class CampaignController extends Controller
     {
         $this->authorize('create', Campaign::class);
 
+        // Une version RESERVEE a l'administration n'est proposee qu'a un
+        // compte admin : c'est ce qui garde la Terre du Milieu jouable par
+        // son auteur sans la vendre a personne.
+        $admin = (bool) Auth::user()?->is_admin;
+
         return Inertia::render('Parties/Creer', [
             // Les JEUX installes, pas les versions : l'hote choisit « Terre
             // du Milieu », pas « terre-du-milieu v3 ». Le numero de version
@@ -138,12 +143,13 @@ class CampaignController extends Controller
             // choisir echouerait a la creation, et l'hote n'aurait aucun
             // moyen de comprendre pourquoi.
             'jeux' => collect($this->systemes->tous())
-                ->map(fn (SystemeDeJeu $s): ?array => ($regles = Ruleset::derniereVersionDuSysteme($s->cle())) === null
+                ->map(fn (SystemeDeJeu $s): ?array => ($regles = Ruleset::derniereVersionDuSysteme($s->cle(), avecReservees: $admin)) === null
                     ? null
                     : [
                         'cle' => $s->cle(),
                         'nom' => $s->nom(),
                         'regles' => $regles->nomComplet(),
+                        'reservee' => $regles->estReservee(),
                         'exempleUnivers' => $s->exempleDUnivers(),
                     ])
                 ->filter()

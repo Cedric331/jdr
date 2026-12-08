@@ -31,12 +31,13 @@ use Illuminate\Support\Carbon;
  * @property ?string $source_hash
  * @property ?int $parent_id
  * @property ?Carbon $published_at
+ * @property ?Carbon $reserved_at
  * @property ?Carbon $created_at
  * @property ?Carbon $updated_at
  */
 #[Fillable([
     'slug', 'systeme', 'version', 'label', 'core_prompt', 'core_prompt_tokens',
-    'source_path', 'source_hash', 'parent_id', 'published_at',
+    'source_path', 'source_hash', 'parent_id', 'published_at', 'reserved_at',
 ])]
 class Ruleset extends Model
 {
@@ -47,6 +48,7 @@ class Ruleset extends Model
     {
         return [
             'published_at' => 'datetime',
+            'reserved_at' => 'datetime',
         ];
     }
 
@@ -72,6 +74,35 @@ class Ruleset extends Model
     public function scopePubliee(Builder $query): void
     {
         $query->whereNotNull('published_at');
+    }
+
+    /**
+     * Les versions qu'on peut PROPOSER a la creation d'une partie.
+     *
+     * Troisieme etat depuis le 8 decembre 2026 : une version RESERVEE a
+     * l'administration n'est publiee pour personne, mais reste jouable par
+     * un compte `is_admin`. C'est ce qui garde la Terre du Milieu jouable
+     * par son auteur le temps d'etudier la question des droits, sans la
+     * proposer au public.
+     *
+     * @param  Builder<Ruleset>  $query
+     */
+    public function scopeProposableA(Builder $query, bool $admin): void
+    {
+        if ($admin) {
+            $query->where(fn (Builder $q) => $q
+                ->whereNotNull('published_at')
+                ->orWhereNotNull('reserved_at'));
+
+            return;
+        }
+
+        $query->publiee();
+    }
+
+    public function estReservee(): bool
+    {
+        return $this->reserved_at !== null;
     }
 
     /**
@@ -123,12 +154,12 @@ class Ruleset extends Model
      * deux lignees servies par le meme moteur, une campagne maison batie
      * sur D&D par exemple. Comparer leurs numeros n'aurait aucun sens.
      */
-    public static function derniereVersionDuSysteme(string $systeme): ?self
+    public static function derniereVersionDuSysteme(string $systeme, bool $avecReservees = false): ?self
     {
         return self::query()
             ->where('systeme', $systeme)
-            ->publiee()
-            ->orderByDesc('published_at')
+            ->proposableA($avecReservees)
+            ->orderByRaw('COALESCE(published_at, reserved_at) DESC')
             ->orderByDesc('id')
             ->first();
     }

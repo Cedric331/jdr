@@ -70,3 +70,60 @@ it('laisse l administration publier une version saine, et la depublier', functio
 
     expect($version->fresh()->published_at)->toBeNull();
 });
+
+/*
+|--------------------------------------------------------------------------
+| Reserver a l'administration
+|--------------------------------------------------------------------------
+*/
+
+it('reserve une version publiee, ce qui la depublie, puis la rend au brouillon', function (): void {
+    $this->actingAs(User::factory()->create(['is_admin' => true]));
+
+    $version = Ruleset::factory()->create();
+    RuleSection::factory()->create(['ruleset_id' => $version->id]);
+
+    Livewire::test(ListRulesets::class)
+        ->callTableAction('reserver', $version);
+
+    $version->refresh();
+
+    // Les deux etats s'excluent : reservee, elle cesse d'etre publiee,
+    // sinon elle serait a la fois offerte a tous et cachee au public.
+    expect($version->reserved_at)->not->toBeNull()
+        ->and($version->published_at)->toBeNull();
+
+    Livewire::test(ListRulesets::class)
+        ->callTableAction('reserver', $version->fresh());
+
+    $version->refresh();
+
+    expect($version->reserved_at)->toBeNull()
+        ->and($version->published_at)->toBeNull();
+});
+
+it('refuse de reserver une coquille, comme il refuse de la publier', function (): void {
+    $this->actingAs(User::factory()->create(['is_admin' => true]));
+
+    $coquille = Ruleset::factory()->brouillon()->create();
+
+    Livewire::test(ListRulesets::class)
+        ->callTableAction('reserver', $coquille);
+
+    expect($coquille->fresh()->reserved_at)->toBeNull();
+});
+
+it('leve la reserve quand la version se publie', function (): void {
+    $this->actingAs(User::factory()->create(['is_admin' => true]));
+
+    $version = Ruleset::factory()->reservee()->create();
+    RuleSection::factory()->create(['ruleset_id' => $version->id]);
+
+    Livewire::test(ListRulesets::class)
+        ->callTableAction('publier', $version);
+
+    $version->refresh();
+
+    expect($version->published_at)->not->toBeNull()
+        ->and($version->reserved_at)->toBeNull();
+});
