@@ -96,7 +96,10 @@ class ContextBuilder
             blocs: $blocs,
             outils: $definitionsOutils,
             modele: $modele,
-            maxTokens: (int) $campagne->reglage('max_tokens', 3000),
+            // Le vrai defaut vit dans Campaign::REGLAGES_PAR_DEFAUT
+            // (16 000, une narration ne se tronque jamais) : ce repli-ci
+            // est inatteignable tant que la cle y figure.
+            maxTokens: (int) $campagne->reglage('max_tokens', 16000),
             cacheTtl: $ttl,
             promptVersion: $this->empreinteDuPrefixe($campagne, $systeme, $definitionsOutils),
             tokensParBloc: $tokens,
@@ -1118,7 +1121,11 @@ class ContextBuilder
             // ne reclame n'est jamais rempli : c'est ce qui est arrive au
             // niveau et aux des. La table verrait alors un combat sans
             // terrain, et devrait deviner les distances dans la prose.
-            if ((array) ($combat['plan'] ?? []) === []) {
+            // Mais pas aux modeles a cloture allegee : le plan leur est
+            // retire du schema, et une consigne sur un champ absent est
+            // payee a chaque tour pour semer la confusion (audit Haiku du
+            // 8 decembre 2026).
+            if ((array) ($combat['plan'] ?? []) === [] && $modele?->cloture_allegee !== true) {
                 $lignes[] = 'Aucun plan n\'est pose. Envoie `combat.plan` '
                     .'(largeur, hauteur, echelle_m, decor) et `combat.positions` '
                     .'des ce tour : la table voit le terrain et les distances, '
@@ -1201,7 +1208,13 @@ class ContextBuilder
         $suite = $campagne->companions()->vivants()->orderBy('id')->get();
 
         if ($suite->isNotEmpty()) {
-            $lignes[] = 'Ta suite (section 21), a tenir a jour par `compagnons` :';
+            // L'etat part a tous, le MJ raconte avec ; l'instruction de
+            // mise a jour ne part qu'aux modeles qui ONT le champ. Un
+            // modele allege herite d'une suite figee, c'est assume et
+            // documente : mieux qu'une consigne inexecutable.
+            $lignes[] = $modele?->cloture_allegee === true
+                ? 'Ta suite (section 21) :'
+                : 'Ta suite (section 21), a tenir a jour par `compagnons` :';
 
             foreach ($suite as $compagnon) {
                 $lignes[] = '- '.$compagnon->enTexte();
@@ -1218,8 +1231,12 @@ class ContextBuilder
         $menaces = $campagne->menaces();
 
         if ($menaces !== []) {
-            $lignes[] = 'Tes menaces, invisibles des joueurs (`menaces` pour les '
-                .'faire avancer) :';
+            // Meme regle que la suite : l'etat pour tous, l'instruction
+            // pour ceux qui ont le champ.
+            $lignes[] = $modele?->cloture_allegee === true
+                ? 'Tes menaces, invisibles des joueurs :'
+                : 'Tes menaces, invisibles des joueurs (`menaces` pour les '
+                    .'faire avancer) :';
 
             foreach ($menaces as $menace) {
                 $avancement = (int) ($menace['avancement'] ?? 0);

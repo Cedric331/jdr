@@ -10,6 +10,7 @@ use App\Enums\TurnStatus;
 use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Character;
+use App\Models\Companion;
 use App\Models\DiceRoll;
 use App\Models\Ruleset;
 use App\Models\Scene;
@@ -238,6 +239,74 @@ it('rappelle au MJ la position de chaque personnage, hors du cache', function ()
         ->toContain('Positions connues : Elwen — Bree ; Thrain — Fondcombe')
         ->toContain('carte.positions')
         ->and($systeme->contenu)->not->toContain('Positions connues');
+});
+
+/**
+ * Audit Haiku du 8 decembre 2026 : quatre rappels du tour courant
+ * reclamaient des champs que la cloture allegee ne contient pas (plan de
+ * combat, compagnons, menaces). L'ETAT part a tous, le MJ raconte avec ;
+ * l'INSTRUCTION ne part qu'aux modeles qui ont le champ. Une consigne
+ * inexecutable est payee a chaque tour pour semer la confusion.
+ */
+it('tait, pour un modele allege, les consignes des champs qu il n a pas', function (): void {
+    AiModel::query()->where('model_id', 'modele-test')->sole()
+        ->update(['cloture_allegee' => true]);
+
+    $this->partie->forceFill([
+        'combat' => [
+            'ordre' => ['Elwen', 'Troll'],
+            'adversaires' => [['nom' => 'Troll', 'pv' => 8, 'pv_max' => 20]],
+        ],
+        'threats' => [[
+            'cle' => 'suiveur',
+            'titre' => 'Le suiveur',
+            'etapes' => 4,
+            'avancement' => 1,
+        ]],
+    ])->save();
+
+    Companion::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'name' => 'Faelon',
+    ]);
+
+    $tourCourant = collect(app(ContextBuilder::class)->construire($this->tour->fresh())->blocs)
+        ->firstWhere('nom', 'tour_courant')
+        ->contenu;
+
+    // L'etat reste : le MJ doit raconter sa suite et ses menaces.
+    expect($tourCourant)
+        ->toContain('Ta suite (section 21)')
+        ->toContain('Faelon')
+        ->toContain('Tes menaces, invisibles des joueurs')
+        ->toContain('Le suiveur')
+        // Les instructions sur des champs retires se taisent.
+        ->not->toContain('a tenir a jour par `compagnons`')
+        ->not->toContain('`menaces` pour les faire avancer')
+        ->not->toContain('Envoie `combat.plan`');
+});
+
+it('reclame le plan et les champs complets a un modele qui les a', function (): void {
+    $this->partie->forceFill([
+        'combat' => [
+            'ordre' => ['Elwen', 'Troll'],
+            'adversaires' => [['nom' => 'Troll', 'pv' => 8, 'pv_max' => 20]],
+        ],
+        'threats' => [[
+            'cle' => 'suiveur',
+            'titre' => 'Le suiveur',
+            'etapes' => 4,
+            'avancement' => 1,
+        ]],
+    ])->save();
+
+    $tourCourant = collect(app(ContextBuilder::class)->construire($this->tour->fresh())->blocs)
+        ->firstWhere('nom', 'tour_courant')
+        ->contenu;
+
+    expect($tourCourant)
+        ->toContain('Envoie `combat.plan`')
+        ->toContain('`menaces` pour les faire avancer');
 });
 
 it('ne dit rien des positions quand personne n est place', function (): void {

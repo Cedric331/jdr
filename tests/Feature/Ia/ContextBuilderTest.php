@@ -324,6 +324,11 @@ it('epargne les regles de discipline a un modele complet', function (): void {
  * schema allege retire les sections les plus complexes et garde tout
  * l'essentiel : la narration, les prives, les fiches, le journal, le
  * combat sans son plan tactique, le temps.
+ *
+ * `jets_reveles` RESTE (audit du 8 decembre 2026) : un tableau d'entiers,
+ * le plus plat des champs, et sans lui un jet cache fait par ce modele ne
+ * pouvait jamais etre revele, quand la section 16 promet que tout jet qui
+ * compte finit montre.
  */
 it('allege la cloture pour un modele qui la demande', function (): void {
     $this->modele->update(['cloture_allegee' => true]);
@@ -336,9 +341,10 @@ it('allege la cloture pour un modele qui la demande', function (): void {
     $champs = array_keys($cloture['input_schema']['properties']);
 
     expect($champs)->toContain('narration', 'messages_prives', 'modifications_personnages', 'journal', 'combat', 'temps', 'fin_de_scene')
+        ->toContain('jets_reveles')
         ->not->toContain('menaces')
         ->not->toContain('compagnons')
-        ->not->toContain('jets_reveles')
+        ->not->toContain('jets_differes')
         ->and(array_keys($cloture['input_schema']['properties']['combat']['properties']))
         ->not->toContain('plan')
         ->not->toContain('positions');

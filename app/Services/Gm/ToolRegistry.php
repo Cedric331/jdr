@@ -692,9 +692,15 @@ class ToolRegistry
             // pilote pas. Les jauges, compagnons et jets caches poses par
             // un modele complet restent en base et reapparaitront si la
             // partie remonte de gamme.
+            // `jets_reveles` RESTE (audit Haiku du 8 decembre 2026) : c'est
+            // le plus plat des champs, un tableau d'entiers, et sans lui un
+            // jet cache fait par ce modele ne pouvait JAMAIS etre revele.
+            // Le rappel des jets en attente aurait sature a quarante lignes
+            // payees a chaque tour, et la promesse de la section 16, tout
+            // jet qui compte finit montre, restait muette.
             unset(
                 $proprietes['menaces'], $proprietes['compagnons'],
-                $proprietes['jets_reveles'], $proprietes['jets_differes'],
+                $proprietes['jets_differes'],
             );
             unset($proprietes['combat']['properties']['plan'], $proprietes['combat']['properties']['positions']);
 
