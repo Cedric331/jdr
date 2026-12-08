@@ -114,6 +114,90 @@ it('pose chaque lieu dans la toile, sans chevauchement, et sans hasard', functio
     }
 });
 
+/*
+|--------------------------------------------------------------------------
+| Les faits attaches aux lieux (8 decembre 2026)
+|--------------------------------------------------------------------------
+|
+| « On m'a annonce qu'un PNJ etait mort dans telle ville ; ca serait bien
+| qu'il y ait un petit point, et au survol, tel PNJ est mort. » Le MJ
+| declare le fait a la cloture, le serveur l'attache au lieu, la modale le
+| montre au survol.
+*/
+
+it('attache un fait a son lieu depuis la cloture, et le sert a la modale', function (): void {
+    $this->applier->appliquer($this->tour, [
+        'carte' => [
+            'faits' => [['lieu' => 'La Lampe Borgne', 'texte' => 'Le forgeron y est mort.']],
+        ],
+    ]);
+
+    expect(MapPlace::where('cle', 'lampe borgne')->sole()->notes)
+        ->toBe(['Le forgeron y est mort.']);
+
+    $carte = $this->actingAs($this->joueur)
+        ->getJson(route('parties.carte', $this->partie))
+        ->json();
+
+    expect($carte['lieux'][0]['faits'])->toBe(['Le forgeron y est mort.']);
+});
+
+it('garde les faits les plus recents et borne leur longueur', function (): void {
+    $service = app(CarteDuMonde::class);
+
+    // Un roman n'entre pas dans une infobulle.
+    $service->annoter($this->partie, 'Bree', str_repeat('a', 500));
+
+    foreach (range(1, 9) as $i) {
+        $service->annoter($this->partie, 'Bree', "Fait numero {$i}.");
+    }
+
+    $faits = MapPlace::where('campaign_id', $this->partie->id)->sole()->notes;
+
+    expect($faits)->toHaveCount(8)
+        ->and($faits[0])->toBe('Fait numero 2.')
+        ->and($faits[7])->toBe('Fait numero 9.')
+        ->and(mb_strlen($service->pour($this->partie)['lieux'][0]['faits'][0]))
+        ->toBeLessThanOrEqual(200);
+});
+
+/*
+|--------------------------------------------------------------------------
+| La position initiale de la compagnie
+|--------------------------------------------------------------------------
+|
+| Mesure en production le 8 decembre 2026 : zero position sur toutes les
+| parties, le MJ ne remplit pas `carte.positions` de lui-meme. Le serveur
+| pose donc la compagnie sur le premier lieu de l'ouverture, et il ne
+| reste au MJ qu'a declarer les deplacements.
+*/
+
+it('pose la compagnie entiere sur un lieu, sans toucher aux fanions deja places', function (): void {
+    $service = app(CarteDuMonde::class);
+
+    Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->joueur->id,
+        'name' => 'Aldric',
+    ]);
+
+    $ailleurs = $service->lieuOuCree($this->partie, 'Fondcombe');
+    $deja = Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => User::factory()->create()->id,
+        'name' => 'Brunehilde',
+    ]);
+    $deja->forceFill(['map_place_id' => $ailleurs->id])->save();
+
+    $service->poserLaCompagnie($this->partie, 'Bree');
+
+    $bree = MapPlace::where('campaign_id', $this->partie->id)->where('cle', 'bree')->sole();
+
+    expect(Character::where('name', 'Aldric')->sole()->map_place_id)->toBe($bree->id)
+        // Un fanion deja place raconte un voyage : on ne le teleporte pas.
+        ->and(Character::where('name', 'Brunehilde')->sole()->map_place_id)->toBe($ailleurs->id);
+});
+
 it('sert la carte aux membres, et a eux seuls', function (): void {
     app(CarteDuMonde::class)->relier($this->partie, 'Bree', 'Fondcombe');
 

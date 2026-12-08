@@ -639,6 +639,22 @@ class ToolRegistry
                             'required' => ['personnage', 'lieu'],
                         ],
                     ],
+                    'faits' => [
+                        'type' => 'array',
+                        'description' => 'Un fait NOTABLE attache a un lieu, '
+                            .'en une phrase courte : « Le forgeron y est '
+                            .'mort. » Seulement quand il se passe quelque '
+                            .'chose qui marque le lieu, et seulement ce que '
+                            .'les joueurs savent.',
+                        'items' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'lieu' => ['type' => 'string'],
+                                'texte' => ['type' => 'string'],
+                            ],
+                            'required' => ['lieu', 'texte'],
+                        ],
+                    ],
                 ],
             ],
         ];

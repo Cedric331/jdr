@@ -39,6 +39,16 @@ class CarteDuMonde
     private const DISTANCE_MIN = 11.0;
 
     /**
+     * Les faits gardes par lieu : les plus recents restent, les anciens
+     * tombent. Une ville ou tout arrive finirait sinon par porter une
+     * chronique entiere dans une infobulle.
+     */
+    private const FAITS_MAX = 8;
+
+    /** Un fait est une ligne d'infobulle, pas un paragraphe. */
+    private const FAIT_LONGUEUR_MAX = 200;
+
+    /**
      * Trouve un lieu par son nom, ou le cree en lui choisissant sa place.
      *
      * `$presDe` est le lieu d'ou l'on vient : un lieu decouvert au bout
@@ -124,6 +134,59 @@ class CarteDuMonde
     }
 
     /**
+     * Attache un fait a un lieu (« le forgeron y est mort »).
+     *
+     * C'est la memoire visible de la carte : un petit point sur le lieu,
+     * et le fait au survol. Le MJ ne declare que le notable, et seulement
+     * ce que les joueurs SAVENT, comme pour tout le champ `carte`.
+     */
+    public function annoter(Campaign $campagne, string $lieu, string $texte): void
+    {
+        $texte = mb_substr(trim($texte), 0, self::FAIT_LONGUEUR_MAX);
+
+        if ($texte === '') {
+            return;
+        }
+
+        $place = $this->lieuOuCree($campagne, $lieu);
+
+        if ($place === null) {
+            return;
+        }
+
+        $faits = [...($place->notes ?? []), $texte];
+
+        $place->forceFill([
+            'notes' => array_slice($faits, -self::FAITS_MAX),
+        ])->save();
+    }
+
+    /**
+     * Pose toute la compagnie sur un lieu, a l'ouverture de la scene.
+     *
+     * Mesure en production le 8 decembre 2026 : zero position sur toutes
+     * les parties, le MJ ne remplit pas `carte.positions` de lui-meme. La
+     * position INITIALE est donc posee par le serveur, comme le premier
+     * lieu l'est deja par le journal : il ne reste au MJ qu'a declarer les
+     * deplacements. Seuls les personnages SANS position sont poses : un
+     * fanion deja place raconte un voyage, on ne le teleporte pas.
+     */
+    public function poserLaCompagnie(Campaign $campagne, string $lieu): void
+    {
+        $place = $this->lieuOuCree($campagne, $lieu);
+
+        if ($place === null) {
+            return;
+        }
+
+        $campagne->characters()
+            ->where('status', CharacterStatus::Vivant)
+            ->whereNull('map_place_id')
+            ->get()
+            ->each(fn (Character $p) => $p->forceFill(['map_place_id' => $place->id])->save());
+    }
+
+    /**
      * Tout ce que la modale dessine, en un seul JSON.
      *
      * @return array{lieux: list<array<string, mixed>>, liens: list<array{de: int, vers: int}>, positions: list<array{personnage: string, lieu: int}>}
@@ -140,6 +203,7 @@ class CarteDuMonde
                     'nom' => $lieu->name,
                     'x' => $lieu->x,
                     'y' => $lieu->y,
+                    'faits' => $lieu->notes ?? [],
                 ])
                 ->all(),
             'liens' => MapLink::query()

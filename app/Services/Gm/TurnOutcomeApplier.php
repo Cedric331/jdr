@@ -1520,6 +1520,22 @@ class TurnOutcomeApplier
             $compte++;
         }
 
+        foreach ((array) ($carte['faits'] ?? []) as $fait) {
+            if (! is_array($fait)) {
+                continue;
+            }
+
+            $lieu = trim((string) ($fait['lieu'] ?? ''));
+            $texte = trim((string) ($fait['texte'] ?? ''));
+
+            if ($lieu === '' || $texte === '') {
+                continue;
+            }
+
+            $this->carteDuMonde->annoter($campagne, $lieu, $texte);
+            $compte++;
+        }
+
         return $compte;
     }
 

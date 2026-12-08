@@ -7,6 +7,7 @@ namespace App\Jobs;
 use App\Enums\AiPurpose;
 use App\Enums\AuthorType;
 use App\Enums\CampaignStatus;
+use App\Enums\JournalType;
 use App\Enums\MessageChannel;
 use App\Enums\SceneStatus;
 use App\Events\MessagePosted;
@@ -22,6 +23,7 @@ use App\Services\Gm\CostGuard;
 use App\Services\Gm\ScenePromptBuilder;
 use App\Services\Gm\TamponDeNarration;
 use App\Services\Gm\TurnOutcomeApplier;
+use App\Services\Jeu\CarteDuMonde;
 use App\Services\Jeu\PreferencesDeNotification;
 use App\Services\Jeu\TurnService;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -168,6 +170,25 @@ class OuvrirSceneJob implements ShouldQueue
                 is_array($cloture['journal'] ?? null) ? $cloture['journal'] : [],
                 $rejets,
             );
+
+            // La position INITIALE de la compagnie : le MJ ne remplit pas
+            // `carte.positions` de lui-meme (mesure en production le
+            // 8 decembre 2026 : zero position sur toutes les parties), et
+            // la carte restait sans fanions. Le premier lieu journalise de
+            // l'ouverture porte donc tout le monde, comme le lieu lui-meme
+            // est deja pose au journal : il ne reste au MJ qu'a declarer
+            // les deplacements.
+            $premierLieu = collect(is_array($cloture['journal'] ?? null) ? $cloture['journal'] : [])
+                ->first(fn ($entree): bool => is_array($entree)
+                    && ($entree['type'] ?? null) === JournalType::Lieu->value
+                    && trim((string) ($entree['titre'] ?? '')) !== '');
+
+            if ($premierLieu !== null) {
+                app(CarteDuMonde::class)->poserLaCompagnie(
+                    $campagne,
+                    (string) $premierLieu['titre'],
+                );
+            }
 
             $campagne->forceFill([
                 'status' => CampaignStatus::EnCours,

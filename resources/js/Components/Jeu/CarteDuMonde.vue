@@ -1,6 +1,6 @@
 <script setup>
 import axios from 'axios';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 /**
  * La carte du monde, dessinée par le serveur.
@@ -156,13 +156,17 @@ const tx = ref(0);
 const ty = ref(0);
 const toile = ref(null);
 
-const ZOOM_MIN = 1;
+// Le plancher est SOUS 1 depuis le 8 décembre 2026 : on doit pouvoir
+// prendre du recul, pas seulement agrandir. En dessous de 1, toute la
+// toile tient déjà dans le cadre : le déplacement n'a plus de sens, il se
+// remet à zéro dès qu'on repasse ce seuil.
+const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 5;
 
 const zoomer = (facteur) => {
     zoom.value = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom.value * facteur));
 
-    if (zoom.value === 1) {
+    if (zoom.value <= 1) {
         tx.value = 0;
         ty.value = 0;
     }
@@ -182,6 +186,9 @@ const unitesParPixel = () => {
 let glisse = null;
 
 const prendre = (evenement) => {
+    // Saisir la carte referme l'infobulle : au doigt, c'est le seul geste
+    // qui dise « j'ai fini de lire ».
+    faitsVisibles.value = null;
     glisse = { x: evenement.clientX, y: evenement.clientY };
     evenement.currentTarget.setPointerCapture?.(evenement.pointerId);
 };
@@ -207,6 +214,36 @@ const transformation = computed(
             tx.value - 50
         } ${ty.value - 37.5})`,
 );
+
+/* ----- Les faits attachés aux lieux : un point, et le récit au survol. ----- */
+
+/**
+ * L'infobulle des faits, téléportée dans le body et positionnée en fixed,
+ * comme celles de la fiche : le panneau de la modale rognerait une bulle
+ * simplement absolute. Ouverte au survol, au clavier et au doigt.
+ */
+const faitsVisibles = ref(null);
+
+const montrerFaits = (evenement, lieu) => {
+    const boite = evenement.currentTarget.getBoundingClientRect();
+
+    faitsVisibles.value = {
+        titre: lieu.nom,
+        faits: lieu.faits,
+        x: boite.left + boite.width / 2,
+        y: boite.top - 6,
+    };
+};
+
+const cacherFaits = () => {
+    faitsVisibles.value = null;
+};
+
+// Fermer la carte sans quitter le point du doigt laisserait l'infobulle
+// orpheline à l'écran : elle vit dans le body, pas dans la modale.
+watch(ouvert, () => {
+    faitsVisibles.value = null;
+});
 </script>
 
 <template>
@@ -354,6 +391,35 @@ const transformation = computed(
                                         >
                                             {{ lieu.nom }}
                                         </text>
+
+                                        <!-- Le point d'information : quelque
+                                             chose de notable s'est su ici, et
+                                             le survol le raconte. En cire,
+                                             parce que c'est la couleur de ce
+                                             qui marque. -->
+                                        <g
+                                            v-if="lieu.faits?.length"
+                                            tabindex="0"
+                                            role="img"
+                                            class="cursor-help focus:outline-none"
+                                            :aria-label="`${lieu.nom}, faits connus : ${lieu.faits.join(' ')}`"
+                                            @mouseenter="
+                                                montrerFaits($event, lieu)
+                                            "
+                                            @mouseleave="cacherFaits"
+                                            @focus="montrerFaits($event, lieu)"
+                                            @blur="cacherFaits"
+                                            @click.stop="
+                                                montrerFaits($event, lieu)
+                                            "
+                                        >
+                                            <circle
+                                                :cx="lieu.x + 2.4 / zoom"
+                                                :cy="lieu.y - 2.4 / zoom"
+                                                :r="1 / zoom"
+                                                class="fill-current text-cire-500 dark:text-cire-400"
+                                            />
+                                        </g>
                                     </g>
 
                                     <!-- Qui est où : un fanion par personnage. -->
@@ -465,5 +531,28 @@ const transformation = computed(
                 </div>
             </div>
         </Transition>
+    </Teleport>
+
+    <!-- L'infobulle des faits, hors de la modale : téléportée dans le body
+         et positionnée en fixed, sinon le panneau la rognerait au bord. -->
+    <Teleport to="body">
+        <div
+            v-if="faitsVisibles"
+            class="police-panneau pointer-events-none fixed z-[60] max-w-[16rem] -translate-x-1/2 -translate-y-full rounded border border-parchemin-300 bg-parchemin-50 px-2.5 py-1.5 text-xs shadow-feuille dark:border-encre-700 dark:bg-encre-800 dark:shadow-feuille-sombre"
+            :style="{
+                left: `${faitsVisibles.x}px`,
+                top: `${faitsVisibles.y}px`,
+            }"
+            role="tooltip"
+        >
+            <p class="mention">{{ faitsVisibles.titre }}</p>
+            <p
+                v-for="(texte, i) in faitsVisibles.faits"
+                :key="i"
+                class="mt-0.5 text-stone-700 dark:text-stone-300"
+            >
+                {{ texte }}
+            </p>
+        </div>
     </Teleport>
 </template>

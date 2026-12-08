@@ -21,8 +21,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $cle
  * @property float $x
  * @property float $y
+ * @property ?array<int, string> $notes
  */
-#[Fillable(['campaign_id', 'name', 'cle', 'x', 'y'])]
+#[Fillable(['campaign_id', 'name', 'cle', 'x', 'y', 'notes'])]
 class MapPlace extends Model
 {
     protected function casts(): array
@@ -30,6 +31,7 @@ class MapPlace extends Model
         return [
             'x' => 'float',
             'y' => 'float',
+            'notes' => 'array',
         ];
     }
 
