@@ -845,6 +845,26 @@ yeux avec une consigne impérative courte ; si l'observation montre qu'il
 l'oublie, la réponse sera un rappel dans le bloc du tour courant, pas un
 garde, un fanion immobile n'étant pas une triche.
 
+#### Troisième passe, même jour : l'instant T, et la découverte
+
+Deux précisions de Cédric après livraison, construites dans la foulée :
+
+- [x] **Le rappel des positions n'attend plus l'observation** : les
+      positions connues sont rendues au MJ **à chaque tour** dans le bloc
+      du tour courant (« Positions connues : Elwen — Bree ;
+      Thrain — Fondcombe »), comme le combat et la date, jamais dans le
+      préfixe en cache, pas une ligne quand personne n'est placé. C'est ce
+      qui tient l'instant T d'une table dispersée : le serveur tient
+      l'état, le MJ ne déclare que les changements, jamais toute la carte.
+- [x] **Un lieu seulement évoqué n'entre plus sur la carte.** Entendre
+      nommer une ville ne dit pas où elle est : le journal ne pose plus de
+      lieu, un fait sur un lieu non découvert ne crée rien, et la
+      découverte passe par trois portes seulement : la compagnie s'y
+      trouve, un déplacement y mène, une route y est indiquée (posée près
+      de son origine : « on t'a dit comment t'y rendre »). Les évoqués
+      sont listés en marge de la modale et du livre (« entendus en
+      chemin »), sans point : c'est une invitation à y aller.
+
 ### 2. Le nombre de joueurs se choisit à la création
 
 Un plafond posé par l'hôte. Le moteur gère N joueurs sans limite depuis

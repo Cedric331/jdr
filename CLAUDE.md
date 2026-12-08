@@ -1489,14 +1489,24 @@ fois par joueur et par tour : c'est ce qui fait vivre une campagne entre
 les séances, et c'est le scheduler qui travaille, pas l'API.
 
 **La carte du monde se dessine, elle ne se génère pas.** Une image générée
-coûterait comme une illustration et contredirait la précédente ; ici les
-lieux du journal entrent seuls sur la carte, le MJ déclare routes, positions
-et faits notables par le champ `carte` de la clôture, et le serveur choisit
-la place d'un lieu **une fois, déterministe sur l'empreinte du nom, et ne la
-bouge plus jamais**. Les noms sont normalisés (« La Lampe Borgne » = « lampe
-borgne »), un personnage inconnu ne pose rien, et la position est **par
-personnage** : la compagnie peut être dispersée. La modale (bouton
+coûterait comme une illustration et contredirait la précédente ; ici le MJ
+déclare routes, positions et faits notables par le champ `carte` de la
+clôture, et le serveur choisit la place d'un lieu **une fois, déterministe
+sur l'empreinte du nom, et ne la bouge plus jamais**. Les noms sont
+normalisés (« La Lampe Borgne » = « lampe borgne »), un personnage inconnu
+ne pose rien, et la position est **par personnage** : la compagnie peut être
+dispersée, et le serveur la **rappelle au MJ à chaque tour** dans le bloc du
+tour courant (comme le combat et la date, jamais dans le préfixe en cache) :
+il ne déclare que les changements, jamais toute la carte. La modale (bouton
 « Carte ») demande son JSON à l'ouverture.
+
+**Un lieu seulement évoqué n'entre pas sur la carte** (réalisme demandé le
+8 décembre 2026) : entendre nommer une ville ne dit pas où elle est. Un
+lieu ne gagne une position que **découvert** : la compagnie s'y trouve
+(ouverture de scène, `carte.positions`) ou on lui a indiqué le chemin
+(`carte.liens`, posé près de son origine). Les évoqués restent au journal
+et la modale les liste en marge (« entendus en chemin »), sans point ; un
+fait sur un lieu non découvert ne crée rien.
 
 **La carte vit même sous Haiku, et c'est une exigence** (8 décembre 2026 :
 Haiku sera le modèle principal, tout doit marcher avec lui). Le schéma
