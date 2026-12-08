@@ -200,9 +200,15 @@
             <h1>{{ $livre['titre'] }}</h1>
             <div class="ornement" aria-hidden="true"><i></i></div>
             <p class="dates">
-                Une chronique jouée
-                @if ($livre['du'])du {{ $livre['du'] }}@endif
-                @if ($livre['au'] && $livre['au'] !== $livre['du'])au {{ $livre['au'] }}@endif
+                @if ($livre['close'])
+                    Une chronique jouée
+                    @if ($livre['du'])du {{ $livre['du'] }}@endif
+                    @if ($livre['au'] && $livre['au'] !== $livre['du'])au {{ $livre['au'] }}@endif
+                @else
+                    Une chronique commencée
+                    @if ($livre['du'])le {{ $livre['du'] }}@endif,
+                    et qui se poursuit
+                @endif
             </p>
 
             @if ($livre['compagnie'] !== [])

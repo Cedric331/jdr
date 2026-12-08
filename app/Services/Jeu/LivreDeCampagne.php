@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Jeu;
 
 use App\Enums\AuthorType;
+use App\Enums\CampaignStatus;
 use App\Enums\CharacterKind;
 use App\Enums\ImageStatus;
 use App\Enums\MessageChannel;
@@ -157,6 +158,11 @@ class LivreDeCampagne
             'systeme' => $partie->ruleset->nomComplet(),
             'du' => $partie->created_at?->translatedFormat('j F Y'),
             'au' => $partie->last_played_at?->translatedFormat('j F Y'),
+            // Une histoire en cours se relie aussi (8 decembre 2026), et la
+            // page de titre ne doit pas faire croire qu'elle est finie :
+            // « jouee du ... au ... » pour une chronique close, « commencee
+            // le ... » pour celle qui continue.
+            'close' => $partie->status === CampaignStatus::Terminee,
             'chapitres' => $chapitres,
             // La compagnie : les personnages joueurs, et ceux que leurs
             // joueurs ont laisses au MJ en quittant la table.

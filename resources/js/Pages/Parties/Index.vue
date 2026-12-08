@@ -430,12 +430,16 @@ const DESTINS = {
                                             "
                                         />
 
-                                        <!-- Une histoire close se relie : le
-                                             livre est le souvenir qu'on
-                                             montre. -->
+                                        <!-- Le livre se relie À TOUT MOMENT,
+                                             et pas seulement sur une
+                                             histoire close : une campagne
+                                             de trois mois se relit en cours
+                                             de route. C'est le souvenir
+                                             qu'on montre, donc il passe
+                                             devant tout le reste. -->
                                         <a
                                             v-if="
-                                                partie.statutCle === 'terminee'
+                                                partie.statutCle !== 'brouillon'
                                             "
                                             :href="
                                                 route(
@@ -447,11 +451,14 @@ const DESTINS = {
                                             rel="noopener"
                                             class="rounded border border-laiton-500/50 bg-parchemin-50/80 px-2.5 py-1 text-xs font-medium text-laiton-600 transition hover:border-laiton-500 dark:bg-encre-900/70 dark:text-laiton-400"
                                         >
-                                            Livre
+                                            Le livre
                                         </a>
-                                        <!-- L'export reste discret en temps
-                                             normal, mais toujours là quand la
-                                             corbeille presse. -->
+                                        <!-- L'export JSON est la portabilité
+                                             promise par la page de
+                                             confidentialité, pas un souvenir :
+                                             il reste discret, derrière le
+                                             livre, et ne sort qu'au survol ou
+                                             quand la corbeille presse. -->
                                         <a
                                             :href="
                                                 route(
@@ -466,7 +473,7 @@ const DESTINS = {
                                                     : 'opacity-0 group-hover/carte:opacity-100 max-sm:opacity-100'
                                             "
                                         >
-                                            Exporter
+                                            Mes données
                                         </a>
                                         <button
                                             v-if="partie.peutRestaurer"

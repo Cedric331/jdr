@@ -1465,7 +1465,14 @@ prévenu par courriel avec le lien d'**export JSON**
 mêmes scopes que le fil. Une partie **terminée ne se supprime plus** :
 c'est elle qui garantit l'accès aux données pour toujours, et c'est pour
 elle qu'existe le **livre de la campagne** (`parties/{slug}/livre`), le
-récit public relié en chapitres pour l'impression. La **fiche** a sa page
+récit public relié en chapitres pour l'impression. **Il se relie à tout
+moment** depuis le 8 décembre 2026, et pas seulement sur une histoire
+close : une campagne de trois mois se relit en route, le livre n'est pas
+une récompense de fin. Sa page de titre dit alors « une chronique
+commencée le…, et qui se poursuit », au lieu de laisser croire qu'elle
+est finie. C'est **lui** que la table veut, pas l'export : le JSON est la
+portabilité promise par la page de confidentialité, il recule derrière
+le livre dans le registre et s'appelle désormais « Mes données ». La **fiche** a sa page
 d'impression aussi, chacun la sienne ; ses libellés sont **traduits**, pas
 repris des clés de la fiche, qui voyagent sans accent jusqu'au MJ et
 donnaient « DEFENSE » à côté de « EXPÉRIENCE » sur une feuille de papier.
@@ -1853,7 +1860,7 @@ se resynthétise à l'identique.
 
 **État : les quatre phases sont écrites et le parcours de jeu est complet,
 de la création d'une partie à son épilogue.**
-1 188 tests, 14 748 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
+1 189 tests, 14 754 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
 tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 `FakeSummaryProvider` sont liés en test et tant que `ANTHROPIC_API_KEY` est vide.
 

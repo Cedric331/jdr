@@ -930,7 +930,13 @@ class CampaignController extends Controller
     {
         $this->authorize('view', $partie);
 
-        abort_unless($partie->status === CampaignStatus::Terminee, 404);
+        // Ouvert A TOUT MOMENT, et plus seulement sur une histoire close
+        // (8 decembre 2026). Une campagne de trois mois se relit en cours
+        // de route : c'est le souvenir qu'on montre, pas une recompense de
+        // fin. Le livre d'une partie en cours s'arrete simplement au
+        // dernier tour joue, sans epilogue, et se reliera plus complet la
+        // semaine suivante.
+        abort_if($partie->scenes()->doesntExist(), 404);
 
         return view('imprimables.livre', [
             'livre' => app(LivreDeCampagne::class)->relier($partie),
