@@ -29,6 +29,8 @@ use Illuminate\Support\Facades\Storage;
  */
 class LivreDeCampagne
 {
+    public function __construct(private readonly CarteDuMonde $carteDuMonde) {}
+
     /**
      * Range les segments recit / replique en PARAGRAPHES.
      *
@@ -164,6 +166,9 @@ class LivreDeCampagne
             // le ... » pour celle qui continue.
             'close' => $partie->status === CampaignStatus::Terminee,
             'chapitres' => $chapitres,
+            // La carte du voyage, en ouverture : le meme monde que la
+            // modale, fige pour le papier. Nulle si rien n'a ete dessine.
+            'carte' => $this->carteDuVoyage($partie),
             // La compagnie : les personnages joueurs, et ceux que leurs
             // joueurs ont laisses au MJ en quittant la table.
             'compagnie' => $partie->characters()
@@ -190,5 +195,96 @@ class LivreDeCampagne
                 ])
                 ->all(),
         ];
+    }
+
+    /**
+     * La carte du voyage, prete a imprimer.
+     *
+     * La geometrie est calculee ICI, pas dans la vue : les routes courbes
+     * et le cote des etiquettes reprennent les regles de la modale
+     * (`CarteDuMonde.vue`), figees pour le papier. C'est une duplication
+     * de RENDU, pas de decision, comme les repliques du livre qui restent
+     * en ligne quand l'ecran les detache : deux mediums, deux typographies,
+     * mais les memes donnees serveur.
+     *
+     * @return array{lieux: list<array<string, mixed>>, routes: list<array{d: string, parcourue: bool}>}|null
+     */
+    private function carteDuVoyage(Campaign $partie): ?array
+    {
+        $donnees = $this->carteDuMonde->pour($partie);
+
+        if ($donnees['lieux'] === []) {
+            return null;
+        }
+
+        $parId = collect($donnees['lieux'])->keyBy('id');
+
+        $routes = [];
+
+        foreach ($donnees['liens'] as $lien) {
+            $a = $parId->get($lien['de']);
+            $b = $parId->get($lien['vers']);
+
+            if ($a === null || $b === null) {
+                continue;
+            }
+
+            // La fleche de la courbe est deterministe, comme a l'ecran :
+            // la meme route se dessine pareil dans la modale et le livre.
+            $dx = $b['x'] - $a['x'];
+            $dy = $b['y'] - $a['y'];
+            $longueur = max(hypot($dx, $dy), 1.0);
+            $bombe = ((($lien['de'] * 7 + $lien['vers'] * 13) % 2) ? 1 : -1)
+                * min(4.0, $longueur * 0.14);
+
+            $routes[] = [
+                'd' => sprintf(
+                    'M %.2F %.2F Q %.2F %.2F %.2F %.2F',
+                    $a['x'],
+                    $a['y'],
+                    ($a['x'] + $b['x']) / 2 - ($dy / $longueur) * $bombe,
+                    ($a['y'] + $b['y']) / 2 + ($dx / $longueur) * $bombe,
+                    $b['x'],
+                    $b['y'],
+                ),
+                'parcourue' => (bool) $lien['parcourue'],
+            ];
+        }
+
+        // L'etiquette FUIT le voisin le plus proche, comme a l'ecran : un
+        // lieu dont le voisin est au-dessus ecrit son nom en dessous.
+        $parX = collect($donnees['lieux'])->sortBy('x')->pluck('id')->flip();
+
+        $lieux = [];
+
+        foreach ($donnees['lieux'] as $lieu) {
+            $proche = null;
+            $meilleure = INF;
+
+            foreach ($donnees['lieux'] as $autre) {
+                if ($autre['id'] === $lieu['id'] || abs($autre['x'] - $lieu['x']) > 26) {
+                    continue;
+                }
+
+                $distance = abs($autre['x'] - $lieu['x']) + abs($autre['y'] - $lieu['y']);
+
+                if ($distance < $meilleure) {
+                    $meilleure = $distance;
+                    $proche = $autre;
+                }
+            }
+
+            $lieux[] = [
+                'nom' => $lieu['nom'],
+                'x' => $lieu['x'],
+                'y' => $lieu['y'],
+                'visite' => (bool) $lieu['visite'],
+                'etiquette_bas' => $proche !== null && abs($proche['y'] - $lieu['y']) > 2
+                    ? $proche['y'] < $lieu['y']
+                    : ((int) $parX->get($lieu['id'])) % 2 === 0,
+            ];
+        }
+
+        return ['lieux' => $lieux, 'routes' => $routes];
     }
 }

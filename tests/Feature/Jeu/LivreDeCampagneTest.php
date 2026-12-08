@@ -11,6 +11,7 @@ use App\Models\Message;
 use App\Models\Scene;
 use App\Models\Turn;
 use App\Models\User;
+use App\Services\Jeu\CarteDuMonde;
 
 /**
  * Le livre de la campagne : l'histoire PARTAGEE, reliee pour le papier.
@@ -79,6 +80,34 @@ it('relie aussi une histoire qui s ecrit encore, sans la dire finie', function (
         ->assertSee('Une chronique commencée', false)
         ->assertSee('qui se poursuit')
         ->assertDontSee('Une chronique jouée', false);
+});
+
+/**
+ * La carte du voyage ouvre le livre (8 decembre 2026) : le meme monde que
+ * la modale de la salle, fige pour le papier. Routes parcourues en plein,
+ * racontees en pointilles, lieux d'oui-dire plus pales. Et sans un lieu,
+ * pas de page : mieux vaut rien qu'une toile vide.
+ */
+it('ouvre le livre sur la carte du voyage, quand le monde est dessine', function (): void {
+    $service = app(CarteDuMonde::class);
+    $service->relier($this->partie, 'Bree', 'Fondcombe');
+
+    $page = $this->actingAs($this->joueur)
+        ->get(route('parties.livre', $this->partie))
+        ->assertOk();
+
+    $page->assertSee('La carte du voyage')
+        ->assertSee('Bree')
+        ->assertSee('Fondcombe')
+        // Racontee, jamais parcourue : les pointilles du voyage.
+        ->assertSee('stroke-dasharray', false);
+});
+
+it('ne met pas de page de carte dans un livre sans monde', function (): void {
+    $this->actingAs($this->joueur)
+        ->get(route('parties.livre', $this->partie))
+        ->assertOk()
+        ->assertDontSee('La carte du voyage');
 });
 
 it('ne relie rien tant qu aucune scene n est ouverte', function (): void {

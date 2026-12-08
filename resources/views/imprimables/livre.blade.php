@@ -91,6 +91,25 @@
         .compagnie p { margin: 0.15rem 0; font-size: 0.95rem; }
         .compagnie .destin { font-style: italic; color: var(--sourdine); }
 
+        /* ---- La page de garde cartographique, au trait. ---- */
+        .carte-page {
+            page-break-after: always;
+            text-align: center;
+        }
+        .carte-page svg {
+            width: 100%;
+            height: auto;
+            margin-top: 0.8rem;
+            color: var(--encre);
+        }
+        .carte-page .route { stroke: var(--sourdine); }
+        .carte-page .lieu-texte {
+            font-family: inherit;
+            letter-spacing: 0.04em;
+            fill: var(--encre);
+        }
+        .carte-page .oui-dire { opacity: 0.55; }
+
         /* ---- Les chapitres. ---- */
         .chapitre { page-break-before: always; margin-top: 3rem; }
         .chapitre:first-of-type { margin-top: 0; }
@@ -230,6 +249,40 @@
                 </div>
             @endif
         </header>
+
+        {{-- La carte du voyage : le même monde que la modale de la salle,
+             figé pour le papier. Routes parcourues en trait plein, routes
+             seulement racontées en pointillés, lieux d'ouï-dire plus
+             pâles : le voyage se lit sans légende. --}}
+        @if ($livre['carte'] !== null)
+            <section class="carte-page">
+                <p class="mention">La carte du voyage</p>
+                <div class="ornement" aria-hidden="true"><i></i></div>
+                <svg viewBox="0 0 100 75" role="img"
+                     aria-label="La carte des lieux traversés ou évoqués par la chronique">
+                    @foreach ($livre['carte']['routes'] as $route)
+                        <path d="{{ $route['d'] }}" fill="none"
+                              class="route"
+                              stroke-width="{{ $route['parcourue'] ? '0.35' : '0.45' }}"
+                              @unless ($route['parcourue']) stroke-dasharray="0.01 1.6" @endunless
+                              stroke-linecap="round" />
+                    @endforeach
+                    @foreach ($livre['carte']['lieux'] as $lieu)
+                        <g @unless ($lieu['visite']) class="oui-dire" @endunless>
+                            <circle cx="{{ $lieu['x'] }}" cy="{{ $lieu['y'] }}" r="0.8"
+                                    fill="currentColor" />
+                            <circle cx="{{ $lieu['x'] }}" cy="{{ $lieu['y'] }}" r="1.5"
+                                    fill="none" stroke="currentColor" stroke-width="0.25"
+                                    @unless ($lieu['visite']) stroke-dasharray="0.9 0.9" @endunless />
+                            <text x="{{ $lieu['x'] }}"
+                                  y="{{ $lieu['y'] + ($lieu['etiquette_bas'] ? 4.2 : -3.2) }}"
+                                  text-anchor="middle" font-size="2.6"
+                                  class="lieu-texte">{{ $lieu['nom'] }}</text>
+                        </g>
+                    @endforeach
+                </svg>
+            </section>
+        @endif
 
         @foreach ($livre['chapitres'] as $chapitre)
             <section class="chapitre">
