@@ -957,6 +957,63 @@ rater, c'est la recette de la carte, généralisée :
   de raccourcir les clés du schéma de `cloturer_tour`, chantier invasif à
   chiffrer avant d'y toucher.
 
+### 1 terdecies. Le banc d'essai du MJ, versionné : `jdr:banc`
+
+Demandé par Cédric le 8 décembre : tester dès maintenant que Haiku tient
+TOUT (narration, fiches, PNJ, lieux, météo, temps, combats), avec
+l'autorisation d'ouvrir les vannes (« il n'est pas cher, on peut y
+aller »). Les bancs des 5-7 décembre s'étaient faits à la main et ne se
+rejouaient pas : celui-ci est une commande, `jdr:banc`, qui joue un
+scénario de huit tours pièges **contre la vraie API** (~0,05 $ la passe
+complète : deux fiches, une ouverture, huit tours, un compactage) et
+vérifie chaque aspect par des **assertions serveur**, jamais en lisant la
+prose. À rejouer avant de promouvoir un modèle ou après un changement de
+prompt.
+
+**Quatre passes le jour même, et ce qu'elles ont appris :**
+
+- [x] **Passe 1 — le scénario s'est fait battre par le MJ.** Les actions
+      scriptées présupposaient un décor (table, tenancier, brigands, un
+      hameau inventé) : Haiku a appliqué la règle 4 à la lettre et a tout
+      refusé (« il n'y a ici ni table ni bourse », « personne à
+      frapper », « le nom de Clairval ne dit rien à personne »). Le banc
+      ancre désormais le décor par le `world_prompt` (une auberge), et
+      compare l'inventaire à l'instantané d'avant (la bourse de
+      l'équipement de départ avait fait un faux positif).
+- [x] **Passe 2 — un suintement de secret, réel.** L'appel final public
+      disait au voleur manqué « le trousseau reste derrière le
+      comptoir » : pas une recopie (le garde littéral était muet), mais
+      un état d'action privée offert à la table. La consigne du secret
+      couvre désormais **l'état** résultant d'une action privée, avec cet
+      exemple même. Et la **règle 9** du bloc prescriptif exige de
+      déclarer ce qui commence (combat, positions, compagnons) dans la
+      clôture du tour même.
+- [x] **Passe 3 — l'inventaire sous la mauvaise clé.** Haiku a rendu huit
+      objets sous `objet` au lieu de `nom` : survol, garde, charge et
+      livre devenaient muets sans que rien n'échoue. Cause racine : le
+      schéma disait « object » nu. Corrigé des deux côtés : propriétés
+      NOMMÉES dans le schéma (fiche et `inventaire_ajoute`), et
+      `FicheDnd5e::redresserLesObjets()` qui ramène les synonymes à `nom`
+      à la création comme en jeu.
+- [x] **Passe 4 — zéro échec dur.** 52 vérifications au vert : fiches
+      (classe imposée, dé de vie, langue du joueur, pas de sorts au
+      guerrier), bourse soufflée refusée, achat qui entre et argent qui
+      descend, secret sans fuite ni suintement, combat avec encart ET
+      grille posée par le serveur, PV qui bougent, pendule tenue. Les
+      souples restants fluctuent avec la fiction (une recrue refusée par
+      le monde n'est pas un défaut).
+
+**Les perles des passes, à garder en tête** : Haiku a refusé un sort que
+la magicienne ne connaissait pas, en citant ses vrais sorts mineurs lus
+sur la fiche ; et il a désamorcé deux provocations de bagarre par une
+scène de reconnaissance plutôt qu'un combat, son droit de MJ. Sa
+discipline n'est plus le problème ; c'étaient nos formulaires.
+
+- [x] **Les vannes sont ouvertes** : `allers_retours_max` de Haiku 5.5
+      passe de 5 à 8 (le plafond d'Opus), par migration. La production
+      montre 1,3 aller par tour : la marge est une réserve, pas une
+      dépense.
+
 ### 2. Le nombre de joueurs se choisit à la création
 
 Un plafond posé par l'hôte. Le moteur gère N joueurs sans limite depuis

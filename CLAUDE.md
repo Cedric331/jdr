@@ -526,6 +526,17 @@ muet, et sans filet un oubli du modèle était un tour payé pour rien.
 un modèle moins cher quand le budget approche. Option **éteinte par défaut** :
 changer de modèle change aussi le ton du récit.
 
+**`jdr:banc` rejoue le banc d'essai contre la vraie API** (~0,05 $ la
+passe : deux fiches, une ouverture, huit tours pièges) et vérifie chaque
+aspect par des assertions **serveur** : dés obligatoires, bourse soufflée
+refusée, achat qui entre et argent qui descend, secret sans fuite, encart
+et grille de combat, pendule, carte. À rejouer avant de promouvoir un
+modèle ou après un changement de prompt ; la partie du banc reste en base
+locale et se relit dans la salle. C'est lui qui a trouvé, le 8 décembre
+2026, l'inventaire rendu sous la clé `objet` et le suintement d'état d'une
+action privée, deux défauts qu'aucun test à faux fournisseur ne pouvait
+voir.
+
 ### La voix du MJ, trois marches
 
 `VOIX_MOTEUR` choisit qui parle. Chaque marche manquante tombe sur la
