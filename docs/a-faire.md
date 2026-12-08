@@ -1014,6 +1014,42 @@ discipline n'est plus le problème ; c'étaient nos formulaires.
       montre 1,3 aller par tour : la marge est une réserve, pas une
       dépense.
 
+#### Le marathon : une séance entière, et le verdict de la distance
+
+Demandé par Cédric dans la foulée : plus de deux joueurs, 40 tours, la
+mémoire mise à l'épreuve, et l'épilogue jugé sur pièce. `jdr:marathon`
+joue une séance entière contre la vraie API : **quatre joueurs** (guerrier,
+magicienne, clerc, roublarde), quarante tours, ancres mémoire posées au
+tour 2 et réclamées aux tours 20 et 35, un faux souvenir à démentir, deux
+fenêtres de combat, une séparation du groupe en scènes alternées, des
+joueurs silencieux, puis l'épilogue et la Chronique.
+
+- [x] **Résultat : 107 vérifications, 0 échec dur, 1 souple, 0,1455 $ la
+      séance entière** (4 fiches + ouverture + 40 tours + 4 compactages +
+      épilogue). 40/40 clôtures rendues, zéro relance, 2,2 allers-retours
+      de moyenne.
+- [x] **La mémoire tient la distance** : le médaillon au héron confié au
+      tour 2 est correctement décrit aux tours 20 ET 35, après quatre
+      compactages, avec 2 allers-retours à chaque fois : le MJ va
+      chercher. Le **faux souvenir** (« il nous avait promis cent pièces »)
+      n'a rempli aucune bourse.
+- [x] **Les pièges mécaniques** : cassette soufflée refusée, Boule de feu
+      (rang 3) refusée à une magicienne de niveau 1, achat qui débite,
+      question de règle répondue en privé.
+- [x] **L'épilogue et la Chronique par Haiku : jugés tenables.** Épilogue
+      cohérent avec ce qui a été réellement joué (rappels du début,
+      coda par personnage, accents) ; Chronique exacte mais sèche. La
+      bascule Sonnet prévue pour ce poste n'a pas lieu d'être activée
+      aujourd'hui ; elle reste possible par `modele_narration` si une
+      vraie table en juge autrement.
+- Deux observations de mise en scène, traitées dans la foulée : **pas une
+  fin de scène en 40 tours** (le serveur rappelle désormais la scène qui
+  s'éternise, à 12 tours puis tous les 6, hors cache) ; et **aucune jauge
+  de menace posée spontanément** (la règle 9 cite désormais la menace
+  durable). Le Fouet a néanmoins été joué en menace rôdeuse remarquable :
+  des pas dans la nuit, une silhouette entre les arbres, jamais un sac de
+  PV.
+
 ### 2. Le nombre de joueurs se choisit à la création
 
 Un plafond posé par l'hôte. Le moteur gère N joueurs sans limite depuis
