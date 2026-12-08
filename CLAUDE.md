@@ -451,9 +451,18 @@ suffit pas : il a fallu des verrous. Le registre porte donc aussi :
   tous les accents). Opus n'en reçoit pas : les principes lui suffisent,
   et le sur-script le dégrade.
 - **`cloture_allegee`** : le schéma de `cloturer_tour` perd ses sections
-  les plus complexes (menaces, compagnons, jets révélés, plan tactique)
-  pour les petits modèles, qui les remplissent mal jusqu'à oublier la
-  clôture entière.
+  les plus complexes (menaces, compagnons, jets différés, plan tactique,
+  routes de la carte) pour les petits modèles, qui les remplissent mal
+  jusqu'à oublier la clôture entière. **`jets_reveles` reste** (audit du
+  8 décembre 2026) : un tableau d'entiers, le plus plat des champs, et
+  sans lui un jet caché fait par ce modèle ne pouvait jamais être révélé,
+  quand la §16 promet que tout jet qui compte finit montré. Les rappels du
+  tour courant suivent le même partage : l'**état** (suite, menaces) part
+  à tous, le MJ raconte avec ; l'**instruction** de mise à jour ne part
+  qu'aux modèles qui ont le champ, une consigne inexécutable étant payée à
+  chaque tour pour semer la confusion. Et quand `CostGuard` bascule vers
+  un autre modèle, les **outils suivent** (`avecModele` reçoit les
+  définitions reconstruites), sinon Haiku recevait le schéma complet.
 - **`allers_retours_max`** : sous `tool_choice: any`, Sonnet fouille
   jusqu'au plafond de la boucle (un tour à 8 allers coûte cinq fois le
   même tour à 2). Plafond à 5 pour Sonnet et Haiku, 8 pour Opus qui ne

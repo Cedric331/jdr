@@ -865,6 +865,74 @@ Deux précisions de Cédric après livraison, construites dans la foulée :
       sont listés en marge de la modale et du livre (« entendus en
       chemin »), sans point : c'est une invitation à y aller.
 
+### 1 duodecies. L'audit Haiku du 8 décembre 2026
+
+Demandé par Cédric : « il faut absolument que Haiku soit en mesure de tout
+faire, c'est lui le modèle principal et le seul, je pense, pour être
+rentable ». Audit complet du chemin Haiku (registre, schéma allégé, boucle
+d'appel, gardes, rappels, inventaire, résumeur), croisé avec les chiffres
+réels de production.
+
+**Ce que la production dit déjà** (7 narrations réelles Haiku 5.5, défaut
+de narration ET de résumé en prod) : toutes clôturées, zéro relance, zéro
+coupure, zéro erreur, 1,3 aller-retour, 8,7 s par tour, **0,0027 $ par
+tour** (65 fois moins qu'Opus), 0 narration sans accents, cache à 75,8 %.
+Fiche, ouverture, récap et compactage : sains aussi.
+
+**Ce qui est structurellement protégé, identique pour Haiku** : toute la
+chaîne d'inventaire (GardeDesAcquisitions à double détente, solidité TdM
+imposée vers le haut, notices, charge), les bornes de fiche (PV, XP, mort
+irréversible, destin imposé), le journal, le combat validé, GardeDuSecret,
+l'épilogue, la fin de scène. Le bloc prescriptif ne cite que des champs
+que l'allégé possède.
+
+**Les six défauts trouvés, tous corrigés le jour même :**
+
+- [x] **Jets cachés irrévocables** : `lancer_des.cache` était offert à
+      l'allégé sans le champ `jets_reveles` : des secrets que personne ne
+      pouvait plus montrer, un rappel saturé à 40 lignes payées à chaque
+      tour, la §16 muette. `jets_reveles` revient au schéma allégé, c'est
+      un tableau d'entiers, le plus plat des champs.
+- [x] **Quatre consignes inexécutables** dans le bloc du tour courant
+      (envoie `combat.plan`, tiens ta suite par `compagnons`, fais avancer
+      `menaces`, révèle par `jets_reveles`) partaient aussi aux modèles
+      qui n'ont pas ces champs. L'état part à tous, l'instruction ne part
+      qu'aux modèles complets ; celle des jets redevient juste pour tous.
+- [x] **La relance raccourcissait la boucle** : `$plafond = $tour + 2` est
+      une affectation, et un texte seul au PREMIER appel ramenait le
+      plafond de 5 à 2, amputant les lectures du MJ relancé, précisément
+      sur le seul modèle sans `tool_choice` qui peut rendre du texte seul.
+      C'est un `max()` désormais.
+- [x] **La bascule budgétaire servait le mauvais schéma** :
+      `avecModele()` recopiait les outils du modèle d'origine, un
+      rétrogradage vers Haiku lui donnait la clôture complète.
+      `ResoudreTourJob` redonne les définitions du modèle d'arrivée.
+- [x] Code mort (double affectation dans `LancerDes`) et coquilles
+      (« clotura ») dans le message de `GardeDesJets`, que le modèle lit.
+- [x] Le repli trompeur `max_tokens, 3000` de `ContextBuilder` dit
+      désormais la vraie valeur (16 000, inatteignable tant que la clé vit
+      dans `REGLAGES_PAR_DEFAUT`).
+
+**Ce que l'audit laisse ouvert, en connaissance de cause :**
+
+- Les trois verrous mécaniques (`tool_choice: any`, clôture forcée, refus
+  du texte seul) sont **inertes sur la génération 5.5** qui refuse
+  `tool_choice` : il reste le bloc prescriptif, la relance unique et
+  `allers_retours_max`. C'est l'architecture assumée, et la production ne
+  montre aucun tour muet.
+- `menaces`, `compagnons`, `jets_differes` et le plan de combat restent
+  hors de portée de Haiku : une suite ou une jauge posée par un modèle
+  complet est **gelée** s'il reprend la partie. Documenté, affiché au MJ
+  comme état, à rouvrir seulement si une vraie séance en souffre.
+- `max_output_default` du registre n'est lu nulle part (colonne
+  décorative) et `config('jdr.prompt.max_tokens')` est mort ; l'estimation
+  de CostGuard compte 16 000 tokens de sortie même pour Haiku, prudence
+  assumée du garde-fou. Ménage possible, jamais urgent.
+- Les **formulaires pèsent 65 % de la sortie** en production : sur Haiku,
+  dont le récit est court, c'est la clôture qui coûte. Le levier serait
+  de raccourcir les clés du schéma de `cloturer_tour`, chantier invasif à
+  chiffrer avant d'y toucher.
+
 ### 2. Le nombre de joueurs se choisit à la création
 
 Un plafond posé par l'hôte. Le moteur gère N joueurs sans limite depuis
