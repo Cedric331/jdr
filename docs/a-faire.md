@@ -292,6 +292,30 @@ Dans ses mots : « je ne veux pas qu'il me facilite la tâche en me donnant
 ce que j'ai indiqué ». Si la forêt et les morts-vivants arrivent plus
 tard, très bien ; ils ne doivent pas être le point de départ.
 
+**Mais le métier, lui, reste un FAIT que le MJ ne peut pas ignorer**, et
+c'est la précision qui empêche la consigne de déraper. Un joueur qui a
+choisi « soldat » EST soldat, ou l'a été : au MJ de trancher lequel des
+deux, ancien de la guerre ou encore au service d'un seigneur, et ce choix
+lui appartient. Ce qu'il ne doit pas faire, c'est en tirer l'intrigue.
+Un ancien soldat peut très bien traverser toute une campagne sans que son
+passé militaire serve à autre chose qu'un avantage au combat.
+
+Trois étages, donc, et il faut les écrire dans cet ordre :
+
+1. **ce qui est vrai du personnage** (le métier, le peuple, le passé
+   écrit) : le MJ en tient compte, il ne l'ignore jamais ;
+2. **les avantages mécaniques** (ennemi juré, terrain de prédilection) :
+   ils jouent quand la situation se présente, ils ne la commandent pas ;
+3. **le décor et l'intrigue** : libres, et le MJ n'est tenu de rien.
+
+**Ne pas serrer la vis trop fort** (Cédric, dans ces mots). Le projet a
+déjà fait cette erreur une fois, avec l'interdit de jouer à la place d'un
+joueur : la consigne était si large qu'elle interdisait aussi le liant
+ordinaire du récit, donc elle se faisait enfreindre partout et ne tenait
+plus là où elle comptait. Une règle trop raide produirait ici un MJ qui
+ignore qui sont les personnages, et ce serait pire que le défaut qu'on
+corrige.
+
 Le code concerné est `ScenePromptBuilder` : il reçoit `creation_answers`
 (motivation et passé) et demande explicitement le lien du groupe. Il
 faudra y ajouter la limite, sans perdre le lien.
