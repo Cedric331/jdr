@@ -35,6 +35,110 @@ const dateLisible = computed(() => {
     return [t.date, t.moment, t.meteo].filter(Boolean).join(' · ');
 });
 
+/* ----- Le temps qu'il fait se voit, il ne se lit pas (8 décembre 2026). -----
+ *
+ * `temps.moment` et `temps.meteo` sont du TEXTE LIBRE écrit par le MJ : on
+ * reconnaît des mots-clés côté navigateur, sans accents ni casse. Zéro
+ * coût, zéro contrainte sur le MJ, et la nuance de sa prose est conservée.
+ * UN MOT NON RECONNU NE DONNE AUCUNE ICÔNE, jamais celle d'à côté : c'est
+ * la règle des infobulles de la fiche, et le texte reste, il n'a jamais
+ * menti. Les icônes DOUBLENT la ligne (aria-hidden) : elle demeure la
+ * source lisible par un lecteur d'écran.
+ *
+ * Dessinées en SVG dans le composant, comme partout : aucune police
+ * d'icônes, aucun fichier distant, une partie doit pouvoir se jouer sans
+ * Internet côté navigateur.
+ */
+const aplatir = (texte) =>
+    String(texte ?? '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '');
+
+/** L'ordre fait la priorité : « pluie d'orage » montre l'orage. */
+const METEOS = [
+    ['orage', ['orage', 'tonnerre', 'eclair', 'foudre', 'tempete']],
+    ['neige', ['neige', 'flocon', 'blizzard']],
+    ['gel', ['gel', 'givre', 'verglas', 'glace']],
+    ['pluie', ['pluie', 'pleut', 'pluvieu', 'averse', 'crachin', 'bruine']],
+    ['brume', ['brume', 'brouillard']],
+    ['vent', ['vent', 'bourrasque', 'rafale']],
+    ['nuage', ['nuage', 'couvert', 'voile', 'gris']],
+    [
+        'soleil',
+        ['soleil', 'ensoleille', 'degage', 'radieu', 'beau temps', 'clair'],
+    ],
+];
+
+const iconeMeteo = computed(() => {
+    const texte = aplatir(props.temps?.meteo);
+    if (!texte) return null;
+
+    return (
+        METEOS.find(([, mots]) =>
+            mots.some((mot) => texte.includes(mot)),
+        )?.[0] ?? null
+    );
+});
+
+/** Sobre, à dessein : un soleil le jour, une lune le soir. Teinter le
+    bandeau de l'heure a été écarté pour la même raison que le lavis des
+    répliques : on lit cet écran deux heures d'affilée. */
+const iconeMoment = computed(() => {
+    const texte = aplatir(props.temps?.moment);
+    if (!texte) return null;
+
+    if (
+        ['nuit', 'minuit', 'soir', 'crepuscule'].some((mot) =>
+            texte.includes(mot),
+        )
+    ) {
+        return 'lune';
+    }
+
+    if (
+        ['aube', 'matin', 'midi', 'jour', 'apres-midi'].some((mot) =>
+            texte.includes(mot),
+        )
+    ) {
+        return 'soleil';
+    }
+
+    return null;
+});
+
+/** Chaque icône est une liste de tracés, même grammaire que BasculeTheme :
+    24×24, trait 1.7, bouts ronds. */
+const TRACES = {
+    soleil: [
+        'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',
+        'M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4',
+    ],
+    lune: ['M20.2 13.3A7.9 7.9 0 1 1 10.7 3.8a6.2 6.2 0 0 0 9.5 9.5Z'],
+    nuage: [
+        'M6.5 16.5h10a3.5 3.5 0 0 0 .3-7A5 5 0 0 0 7.2 8.3a3.8 3.8 0 0 0-.7 8.2Z',
+    ],
+    pluie: [
+        'M6.5 13.5h10a3.5 3.5 0 0 0 .3-7A5 5 0 0 0 7.2 5.3a3.8 3.8 0 0 0-.7 8.2Z',
+        'M8.5 16.5 7.5 19M12.5 16.5l-1 2.5M16.5 16.5l-1 2.5',
+    ],
+    orage: [
+        'M6.5 13.5h10a3.5 3.5 0 0 0 .3-7A5 5 0 0 0 7.2 5.3a3.8 3.8 0 0 0-.7 8.2Z',
+        'M12.5 14.5 10.5 18h3l-2 3.5',
+    ],
+    neige: [
+        'M6.5 13.5h10a3.5 3.5 0 0 0 .3-7A5 5 0 0 0 7.2 5.3a3.8 3.8 0 0 0-.7 8.2Z',
+        'M8 17h.01M12 19h.01M16 17h.01',
+    ],
+    gel: ['M12 4v16M5 8l14 8M19 8 5 16'],
+    brume: ['M4 9.5h13M6.5 13.5h13M4 17.5h10'],
+    vent: [
+        'M3 8.5h9a2.4 2.4 0 1 0-2.4-2.4',
+        'M3 12.5h13a2.4 2.4 0 1 1-2.4 2.4',
+        'M3 16.5h7',
+    ],
+};
+
 const adversaires = computed(() => props.combat?.adversaires ?? []);
 
 const pourcentage = (adversaire) => {
@@ -79,8 +183,47 @@ const rien = computed(() => !dateLisible.value && !props.combat);
         <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <p
                 v-if="dateLisible"
-                class="texte-fiche text-stone-600 dark:text-stone-400"
+                class="texte-fiche flex flex-wrap items-center gap-x-1.5 text-stone-600 dark:text-stone-400"
             >
+                <!-- Le moment et la météo, d'un coup d'œil : les icônes
+                     DOUBLENT la ligne (aria-hidden), le texte reste la
+                     source. Mot inconnu, aucune icône. -->
+                <svg
+                    v-if="iconeMoment"
+                    :data-moment="iconeMoment"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="h-4 w-4 text-laiton-600 dark:text-laiton-400"
+                    aria-hidden="true"
+                >
+                    <path
+                        v-for="(d, i) in TRACES[iconeMoment]"
+                        :key="i"
+                        :d="d"
+                    />
+                </svg>
+                <svg
+                    v-if="iconeMeteo"
+                    :data-meteo="iconeMeteo"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="h-4 w-4 text-stone-500 dark:text-stone-400"
+                    aria-hidden="true"
+                >
+                    <path
+                        v-for="(d, i) in TRACES[iconeMeteo]"
+                        :key="i"
+                        :d="d"
+                    />
+                </svg>
                 <span class="text-stone-400 dark:text-stone-500"
                     >Nous sommes</span
                 >
