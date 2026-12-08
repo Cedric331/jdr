@@ -12,6 +12,7 @@
  */
 import { computed, ref, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
+import ChampDelegue from '@/Components/ChampDelegue.vue';
 import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
 import { useConfirmation } from '@/Composables/useConfirmation';
 import IndicateurAttente from '@/Components/Jeu/IndicateurAttente.vue';
@@ -192,6 +193,46 @@ const modifierReponses = ref(false);
  */
 const cePareilQueVide = (v) => !v || !String(v).trim();
 
+/**
+ * Les mêmes manques, mais par CLÉ de champ : la liste sert la phrase de
+ * la modale, l'ensemble sert la marque posée sous chaque champ.
+ */
+const cles = computed(() => {
+    const vus = new Set();
+
+    if (competencesAttendues.value) {
+        const restantes =
+            competencesAttendues.value.nombre - form.competences.length;
+
+        if (restantes > 0) vus.add('competences');
+    }
+
+    for (const choixClasse of choixDeClasse.value) {
+        if (cePareilQueVide(form[choixClasse.cle])) vus.add(choixClasse.cle);
+    }
+
+    for (const cle of [
+        'sous_race',
+        'alignement',
+        'historique',
+        'nom',
+        'motivation',
+        'description',
+        'ambiance',
+    ]) {
+        if (cePareilQueVide(form[cle])) vus.add(cle);
+    }
+
+    return vus;
+});
+
+/**
+ * La marque ne paraît qu'APRÈS une tentative d'envoi : avant, tout est
+ * vide par construction, et pointer vingt champs dès l'ouverture ferait
+ * un formulaire en alerte permanente.
+ */
+const signale = ref(false);
+
 const manques = computed(() => {
     const liste = [];
 
@@ -227,6 +268,8 @@ const confirmation = useConfirmation();
 
 const envoyer = async () => {
     if (manques.value.length) {
+        signale.value = true;
+
         const accorde = await confirmation.demander({
             titre: 'Votre héros n’est pas tout à fait complet',
             texte:
@@ -560,6 +603,10 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                         {{ sousRaceChoisie.bonus }}.
                     </p>
                     <InputError class="mt-2" :message="form.errors.sous_race" />
+                    <ChampDelegue
+                        v-if="signale && cles.has('sous_race')"
+                        accord="La sous-race"
+                    />
                 </div>
 
                 <!-- L'alignement en cartes, hors du menu déroulant : ses
@@ -637,6 +684,10 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                         list="metiers-suggeres"
                         placeholder="choisissez, ou inventez le vôtre"
                     />
+                    <ChampDelegue
+                        v-if="signale && cles.has('historique')"
+                        accord="Le métier d'avant"
+                    />
                     <datalist id="metiers-suggeres">
                         <option
                             v-for="metier in choix.metiers_suggeres ?? []"
@@ -660,6 +711,10 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                         class="mt-1 block w-full"
                         placeholder="le MJ en trouvera un"
                     />
+                    <ChampDelegue
+                        v-if="signale && cles.has('nom')"
+                        accord="Le nom"
+                    />
                 </div>
 
                 <div>
@@ -674,6 +729,10 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                         class="mt-1 block w-full"
                         list="motivations-suggerees"
                         placeholder="choisissez, ou écrivez la vôtre"
+                    />
+                    <ChampDelegue
+                        v-if="signale && cles.has('motivation')"
+                        accord="La motivation"
                     />
                     <!-- C'est la motivation qui noue le groupe à
                          l'ouverture : des suggestions aident celui qui
@@ -706,6 +765,10 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                             {{ ambiance }}
                         </option>
                     </select>
+                    <ChampDelegue
+                        v-if="signale && cles.has('ambiance')"
+                        accord="L'ambiance"
+                    />
                 </div>
             </div>
 
@@ -726,6 +789,10 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                     dites, plus le personnage vous ressemblera.
                 </p>
                 <InputError class="mt-2" :message="form.errors.description" />
+                <ChampDelegue
+                    v-if="signale && cles.has('description')"
+                    accord="La description"
+                />
             </div>
 
             <!-- Les choix que les règles donnent au JOUEUR : « Choisissez
@@ -813,6 +880,10 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                         class="mt-2"
                         :message="form.errors.competences"
                     />
+                    <ChampDelegue
+                        v-if="signale && cles.has('competences')"
+                        accord="Les compétences restantes"
+                    />
                 </div>
 
                 <!-- Les choix de classe, en cartes et non en menu : l'effet
@@ -880,6 +951,10 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                     <InputError
                         class="mt-2"
                         :message="form.errors[choixClasse.cle]"
+                    />
+                    <ChampDelegue
+                        v-if="signale && cles.has(choixClasse.cle)"
+                        :accord="choixClasse.libelle"
                     />
                 </fieldset>
             </div>
