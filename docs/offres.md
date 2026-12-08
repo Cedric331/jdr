@@ -115,7 +115,7 @@ table avec Haiku 5.5**, aux coûts de production. Tout le reste s'en déduit.
 
 | Modèle | Coût réel d'un tour | Prix en jetons | Ce qu'on encaisse | Coussin |
 |---|---|---|---|---|
-| Haiku 5.5 *(medium)* | 0,0044 $ | **1 jeton** | 0,0080 $ | **+82 %** |
+| Haiku 5.5 *(medium)* | 0,0054 $ | **1 jeton** | 0,0080 $ | **+48 %** |
 | Sonnet 5.5 | 0,0713 $ | **10 jetons** | 0,0800 $ | +12,2 % |
 | Opus 5.5 | 0,1825 $ | **25 jetons** | 0,2000 $ | +9,6 % |
 
@@ -123,12 +123,18 @@ Les arrondis vont tous vers le haut : ce coussin absorbe l'écart entre une
 table bavarde et une table sobre, qui est réel.
 
 **Le chiffre de Haiku a été mesuré le 7 décembre, pas projeté** : 40 tours
-rejoués sur le prompt du jour, à l'effort medium, **0,0025 $ le tour au
-banc**, soit 0,0044 $ en production au coefficient habituel. Le premier
-chiffrage le donnait à 0,0083 $ et en faisait le pire cas de l'offre ;
-c'était une projection faite depuis un banc joué à l'effort *high*. Avec la
-mesure, **Haiku cesse d'être le pire cas** : il encaisse près du double de ce
-qu'il coûte.
+rejoués sur le prompt du jour, à l'effort medium et **avec
+`GardeDesJets`**, tout compris (narration et compactage), **0,0030 $ le
+tour au banc**, soit 0,0054 $ en production au coefficient habituel. Le
+premier chiffrage le donnait à 0,0083 $ et en faisait le pire cas de
+l'offre ; c'était une projection depuis un banc joué à l'effort *high*.
+Avec la mesure, **Haiku cesse d'être le pire cas** : il encaisse une fois
+et demie ce qu'il coûte. La garde des jets y pèse 0,0011 $ le tour, et
+c'est le prix d'un MJ qui lance ses dés.
+
+Et le modèle de la partie vaut pour **tout** : la fiche, la scène
+d'ouverture et l'épilogue passent par `modeleNarration()` comme les tours.
+Une table Haiku paie Haiku de bout en bout.
 
 ### Ce qui ne coûte rien
 
@@ -174,7 +180,7 @@ de dépense, avant l'API, et il faut le voir pour comprendre les marges.
 | **Net** | **7,10 €** | **14,45 €** | **21,80 €** | **36,50 €** |
 | API, bourse vidée en Opus | −4,73 € | −9,46 € | −14,19 € | −23,65 € |
 | **Marge plancher** | **2,37 €** | **4,99 €** | **7,61 €** | **12,85 €** |
-| Marge si tout part en Haiku | 4,25 € | 8,66 € | 13,06 € | 21,80 € |
+| Marge si tout part en Haiku | 3,63 € | 7,51 € | 11,40 € | 19,16 € |
 | Marge à mi-consommation | 4,74 € | 9,72 € | 14,71 € | 24,68 € |
 | Marge s'il ne joue pas | 7,10 € | 14,45 € | 21,80 € | 36,50 € |
 
@@ -223,6 +229,30 @@ reste rentable même au pire, tout en donnant 17 % de jeu en plus que le
 premier chiffrage.** Et il faut le redire : la marge plancher est une hypothèse
 d'école, celle où l'abonné joue vingt-trois séances dans le mois. À
 mi-consommation, qui est déjà beaucoup, la marge réelle est de **62 %**.
+
+### Combien de tours un joueur Haiku peut-il jouer
+
+Une séance de deux heures fait trente tours, et un tour Haiku coûte
+**0,0054 $ tout compris**. D'où ce que coûte un mois de jeu, mesuré :
+
+| Rythme | Tours par mois | Ce que ça nous coûte |
+|---|---|---|
+| Deux séances | 60 | **0,30 €** |
+| Une par semaine | 120 | **0,59 €** |
+| Deux par semaine | 240 | 1,19 € |
+| Trois par semaine | 360 | 1,78 € |
+
+**L'API ne décide pas du prix.** Une table hebdomadaire en Haiku coûte
+cinquante-neuf centimes par mois : à 10 €, il reste 6,51 € après l'URSSAF,
+Stripe et l'API, soit **92 % de marge**, et un seul abonné paie déjà le
+VPS. Ce qui fixe le prix, c'est l'URSSAF qui prend un quart, les frais
+fixes qu'il faut franchir, et le risque que l'abonné parte sur un modèle
+cher. C'est ce dernier risque que l'enveloppe en jetons borne, et c'est
+sa seule raison d'être au premier palier.
+
+Conséquence : **à 70 jetons par euro, une enveloppe entièrement brûlée en
+Haiku laisse toujours la moitié**, quel que soit le palier (49 % à 5 €,
+51 % à 10 €, 52 % à 20 €). Le taux de change est bon à tous les étages.
 
 ### Les recharges : 1 € = 60 jetons
 
