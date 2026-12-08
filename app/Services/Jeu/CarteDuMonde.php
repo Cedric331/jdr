@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Jeu;
 
 use App\Enums\CharacterStatus;
+use App\Enums\JournalType;
 use App\Enums\SheetStatus;
 use App\Models\Campaign;
 use App\Models\Character;
@@ -128,8 +129,54 @@ class CarteDuMonde
 
         $place = $this->lieuOuCree($campagne, $lieu);
 
-        if ($place !== null) {
-            $fiche->forceFill(['map_place_id' => $place->id])->save();
+        if ($place === null) {
+            return;
+        }
+
+        // Un deplacement TRACE la route derriere lui : c'est ce qui rend
+        // la carte vivante avec un modele a cloture allegee (Haiku, le
+        // modele principal), qui ne declare que des positions et ne voit
+        // jamais le champ `liens`. Et la route parcourue se dessine en
+        // trait plein, quand une route seulement racontee reste en
+        // pointilles.
+        $depart = $fiche->map_place_id;
+
+        if ($depart !== null && $depart !== $place->id) {
+            $this->marquerLeTrajet($campagne, (int) $depart, $place->id);
+        }
+
+        $this->marquerLaVisite($place);
+
+        $fiche->forceFill(['map_place_id' => $place->id])->save();
+    }
+
+    /**
+     * La route d'un deplacement reel : creee s'il le faut, et marquee
+     * parcourue une fois pour toutes.
+     */
+    private function marquerLeTrajet(Campaign $campagne, int $de, int $vers): void
+    {
+        $lien = MapLink::query()->firstOrCreate([
+            'campaign_id' => $campagne->id,
+            'place_a_id' => min($de, $vers),
+            'place_b_id' => max($de, $vers),
+        ]);
+
+        if ($lien->traveled_at === null) {
+            $lien->forceFill(['traveled_at' => now()])->save();
+        }
+    }
+
+    /**
+     * Un lieu ou un personnage est place a ete FOULE : il se dessine en
+     * plein, quand un lieu connu par oui-dire reste plus pale. La date ne
+     * se pose qu'une fois, la premiere visite est la seule qui change le
+     * trait.
+     */
+    private function marquerLaVisite(MapPlace $place): void
+    {
+        if ($place->visited_at === null) {
+            $place->forceFill(['visited_at' => now()])->save();
         }
     }
 
@@ -146,6 +193,16 @@ class CarteDuMonde
 
         if ($texte === '') {
             return;
+        }
+
+        // Le serveur date le fait, jamais le MJ : la date de jeu est deja
+        // en base, la demander couterait des tokens de sortie pour un
+        // chiffre qu'il tient mal. L'infobulle devient une petite
+        // chronique : « Jour 14 : le forgeron y est mort. »
+        $jour = (int) data_get($campagne->tempsDeJeu(), 'jours_ecoules', 0);
+
+        if ($jour > 0) {
+            $texte = "Jour {$jour} : {$texte}";
         }
 
         $place = $this->lieuOuCree($campagne, $lieu);
@@ -179,6 +236,8 @@ class CarteDuMonde
             return;
         }
 
+        $this->marquerLaVisite($place);
+
         $campagne->characters()
             ->where('status', CharacterStatus::Vivant)
             ->whereNull('map_place_id')
@@ -189,21 +248,66 @@ class CarteDuMonde
     /**
      * Tout ce que la modale dessine, en un seul JSON.
      *
-     * @return array{lieux: list<array<string, mixed>>, liens: list<array{de: int, vers: int}>, positions: list<array{personnage: string, lieu: int}>}
+     * Tout vient de la base, rien ne coute un token : la description d'un
+     * lieu est le debut de son entree de journal, les quetes sont les fils
+     * ouverts qui nomment un lieu par leur fait `lieu`, et les routes
+     * parcourues se distinguent des routes racontees.
+     *
+     * @return array{lieux: list<array<string, mixed>>, liens: list<array{de: int, vers: int, parcourue: bool}>, positions: list<array{personnage: string, lieu: int}>, quetes: list<array{lieu: int, titre: string}>}
      */
     public function pour(Campaign $campagne): array
     {
+        $lieux = MapPlace::query()
+            ->where('campaign_id', $campagne->id)
+            ->orderBy('id')
+            ->get();
+
+        $parCle = $lieux->keyBy('cle');
+
+        // Le journal raconte deja chaque lieu : l'infobulle cite le debut
+        // de son entree, rapprochee par le nom normalise. Une entree
+        // introuvable ne cite RIEN, jamais celle d'a cote : c'est la regle
+        // des infobulles de la fiche.
+        $descriptions = [];
+
+        foreach ($campagne->journalEntries()->where('type', JournalType::Lieu)->get(['title', 'content']) as $entree) {
+            $cle = MapPlace::normaliser($entree->title);
+
+            if ($cle !== '' && ! isset($descriptions[$cle])) {
+                $descriptions[$cle] = $this->extrait($entree->content);
+            }
+        }
+
+        // Les quetes OUVERTES qui nomment un lieu par leur fait `lieu` :
+        // le rapprochement est exact, pas une fouille du texte, et le
+        // critere « soldee » est celui du rappel des fils ouverts.
+        $quetes = [];
+
+        foreach ($campagne->journalEntries()->where('type', JournalType::Quete)->get() as $quete) {
+            $lieuNomme = trim((string) data_get($quete->meta, 'lieu'));
+
+            if ($lieuNomme === '' || $quete->estSoldee()) {
+                continue;
+            }
+
+            $place = $parCle->get(MapPlace::normaliser($lieuNomme));
+
+            if ($place !== null) {
+                $quetes[] = ['lieu' => $place->id, 'titre' => $quete->title];
+            }
+        }
+
         return [
-            'lieux' => MapPlace::query()
-                ->where('campaign_id', $campagne->id)
-                ->orderBy('id')
-                ->get()
+            'lieux' => $lieux
                 ->map(fn (MapPlace $lieu) => [
                     'id' => $lieu->id,
                     'nom' => $lieu->name,
                     'x' => $lieu->x,
                     'y' => $lieu->y,
                     'faits' => $lieu->notes ?? [],
+                    'description' => $descriptions[$lieu->cle] ?? null,
+                    // Foule, ou seulement entendu : le trait change.
+                    'visite' => $lieu->visited_at !== null,
                 ])
                 ->all(),
             'liens' => MapLink::query()
@@ -213,6 +317,7 @@ class CarteDuMonde
                 ->map(fn (MapLink $lien) => [
                     'de' => $lien->place_a_id,
                     'vers' => $lien->place_b_id,
+                    'parcourue' => $lien->traveled_at !== null,
                 ])
                 ->all(),
             // La position de CHAQUE personnage vivant : la compagnie peut
@@ -228,7 +333,25 @@ class CarteDuMonde
                     'lieu' => (int) $p->map_place_id,
                 ])
                 ->all(),
+            'quetes' => $quetes,
         ];
+    }
+
+    /**
+     * Le debut d'une entree de journal, taille pour une infobulle : le
+     * premier paragraphe, borne. Le panneau du journal porte le reste.
+     */
+    private function extrait(string $contenu): ?string
+    {
+        $premier = trim((string) strtok(trim($contenu), "\n"));
+
+        if ($premier === '') {
+            return null;
+        }
+
+        return mb_strlen($premier) > 240
+            ? rtrim(mb_substr($premier, 0, 239)).'…'
+            : $premier;
     }
 
     public function existePour(Campaign $campagne): bool

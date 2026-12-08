@@ -73,6 +73,25 @@ class JournalEntry extends Model
     }
 
     /**
+     * Une quete SOLDEE ne se rappelle plus : accomplie, echouee ou
+     * abandonnee, elle appartient au passe. Le critere est ICI et nulle
+     * part ailleurs : le rappel des fils ouverts et la carte doivent
+     * repondre pareil, sinon l'un promettrait ce que l'autre ignore.
+     */
+    public function estSoldee(): bool
+    {
+        $statut = str_replace(
+            ['é', 'è', 'ê'], 'e',
+            mb_strtolower(trim((string) $this->status)),
+        );
+
+        return in_array($statut, [
+            'accomplie', 'accompli', 'reussie', 'echouee', 'abandonnee',
+            'terminee', 'resolue',
+        ], true);
+    }
+
+    /**
      * Attitude d'un PNJ envers le groupe (regles, section 9).
      */
     public function attitude(): ?string

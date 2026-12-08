@@ -695,9 +695,22 @@ class ToolRegistry
             unset(
                 $proprietes['menaces'], $proprietes['compagnons'],
                 $proprietes['jets_reveles'], $proprietes['jets_differes'],
-                $proprietes['carte'],
             );
             unset($proprietes['combat']['properties']['plan'], $proprietes['combat']['properties']['positions']);
+
+            // La carte ne disparait plus, elle se REDUIT (8 decembre 2026) :
+            // Haiku est le modele principal, et sans elle ses fanions ne
+            // bougeaient jamais. Il garde les deux tableaux les plus plats,
+            // positions et faits ; les routes, il n'a pas a les declarer,
+            // le serveur les deduit de ses deplacements (`traveled_at`).
+            // `liens` reste aux modeles complets, qui savent raconter une
+            // geographie sans la parcourir.
+            unset($proprietes['carte']['properties']['liens']);
+            $proprietes['carte']['description'] = 'La carte du monde, dessinee '
+                .'par le serveur. Quand un personnage CHANGE DE LIEU, envoie sa '
+                .'position : la route se trace toute seule. Reprends les noms '
+                .'EXACTS des lieux du journal, et n\'y mets que ce que les '
+                .'joueurs SAVENT (section 16).';
         }
 
         return [

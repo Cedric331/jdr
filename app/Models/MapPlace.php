@@ -7,6 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Un lieu que la table a decouvert, pose sur la carte du monde.
@@ -22,8 +23,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property float $x
  * @property float $y
  * @property ?array<int, string> $notes
+ * @property ?Carbon $visited_at
  */
-#[Fillable(['campaign_id', 'name', 'cle', 'x', 'y', 'notes'])]
+#[Fillable(['campaign_id', 'name', 'cle', 'x', 'y', 'notes', 'visited_at'])]
 class MapPlace extends Model
 {
     protected function casts(): array
@@ -32,6 +34,7 @@ class MapPlace extends Model
             'x' => 'float',
             'y' => 'float',
             'notes' => 'array',
+            'visited_at' => 'datetime',
         ];
     }
 

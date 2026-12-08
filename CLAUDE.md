@@ -1490,13 +1490,27 @@ les séances, et c'est le scheduler qui travaille, pas l'API.
 
 **La carte du monde se dessine, elle ne se génère pas.** Une image générée
 coûterait comme une illustration et contredirait la précédente ; ici les
-lieux du journal entrent seuls sur la carte, le MJ déclare routes et
-positions par le champ `carte` de la clôture (retiré du schéma allégé), et
-le serveur choisit la place d'un lieu **une fois, déterministe sur
-l'empreinte du nom, et ne la bouge plus jamais**. Les noms sont normalisés
-(« La Lampe Borgne » = « lampe borgne »), un personnage inconnu ne pose
-rien, et la position est **par personnage** : la compagnie peut être
-dispersée. La modale (bouton « Carte ») demande son JSON à l'ouverture.
+lieux du journal entrent seuls sur la carte, le MJ déclare routes, positions
+et faits notables par le champ `carte` de la clôture, et le serveur choisit
+la place d'un lieu **une fois, déterministe sur l'empreinte du nom, et ne la
+bouge plus jamais**. Les noms sont normalisés (« La Lampe Borgne » = « lampe
+borgne »), un personnage inconnu ne pose rien, et la position est **par
+personnage** : la compagnie peut être dispersée. La modale (bouton
+« Carte ») demande son JSON à l'ouverture.
+
+**La carte vit même sous Haiku, et c'est une exigence** (8 décembre 2026 :
+Haiku sera le modèle principal, tout doit marcher avec lui). Le schéma
+allégé ne perd plus le champ `carte` : il le **réduit** aux deux tableaux
+plats, `positions` et `faits`, et c'est le serveur qui fait le reste. Un
+déplacement **trace la route derrière lui** (`traveled_at`, trait plein,
+quand une route seulement racontée par `liens`, réservé aux modèles
+complets, reste en pointillés), la **première visite** d'un lieu se
+retient (`visited_at`, un lieu d'ouï-dire se dessine plus pâle), le
+serveur **date les faits** à la date de jeu qu'il tient déjà, l'ouverture
+de scène pose la compagnie sur son premier lieu, et l'infobulle d'un lieu
+cite le début de son **entrée de journal** plus les quêtes ouvertes qui le
+nomment par leur fait `lieu`. Rien de tout cela ne coûte un token : seule
+la consigne réduite du champ `carte` vit dans le schéma, donc en cache.
 
 **L'ambiance sonore est une bibliothèque de fichiers, pas un service.**
 Des sons déposés dans `storage/app/ambiances` (le nom du fichier est le

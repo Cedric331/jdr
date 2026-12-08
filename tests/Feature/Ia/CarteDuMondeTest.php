@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Enums\CampaignRole;
+use App\Enums\JournalType;
 use App\Models\AiModel;
 use App\Models\Campaign;
 use App\Models\Character;
+use App\Models\JournalEntry;
 use App\Models\MapLink;
 use App\Models\MapPlace;
 use App\Models\Scene;
@@ -214,7 +216,14 @@ it('sert la carte aux membres, et a eux seuls', function (): void {
         ->assertForbidden();
 });
 
-it('retire le champ carte du schema allege', function (): void {
+/**
+ * Haiku est le modele PRINCIPAL (decision du 8 decembre 2026) : tout doit
+ * marcher avec lui. Le schema allege ne perd donc plus la carte, il la
+ * REDUIT aux deux tableaux plats que les petits modeles savent remplir :
+ * positions et faits. Les routes, le serveur les deduit des deplacements,
+ * et `liens` reste aux modeles complets.
+ */
+it('reduit le champ carte du schema allege au lieu de le retirer', function (): void {
     $complet = app(ToolRegistry::class)->definitionCloture(
         $this->partie,
         AiModel::factory()->create(['cloture_allegee' => false]),
@@ -224,6 +233,124 @@ it('retire le champ carte du schema allege', function (): void {
         AiModel::factory()->create(['cloture_allegee' => true]),
     );
 
-    expect($complet['input_schema']['properties'])->toHaveKey('carte')
-        ->and($allege['input_schema']['properties'])->not->toHaveKey('carte');
+    expect($complet['input_schema']['properties']['carte']['properties'])
+        ->toHaveKeys(['liens', 'positions', 'faits']);
+
+    $reduite = $allege['input_schema']['properties']['carte']['properties'];
+
+    expect($reduite)->toHaveKeys(['positions', 'faits'])
+        ->and($reduite)->not->toHaveKey('liens')
+        // Et les sections complexes restent dehors, comme avant.
+        ->and($allege['input_schema']['properties'])->not->toHaveKey('menaces');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Ce que le serveur deduit des deplacements (8 decembre 2026)
+|--------------------------------------------------------------------------
+|
+| Haiku ne declare que des positions : les routes se TRACENT derriere les
+| deplacements (`traveled_at`, trait plein), et la premiere visite d'un
+| lieu se retient (`visited_at`, un lieu d'oui-dire se dessine plus pale).
+*/
+
+it('trace la route derriere un deplacement, et la marque parcourue', function (): void {
+    Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $this->joueur->id,
+        'name' => 'Aldric',
+    ]);
+
+    $service = app(CarteDuMonde::class);
+
+    $service->positionner($this->partie, 'Aldric', 'Bree');
+    // Premier placement : aucun depart, donc aucune route.
+    expect(MapLink::where('campaign_id', $this->partie->id)->count())->toBe(0);
+
+    $service->positionner($this->partie, 'Aldric', 'Fondcombe');
+
+    $route = MapLink::where('campaign_id', $this->partie->id)->sole();
+
+    expect($route->traveled_at)->not->toBeNull();
+
+    // Et les deux lieux sont FOULES, quand un lieu seulement raconte ne
+    // l'est pas.
+    $service->lieuOuCree($this->partie, 'Moria');
+
+    $carte = $service->pour($this->partie);
+    $visites = collect($carte['lieux'])->keyBy('nom');
+
+    expect($visites['Bree']['visite'])->toBeTrue()
+        ->and($visites['Fondcombe']['visite'])->toBeTrue()
+        ->and($visites['Moria']['visite'])->toBeFalse()
+        ->and($carte['liens'][0]['parcourue'])->toBeTrue();
+});
+
+it('garde en pointilles une route racontee, jamais parcourue', function (): void {
+    app(CarteDuMonde::class)->relier($this->partie, 'Bree', 'Fondcombe');
+
+    $carte = app(CarteDuMonde::class)->pour($this->partie);
+
+    expect($carte['liens'][0]['parcourue'])->toBeFalse();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Ce que la carte raconte sans un token
+|--------------------------------------------------------------------------
+*/
+
+it('date les faits a la date de jeu que le serveur tient deja', function (): void {
+    $this->partie->forceFill(['temps' => ['date' => 'Octobre 3015', 'jours_ecoules' => 14]])->save();
+
+    app(CarteDuMonde::class)->annoter($this->partie, 'Bree', 'Le forgeron y est mort.');
+
+    expect(MapPlace::where('cle', 'bree')->sole()->notes)
+        ->toBe(['Jour 14 : Le forgeron y est mort.']);
+});
+
+it('cite au lieu le debut de son entree de journal, et rien a un lieu muet', function (): void {
+    $service = app(CarteDuMonde::class);
+    $service->lieuOuCree($this->partie, 'La Lampe Borgne');
+    $service->lieuOuCree($this->partie, 'Moria');
+
+    JournalEntry::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'type' => JournalType::Lieu,
+        'key' => 'lampe-borgne',
+        'title' => 'La Lampe Borgne',
+        'content' => "Une auberge au bord de la route, tenue par le vieux Tom.\n\nOn y dort mal.",
+    ]);
+
+    $lieux = collect($service->pour($this->partie)['lieux'])->keyBy('nom');
+
+    expect($lieux['La Lampe Borgne']['description'])
+        ->toBe('Une auberge au bord de la route, tenue par le vieux Tom.')
+        // Un lieu sans entree ne cite RIEN, jamais celle d'a cote.
+        ->and($lieux['Moria']['description'])->toBeNull();
+});
+
+it('pose la quete ouverte sur le lieu que son fait nomme, et la retire soldee', function (): void {
+    app(CarteDuMonde::class)->lieuOuCree($this->partie, 'Bree');
+
+    $quete = JournalEntry::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'type' => JournalType::Quete,
+        'key' => 'retrouver-tom',
+        'title' => 'Retrouver le vieux Tom',
+        'content' => 'Il a disparu.',
+        'status' => 'en cours',
+        'meta' => ['lieu' => 'Bree'],
+    ]);
+
+    $carte = app(CarteDuMonde::class)->pour($this->partie);
+
+    expect($carte['quetes'])->toHaveCount(1)
+        ->and($carte['quetes'][0]['titre'])->toBe('Retrouver le vieux Tom');
+
+    // Soldee, elle quitte la carte : le critere est celui du rappel des
+    // fils ouverts, les deux doivent repondre pareil.
+    $quete->update(['status' => 'accomplie']);
+
+    expect(app(CarteDuMonde::class)->pour($this->partie)['quetes'])->toBe([]);
 });

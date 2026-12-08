@@ -923,22 +923,12 @@ class ContextBuilder
             return null;
         }
 
-        $soldees = [
-            'accomplie', 'accompli', 'reussie', 'echouee', 'abandonnee',
-            'terminee', 'resolue',
-        ];
-
         $titres = $campagne->journalEntries()
             ->where('type', JournalType::Quete)
             ->get(['title', 'status'])
-            ->reject(fn (JournalEntry $q): bool => in_array(
-                str_replace(
-                    ['é', 'è', 'ê'], 'e',
-                    mb_strtolower(trim((string) $q->status)),
-                ),
-                $soldees,
-                true,
-            ))
+            // Le critere vit sur le modele : la carte s'en sert aussi, et
+            // les deux doivent repondre pareil.
+            ->reject(fn (JournalEntry $q): bool => $q->estSoldee())
             ->map(fn (JournalEntry $q): string => '- '.$q->title
                 .(filled($q->status) ? " ({$q->status})" : ''))
             ->take(8);
