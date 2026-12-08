@@ -270,55 +270,62 @@ Elfique d'office ; c'est la sous-race qui ouvre le choix. Le formulaire
 doit le proposer quand la race ou la sous-race l'accorde, comme il
 propose déjà les compétences et les choix d'aptitude.
 
-### 1 ter. Le MJ ne doit pas bâtir l'aventure sur les réponses de création
+### 1 ter. Le MJ sert le monde, pas la commande du joueur
 
-**Constaté par Cédric le 8 décembre, et c'est une révision de la décision
-du 6.** Il avait répondu « explorer le monde », « à l'aise en forêt »,
-« ennemis jurés : morts-vivants », et le MJ lui a servi une campagne de
-chasse aux morts-vivants en forêt.
+**Constaté par Cédric le 8 décembre.** Il avait répondu « explorer le
+monde », « à l'aise en forêt », « ennemis jurés : morts-vivants », et le
+MJ lui a servi une campagne de chasse aux morts-vivants en forêt.
 
-La distinction à faire passer dans le prompt, et elle est fine :
+**Ce qui est interdit est précis, et c'est le seul interdit** : dériver
+l'adversaire et le décor des **avantages mécaniques**. Un ennemi juré et
+un terrain de prédilection disent où le personnage est bon, pas ce que le
+monde contient. Les servir au joueur, c'est lui rendre sa propre
+commande, et lui retirer le jeu qu'il venait chercher. Dans ses mots :
+« je ne veux pas qu'il me facilite la tâche en me donnant ce que j'ai
+indiqué ».
 
-- ces réponses donnent des **avantages mécaniques** dans certaines
-  situations. Elles ne sont pas un cahier des charges de l'aventure ;
-- le **lien entre les personnages** peut continuer de venir de leur
-  passé : c'est l'apport du 6 décembre, et il est bon (le MJ posait des
-  inconnus côte à côte avant cela) ;
-- mais le **décor et l'intrigue** ne doivent pas en découler. Un soldat
-  rentre de campagne dans un désert volcanique si c'est ce que le monde
-  dit, pas dans la forêt où il est avantagé.
+**Tout le reste, le MJ le sait et en dispose librement.** Ce n'est pas
+une consigne d'ignorance : il a toutes les fiches sous les yeux, et c'est
+très bien.
 
-Dans ses mots : « je ne veux pas qu'il me facilite la tâche en me donnant
-ce que j'ai indiqué ». Si la forêt et les morts-vivants arrivent plus
-tard, très bien ; ils ne doivent pas être le point de départ.
+**Le métier, lui, est un levier dont il a BESOIN.** Un joueur qui a
+choisi « soldat » est soldat, ou l'a été ; le MJ ne peut pas l'ignorer,
+mais c'est **lui** qui tranche lequel des deux, et ce choix est un outil
+de narration, pas une concession :
 
-**Mais le métier, lui, reste un FAIT que le MJ ne peut pas ignorer**, et
-c'est la précision qui empêche la consigne de déraper. Un joueur qui a
-choisi « soldat » EST soldat, ou l'a été : au MJ de trancher lequel des
-deux, ancien de la guerre ou encore au service d'un seigneur, et ce choix
-lui appartient. Ce qu'il ne doit pas faire, c'est en tirer l'intrigue.
-Un ancien soldat peut très bien traverser toute une campagne sans que son
-passé militaire serve à autre chose qu'un avantage au combat.
+- à un joueur, « soldat encore en service » tient très bien ;
+- à cinq, avec un soldat, un voleur et un érudit, on ne fait pas tenir
+  tout le monde dans la même pièce sans un point commun dans le monde.
+  Le MJ doit alors le trouver, quitte à décider que le soldat est un
+  **ancien** soldat, recruté par le voleur pour monter un casse, avec
+  l'érudit qui sait lire les plans du coffre. Le métier devient alors un
+  simple avantage de compétence, et c'est permis.
 
-Trois étages, donc, et il faut les écrire dans cet ordre :
+C'est exactement le travail d'un MJ humain : chercher un long moment
+comment amener ses joueurs au même endroit, et pour cela plier le passé
+de chacun, sans jamais l'effacer.
 
-1. **ce qui est vrai du personnage** (le métier, le peuple, le passé
-   écrit) : le MJ en tient compte, il ne l'ignore jamais ;
-2. **les avantages mécaniques** (ennemi juré, terrain de prédilection) :
-   ils jouent quand la situation se présente, ils ne la commandent pas ;
-3. **le décor et l'intrigue** : libres, et le MJ n'est tenu de rien.
+Trois étages, dans cet ordre :
+
+1. **ce qui est vrai du personnage** (métier, peuple, passé écrit) : le
+   MJ en tient compte, il ne l'ignore jamais, et il reste libre de le
+   situer au passé ou au présent ;
+2. **les avantages mécaniques** (ennemi juré, terrain) : ils jouent quand
+   la situation se présente, ils ne la commandent **jamais** ;
+3. **le décor et l'intrigue** : au MJ, et c'est là qu'il travaille, pour
+   nouer le groupe et non pour flatter une fiche.
 
 **Ne pas serrer la vis trop fort** (Cédric, dans ces mots). Le projet a
-déjà fait cette erreur une fois, avec l'interdit de jouer à la place d'un
-joueur : la consigne était si large qu'elle interdisait aussi le liant
-ordinaire du récit, donc elle se faisait enfreindre partout et ne tenait
-plus là où elle comptait. Une règle trop raide produirait ici un MJ qui
-ignore qui sont les personnages, et ce serait pire que le défaut qu'on
-corrige.
+déjà fait cette erreur avec l'interdit de jouer à la place d'un joueur :
+la consigne était si large qu'elle interdisait aussi le liant ordinaire
+du récit, donc elle se faisait enfreindre partout et ne tenait plus là où
+elle comptait. Une règle trop raide donnerait ici un MJ qui ignore qui
+sont les personnages, et ce serait pire que le défaut qu'on corrige.
 
 Le code concerné est `ScenePromptBuilder` : il reçoit `creation_answers`
-(motivation et passé) et demande explicitement le lien du groupe. Il
-faudra y ajouter la limite, sans perdre le lien.
+(motivation et passé) et demande déjà le lien du groupe, ce qui est bon
+et doit rester. Il faudra y ajouter le seul interdit, celui des avantages
+mécaniques, sans toucher au reste.
 
 ### 1 quater. L'introduction ouvre des pistes, elle n'impose pas une quête
 
