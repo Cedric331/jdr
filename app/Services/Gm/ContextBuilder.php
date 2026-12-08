@@ -263,6 +263,14 @@ class ContextBuilder
         toi qui as décidé à la place du hasard, et la table n'a rien pu
         vérifier.
 
+        9. Ce que le serveur tient à ta place se DÉCLARE dans la clôture
+        du tour où ça change, jamais seulement dans la prose. Un combat
+        qui COMMENCE pose `combat` (ordre et adversaires) dès sa première
+        clôture ; un personnage qui change de lieu pose `carte.positions` ;
+        une recrue, une monture ou une troupe pose `compagnons`. Ce que tu
+        ne déclares pas, la table ne le voit pas, et le serveur ne peut
+        pas le tenir pour toi.
+
         Rappel final, le plus important : tant que tu n'as pas appelé
         `cloturer_tour`, tu n'as pas répondu.
         TXT;
@@ -354,6 +362,13 @@ class ContextBuilder
         reellement dans la fiction, tu peux narrer CETTE consequence, et elle
         seule : un marchand qui s'ecrie qu'on l'a vole, pas le nom de la main
         qui a plonge dans sa bourse.
+
+        Et l'ETAT qui resulte d'une action privee suit la meme regle que
+        l'action : l'objet reste a sa place, le garde n'a rien vu, cela se
+        dit dans `messages_prives`, jamais dans la narration publique ni
+        dans l'appel final aux joueurs. « Le trousseau reste derriere le
+        comptoir », adresse publiquement a son voleur manque, apprend a
+        toute la table qu'il s'interessait au trousseau.
 
         Meme regle pour les des : un jet qui sert une action privee se
         lance avec `cache`. Un jet visible affiche sa raison a toute la
