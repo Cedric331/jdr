@@ -93,8 +93,8 @@ class GardeDesJets
             ."tente quelque chose : « {$tentative} ». Les regles veulent "
             .'que tout ce qui peut echouer passe par `lancer_des`, avec sa '
             .'difficulte annoncee, AVANT d\'etre raconte : la table doit '
-            .'pouvoir verifier. Lance ce qui manque et clotura a nouveau. '
-            .'Si l\'issue etait vraiment certaine, clotura tel quel : '
+            .'pouvoir verifier. Lance ce qui manque et cloture a nouveau. '
+            .'Si l\'issue etait vraiment certaine, cloture tel quel : '
             .'c\'est ton arbitrage.',
         ];
     }

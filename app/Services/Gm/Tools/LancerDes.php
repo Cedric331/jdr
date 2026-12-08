@@ -173,7 +173,6 @@ class LancerDes implements OutilDeLecture
         }
 
         $cache = (bool) ($entree['cache'] ?? false);
-        $cache = (bool) ($entree['cache'] ?? false);
 
         $enregistre = $campagne->diceRolls()->create([
             ...$jet->pourLaBase(),
