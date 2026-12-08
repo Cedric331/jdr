@@ -9,13 +9,22 @@ import { computed, onUnmounted, ref } from 'vue';
  * facturerait à la minute et viendrait s'ajouter au prix de chaque séance,
  * ce qui irait contre la priorité du projet.
  *
- * LE MICRO RESTE OUVERT JUSQU'AU SECOND CLIC. C'est le point important de
+ * LE MICRO RESTE OUVERT TANT QU'ON PARLE. C'est le point important de
  * ce fichier, et il demande plus que `continuous = true` : même ainsi,
  * Chrome coupe la reconnaissance après quelques secondes de silence et
  * émet `onend`. Quelqu'un qui s'interrompt pour réfléchir se retrouvait
- * donc à devoir recliquer. On distingue donc l'INTENTION du joueur  
+ * donc à devoir recliquer. On distingue donc l'INTENTION du joueur,
  * `voulue`, de l'état réel du moteur, et on relance tant que l'intention
  * tient.
+ *
+ * Mais l'intention a une FIN (amendement du 8 décembre 2026, délai fixé
+ * par Cédric) : quinze secondes sans un mot, et elle tombe, par `arreter()`
+ * et pas en coupant le moteur à la main. Le minuteur se réarme sur une
+ * PAROLE RECONNUE (`onresult`), jamais sur un redémarrage du moteur : le
+ * cycle `onend` → relance se produit précisément PENDANT le silence, et
+ * s'y brancher ferait un minuteur qui ne tombe jamais. Le délai est
+ * volontairement large : il couvre une pause de réflexion en pleine
+ * phrase, il ne la mesure pas au plus juste.
  *
  * Tous les navigateurs ne la proposent pas. Le repli est silencieux :
  * `supportee` vaut faux, le bouton ne s'affiche pas, et la saisie au
@@ -51,6 +60,23 @@ export function useDictee(options = {}) {
      */
     let echecsConsecutifs = 0;
     let dernierDemarrage = 0;
+
+    /** Quinze secondes sans un mot, et l'intention tombe (Cédric, 8 décembre 2026). */
+    const SILENCE_MAX_MS = 15000;
+
+    let minuteurDeSilence = null;
+
+    const couperLeMinuteur = () => {
+        if (minuteurDeSilence !== null) {
+            clearTimeout(minuteurDeSilence);
+            minuteurDeSilence = null;
+        }
+    };
+
+    const armerLeMinuteur = () => {
+        couperLeMinuteur();
+        minuteurDeSilence = setTimeout(() => arreter(), SILENCE_MAX_MS);
+    };
 
     /**
      * UN MESSAGE PAR CAUSE, et surtout pas un pour deux.
@@ -106,6 +132,9 @@ export function useDictee(options = {}) {
 
         instance.onresult = (evenement) => {
             echecsConsecutifs = 0;
+            // Une parole reconnue, provisoire ou finale : le silence
+            // repart de zéro. C'est LE SEUL endroit qui réarme.
+            armerLeMinuteur();
 
             let partiel = '';
             let final = '';
@@ -147,6 +176,7 @@ export function useDictee(options = {}) {
 
             voulue = false;
             enEcoute.value = false;
+            couperLeMinuteur();
             erreur.value = MESSAGES[code] ?? MESSAGES.inconnu(code);
 
             // Le code brut part aussi en console : c'est la seule chose
@@ -227,6 +257,10 @@ export function useDictee(options = {}) {
         echecsConsecutifs = 0;
         voulue = true;
 
+        // Le silence se compte dès l'ouverture : un micro ouvert puis
+        // oublié sans qu'un mot soit dit doit se refermer aussi.
+        armerLeMinuteur();
+
         lancerLeMoteur();
     };
 
@@ -236,6 +270,7 @@ export function useDictee(options = {}) {
         voulue = false;
         enEcoute.value = false;
         transcriptionPartielle.value = '';
+        couperLeMinuteur();
 
         moteur?.stop();
     };
@@ -246,6 +281,7 @@ export function useDictee(options = {}) {
         // Quitter la page micro ouvert laisserait l'indicateur
         // d'enregistrement allumé dans le navigateur.
         voulue = false;
+        couperLeMinuteur();
         moteur?.abort();
     });
 

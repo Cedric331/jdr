@@ -64,12 +64,16 @@ const canaux = computed(() => {
                 libelle: 'Public',
                 aide: 'Vu de toute la table.',
                 invite: 'Que fais-tu ?',
+                bouton: 'Envoyer à la table',
+                fond: 'bg-white dark:bg-encre-900',
             },
             {
                 valeur: 'prive_mj',
                 libelle: 'Privé au MJ',
                 aide: 'Seul le MJ le lit. Pour une action discrète ou une question de règle.',
                 invite: 'Ce que vous faites sans que les autres le voient, ou une question de règle.',
+                bouton: 'Envoyer au MJ',
+                fond: 'bg-laiton-300/20 dark:bg-laiton-700/15',
             },
         );
     }
@@ -83,6 +87,8 @@ const canaux = computed(() => {
                 props.joueurs.length === 2
                     ? "Votre message à l'autre joueur."
                     : 'Votre message aux autres joueurs.',
+            bouton: 'Envoyer aux joueurs',
+            fond: 'bg-lierre-100/50 dark:bg-lierre-700/15',
         });
     }
 
@@ -267,6 +273,11 @@ const envoyer = () => {
             jAiEcritCeTour.value = true;
 
             if (form.canal === 'public') jAiEnvoyePublic.value = true;
+
+            // Envoyé veut dire aussi que la phrase est finie : le micro se
+            // referme, au lieu d'attendre un clic de plus (demande du
+            // 8 décembre 2026).
+            arreter();
         },
     });
 };
@@ -334,8 +345,20 @@ const jAiJoue = computed(
 // Valider ferme la parole : laisser le micro ouvert le faisait continuer a
 // ecrire dans un champ desormais verrouille, et le joueur se voyait ecoute
 // alors que plus rien ne partirait.
+//
+// Et le canal RETOMBE EN PUBLIC : l'onglet choisi au tour precedent restait
+// la au tour suivant, exactement la ou le joueur ne regarde plus, et il
+// ecrivait au MJ en croyant parler a la table (constate le 8 decembre
+// 2026). Si le public n'est pas ouvert (mise en place, personnage disparu),
+// le garde-fou de `watch(canaux)` choisit deja le premier canal valide.
 watch(jAiJoue, (fini) => {
-    if (fini) arreter();
+    if (!fini) return;
+
+    arreter();
+
+    if (canaux.value.some((c) => c.valeur === 'public')) {
+        form.canal = 'public';
+    }
 });
 </script>
 
@@ -419,11 +442,18 @@ watch(jAiJoue, (fini) => {
 
             <form @submit.prevent="envoyer">
                 <div class="relative">
+                    <!-- Le fond du champ change avec le canal : laiton sourd
+                         pour le privé au MJ, lierre sourd pour la messagerie,
+                         page nue pour le public. Le filet d'onglet est trop
+                         discret pour porter seul une erreur qui ne se
+                         rattrape pas : un message parti au mauvais
+                         destinataire. -->
                     <textarea
                         v-model="form.contenu"
                         rows="4"
                         :disabled="!peutEcrire"
-                        class="block max-h-80 min-h-[5.5rem] w-full resize-y rounded-md border-parchemin-200 text-[15px] shadow-sm focus:border-amber-500 focus:ring-amber-500 disabled:bg-parchemin-100 disabled:text-stone-400 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200 dark:placeholder:text-stone-500"
+                        class="block max-h-80 min-h-[5.5rem] w-full resize-y rounded-md border-parchemin-200 text-[15px] shadow-sm transition-colors focus:border-amber-500 focus:ring-amber-500 disabled:bg-parchemin-100 disabled:text-stone-400 dark:border-encre-700 dark:text-stone-200 dark:placeholder:text-stone-500"
+                        :class="canalActif?.fond"
                         :placeholder="
                             peutEcrire
                                 ? canalActif.invite
@@ -447,7 +477,7 @@ watch(jAiJoue, (fini) => {
                         :title="
                             enEcoute
                                 ? 'Terminer la dictée'
-                                : 'Dicter mon action, le micro restera ouvert jusqu\'à ce que vous le refermiez'
+                                : 'Dicter mon action : le micro se referme à l\'envoi, ou de lui-même après un long silence'
                         "
                         :aria-pressed="enEcoute"
                         @click="basculer"
@@ -469,9 +499,10 @@ watch(jAiJoue, (fini) => {
                     </button>
                 </div>
 
-                <!-- Le micro ne se referme que sur un second clic : on le dit,
-                 sinon un silence pour réfléchir donne l'impression d'un
-                 plantage. -->
+                <!-- Le micro survit aux pauses de réflexion, et on le dit,
+                 sinon un silence donne l'impression d'un plantage. Mais il a
+                 une fin : l'envoi du message, ou quinze secondes sans un mot
+                 (amendement du 8 décembre 2026). -->
                 <p
                     v-if="enEcoute"
                     class="mt-1 flex flex-wrap items-center gap-x-2 text-xs italic text-stone-500 dark:text-stone-400"
@@ -480,8 +511,8 @@ watch(jAiJoue, (fini) => {
                     <!-- Le texte reconnu s'écrit dans le champ, pas ici : on
                      voit sa phrase se former là où on la corrigera. -->
                     <span>
-                        Je vous écoute. Prenez le temps de réfléchir, le micro
-                        reste ouvert.
+                        Je vous écoute. Prenez le temps de réfléchir : le micro
+                        se referme à l'envoi, ou après un long silence.
                     </span>
                     <button
                         type="button"
@@ -517,12 +548,15 @@ watch(jAiJoue, (fini) => {
                 />
 
                 <div class="mt-2 flex flex-wrap items-center gap-2">
+                    <!-- Le libellé dit le DESTINATAIRE : « Envoyer » tout
+                         court laissait partir au MJ un texte qu'on croyait
+                         adresser à la table. -->
                     <button
                         type="submit"
                         :disabled="form.processing || !peutEcrire"
                         class="rounded-md bg-stone-800 px-4 py-2 text-sm text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-parchemin-100 dark:text-encre-900 dark:hover:bg-parchemin-50"
                     >
-                        Envoyer
+                        {{ canalActif?.bouton ?? 'Envoyer' }}
                     </button>
 
                     <!-- Valider n'a de sens qu'après avoir parlé : le bouton
