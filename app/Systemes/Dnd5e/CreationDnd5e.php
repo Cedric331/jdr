@@ -443,14 +443,18 @@ class CreationDnd5e
     public function regles(): array
     {
         return [
-            // Meme la race et la classe se deleguent : un formulaire vide
-            // est une demande valable, « MJ, cree-moi un personnage »
-            // (demande de Cedric, 6 decembre 2026). Le formulaire previent
-            // avant l'envoi, et le brief marque ce qui est AU CHOIX DU MJ.
-            'race' => ['nullable', 'string', 'max:60'],
+            // Trois choix RESTENT au joueur, et ne se deleguent pas :
+            // la race, la classe et le genre (demande de Cedric, 8 decembre
+            // 2026, qui revient sur la delegation totale du 6). Ce sont les
+            // trois qui disent QUI l'on incarne : les deux premiers portent
+            // les effets chiffres, le troisieme decide du nom, de la
+            // description et de la facon dont le recit parle du personnage.
+            // Tout le reste se delegue ou se laisse vide, et le brief le
+            // marque AU CHOIX DU MJ.
+            'race' => ['required', 'string', 'max:60'],
             'sous_race' => ['nullable', 'string', 'max:60'],
-            'classe' => ['nullable', 'string', 'max:60'],
-            'genre' => ['nullable', 'in:homme,femme'],
+            'classe' => ['required', 'string', 'max:60'],
+            'genre' => ['required', 'in:homme,femme'],
             'historique' => ['nullable', 'string', 'max:120'],
             'alignement' => ['nullable', 'string', 'max:60'],
             'nom' => ['nullable', 'string', 'max:60'],

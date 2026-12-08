@@ -105,6 +105,7 @@ it('fait jouer deux joueurs ensemble, de l invitation a l echange', function ():
     $this->actingAs($hote)->post(route('parties.personnage.store', $partie), [
         'peuple' => 'Homme',
         'role' => 'pisteur',
+        'genre' => 'femme',
         'age' => 34,
         'talents' => ['Pistage', 'Arc'],
         'origine' => 'Le Nord',
@@ -116,6 +117,7 @@ it('fait jouer deux joueurs ensemble, de l invitation a l echange', function ():
     $this->actingAs($joueur)->post(route('parties.personnage.store', $partie), [
         'peuple' => 'Elfe',
         'role' => 'pisteur',
+        'genre' => 'femme',
         'age' => 420,
         'talents' => ['Arc', 'Discrétion'],
         'motivation' => 'Retrouver un frere disparu',
@@ -250,6 +252,7 @@ function ficheDeTest(string $nom): array
         'peuple' => 'Homme',
         'origine' => 'Bree',
         'role' => 'Pisteur',
+        'genre' => 'femme',
         'caracteristiques' => [
             'force' => 13, 'endurance' => 12, 'dexterite' => 14,
             'intelligence' => 10, 'perception' => 15, 'charisme' => 9,

@@ -51,28 +51,58 @@ function partieTdm($test): Campaign
     return $partie;
 }
 
-it('accepte un formulaire de D&D entierement vide : le MJ creera tout', function (): void {
+/**
+ * Trois choix ne se deleguent plus (8 decembre 2026) : la race, la classe
+ * et le genre disent QUI l'on incarne, et le joueur les garde. Tout le
+ * reste se delegue encore.
+ */
+it('refuse un formulaire de D&D sans race, sans classe et sans genre', function (): void {
     $partie = partieDnd($this);
 
     $this->actingAs($this->joueur)
         ->post(route('parties.personnage.store', $partie->slug), [])
+        ->assertSessionHasErrors(['race', 'classe', 'genre']);
+
+    expect($partie->characters()->count())->toBe(0);
+
+    Queue::assertNothingPushed();
+});
+
+it('accepte les trois choix seuls en D&D, et delegue tout le reste', function (): void {
+    $partie = partieDnd($this);
+
+    $this->actingAs($this->joueur)
+        ->post(route('parties.personnage.store', $partie->slug), [
+            'race' => 'Humain',
+            'classe' => 'Guerrier',
+            'genre' => 'femme',
+        ])
         ->assertSessionHasNoErrors();
 
     // Les des sont tires et la repartition reste au joueur (ou se delegue
-    // a son tour) : la delegation du concept ne saute pas cette marche.
+    // a son tour) : la delegation du reste ne saute pas cette marche.
     expect($partie->characters()->sole()->sheet_status)->toBe(SheetStatus::Repartition);
 
     Queue::assertNothingPushed();
 });
 
+/**
+ * Depuis que la race est exigee (8 decembre 2026), une sous-race
+ * orpheline ne peut plus venir d'une race deleguee : c'est la race
+ * manquante que le formulaire refuse, et la dependance n'a plus
+ * d'occasion de parler. On garde le cas, le refus a seulement change de
+ * champ.
+ */
 it('refuse une sous-race sans sa race', function (): void {
     $partie = partieDnd($this);
 
     $this->actingAs($this->joueur)
         ->post(route('parties.personnage.store', $partie->slug), [
+            'classe' => 'Guerrier',
+            'genre' => 'homme',
             'sous_race' => 'Haut-elfe',
         ])
-        ->assertSessionHasErrors('sous_race');
+        ->assertSessionHasErrors('race');
 });
 
 it('refuse des competences sans classe', function (): void {
@@ -80,9 +110,11 @@ it('refuse des competences sans classe', function (): void {
 
     $this->actingAs($this->joueur)
         ->post(route('parties.personnage.store', $partie->slug), [
+            'race' => 'Humain',
+            'genre' => 'homme',
             'competences' => ['perception'],
         ])
-        ->assertSessionHasErrors('competences');
+        ->assertSessionHasErrors('classe');
 });
 
 it('applique a la fiche le bonus de la race choisie par le MJ', function (): void {
@@ -97,6 +129,7 @@ it('applique a la fiche le bonus de la race choisie par le MJ', function (): voi
         fiche: [
             'race' => 'Nain',
             'classe' => 'Guerrier',
+            'genre' => 'homme',
             'de_de_vie' => 10,
             'caracteristiques' => [
                 'force' => 15, 'dexterite' => 12, 'constitution' => 14,
@@ -116,6 +149,7 @@ it('remet le de de vie et les sauvegardes sur ceux de la classe', function (): v
         fiche: [
             'race' => 'Humain',
             'classe' => 'Guerrier',
+            'genre' => 'homme',
             // Le MJ s'est trompe de de et de sauvegardes : la table de la
             // classe s'impose, qu'elle soit choisie par lui ou le joueur.
             'de_de_vie' => 6,
@@ -157,11 +191,26 @@ it('ne refuse pas la race du joueur deja imposee a la fiche', function (): void 
     expect($refus)->toBe([]);
 });
 
-it('accepte un questionnaire de la Terre du Milieu entierement vide', function (): void {
+it('refuse un questionnaire sans peuple, sans role et sans genre', function (): void {
     $partie = partieTdm($this);
 
     $this->actingAs($this->joueur)
         ->post(route('parties.personnage.store', $partie->slug), [
+            'talents' => ['', ''],
+        ])
+        ->assertSessionHasErrors(['peuple', 'role', 'genre']);
+
+    Queue::assertNothingPushed();
+});
+
+it('accepte les trois choix seuls a la Terre du Milieu, et delegue le reste', function (): void {
+    $partie = partieTdm($this);
+
+    $this->actingAs($this->joueur)
+        ->post(route('parties.personnage.store', $partie->slug), [
+            'peuple' => 'Nain',
+            'role' => 'artisan',
+            'genre' => 'femme',
             'talents' => ['', ''],
         ])
         ->assertSessionHasNoErrors();
@@ -175,9 +224,11 @@ it('refuse un age sans son peuple', function (): void {
 
     $this->actingAs($this->joueur)
         ->post(route('parties.personnage.store', $partie->slug), [
+            'role' => 'artisan',
+            'genre' => 'homme',
             'age' => 40,
         ])
-        ->assertSessionHasErrors('age');
+        ->assertSessionHasErrors('peuple');
 });
 
 it('fait suivre la fortune au role choisi par le MJ', function (): void {
@@ -187,6 +238,7 @@ it('fait suivre la fortune au role choisi par le MJ', function (): void {
         fiche: [
             'peuple' => 'Homme',
             'role' => 'Roi en exil',
+            'genre' => 'femme',
             'caracteristiques' => [
                 'force' => 16, 'endurance' => 14, 'dexterite' => 12,
                 'intelligence' => 11, 'perception' => 9, 'charisme' => 8,
@@ -208,6 +260,7 @@ it('garde la fortune du tirage quand le role vient du joueur', function (): void
         fiche: [
             'peuple' => 'Homme',
             'role' => 'Roi en exil',
+            'genre' => 'femme',
             'caracteristiques' => [
                 'force' => 16, 'endurance' => 14, 'dexterite' => 12,
                 'intelligence' => 11, 'perception' => 9, 'charisme' => 8,

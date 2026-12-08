@@ -105,14 +105,14 @@ class SystemeTerreDuMilieu implements SystemeDeJeu
         return [
             // Le peuple et le role sont les deux seules reponses qui ont un
             // effet CHIFFRE : bonus de caracteristiques et fortune de
-            // depart. Le reste nourrit le recit. Et TOUT se delegue, meme
-            // eux : un formulaire vide est une demande valable, « MJ,
-            // cree-moi un personnage » (demande de Cedric, 6 decembre
-            // 2026). Les bonus suivent alors le peuple de la FICHE, et la
-            // fortune le role que le MJ aura choisi.
-            'peuple' => ['nullable', 'string', 'max:60'],
-            'role' => ['nullable', 'string', 'max:60'],
-            'genre' => ['nullable', 'in:homme,femme'],
+            // depart. Avec le genre, ce sont aussi les trois choix qui
+            // RESTENT au joueur et ne se deleguent pas (demande de Cedric,
+            // 8 decembre 2026, qui revient sur la delegation totale du 6) :
+            // ils disent qui l'on incarne. Tout le reste nourrit le recit
+            // et se delegue ou se laisse vide.
+            'peuple' => ['required', 'string', 'max:60'],
+            'role' => ['required', 'string', 'max:60'],
+            'genre' => ['required', 'in:homme,femme'],
             'origine' => ['nullable', 'string', 'max:120'],
             'epoque' => ['nullable', 'string', 'max:120'],
             'lieu_depart' => ['nullable', 'string', 'max:120'],

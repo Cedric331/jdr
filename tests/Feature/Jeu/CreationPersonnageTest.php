@@ -59,6 +59,7 @@ function ficheRendue(array $remplacements = []): array
         'peuple' => 'Nain',
         'origine' => 'Montagne Solitaire',
         'role' => 'Forgeron',
+        'genre' => 'femme',
         'statut' => 'Artisan',
         'caracteristiques' => [
             'force' => 16, 'endurance' => 14, 'dexterite' => 11,
@@ -92,6 +93,7 @@ it('lance les des cote serveur avant tout appel a l IA', function (): void {
         reponses: [
             'peuple' => 'Nain',
             'role' => 'artisan',
+            'genre' => 'femme',
             'description' => 'Un forgeron parti chercher son frere disparu.',
         ],
     );
@@ -404,6 +406,7 @@ it('met la generation en file depuis le formulaire, sans appeler l API', functio
         ->post(route('parties.personnage.store', $this->partie), [
             'peuple' => 'Nain',
             'role' => 'artisan',
+            'genre' => 'femme',
             'age' => 120,
             'talents' => ['Forge', 'Hache'],
             'origine' => 'Montagne Solitaire',
@@ -416,14 +419,17 @@ it('met la generation en file depuis le formulaire, sans appeler l API', functio
     expect($this->mj->contextesRecus)->toBeEmpty();
 });
 
-it('accepte un formulaire presque vide : peuple et role se deleguent aussi', function (): void {
-    // Depuis la delegation totale (6 decembre 2026), meme les reponses a
-    // effet chiffre peuvent rester au MJ : le brief les marque AU CHOIX DU
-    // MJ, et le serveur fait suivre bonus et fortune a ce qu'il choisit.
+it('accepte un formulaire reduit aux trois choix du joueur', function (): void {
+    // Le peuple, le role et le genre ne se deleguent plus (8 decembre
+    // 2026) : ils disent qui l'on incarne. Tout le reste part au MJ, qui
+    // le marque AU CHOIX DU MJ dans le brief.
     Queue::fake();
 
     $this->actingAs($this->joueur)
         ->post(route('parties.personnage.store', $this->partie), [
+            'peuple' => 'Nain',
+            'role' => 'artisan',
+            'genre' => 'homme',
             'description' => 'Un nain.',
         ])
         ->assertSessionHasNoErrors();
@@ -444,6 +450,7 @@ it('refuse un age impossible pour le peuple, sans rien depenser', function (): v
         ->post(route('parties.personnage.store', $this->partie), [
             'peuple' => 'Homme',
             'role' => 'soldat',
+            'genre' => 'femme',
             'age' => 800,
             'talents' => ['Épée', 'Commandement'],
         ])
@@ -460,6 +467,7 @@ it('refuse trois talents, mais un seul se delegue', function (): void {
         ->post(route('parties.personnage.store', $this->partie), [
             'peuple' => 'Nain',
             'role' => 'artisan',
+            'genre' => 'femme',
             'age' => 120,
             'talents' => ['Forge', 'Haches', 'Commandement'],
         ])
@@ -473,6 +481,7 @@ it('refuse trois talents, mais un seul se delegue', function (): void {
         ->post(route('parties.personnage.store', $this->partie), [
             'peuple' => 'Nain',
             'role' => 'artisan',
+            'genre' => 'femme',
             'age' => 120,
             'talents' => ['Forge'],
         ])
@@ -491,6 +500,7 @@ it('refuse de regenerer une fiche deja prete', function (): void {
         ->post(route('parties.personnage.store', $this->partie), [
             'peuple' => 'Elfe',
             'role' => 'pisteur',
+            'genre' => 'femme',
             'age' => 300,
             'talents' => ['Arc', 'Pistage'],
             'description' => 'Je change d avis, je veux un elfe archer.',
@@ -575,6 +585,7 @@ it('transmet au MJ les sept reponses, etiquetees une par une', function (): void
             'epoque' => 'Troisieme Age',
             'lieu_depart' => 'Bree',
             'role' => 'artisan',
+            'genre' => 'femme',
             'motivation' => 'Retrouver son frere',
             'ambiance' => 'Sombre et dangereuse',
             'nom' => 'Thrain',
@@ -665,6 +676,7 @@ it('garde les reponses pour reafficher le formulaire rempli', function (): void 
     $reponses = [
         'peuple' => 'Nain',
         'role' => 'artisan',
+        'genre' => 'femme',
         'motivation' => 'Retrouver son frere',
     ];
 
@@ -690,6 +702,7 @@ it('borne la longueur des reponses, qui partent dans le prompt', function (): vo
         reponses: [
             'peuple' => 'Nain',
             'role' => 'artisan',
+            'genre' => 'femme',
             'motivation' => str_repeat('a', 500),
             'inconnu' => 'ne doit pas etre conserve',
         ],

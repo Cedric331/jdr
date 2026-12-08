@@ -1860,7 +1860,7 @@ se resynthétise à l'identique.
 
 **État : les quatre phases sont écrites et le parcours de jeu est complet,
 de la création d'une partie à son épilogue.**
-1 189 tests, 14 754 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
+1 191 tests, 14 758 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
 tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 `FakeSummaryProvider` sont liés en test et tant que `ANTHROPIC_API_KEY` est vide.
 
@@ -1884,9 +1884,15 @@ tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
    au plus proche, puis le **dit** dans `message_au_joueur` ; le va-et-vient
    est conservé dans `creation_echanges`.
 
-   **Tout se délègue, jusqu'au personnage entier** (demande actée le
-   6 décembre 2026) : plus aucun champ de création n'est obligatoire, dans
-   les deux jeux. Le formulaire demande confirmation (« Confier le
+   **Trois choix restent au joueur, tout le reste se délègue** (acté le
+   8 décembre 2026, qui revient sur la délégation totale du 6) : la
+   **race**, la **classe** et le **genre** en D&D, le **peuple**, le
+   **rôle** et le **genre** en Terre du Milieu. Ce sont ceux qui disent
+   *qui l'on incarne* : les deux premiers portent les effets chiffrés, le
+   troisième décide du nom, de la description et de la façon dont le récit
+   parle du personnage. Le serveur les refuse vides, et l'écran ne propose
+   plus « Au hasard » pour eux. Pour tout le reste, rien n'est
+   obligatoire, dans les deux jeux. Le formulaire demande confirmation (« Confier le
    personnage entier au MJ ? »), le brief marque chaque champ non répondu
    **« AU CHOIX DU MJ »**, et le MJ annonce ses choix dans
    `message_au_joueur`. Les chiffres restent au serveur quel que soit le

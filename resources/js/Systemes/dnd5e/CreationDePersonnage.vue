@@ -184,16 +184,16 @@ const modifierReponses = ref(false);
  * Rien n'est obligatoire : le MJ sait tout trancher. Mais un champ oublié
  * n'est pas un champ délégué, et la différence mérite une question avant
  * l'envoi, pas une surprise à la lecture de la fiche.
+ *
+ * Trois choix n'y figurent plus : la RACE, la CLASSE et le GENRE sont
+ * exigés du joueur depuis le 8 décembre 2026 (Cédric revient sur la
+ * délégation totale du 6). Ils disent qui l'on incarne, et le serveur les
+ * refuse vides : il n'y a donc rien à confirmer à leur sujet.
  */
 const cePareilQueVide = (v) => !v || !String(v).trim();
 
 const manques = computed(() => {
     const liste = [];
-
-    // La race et la classe aussi se délèguent : en tête de liste, parce
-    // que ce sont les deux choix qui font le personnage.
-    if (cePareilQueVide(form.race)) liste.push('la race');
-    if (cePareilQueVide(form.classe)) liste.push('la classe');
 
     if (competencesAttendues.value) {
         const restantes =
@@ -214,7 +214,6 @@ const manques = computed(() => {
         }
     }
 
-    if (cePareilQueVide(form.genre)) liste.push('le genre');
     if (cePareilQueVide(form.alignement)) liste.push('l’alignement');
     if (cePareilQueVide(form.historique)) liste.push('le métier d’avant');
     if (cePareilQueVide(form.nom)) liste.push('le nom');
@@ -228,32 +227,15 @@ const confirmation = useConfirmation();
 
 const envoyer = async () => {
     if (manques.value.length) {
-        // Sans race ni classe, ce n'est plus un trou à combler : c'est un
-        // mandat entier, et la question doit le dire comme tel.
-        const mandatEntier =
-            cePareilQueVide(form.race) && cePareilQueVide(form.classe);
-
-        const accorde = await confirmation.demander(
-            mandatEntier
-                ? {
-                      titre: 'Confier le personnage entier au maître du jeu ?',
-                      texte:
-                          'Vous n’avez rien choisi d’essentiel : le MJ créera ' +
-                          'votre personnage en entier, race, classe, nom et ' +
-                          'compétences compris, et vous le présentera.',
-                      detail: 'Vous pourrez lui répondre et faire retoucher la fiche.',
-                      action: 'Confier au MJ',
-                  }
-                : {
-                      titre: 'Votre héros n’est pas tout à fait complet',
-                      texte:
-                          'Si vous validez ainsi, le maître du jeu choisira pour vous : ' +
-                          manques.value.join(', ') +
-                          '.',
-                      detail: 'Vous pourrez encore lui répondre et faire retoucher la fiche.',
-                      action: 'Valider quand même',
-                  },
-        );
+        const accorde = await confirmation.demander({
+            titre: 'Votre héros n’est pas tout à fait complet',
+            texte:
+                'Si vous validez ainsi, le maître du jeu choisira pour vous : ' +
+                manques.value.join(', ') +
+                '.',
+            detail: 'Vous pourrez encore lui répondre et faire retoucher la fiche.',
+            action: 'Valider quand même',
+        });
 
         if (!accorde) return;
     }
@@ -492,7 +474,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                         v-model="form.race"
                         class="mt-1 block w-full rounded-md border-parchemin-200 shadow-sm focus:border-amber-500 focus:ring-amber-500 dark:border-encre-700 dark:bg-encre-900 dark:text-stone-200"
                     >
-                        <option value="">Au hasard</option>
+                        <option value="" disabled>Choisissez une race</option>
                         <option
                             v-for="r in choix.races"
                             :key="r.nom"
@@ -530,7 +512,6 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                     >
                         <button
                             v-for="g in [
-                                { valeur: '', libelle: 'Au hasard' },
                                 { valeur: 'femme', libelle: 'Femme' },
                                 { valeur: 'homme', libelle: 'Homme' },
                             ]"

@@ -144,18 +144,17 @@ watch(dictee.transcriptionPartielle, (partiel) => {
 /**
  * Ce que le formulaire laisse au MJ si on l'envoie tel quel.
  *
- * Rien n'est obligatoire : le MJ sait tout trancher, peuple et rôle
- * compris. Mais un champ oublié n'est pas un champ délégué, et la
- * différence mérite une question avant l'envoi.
+ * Trois choix restent au joueur et ne s'y trouvent pas : le PEUPLE, le
+ * RÔLE et le GENRE, exigés depuis le 8 décembre 2026 (Cédric revient sur
+ * la délégation totale du 6). Ils disent qui l'on incarne, et le serveur
+ * les refuse vides. Tout le reste se délègue, mais un champ oublié n'est
+ * pas un champ délégué : la différence mérite une question avant l'envoi.
  */
 const vide = (v) => !v || !String(v).trim();
 
 const manques = computed(() => {
     const liste = [];
 
-    if (vide(form.peuple)) liste.push('le peuple');
-    if (vide(form.role)) liste.push('le rôle');
-    if (vide(form.genre)) liste.push('le genre');
     if (vide(form.age)) liste.push('l’âge');
 
     const talentsVides = form.talents.filter((t) => vide(t)).length;
@@ -180,30 +179,15 @@ const soumettre = async () => {
     if (manques.value.length) {
         // Sans peuple ni rôle ni âge, les trois choix à effet chiffré,
         // ce n'est plus un trou à combler : c'est un mandat entier.
-        const mandatEntier =
-            vide(form.peuple) && vide(form.role) && vide(form.age);
-
-        const accorde = await confirmation.demander(
-            mandatEntier
-                ? {
-                      titre: 'Confier le personnage entier au maître du jeu ?',
-                      texte:
-                          'Vous n’avez rien choisi d’essentiel : le MJ créera ' +
-                          'votre personnage en entier, peuple, rôle, âge et ' +
-                          'talents compris, et vous le présentera.',
-                      detail: 'Vous pourrez lui répondre et faire retoucher la fiche.',
-                      action: 'Confier au MJ',
-                  }
-                : {
-                      titre: 'Votre personnage n’est pas tout à fait complet',
-                      texte:
-                          'Si vous validez ainsi, le maître du jeu choisira pour vous : ' +
-                          manques.value.join(', ') +
-                          '.',
-                      detail: 'Vous pourrez encore lui répondre et faire retoucher la fiche.',
-                      action: 'Valider quand même',
-                  },
-        );
+        const accorde = await confirmation.demander({
+            titre: 'Votre personnage n’est pas tout à fait complet',
+            texte:
+                'Si vous validez ainsi, le maître du jeu choisira pour vous : ' +
+                manques.value.join(', ') +
+                '.',
+            detail: 'Vous pourrez encore lui répondre et faire retoucher la fiche.',
+            action: 'Valider quand même',
+        });
 
         if (!accorde) return;
     }
@@ -357,7 +341,6 @@ const soumettre = async () => {
                 >
                     <button
                         v-for="g in [
-                            { valeur: '', libelle: 'Au hasard' },
                             { valeur: 'femme', libelle: 'Femme' },
                             { valeur: 'homme', libelle: 'Homme' },
                         ]"

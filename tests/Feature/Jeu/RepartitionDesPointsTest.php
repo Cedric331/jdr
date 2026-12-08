@@ -40,6 +40,7 @@ function demanderUnOccultiste($test): void
         ->post(route('parties.personnage.store', $test->partie->slug), [
             'race' => 'Humain',
             'classe' => 'Occultiste',
+            'genre' => 'homme',
         ])
         ->assertSessionHasNoErrors();
 }
@@ -158,6 +159,7 @@ it('ne retire jamais les des, meme en modifiant ses reponses pendant la repartit
             'race' => 'Nain',
             'sous_race' => 'Nain des collines',
             'classe' => 'Magicien',
+            'genre' => 'homme',
         ])
         ->assertSessionHasNoErrors();
 
@@ -181,6 +183,7 @@ it('garde a la Terre du Milieu son envoi direct au MJ', function (): void {
         ->post(route('parties.personnage.store', $tdm->slug), [
             'peuple' => 'Nain',
             'role' => 'artisan',
+            'genre' => 'femme',
             'age' => 120,
             'talents' => ['Forge', 'Hache'],
         ])
