@@ -478,7 +478,7 @@ const DESTINS = {
                                         <button
                                             v-if="partie.peutRestaurer"
                                             type="button"
-                                            class="dark:hover:text-lierre-300 rounded border border-lierre-500/50 bg-parchemin-50/80 px-2.5 py-1 text-xs font-medium text-lierre-600 transition hover:border-lierre-500 hover:text-lierre-700 dark:bg-encre-900/70 dark:text-lierre-400"
+                                            class="rounded border border-lierre-500/50 bg-parchemin-50/80 px-2.5 py-1 text-xs font-medium text-lierre-600 transition hover:border-lierre-500 hover:text-lierre-700 dark:bg-encre-900/70 dark:text-lierre-400 dark:hover:text-lierre-300"
                                             @click="restaurer(partie)"
                                         >
                                             Restaurer
