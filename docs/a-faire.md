@@ -457,6 +457,49 @@ Passer tout le fichier en revue, pas seulement « mort » : les quatre
 lignes du tableau sont cassées de la même façon, et Cédric dit avoir vu
 « d'autres comme ça ».
 
+### 1 nonies. La carte : dézoomer, et des points qui racontent
+
+Quatre demandes de Cédric le 8 décembre, et **deux sont déjà écrites** :
+c'est la première chose à vérifier avant d'écrire une ligne.
+
+**Ce qui manque vraiment.**
+
+*Le dézoom.* `CarteDuMonde.vue` pose `ZOOM_MIN = 1` : on ne peut
+qu'agrandir, jamais prendre du recul. Il suffit de descendre ce plancher
+(0,5 par exemple), en vérifiant que la remise à zéro du déplacement, qui
+ne se fait aujourd'hui qu'à `zoom === 1`, suit le nouveau plancher.
+
+*Les points d'information.* « On m'a annoncé qu'un PNJ était mort dans
+telle ville ; ça serait bien qu'il y ait un petit point, et au survol,
+tel PNJ est mort. » Rien ne porte cela aujourd'hui : le champ `carte` de
+la clôture n'a que `liens` et `positions`. Il faut lui ajouter un
+troisième tableau, des **faits attachés à un lieu** (`lieu`, `texte`), que
+le MJ ne remplit **que** quand il se passe quelque chose de notable, comme
+pour le reste du champ. Quelques tokens par événement, zéro le reste du
+temps. Et la même règle que tout le champ `carte` s'applique : seulement
+ce que les joueurs **savent** (§16), et les noms **exacts** des lieux du
+journal. L'infobulle suit le modèle de la fiche : téléportée dans le
+`body`, ouverte au survol, au clavier et au doigt.
+
+**Ce qui existe déjà, et qu'il faut donc MESURER avant de coder.**
+
+Les **routes en pointillés** (`routes`, courbées à dessein, « une carte à
+la main n'a pas de règle ») et la **position de chaque personnage**
+(`marqueurs`, avec le repère `moi` pour la sienne) sont écrites et
+affichées. S'il ne les voit pas, le défaut n'est pas dans le dessin : il
+est que le **MJ ne remplit pas le champ `carte`**. La description dit « à
+n'envoyer QUE quand la géographie change », ce qui est juste pour le coût
+mais ne lui rappelle jamais d'ouvrir la carte au départ.
+
+Donc, dans l'ordre : lire `carte.liens` et `carte.positions` de sa vraie
+partie. Vides, c'est un sujet de **prompt**, pas de composant, et la
+correction est à chercher du côté du rappel au MJ (une position initiale
+posée à l'ouverture de scène, comme le lieu l'est déjà au journal). Non
+vides, c'est le marqueur qui est trop discret et il faut l'affirmer.
+
+Ne pas aller plus loin que ça : Cédric le dit lui-même pour les
+pointillés, « si c'est pas possible, ne va pas trop loin ».
+
 ### 1 ter. Le MJ sert le monde, pas la commande du joueur
 
 **Constaté par Cédric le 8 décembre.** Il avait répondu « explorer le
