@@ -410,6 +410,53 @@ les parties redonne le texte exact. À couvrir dans
 son incise) et dans `tests/Interface/` (le composant ne met pas en bloc une
 réplique suivie d'une incise).
 
+### 1 octies. BUG — les étiquettes du journal sont illisibles
+
+Relevé par Cédric le 8 décembre : « mort » s'affiche en rouge sur rouge,
+« autant te dire que pour le deviner, c'est galère ».
+
+**Ce n'est pas un réglage de contraste, ce sont des classes qui
+n'existent pas.** Vérifié dans le CSS construit : la palette `cire` de
+`tailwind.config.js` ne définit que **400, 500, 600 et 700**, et le build
+ne contient donc que `.bg-cire-500` et `.bg-cire-600`. Or
+`JournalPanel.vue` écrit :
+
+| Étiquette | Classes demandées | Ce qui existe |
+|---|---|---|
+| hostile | `bg-cire-100 text-cire-700 dark:bg-cire-700/40 dark:text-cire-300` | le texte clair seul |
+| ennemi juré | `bg-cire-200 … dark:bg-cire-700/60 dark:text-cire-200` | le texte clair seul |
+| échouée | `bg-cire-100 … dark:text-cire-300` | le texte clair seul |
+| **mort** | `bg-cire-200 text-cire-700 dark:bg-cire-700/60 dark:text-cire-200` | le texte clair seul |
+
+Donc **aucune pastille de fond**, dans aucun des deux thèmes, et surtout
+**aucune couleur de texte en sombre** : `text-cire-700` (#5f211c, un rouge
+très sombre) reste seul en vigueur et se pose sur le fond encre. D'où le
+rouge sur rouge.
+
+**Une classe Tailwind inexistante échoue en silence** : rien n'échoue à la
+compilation, les tests passent, et le défaut ne se voit qu'à l'œil sur un
+vrai écran. C'est la même famille que les deux régressions qui ont motivé
+`make interface`.
+
+**Et il y a plus large à corriger en même temps.** Ces étiquettes sont les
+dernières à employer les palettes d'usine de Tailwind (`emerald`, `amber`,
+`sky`), que *Le Seuil* a justement remplacées le 6 décembre par le lierre,
+le laiton et la cire. Elles dépareillent avec tout le reste de la salle.
+Donc, en un seul geste :
+
+- compléter la cire par ses teintes claires (100, 200, 300), qui lui
+  manquent pour servir de fond d'étiquette ;
+- ramener les étiquettes à la palette de la maison : **lierre** pour ce
+  qui est vivant ou accompli, **laiton** pour ce qui hésite (méfiant, en
+  cours), **cire** pour ce qui est perdu ou hostile, **parchemin/encre**
+  pour le neutre ;
+- et vérifier chaque paire fond/texte dans les **deux** thèmes, à l'œil et
+  au contraste, parce que c'est précisément ce que personne n'a fait.
+
+Passer tout le fichier en revue, pas seulement « mort » : les quatre
+lignes du tableau sont cassées de la même façon, et Cédric dit avoir vu
+« d'autres comme ça ».
+
 ### 1 ter. Le MJ sert le monde, pas la commande du joueur
 
 **Constaté par Cédric le 8 décembre.** Il avait répondu « explorer le
