@@ -267,9 +267,11 @@ class ContextBuilder
         du tour où ça change, jamais seulement dans la prose. Un combat
         qui COMMENCE pose `combat` (ordre et adversaires) dès sa première
         clôture ; un personnage qui change de lieu pose `carte.positions` ;
-        une recrue, une monture ou une troupe pose `compagnons`. Ce que tu
-        ne déclares pas, la table ne le voit pas, et le serveur ne peut
-        pas le tenir pour toi.
+        une recrue, une monture ou une troupe pose `compagnons` ; une
+        menace durable que tu installes (des poursuivants, un danger qui
+        mûrit) pose sa jauge `menaces`, et le serveur la comptera pour
+        toi. Ce que tu ne déclares pas, la table ne le voit pas, et le
+        serveur ne peut pas le tenir pour toi.
 
         Rappel final, le plus important : tant que tu n'as pas appelé
         `cloturer_tour`, tu n'as pas répondu.
@@ -1068,6 +1070,22 @@ class ContextBuilder
                     ? "jour {$temps['jours_ecoules']} de l'aventure"
                     : null,
             ]));
+        }
+
+        // Une scene qui s'eternise se rappelle au MJ. Au marathon du
+        // 8 decembre 2026 (40 tours, vraie API), Haiku n'a pas pose UNE
+        // fin de scene : depart, voyage, separation, retour, tout tenait
+        // dans la scene d'ouverture, et le sommaire, le livre et le rappel
+        // des quetes s'appauvrissaient d'autant. Periodique et non
+        // permanent (12 tours puis tous les 6) : un rappel de chaque tour
+        // finit par se lire comme du decor.
+        $duree = $campagne->sceneCourante()?->turns()->count() ?? 0;
+
+        if ($duree >= 12 && $duree % 6 === 0) {
+            $lignes[] = "Cette scène dure depuis {$duree} tours. Si le lieu, "
+                .'le moment ou l\'unité d\'action a changé, pose '
+                .'`fin_de_scene` à la clôture : les scènes découpent le '
+                .'sommaire, le livre et la mémoire de la campagne.';
         }
 
         // Les positions connues, rappelees a CHAQUE tour comme la date : le

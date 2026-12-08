@@ -345,6 +345,48 @@ it('reclame le plan et les champs complets a un modele qui les a', function (): 
         ->toContain('`menaces` pour les faire avancer');
 });
 
+/**
+ * Marathon du 8 decembre 2026 : quarante tours, et pas UNE fin de scene.
+ * Depart, voyage, separation, retour, tout tenait dans la scene
+ * d'ouverture, et le sommaire, le livre et le rappel des quetes
+ * s'appauvrissaient d'autant. Le serveur rappelle donc la scene qui
+ * s'eternise, periodiquement (12 tours puis tous les 6), jamais a chaque
+ * tour : un rappel permanent finit par se lire comme du decor.
+ */
+it('rappelle la scene qui s eternise, a douze tours puis tous les six', function (): void {
+    // Onze tours de plus que celui du beforeEach : la scene en compte 12.
+    foreach (range(2, 12) as $numero) {
+        Turn::factory()->create([
+            'campaign_id' => $this->partie->id,
+            'scene_id' => $this->scene->id,
+            'number' => $numero,
+        ]);
+    }
+
+    $contenu = collect(app(ContextBuilder::class)->construire($this->tour->fresh())->blocs)
+        ->firstWhere('nom', 'tour_courant')->contenu;
+
+    expect($contenu)->toContain('Cette scène dure depuis 12 tours')
+        ->toContain('fin_de_scene');
+
+    // Treizieme tour : le rappel se tait jusqu'au prochain multiple de six.
+    Turn::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'scene_id' => $this->scene->id,
+        'number' => 13,
+    ]);
+
+    expect(collect(app(ContextBuilder::class)->construire($this->tour->fresh())->blocs)
+        ->firstWhere('nom', 'tour_courant')->contenu)
+        ->not->toContain('Cette scène dure');
+});
+
+it('ne derange pas une scene courte avec le rappel de fin', function (): void {
+    expect(collect(app(ContextBuilder::class)->construire($this->tour->fresh())->blocs)
+        ->firstWhere('nom', 'tour_courant')->contenu)
+        ->not->toContain('Cette scène dure');
+});
+
 it('ne dit rien des positions quand personne n est place', function (): void {
     $blocs = app(ContextBuilder::class)->construire($this->tour->fresh())->blocs;
 
