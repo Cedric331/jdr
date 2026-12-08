@@ -801,6 +801,50 @@ d'affilée. À trancher demain avec Cédric, en montrant les deux.
 Un test d'interface, dans `tests/Interface/` : « pluie battante » rend
 l'icône de pluie, un mot inconnu n'en rend aucune.
 
+### 1 undecies. La carte, deuxième passe : elle vit sous Haiku, et elle raconte
+
+Feu vert de Cédric le 8 décembre, avec LA contrainte qui gouverne tout le
+reste : **Haiku sera le modèle principal, et le seul rentable. Tout ce
+qu'on construit doit marcher avec lui.**
+
+- [x] **Construit le 8 décembre 2026.** Le trou que la première passe
+      n'avait pas vu : la clôture allégée retirait `carte` entièrement,
+      donc **chez Haiku les fanions ne bougeaient jamais**. Le schéma
+      allégé ne le retire plus, il le **réduit** aux deux tableaux plats
+      (`positions`, `faits`) ; `liens` reste aux modèles complets, parce
+      que le serveur **déduit les routes des déplacements** : un
+      personnage qui va de Bree à Fondcombe trace la route derrière lui
+      (`map_links.traveled_at`), dessinée en trait plein quand une route
+      seulement racontée reste en pointillés.
+- [x] **Foulé ou entendu** : `map_places.visited_at`, posé à la première
+      visite (déplacement ou pose de la compagnie à l'ouverture). Un lieu
+      d'ouï-dire se dessine plus pâle, contour tireté : la carte dit
+      d'elle-même ce qui reste à explorer.
+- [x] **La carte raconte, sans un token.** L'infobulle d'un lieu cite le
+      début de son **entrée de journal** (rapprochée par le nom normalisé,
+      et un lieu sans entrée ne cite RIEN, jamais celle d'à côté), ses
+      **faits datés par le serveur** (« Jour 14 : le forgeron y est
+      mort », la date de jeu est déjà en base), et les **quêtes ouvertes**
+      qui le nomment par leur fait `lieu` (rapprochement exact, pas une
+      fouille du texte ; le critère « soldée » est celui du rappel des
+      fils ouverts, remonté sur `JournalEntry::estSoldee()`). Losange de
+      laiton pour la quête, point de cire pour le fait.
+- [x] **« Vous êtes ici. »** La carte s'ouvre centrée sur son propre
+      fanion, à un zoom de lecture, et un bouton « Me retrouver » y
+      ramène : on ouvre la carte pour se situer, elle répond avant qu'on
+      la fasse défiler.
+- [x] **La carte du voyage ouvre le livre imprimé** : le même monde, figé
+      pour le papier, géométrie calculée dans `LivreDeCampagne` (routes
+      courbes et côté des étiquettes repris de la modale, duplication de
+      RENDU et non de décision, comme les répliques du livre). Pas de
+      page quand rien n'est dessiné.
+
+À observer en vraie séance, comme le reste : que Haiku remplisse bien
+`positions` quand la compagnie bouge. Le champ est désormais sous ses
+yeux avec une consigne impérative courte ; si l'observation montre qu'il
+l'oublie, la réponse sera un rappel dans le bloc du tour courant, pas un
+garde, un fanion immobile n'étant pas une triche.
+
 ### 2. Le nombre de joueurs se choisit à la création
 
 Un plafond posé par l'hôte. Le moteur gère N joueurs sans limite depuis
