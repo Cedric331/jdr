@@ -44,8 +44,15 @@ final readonly class PromptContext
      * retrograde vers un modele moins cher, l'appel doit partir vers ce
      * modele-la. Sans cela, le modele cher repondait et `ai_calls`
      * facturait au tarif du pas cher, ce que le projet s'interdit.
+     *
+     * Les OUTILS suivent le modele quand l'appelant les redonne : le
+     * schema de `cloturer_tour` n'est pas le meme pour un modele a cloture
+     * allegee, et recopier ceux du modele d'origine servait a Haiku les
+     * sections qu'on lui retire expres (audit du 8 decembre 2026).
+     *
+     * @param  array<int, array<string, mixed>>|null  $outils
      */
-    public function avecModele(AiModel $modele): self
+    public function avecModele(AiModel $modele, ?array $outils = null): self
     {
         if ($modele->is($this->modele)) {
             return $this;
@@ -53,7 +60,7 @@ final readonly class PromptContext
 
         return new self(
             blocs: $this->blocs,
-            outils: $this->outils,
+            outils: $outils ?? $this->outils,
             modele: $modele,
             maxTokens: $this->maxTokens,
             cacheTtl: $this->cacheTtl,

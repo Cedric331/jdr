@@ -104,8 +104,14 @@ class ResoudreTourJob implements ShouldQueue
 
             // Le modele decide par le garde est celui qui repond : s'il a
             // retrograde vers un modele moins cher, l'appel part la-bas,
-            // sinon `ai_calls` facturerait le mauvais tarif.
-            $contexte = $contexte->avecModele($decision->modele);
+            // sinon `ai_calls` facturerait le mauvais tarif. Et les OUTILS
+            // suivent : le schema de cloture n'est pas le meme pour un
+            // modele a cloture allegee, servir celui du modele d'origine
+            // donnerait a Haiku les sections qu'on lui retire expres.
+            $contexte = $contexte->avecModele(
+                $decision->modele,
+                $outils->definitions($campagne, $decision->modele),
+            );
 
             $tampon = new TamponDeNarration($campagne->id, $tour->id);
 
