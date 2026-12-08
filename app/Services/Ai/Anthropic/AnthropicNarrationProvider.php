@@ -165,7 +165,13 @@ class AnthropicNarrationProvider implements NarrationProvider
                     $relanceFaite = true;
                     $historique[] = ['role' => 'assistant', 'content' => $reponse->content];
                     $historique[] = ['role' => 'user', 'content' => self::CONSIGNE_DE_RELANCE];
-                    $plafond = $tour + 2;
+                    // ETEND la boucle d'un tour, sans jamais la raccourcir :
+                    // une affectation seche ramenait le plafond de 5 a 2
+                    // quand le texte seul tombait au PREMIER appel, et
+                    // c'est precisement le modele sans `tool_choice`
+                    // (Haiku) qui peut rendre du texte seul (audit du
+                    // 8 decembre 2026).
+                    $plafond = max($plafond, $tour + 2);
 
                     continue;
                 }

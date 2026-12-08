@@ -171,6 +171,38 @@ it('relance aussi quand le plafond s epuise en lectures', function (): void {
         ->and($dernierUtilisateur)->toContain('RIEN de ce tour');
 });
 
+/**
+ * Bug de l'audit du 8 decembre 2026 : la relance posait le plafond par une
+ * affectation seche, `$plafond = $tour + 2`. Un texte seul tombe au PREMIER
+ * appel, et le plafond passait de 5 a 2 : le MJ relance n'avait plus droit
+ * a une seule lecture avant de cloturer. La relance ETEND la boucle, elle
+ * ne la raccourcit jamais.
+ */
+it('ne raccourcit pas la boucle quand le texte seul tombe au premier appel', function (): void {
+    $modele = AiModel::factory()->pour(AiUsage::Narration)->create([
+        'prompt_prescriptif' => true,
+        'supporte_tool_choice' => false,
+        'allers_retours_max' => 5,
+    ]);
+
+    $fournisseur = fournisseurScenarise([
+        reponseTexte('Il pleut sur Bree.'),
+        // Relance : le MJ consulte une fiche AVANT de cloturer, ce que
+        // l'ancien plafond amputait.
+        reponseOutil('consulter_fiche', ['personnage' => 'Elwen'], 'tu_1'),
+        reponseOutil('cloturer_tour', ['narration' => 'La fleche part.'], 'tu_2'),
+    ]);
+
+    $resultat = $fournisseur->narrer(
+        contexteDuFilet($modele),
+        executerOutil: fn (string $nom, array $entree): array => ['fiche' => 'ok'],
+    );
+
+    expect($resultat->clotureRendue)->toBeTrue()
+        ->and($resultat->clotureRelancee)->toBeTrue()
+        ->and($resultat->allersRetours)->toBe(3);
+});
+
 it('ne derange pas un tour qui cloture du premier coup', function (): void {
     $modele = AiModel::factory()->pour(AiUsage::Narration)->create([
         'prompt_prescriptif' => true,
