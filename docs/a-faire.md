@@ -344,6 +344,45 @@ aujourd'hui « le lieu, les PNJ présents, **l'accroche** » au journal, et
 la consigne de fin parle de « l'accroche » au singulier. C'est ce mot
 qu'il faut revoir, en pistes au pluriel.
 
+### 1 quinquies. La dictée se ferme toute seule
+
+Deux manques relevés par Cédric le 8 décembre, et ils vont ensemble : le
+micro reste ouvert alors que plus personne ne parle.
+
+**À l'envoi.** `TurnComposer.envoyer()` poste le message et ne touche pas
+au micro : le joueur dicte, clique sur Envoyer, et doit encore cliquer sur
+le bouton du micro pour le refermer. Le composeur sait déjà le faire, mais
+seulement à la validation du tour (`watch(jAiJoue)` appelle `arreter()`).
+Il faut la même chose dans le `onSuccess` de l'envoi : envoyé veut dire que
+la phrase est finie.
+
+**Au bout de quinze secondes de silence.** C'est un **amendement assumé** à
+la décision inscrite en tête de `useDictee.js` : aujourd'hui le micro ne se
+ferme qu'au second clic, et c'est voulu, parce que Chrome coupe de lui-même
+après quelques secondes de silence et que quelqu'un qui réfléchit se
+retrouvait à recliquer. La relance tient tant que l'intention tient
+(`voulue`). On garde ce mécanisme, on lui donne seulement une **fin** :
+quinze secondes sans un mot, et l'intention tombe.
+
+Le délai est volontairement large, c'est Cédric qui le fixe : il doit
+couvrir une pause de réflexion en pleine phrase, pas la mesurer au plus
+juste.
+
+Un piège à ne pas manquer à l'écriture : le minuteur se remet à zéro sur
+une **parole reconnue** (`onresult`), jamais sur un redémarrage du moteur.
+Le cycle `onend` → `lancerLeMoteur()` se produit précisément **pendant** le
+silence ; le brancher là ferait un minuteur qui ne tombe jamais, et on
+aurait écrit du code pour rien.
+
+Et il tombe par le chemin normal, `arreter()`, pas en coupant le moteur à
+la main : c'est lui qui pose `voulue = false`, sans quoi `onend` relancerait
+aussitôt ce qu'on vient d'éteindre.
+
+À couvrir dans `tests/Interface/`, où rien ne monte encore le composeur
+avec la dictée : les faux moteurs de reconnaissance se fabriquent bien en
+jsdom, et les deux comportements (fermeture à l'envoi, fermeture au
+silence) sont exactement le genre de chose qu'aucun test PHP ne voit.
+
 ### 2. Le nombre de joueurs se choisit à la création
 
 Un plafond posé par l'hôte. Le moteur gère N joueurs sans limite depuis
