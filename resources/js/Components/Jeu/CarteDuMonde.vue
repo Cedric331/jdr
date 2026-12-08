@@ -41,6 +41,10 @@ const ouvrir = async () => {
     zoom.value = 1;
     tx.value = 0;
     ty.value = 0;
+
+    // « Vous êtes ici » : si j'ai un fanion, la carte s'ouvre dessus. On
+    // l'ouvre pour se situer, elle doit répondre avant qu'on la cherche.
+    meRetrouver();
 };
 
 const lieux = computed(() => carte.value?.lieux ?? []);
@@ -70,6 +74,8 @@ const routes = computed(() =>
 
             return {
                 cle: `${lien.de}-${lien.vers}`,
+                // Parcourue en vrai, ou seulement racontée : le trait change.
+                parcourue: lien.parcourue === true,
                 d: `M ${a.x} ${a.y} Q ${mx - (dy / longueur) * bombe} ${
                     my + (dx / longueur) * bombe
                 } ${b.x} ${b.y}`,
@@ -77,6 +83,21 @@ const routes = computed(() =>
         })
         .filter(Boolean),
 );
+
+/** Les quêtes ouvertes, par lieu : servies par le serveur, qui a fait le
+    rapprochement exact (le fait `lieu` du journal, pas une fouille). */
+const quetesParLieu = computed(() => {
+    const parLieu = new Map();
+
+    for (const quete of carte.value?.quetes ?? []) {
+        parLieu.set(quete.lieu, [
+            ...(parLieu.get(quete.lieu) ?? []),
+            quete.titre,
+        ]);
+    }
+
+    return parLieu;
+});
 
 /**
  * De quel côté du point va l'étiquette (true = dessous).
@@ -188,7 +209,7 @@ let glisse = null;
 const prendre = (evenement) => {
     // Saisir la carte referme l'infobulle : au doigt, c'est le seul geste
     // qui dise « j'ai fini de lire ».
-    faitsVisibles.value = null;
+    bulle.value = null;
     glisse = { x: evenement.clientX, y: evenement.clientY };
     evenement.currentTarget.setPointerCapture?.(evenement.pointerId);
 };
@@ -215,35 +236,77 @@ const transformation = computed(
         } ${ty.value - 37.5})`,
 );
 
-/* ----- Les faits attachés aux lieux : un point, et le récit au survol. ----- */
+/* ----- Chaque lieu raconte : l'infobulle au survol. ----- */
 
 /**
- * L'infobulle des faits, téléportée dans le body et positionnée en fixed,
- * comme celles de la fiche : le panneau de la modale rognerait une bulle
+ * Ce qu'un lieu a à dire : le début de son entrée de journal, ses faits
+ * datés, les quêtes ouvertes qui le nomment. Rien de tout cela ne coûte
+ * un token, tout dort déjà en base. Un lieu qui n'a rien à dire ne porte
+ * AUCUNE infobulle : mieux vaut rien qu'une bulle vide.
+ */
+const contenuDuLieu = (lieu) => {
+    const quetes = quetesParLieu.value.get(lieu.id) ?? [];
+
+    if (!lieu.description && !lieu.faits?.length && !quetes.length) {
+        return null;
+    }
+
+    return {
+        titre: lieu.nom,
+        description: lieu.description ?? null,
+        faits: lieu.faits ?? [],
+        quetes,
+    };
+};
+
+/**
+ * L'infobulle, téléportée dans le body et positionnée en fixed, comme
+ * celles de la fiche : le panneau de la modale rognerait une bulle
  * simplement absolute. Ouverte au survol, au clavier et au doigt.
  */
-const faitsVisibles = ref(null);
+const bulle = ref(null);
 
-const montrerFaits = (evenement, lieu) => {
+const montrerLeLieu = (evenement, lieu) => {
+    const contenu = contenuDuLieu(lieu);
+
+    if (contenu === null) return;
+
     const boite = evenement.currentTarget.getBoundingClientRect();
 
-    faitsVisibles.value = {
-        titre: lieu.nom,
-        faits: lieu.faits,
+    bulle.value = {
+        ...contenu,
         x: boite.left + boite.width / 2,
         y: boite.top - 6,
     };
 };
 
-const cacherFaits = () => {
-    faitsVisibles.value = null;
+const cacherLeLieu = () => {
+    bulle.value = null;
 };
 
 // Fermer la carte sans quitter le point du doigt laisserait l'infobulle
 // orpheline à l'écran : elle vit dans le body, pas dans la modale.
 watch(ouvert, () => {
-    faitsVisibles.value = null;
+    bulle.value = null;
 });
+
+/* ----- « Vous êtes ici » : la carte répond d'abord à cette question. ----- */
+
+const monFanion = computed(() => marqueurs.value.find((m) => m.moi) ?? null);
+
+/**
+ * Centre la toile sur mon fanion, à un zoom de lecture. On ouvre la carte
+ * pour se situer : elle doit répondre avant qu'on la fasse défiler. Le
+ * centrage est un simple décalage : au facteur près, un point (px, py)
+ * passe au centre quand tx = 50 − px et ty = 37,5 − py.
+ */
+const meRetrouver = () => {
+    if (!monFanion.value) return;
+
+    zoom.value = Math.max(zoom.value, 1.8);
+    tx.value = 50 - monFanion.value.x;
+    ty.value = 37.5 - monFanion.value.y;
+};
 </script>
 
 <template>
@@ -342,21 +405,83 @@ watch(ouvert, () => {
                                 @pointercancel="lacher"
                             >
                                 <g :transform="transformation">
-                                    <!-- Les routes : le même pointillé que le
-                                         voyage de l'accueil. -->
+                                    <!-- Les routes : en pointillés quand elles
+                                         sont seulement racontées, en trait
+                                         plein quand la compagnie les a
+                                         PARCOURUES. Le voyage se lit sur la
+                                         carte sans une légende. -->
                                     <path
                                         v-for="route_ in routes"
                                         :key="route_.cle"
                                         :d="route_.d"
+                                        :data-parcourue="
+                                            route_.parcourue ? 'oui' : 'non'
+                                        "
                                         fill="none"
-                                        stroke-width="1.6"
-                                        stroke-dasharray="0.01 6"
+                                        :stroke-width="
+                                            route_.parcourue ? 1.3 : 1.6
+                                        "
+                                        :stroke-dasharray="
+                                            route_.parcourue ? null : '0.01 6'
+                                        "
                                         stroke-linecap="round"
                                         vector-effect="non-scaling-stroke"
-                                        class="stroke-current text-laiton-600 opacity-80 dark:text-laiton-400"
+                                        class="stroke-current text-laiton-600 dark:text-laiton-400"
+                                        :class="
+                                            route_.parcourue
+                                                ? 'opacity-60'
+                                                : 'opacity-80'
+                                        "
                                     />
 
-                                    <g v-for="lieu in lieux" :key="lieu.id">
+                                    <!-- Un lieu FOULÉ se dessine en plein ; un
+                                         lieu connu par ouï-dire reste plus
+                                         pâle, en contour tireté : la carte dit
+                                         d'elle-même ce qui reste à explorer.
+                                         Et chaque lieu qui a quelque chose à
+                                         raconter (journal, faits, quêtes) le
+                                         dit au survol, au clavier et au
+                                         doigt. -->
+                                    <g
+                                        v-for="lieu in lieux"
+                                        :key="lieu.id"
+                                        :data-lieu="lieu.nom"
+                                        :data-visite="
+                                            lieu.visite ? 'oui' : 'non'
+                                        "
+                                        :class="[
+                                            lieu.visite ? '' : 'opacity-60',
+                                            contenuDuLieu(lieu)
+                                                ? 'cursor-help'
+                                                : '',
+                                        ]"
+                                        :tabindex="
+                                            contenuDuLieu(lieu) ? 0 : null
+                                        "
+                                        :role="
+                                            contenuDuLieu(lieu) ? 'img' : null
+                                        "
+                                        :aria-label="
+                                            contenuDuLieu(lieu)
+                                                ? `${lieu.nom} : ${[
+                                                      lieu.description,
+                                                      ...(lieu.faits ?? []),
+                                                  ]
+                                                      .filter(Boolean)
+                                                      .join(' ')}`
+                                                : null
+                                        "
+                                        class="focus:outline-none"
+                                        @mouseenter="
+                                            montrerLeLieu($event, lieu)
+                                        "
+                                        @mouseleave="cacherLeLieu"
+                                        @focus="montrerLeLieu($event, lieu)"
+                                        @blur="cacherLeLieu"
+                                        @click.stop="
+                                            montrerLeLieu($event, lieu)
+                                        "
+                                    >
                                         <circle
                                             :cx="lieu.x"
                                             :cy="lieu.y"
@@ -369,6 +494,9 @@ watch(ouvert, () => {
                                             :r="2 / zoom"
                                             fill="none"
                                             stroke-width="1"
+                                            :stroke-dasharray="
+                                                lieu.visite ? null : '3 3'
+                                            "
                                             vector-effect="non-scaling-stroke"
                                             class="stroke-current text-laiton-600 opacity-50 dark:text-laiton-400"
                                         />
@@ -393,33 +521,33 @@ watch(ouvert, () => {
                                         </text>
 
                                         <!-- Le point d'information : quelque
-                                             chose de notable s'est su ici, et
-                                             le survol le raconte. En cire,
-                                             parce que c'est la couleur de ce
-                                             qui marque. -->
-                                        <g
+                                             chose de notable s'est su ici. En
+                                             cire, la couleur de ce qui
+                                             marque. -->
+                                        <circle
                                             v-if="lieu.faits?.length"
-                                            tabindex="0"
-                                            role="img"
-                                            class="cursor-help focus:outline-none"
-                                            :aria-label="`${lieu.nom}, faits connus : ${lieu.faits.join(' ')}`"
-                                            @mouseenter="
-                                                montrerFaits($event, lieu)
-                                            "
-                                            @mouseleave="cacherFaits"
-                                            @focus="montrerFaits($event, lieu)"
-                                            @blur="cacherFaits"
-                                            @click.stop="
-                                                montrerFaits($event, lieu)
-                                            "
-                                        >
-                                            <circle
-                                                :cx="lieu.x + 2.4 / zoom"
-                                                :cy="lieu.y - 2.4 / zoom"
-                                                :r="1 / zoom"
-                                                class="fill-current text-cire-500 dark:text-cire-400"
-                                            />
-                                        </g>
+                                            :cx="lieu.x + 2.4 / zoom"
+                                            :cy="lieu.y - 2.4 / zoom"
+                                            :r="1 / zoom"
+                                            class="fill-current text-cire-500 dark:text-cire-400"
+                                            data-point="fait"
+                                        />
+
+                                        <!-- La quête ouverte qui nomme ce
+                                             lieu : un losange de laiton, le
+                                             sceau des affaires en cours. -->
+                                        <path
+                                            v-if="quetesParLieu.get(lieu.id)"
+                                            :d="`M ${lieu.x - 2.4 / zoom} ${
+                                                lieu.y - 3.3 / zoom
+                                            } l ${0.9 / zoom} ${0.9 / zoom} l ${
+                                                -0.9 / zoom
+                                            } ${0.9 / zoom} l ${-0.9 / zoom} ${
+                                                -0.9 / zoom
+                                            } Z`"
+                                            class="fill-current text-laiton-500 dark:text-laiton-300"
+                                            data-point="quete"
+                                        />
                                     </g>
 
                                     <!-- Qui est où : un fanion par personnage. -->
@@ -493,6 +621,19 @@ watch(ouvert, () => {
                                 >
                                     −
                                 </button>
+                                <!-- « Vous êtes ici » : revenir à son fanion
+                                     d'un geste, après avoir exploré la
+                                     toile. -->
+                                <button
+                                    v-if="monFanion"
+                                    type="button"
+                                    class="dark:border-encre-600 flex h-7 w-7 items-center justify-center rounded border border-parchemin-300 bg-parchemin-50/90 text-cire-600 transition hover:border-laiton-400 dark:bg-encre-900/90 dark:text-cire-400"
+                                    aria-label="Me retrouver sur la carte"
+                                    title="Me retrouver"
+                                    @click="meRetrouver"
+                                >
+                                    <span aria-hidden="true">⚑</span>
+                                </button>
                             </div>
                         </div>
 
@@ -533,25 +674,40 @@ watch(ouvert, () => {
         </Transition>
     </Teleport>
 
-    <!-- L'infobulle des faits, hors de la modale : téléportée dans le body
-         et positionnée en fixed, sinon le panneau la rognerait au bord. -->
+    <!-- L'infobulle d'un lieu, hors de la modale : téléportée dans le body
+         et positionnée en fixed, sinon le panneau la rognerait au bord.
+         Elle cite le journal, les faits datés et les quêtes ouvertes :
+         tout dort déjà en base, rien ne coûte un token. -->
     <Teleport to="body">
         <div
-            v-if="faitsVisibles"
-            class="police-panneau pointer-events-none fixed z-[60] max-w-[16rem] -translate-x-1/2 -translate-y-full rounded border border-parchemin-300 bg-parchemin-50 px-2.5 py-1.5 text-xs shadow-feuille dark:border-encre-700 dark:bg-encre-800 dark:shadow-feuille-sombre"
+            v-if="bulle"
+            class="police-panneau pointer-events-none fixed z-[60] max-w-[18rem] -translate-x-1/2 -translate-y-full rounded border border-parchemin-300 bg-parchemin-50 px-2.5 py-1.5 text-xs shadow-feuille dark:border-encre-700 dark:bg-encre-800 dark:shadow-feuille-sombre"
             :style="{
-                left: `${faitsVisibles.x}px`,
-                top: `${faitsVisibles.y}px`,
+                left: `${bulle.x}px`,
+                top: `${bulle.y}px`,
             }"
             role="tooltip"
         >
-            <p class="mention">{{ faitsVisibles.titre }}</p>
+            <p class="mention">{{ bulle.titre }}</p>
             <p
-                v-for="(texte, i) in faitsVisibles.faits"
+                v-if="bulle.description"
+                class="mt-0.5 italic text-stone-600 dark:text-stone-400"
+            >
+                {{ bulle.description }}
+            </p>
+            <p
+                v-for="(texte, i) in bulle.faits"
                 :key="i"
                 class="mt-0.5 text-stone-700 dark:text-stone-300"
             >
                 {{ texte }}
+            </p>
+            <p
+                v-for="titre in bulle.quetes"
+                :key="`quete-${titre}`"
+                class="mt-0.5 text-laiton-600 dark:text-laiton-400"
+            >
+                ◆ {{ titre }}
             </p>
         </div>
     </Teleport>
