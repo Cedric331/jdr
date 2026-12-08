@@ -250,6 +250,69 @@ en entier. Et c'est l'occasion d'**ajouter d'autres mondes libres de
 droit** à côté de D&D, ce que Cédric veut de toute façon pour étoffer le
 choix.
 
+### 1 bis. Deux correctifs de fiche, pour demain en premier
+
+Constatés sur la fiche réelle de Cédric le 8 décembre (Thalorin
+Feuillevive, Haut-elfe Rôdeur **niveau 1**), vérifiés contre le pack SRD.
+
+**Le verrou des emplacements de sorts.** Le pack est formel :
+l'incantation du rôdeur commence au **niveau 2**. La fiche rendue portait
+l'aptitude « Incantation », deux sorts préparés et **deux emplacements de
+niveau 1**. Le tour de magie du Haut-elfe (trait « Sort mineur ») est
+légitime, lui, mais il ne donne ni emplacement ni sort préparé. À
+verrouiller dans `refusDeFiche()`, comme le dé de vie et les sauvegardes
+le sont déjà : aucun emplacement avant le niveau où la classe les gagne.
+
+**Le choix de la langue supplémentaire.** Le Haut-elfe donne trois
+traits, dont « Langue supplémentaire », une langue **au choix du joueur**.
+Le MJ a mis « Nain » sans demander. L'Elfe de base donne Commun et
+Elfique d'office ; c'est la sous-race qui ouvre le choix. Le formulaire
+doit le proposer quand la race ou la sous-race l'accorde, comme il
+propose déjà les compétences et les choix d'aptitude.
+
+### 1 ter. Le MJ ne doit pas bâtir l'aventure sur les réponses de création
+
+**Constaté par Cédric le 8 décembre, et c'est une révision de la décision
+du 6.** Il avait répondu « explorer le monde », « à l'aise en forêt »,
+« ennemis jurés : morts-vivants », et le MJ lui a servi une campagne de
+chasse aux morts-vivants en forêt.
+
+La distinction à faire passer dans le prompt, et elle est fine :
+
+- ces réponses donnent des **avantages mécaniques** dans certaines
+  situations. Elles ne sont pas un cahier des charges de l'aventure ;
+- le **lien entre les personnages** peut continuer de venir de leur
+  passé : c'est l'apport du 6 décembre, et il est bon (le MJ posait des
+  inconnus côte à côte avant cela) ;
+- mais le **décor et l'intrigue** ne doivent pas en découler. Un soldat
+  rentre de campagne dans un désert volcanique si c'est ce que le monde
+  dit, pas dans la forêt où il est avantagé.
+
+Dans ses mots : « je ne veux pas qu'il me facilite la tâche en me donnant
+ce que j'ai indiqué ». Si la forêt et les morts-vivants arrivent plus
+tard, très bien ; ils ne doivent pas être le point de départ.
+
+Le code concerné est `ScenePromptBuilder` : il reçoit `creation_answers`
+(motivation et passé) et demande explicitement le lien du groupe. Il
+faudra y ajouter la limite, sans perdre le lien.
+
+### 1 quater. L'introduction ouvre des pistes, elle n'impose pas une quête
+
+Même origine. L'ouverture doit dire **ce que le personnage faisait juste
+avant, où il est, pourquoi**, et poser le décor : une auberge, un panneau
+de missions, une rumeur entendue. **Plusieurs pistes, aucune imposée.**
+
+Le MJ peut très bien avoir une quête majeure en tête et y amener la table
+plus tard ; ce qu'il ne doit pas faire, c'est la mettre dans les bras des
+joueurs au premier tour. Dans ses mots : « je veux que le joueur puisse
+explorer le monde tel qu'il veut, et c'est le MJ qui s'adapte à ce que le
+joueur veut, et pas l'inverse ».
+
+À articuler avec l'existant : le schéma d'`ouvrir_scene` réclame
+aujourd'hui « le lieu, les PNJ présents, **l'accroche** » au journal, et
+la consigne de fin parle de « l'accroche » au singulier. C'est ce mot
+qu'il faut revoir, en pistes au pluriel.
+
 ### 2. Le nombre de joueurs se choisit à la création
 
 Un plafond posé par l'hôte. Le moteur gère N joueurs sans limite depuis
