@@ -351,6 +351,18 @@ class TurnOutcomeApplier
             (array) ($precedent['plan'] ?? []),
         );
 
+        // Des positions sans plan etaient jetees en silence. Or le plan est
+        // la seule structure qui ne s'aplatit pas pour un modele a cloture
+        // allegee (c'est une grille), et meme un modele complet peut poser
+        // les pions avant le terrain : le serveur pose alors une grille
+        // simple, taillee sur les cases declarees, et le MJ n'a plus qu'a
+        // placer les pions (audit Haiku du 8 decembre 2026).
+        $positionsDeclarees = (array) ($combat['positions'] ?? []);
+
+        if ($plan === null && $positionsDeclarees !== []) {
+            $plan = $this->planParDefaut($positionsDeclarees);
+        }
+
         return array_filter([
             'ordre' => $ordre,
             'adversaires' => $adversaires,
@@ -425,6 +437,42 @@ class TurnOutcomeApplier
             'hauteur' => $hauteur,
             'echelle_m' => $echelle > 0 && $echelle <= 100 ? $echelle : 1.5,
             'decor' => $decor,
+        ];
+    }
+
+    /**
+     * La grille que le serveur pose quand des pions arrivent sans terrain.
+     *
+     * Taillee sur les cases declarees pour qu'aucun pion ne tombe hors du
+     * plan, bornee comme un plan du MJ, sans decor : le decor appartient a
+     * la prose tant que personne ne l'a dessine.
+     *
+     * @param  array<int, mixed>  $positions
+     * @return array<string, mixed>
+     */
+    private function planParDefaut(array $positions): array
+    {
+        $largeur = 8;
+        $hauteur = 6;
+
+        foreach ($positions as $position) {
+            if (! is_array($position)) {
+                continue;
+            }
+
+            $case = strtoupper(trim((string) ($position['case'] ?? '')));
+
+            if (preg_match('/^([A-Z])([0-9]{1,2})$/', $case, $prise) === 1) {
+                $largeur = max($largeur, ord($prise[1]) - 64);
+                $hauteur = max($hauteur, (int) $prise[2]);
+            }
+        }
+
+        return [
+            'largeur' => min($largeur, ToolRegistry::PLAN_COTE_MAX),
+            'hauteur' => min($hauteur, ToolRegistry::PLAN_COTE_MAX),
+            'echelle_m' => 1.5,
+            'decor' => [],
         ];
     }
 

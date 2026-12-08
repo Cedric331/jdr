@@ -1121,15 +1121,20 @@ class ContextBuilder
             // ne reclame n'est jamais rempli : c'est ce qui est arrive au
             // niveau et aux des. La table verrait alors un combat sans
             // terrain, et devrait deviner les distances dans la prose.
-            // Mais pas aux modeles a cloture allegee : le plan leur est
-            // retire du schema, et une consigne sur un champ absent est
-            // payee a chaque tour pour semer la confusion (audit Haiku du
-            // 8 decembre 2026).
-            if ((array) ($combat['plan'] ?? []) === [] && $modele?->cloture_allegee !== true) {
-                $lignes[] = 'Aucun plan n\'est pose. Envoie `combat.plan` '
-                    .'(largeur, hauteur, echelle_m, decor) et `combat.positions` '
-                    .'des ce tour : la table voit le terrain et les distances, '
-                    .'et tu n\'auras plus qu\'a renvoyer les positions.';
+            // Le modele a cloture allegee n'a pas le champ `plan` : le
+            // serveur pose la grille pour lui des que des positions
+            // arrivent, et la consigne ne lui demande que les pions
+            // (audit Haiku du 8 decembre 2026).
+            if ((array) ($combat['plan'] ?? []) === []) {
+                $lignes[] = $modele?->cloture_allegee === true
+                    ? 'Aucun plan n\'est pose. Place les combattants : envoie '
+                        .'`combat.positions` (nom, case comme « B3 », camp), '
+                        .'TOUT LE MONDE, allies et ennemis. Le serveur posera '
+                        .'la grille.'
+                    : 'Aucun plan n\'est pose. Envoie `combat.plan` '
+                        .'(largeur, hauteur, echelle_m, decor) et `combat.positions` '
+                        .'des ce tour : la table voit le terrain et les distances, '
+                        .'et tu n\'auras plus qu\'a renvoyer les positions.';
             }
 
             // Et quand c'est deja arrive, on le lui DIT.
@@ -1208,13 +1213,10 @@ class ContextBuilder
         $suite = $campagne->companions()->vivants()->orderBy('id')->get();
 
         if ($suite->isNotEmpty()) {
-            // L'etat part a tous, le MJ raconte avec ; l'instruction de
-            // mise a jour ne part qu'aux modeles qui ONT le champ. Un
-            // modele allege herite d'une suite figee, c'est assume et
-            // documente : mieux qu'une consigne inexecutable.
-            $lignes[] = $modele?->cloture_allegee === true
-                ? 'Ta suite (section 21) :'
-                : 'Ta suite (section 21), a tenir a jour par `compagnons` :';
+            // Tous les modeles ont le champ depuis le 8 decembre 2026 : le
+            // schema allege en porte une version PLATE (nom, pv, nombre,
+            // mort), et le serveur fournit les defauts du reste.
+            $lignes[] = 'Ta suite (section 21), a tenir a jour par `compagnons` :';
 
             foreach ($suite as $compagnon) {
                 $lignes[] = '- '.$compagnon->enTexte();
@@ -1231,12 +1233,8 @@ class ContextBuilder
         $menaces = $campagne->menaces();
 
         if ($menaces !== []) {
-            // Meme regle que la suite : l'etat pour tous, l'instruction
-            // pour ceux qui ont le champ.
-            $lignes[] = $modele?->cloture_allegee === true
-                ? 'Tes menaces, invisibles des joueurs :'
-                : 'Tes menaces, invisibles des joueurs (`menaces` pour les '
-                    .'faire avancer) :';
+            $lignes[] = 'Tes menaces, invisibles des joueurs (`menaces` pour les '
+                .'faire avancer) :';
 
             foreach ($menaces as $menace) {
                 $avancement = (int) ($menace['avancement'] ?? 0);

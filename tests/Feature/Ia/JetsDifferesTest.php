@@ -137,11 +137,13 @@ it('revient au MJ au tour suivant dans le rappel des jets caches', function (): 
 });
 
 /*
- * Le schema allege (Haiku) ne porte pas le champ : les petits modeles
- * remplissent mal les gros formulaires, et ce champ est cousin des jets
- * reveles, deja retires pour eux.
+ * Le schema allege (Haiku) porte le champ ENTIER depuis l'audit du
+ * 8 decembre 2026 : il etait deja plat (quatre champs de texte), et c'est
+ * l'echappatoire que GardeDesJets offre a un modele prescriptif, le jet
+ * declare pour plus tard au lieu du jet lance. La retirer fermait a Haiku
+ * la seule porte de sortie du garde.
  */
-it('reserve le champ aux modeles a cloture complete', function (): void {
+it('offre le champ aux modeles alleges comme aux complets', function (): void {
     $complet = app(ToolRegistry::class)->definitionCloture(
         $this->partie,
         AiModel::factory()->create(['cloture_allegee' => false]),
@@ -152,5 +154,5 @@ it('reserve le champ aux modeles a cloture complete', function (): void {
     );
 
     expect($complet['input_schema']['properties'])->toHaveKey('jets_differes')
-        ->and($allege['input_schema']['properties'])->not->toHaveKey('jets_differes');
+        ->and($allege['input_schema']['properties'])->toHaveKey('jets_differes');
 });

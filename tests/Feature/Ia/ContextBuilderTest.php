@@ -320,15 +320,12 @@ it('epargne les regles de discipline a un modele complet', function (): void {
 
 /*
  * Les petits modeles remplissent mal les gros formulaires, jusqu'a oublier
- * la cloture entiere (constate sur Haiku, banc du 5 decembre 2026). Le
- * schema allege retire les sections les plus complexes et garde tout
- * l'essentiel : la narration, les prives, les fiches, le journal, le
- * combat sans son plan tactique, le temps.
- *
- * `jets_reveles` RESTE (audit du 8 decembre 2026) : un tableau d'entiers,
- * le plus plat des champs, et sans lui un jet cache fait par ce modele ne
- * pouvait jamais etre revele, quand la section 16 promet que tout jet qui
- * compte finit montre.
+ * la cloture entiere (constate sur Haiku, banc du 5 decembre 2026). Depuis
+ * l'audit du 8 decembre, le schema allege ne RETIRE plus les aspects du
+ * jeu, il les APLATIT : menaces sans comptabilite, compagnons a cinq
+ * champs, positions de combat sans plan (le serveur pose la grille), carte
+ * sans routes (le serveur les deduit). Seul le plan tactique disparait,
+ * une grille ne s'aplatit pas.
  */
 it('allege la cloture pour un modele qui la demande', function (): void {
     $this->modele->update(['cloture_allegee' => true]);
@@ -338,16 +335,22 @@ it('allege la cloture pour un modele qui la demande', function (): void {
     $cloture = collect($this->builder->construire($courant)->outils)
         ->firstWhere('name', 'cloturer_tour');
 
-    $champs = array_keys($cloture['input_schema']['properties']);
+    $proprietes = $cloture['input_schema']['properties'];
 
-    expect($champs)->toContain('narration', 'messages_prives', 'modifications_personnages', 'journal', 'combat', 'temps', 'fin_de_scene')
+    expect(array_keys($proprietes))->toContain('narration', 'messages_prives', 'modifications_personnages', 'journal', 'combat', 'temps', 'fin_de_scene')
         ->toContain('jets_reveles')
-        ->not->toContain('menaces')
-        ->not->toContain('compagnons')
-        ->not->toContain('jets_differes')
-        ->and(array_keys($cloture['input_schema']['properties']['combat']['properties']))
-        ->not->toContain('plan')
-        ->not->toContain('positions');
+        ->toContain('jets_differes')
+        ->toContain('menaces')
+        ->toContain('compagnons')
+        // Les versions PLATES : pas d'etapes a compter, pas de loyaute a
+        // choisir, le serveur porte la structure.
+        ->and(array_keys($proprietes['menaces']['items']['properties']))
+        ->toBe(['cle', 'titre', 'avance_de', 'ecartee'])
+        ->and(array_keys($proprietes['compagnons']['items']['properties']))
+        ->toBe(['nom', 'pv', 'pv_max', 'nombre', 'mort'])
+        ->and(array_keys($proprietes['combat']['properties']))
+        ->toContain('positions')
+        ->not->toContain('plan');
 });
 
 it('sert la cloture entiere a un modele complet', function (): void {

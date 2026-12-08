@@ -554,8 +554,8 @@ class ToolRegistry
                         'type' => 'array',
                         'description' => 'Qui se tient ou, APRES les deplacements de ce '
                             .'round. Donne TOUT LE MONDE, allies et ennemis : une case '
-                            .'absente efface le pion. Sans plan declare, ce champ ne '
-                            .'sert a rien.',
+                            .'absente efface le pion. Sans plan declare, le serveur '
+                            .'pose une grille simple a ta place.',
                         'items' => [
                             'type' => 'object',
                             'properties' => [
@@ -686,31 +686,74 @@ class ToolRegistry
         }
 
         if ($modele?->cloture_allegee) {
-            // Les sections retirees ne cassent rien cote serveur :
-            // TurnOutcomeApplier traite chaque cle comme optionnelle, une
-            // cle absente est simplement un aspect du jeu que ce modele ne
-            // pilote pas. Les jauges, compagnons et jets caches poses par
-            // un modele complet restent en base et reapparaitront si la
-            // partie remonte de gamme.
-            // `jets_reveles` RESTE (audit Haiku du 8 decembre 2026) : c'est
-            // le plus plat des champs, un tableau d'entiers, et sans lui un
-            // jet cache fait par ce modele ne pouvait JAMAIS etre revele.
-            // Le rappel des jets en attente aurait sature a quarante lignes
-            // payees a chaque tour, et la promesse de la section 16, tout
-            // jet qui compte finit montre, restait muette.
-            unset(
-                $proprietes['menaces'], $proprietes['compagnons'],
-                $proprietes['jets_differes'],
-            );
-            unset($proprietes['combat']['properties']['plan'], $proprietes['combat']['properties']['positions']);
+            // Le schema allege ne RETIRE plus les aspects du jeu, il les
+            // APLATIT (decision du 8 decembre 2026 : Haiku est le modele
+            // principal, tout doit marcher avec lui). La lecon du banc du
+            // 5 decembre reste la loi : les petits modeles remplissent mal
+            // les GROS formulaires, jusqu'a oublier la cloture entiere. La
+            // recette qui a marche pour la carte vaut partout : des
+            // tableaux plats a consigne courte, et le serveur porte la
+            // structure (jauge comptee a 4 etapes d'office, defauts de
+            // compagnon, grille de combat posee par le serveur).
+            // `jets_reveles` (tableau d'entiers) et `jets_differes` (deja
+            // plat, et c'est l'echappatoire de GardeDesJets) restent
+            // entiers.
 
-            // La carte ne disparait plus, elle se REDUIT (8 decembre 2026) :
-            // Haiku est le modele principal, et sans elle ses fanions ne
-            // bougeaient jamais. Il garde les deux tableaux les plus plats,
-            // positions et faits ; les routes, il n'a pas a les declarer,
-            // le serveur les deduit de ses deplacements (`traveled_at`).
-            // `liens` reste aux modeles complets, qui savent raconter une
-            // geographie sans la parcourir.
+            // Les menaces sans comptabilite : cle, titre, avance, ecartee.
+            $proprietes['menaces'] = [
+                'type' => 'array',
+                'description' => 'Jauges SECRETES des menaces (section 16), '
+                    .'invisibles des joueurs. Pose-en une par grande menace '
+                    .'(cle et titre), puis fais-la avancer par `avance_de` '
+                    .'quand le temps passe ou que les joueurs echouent : le '
+                    .'serveur tient le compte et te dira quand elle est '
+                    .'pleine. Pleine, elle frappe ; `ecartee`, elle '
+                    .'disparait. N\'envoie que ce qui change.',
+                'items' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'cle' => ['type' => 'string'],
+                        'titre' => ['type' => 'string'],
+                        'avance_de' => ['type' => 'integer'],
+                        'ecartee' => ['type' => 'boolean'],
+                    ],
+                    'required' => ['cle'],
+                ],
+            ];
+
+            // Les compagnons a cinq champs : le serveur fournit les defauts
+            // du reste, et la mort reste irreversible comme pour tous.
+            $proprietes['compagnons'] = [
+                'type' => 'array',
+                'description' => 'Compagnons, troupes et montures qui '
+                    .'changent : recrutes, blesses, soignes, ou morts. '
+                    .'N\'envoie QUE ce qui change, le serveur garde le '
+                    .'reste. `nombre` compte les combattants d\'une troupe. '
+                    .'Un compagnon mort ne revient pas.',
+                'items' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'nom' => ['type' => 'string'],
+                        'pv' => ['type' => 'integer'],
+                        'pv_max' => ['type' => 'integer'],
+                        'nombre' => ['type' => 'integer'],
+                        'mort' => ['type' => 'boolean'],
+                    ],
+                    'required' => ['nom'],
+                ],
+            ];
+
+            // Le plan tactique est la seule structure qui ne s'aplatit
+            // pas : c'est une grille. Le serveur la pose donc d'office des
+            // que des positions arrivent sans plan, et le modele ne fait
+            // que placer les pions, un tableau plat de plus.
+            unset($proprietes['combat']['properties']['plan']);
+
+            // La carte se REDUIT : positions et faits, les deux tableaux
+            // plats. Les routes, il n'a pas a les declarer, le serveur les
+            // deduit de ses deplacements (`traveled_at`). `liens` reste aux
+            // modeles complets, qui savent raconter une geographie sans la
+            // parcourir.
             unset($proprietes['carte']['properties']['liens']);
             $proprietes['carte']['description'] = 'La carte du monde, dessinee '
                 .'par le serveur. Quand un personnage CHANGE DE LIEU, envoie sa '

@@ -249,8 +249,10 @@ it('reduit le champ carte du schema allege au lieu de le retirer', function (): 
 
     expect($reduite)->toHaveKeys(['positions', 'faits'])
         ->and($reduite)->not->toHaveKey('liens')
-        // Et les sections complexes restent dehors, comme avant.
-        ->and($allege['input_schema']['properties'])->not->toHaveKey('menaces');
+        // Les menaces existent aussi pour lui, en version PLATE : le
+        // serveur tient la jauge, il ne declare que l'avancee.
+        ->and(array_keys($allege['input_schema']['properties']['menaces']['items']['properties']))
+        ->toBe(['cle', 'titre', 'avance_de', 'ecartee']);
 });
 
 /*

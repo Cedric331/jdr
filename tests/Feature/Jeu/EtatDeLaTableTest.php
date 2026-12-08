@@ -242,13 +242,13 @@ it('rappelle au MJ la position de chaque personnage, hors du cache', function ()
 });
 
 /**
- * Audit Haiku du 8 decembre 2026 : quatre rappels du tour courant
- * reclamaient des champs que la cloture allegee ne contient pas (plan de
- * combat, compagnons, menaces). L'ETAT part a tous, le MJ raconte avec ;
- * l'INSTRUCTION ne part qu'aux modeles qui ont le champ. Une consigne
- * inexecutable est payee a chaque tour pour semer la confusion.
+ * Audit Haiku du 8 decembre 2026, deuxieme passe : le schema allege porte
+ * desormais des versions PLATES de `menaces` et `compagnons`, leurs
+ * instructions partent donc a tous. Seul le plan tactique lui reste
+ * inaccessible : la consigne lui demande les PIONS, et dit que le serveur
+ * posera la grille.
  */
-it('tait, pour un modele allege, les consignes des champs qu il n a pas', function (): void {
+it('adapte au modele allege la seule consigne qu il ne peut pas suivre, le plan', function (): void {
     AiModel::query()->where('model_id', 'modele-test')->sole()
         ->update(['cloture_allegee' => true]);
 
@@ -274,16 +274,52 @@ it('tait, pour un modele allege, les consignes des champs qu il n a pas', functi
         ->firstWhere('nom', 'tour_courant')
         ->contenu;
 
-    // L'etat reste : le MJ doit raconter sa suite et ses menaces.
     expect($tourCourant)
-        ->toContain('Ta suite (section 21)')
+        // Les champs plats existent pour lui : les instructions reviennent.
+        ->toContain('a tenir a jour par `compagnons`')
         ->toContain('Faelon')
-        ->toContain('Tes menaces, invisibles des joueurs')
+        ->toContain('`menaces` pour les faire avancer')
         ->toContain('Le suiveur')
-        // Les instructions sur des champs retires se taisent.
-        ->not->toContain('a tenir a jour par `compagnons`')
-        ->not->toContain('`menaces` pour les faire avancer')
+        // Le plan, lui, est pose par le serveur : on ne demande que les pions.
+        ->toContain('Le serveur posera la grille')
         ->not->toContain('Envoie `combat.plan`');
+});
+
+/**
+ * Les champs plats de l'allege suffisent au serveur : une menace sans
+ * `etapes` recoit sa jauge de 4, un compagnon sans valeur de combat recoit
+ * les defauts de la table, et des pions sans plan recoivent leur grille.
+ */
+it('cree menace, compagnon et grille depuis les champs plats de l allege', function (): void {
+    app(TurnOutcomeApplier::class)->appliquer($this->tour, [
+        'menaces' => [['cle' => 'suiveur', 'titre' => 'Le suiveur', 'avance_de' => 1]],
+        'compagnons' => [['nom' => 'Faelon', 'pv' => 7]],
+        'combat' => [
+            'ordre' => ['Elwen', 'Troll'],
+            'adversaires' => [['nom' => 'Troll', 'pv' => 8, 'pv_max' => 20]],
+            'positions' => [
+                ['nom' => 'Elwen', 'case' => 'B3', 'camp' => 'allie'],
+                ['nom' => 'Troll', 'case' => 'J9', 'camp' => 'ennemi'],
+            ],
+        ],
+    ]);
+
+    $this->partie->refresh();
+
+    $menace = collect($this->partie->menaces())->firstWhere('cle', 'suiveur');
+    $compagnon = $this->partie->companions()->sole();
+    $combat = $this->partie->combatEnCours();
+
+    expect($menace['etapes'])->toBe(4)
+        ->and($menace['avancement'])->toBe(1)
+        ->and($compagnon->name)->toBe('Faelon')
+        ->and($compagnon->hp)->toBe(7)
+        ->and($compagnon->combat_value)->toBe(10)
+        // La grille posee par le serveur couvre les cases declarees.
+        ->and($combat['plan']['largeur'])->toBeGreaterThanOrEqual(10)
+        ->and($combat['plan']['hauteur'])->toBeGreaterThanOrEqual(9)
+        ->and(collect($combat['positions'])->pluck('nom')->all())
+        ->toBe(['Elwen', 'Troll']);
 });
 
 it('reclame le plan et les champs complets a un modele qui les a', function (): void {
