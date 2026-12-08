@@ -127,7 +127,9 @@ it('pose chaque lieu dans la toile, sans chevauchement, et sans hasard', functio
 | montre au survol.
 */
 
-it('attache un fait a son lieu depuis la cloture, et le sert a la modale', function (): void {
+it('attache un fait a son lieu DECOUVERT, et le sert a la modale', function (): void {
+    app(CarteDuMonde::class)->lieuOuCree($this->partie, 'La Lampe Borgne');
+
     $this->applier->appliquer($this->tour, [
         'carte' => [
             'faits' => [['lieu' => 'La Lampe Borgne', 'texte' => 'Le forgeron y est mort.']],
@@ -144,8 +146,15 @@ it('attache un fait a son lieu depuis la cloture, et le sert a la modale', funct
     expect($carte['lieux'][0]['faits'])->toBe(['Le forgeron y est mort.']);
 });
 
+it('ne cree pas un lieu pour un fait : savoir le drame ne dit pas ou est la ville', function (): void {
+    app(CarteDuMonde::class)->annoter($this->partie, 'Esgaroth', 'Le dragon l\'a brulee.');
+
+    expect(MapPlace::where('campaign_id', $this->partie->id)->count())->toBe(0);
+});
+
 it('garde les faits les plus recents et borne leur longueur', function (): void {
     $service = app(CarteDuMonde::class);
+    $service->lieuOuCree($this->partie, 'Bree');
 
     // Un roman n'entre pas dans une infobulle.
     $service->annoter($this->partie, 'Bree', str_repeat('a', 500));
@@ -286,6 +295,42 @@ it('trace la route derriere un deplacement, et la marque parcourue', function ()
         ->and($carte['liens'][0]['parcourue'])->toBeTrue();
 });
 
+/**
+ * Realisme demande le 8 decembre 2026 : entendre nommer une ville ne dit
+ * pas ou elle est. Un lieu journalise n'entre plus sur la carte de
+ * lui-meme ; il n'y gagne une position que DECOUVERT, foule ou atteint
+ * par une route indiquee. En attendant, la modale le liste en marge.
+ */
+it('laisse en marge un lieu seulement evoque, sans lui inventer une place', function (): void {
+    $this->applier->appliquer($this->tour, [
+        'journal' => [[
+            'type' => 'lieu',
+            'cle' => 'esgaroth',
+            'titre' => 'Esgaroth',
+            'contenu' => 'Une ville lacustre dont parlent les marchands.',
+        ]],
+    ]);
+
+    expect(MapPlace::where('campaign_id', $this->partie->id)->count())->toBe(0);
+
+    // Decouvrons un premier lieu : Esgaroth reste en marge, evoquee.
+    app(CarteDuMonde::class)->poserLaCompagnie($this->partie, 'Bree');
+
+    $carte = app(CarteDuMonde::class)->pour($this->partie);
+
+    expect(collect($carte['lieux'])->pluck('nom')->all())->toBe(['Bree'])
+        ->and($carte['evoques'])->toBe(['Esgaroth']);
+
+    // Une route indiquee la DECOUVRE : elle quitte la marge et prend
+    // place pres de son origine.
+    app(CarteDuMonde::class)->relier($this->partie, 'Bree', 'Esgaroth');
+
+    $carte = app(CarteDuMonde::class)->pour($this->partie);
+
+    expect(collect($carte['lieux'])->pluck('nom')->all())->toBe(['Bree', 'Esgaroth'])
+        ->and($carte['evoques'])->toBe([]);
+});
+
 it('garde en pointilles une route racontee, jamais parcourue', function (): void {
     app(CarteDuMonde::class)->relier($this->partie, 'Bree', 'Fondcombe');
 
@@ -303,6 +348,7 @@ it('garde en pointilles une route racontee, jamais parcourue', function (): void
 it('date les faits a la date de jeu que le serveur tient deja', function (): void {
     $this->partie->forceFill(['temps' => ['date' => 'Octobre 3015', 'jours_ecoules' => 14]])->save();
 
+    app(CarteDuMonde::class)->lieuOuCree($this->partie, 'Bree');
     app(CarteDuMonde::class)->annoter($this->partie, 'Bree', 'Le forgeron y est mort.');
 
     expect(MapPlace::where('cle', 'bree')->sole()->notes)

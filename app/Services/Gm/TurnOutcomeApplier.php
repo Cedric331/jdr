@@ -1415,15 +1415,13 @@ class TurnOutcomeApplier
                 $meta['date_de_jeu'] = $dateDeJeu;
             }
 
-            // Un lieu journalise entre sur la carte du monde : c'est elle
-            // qui s'enrichit au fil de l'exploration, sans rien demander
-            // de plus au MJ. Les routes viendront de `carte.liens`.
-            if ($type === JournalType::Lieu) {
-                $this->carteDuMonde->lieuOuCree(
-                    $campagne,
-                    (string) ($entree['titre'] ?? $cle),
-                );
-            }
+            // Un lieu journalise N'ENTRE PLUS sur la carte de lui-meme
+            // (realisme demande le 8 decembre 2026) : entendre parler d'une
+            // ville ne dit pas ou elle est. Un lieu ne gagne une position
+            // que DECOUVERT : la compagnie s'y trouve (`carte.positions`,
+            // pose d'ouverture) ou on lui a indique le chemin
+            // (`carte.liens`). Les seulement evoques restent au journal, et
+            // la modale les liste en marge, sans point.
 
             // La cle rend la mise a jour idempotente : le MJ qui revient sur
             // un PNJ met a jour son entree au lieu d'en creer une seconde.

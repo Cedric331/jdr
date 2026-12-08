@@ -207,7 +207,7 @@ class LivreDeCampagne
      * en ligne quand l'ecran les detache : deux mediums, deux typographies,
      * mais les memes donnees serveur.
      *
-     * @return array{lieux: list<array<string, mixed>>, routes: list<array{d: string, parcourue: bool}>}|null
+     * @return array{lieux: list<array<string, mixed>>, routes: list<array{d: string, parcourue: bool}>, evoques: list<string>}|null
      */
     private function carteDuVoyage(Campaign $partie): ?array
     {
@@ -285,6 +285,10 @@ class LivreDeCampagne
             ];
         }
 
-        return ['lieux' => $lieux, 'routes' => $routes];
+        return [
+            'lieux' => $lieux,
+            'routes' => $routes,
+            'evoques' => $donnees['evoques'],
+        ];
     }
 }

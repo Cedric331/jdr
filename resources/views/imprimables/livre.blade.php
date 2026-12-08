@@ -109,6 +109,12 @@
             fill: var(--encre);
         }
         .carte-page .oui-dire { opacity: 0.55; }
+        .carte-page .evoques {
+            font-style: italic;
+            font-size: 0.85rem;
+            color: var(--sourdine);
+            margin-top: 0.4rem;
+        }
 
         /* ---- Les chapitres. ---- */
         .chapitre { page-break-before: always; margin-top: 3rem; }
@@ -281,6 +287,14 @@
                         </g>
                     @endforeach
                 </svg>
+                {{-- Les lieux seulement évoqués n'ont pas de point :
+                     entendre nommer une ville ne dit pas où elle est. --}}
+                @if ($livre['carte']['evoques'] !== [])
+                    <p class="evoques">
+                        Entendus en chemin, sans qu'on sache encore où :
+                        {{ implode(' · ', $livre['carte']['evoques']) }}.
+                    </p>
+                @endif
             </section>
         @endif
 

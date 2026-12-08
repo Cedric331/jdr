@@ -91,6 +91,23 @@ class CarteDuMonde
     }
 
     /**
+     * Un lieu deja sur la carte, par son nom, ou rien.
+     */
+    private function lieuExistant(Campaign $campagne, string $nom): ?MapPlace
+    {
+        $cle = MapPlace::normaliser($nom);
+
+        if ($cle === '') {
+            return null;
+        }
+
+        return MapPlace::query()
+            ->where('campaign_id', $campagne->id)
+            ->where('cle', $cle)
+            ->first();
+    }
+
+    /**
      * Relie deux lieux, sans sens et sans doublon.
      */
     public function relier(Campaign $campagne, string $de, string $vers): void
@@ -205,7 +222,11 @@ class CarteDuMonde
             $texte = "Jour {$jour} : {$texte}";
         }
 
-        $place = $this->lieuOuCree($campagne, $lieu);
+        // Un fait ne CREE pas de lieu : savoir qu'un forgeron est mort a
+        // Bree ne dit pas ou est Bree. Tant que le lieu n'est pas decouvert
+        // (foule, ou route indiquee), le fait appartient au journal, pas a
+        // la carte.
+        $place = $this->lieuExistant($campagne, $lieu);
 
         if ($place === null) {
             return;
@@ -253,7 +274,7 @@ class CarteDuMonde
      * ouverts qui nomment un lieu par leur fait `lieu`, et les routes
      * parcourues se distinguent des routes racontees.
      *
-     * @return array{lieux: list<array<string, mixed>>, liens: list<array{de: int, vers: int, parcourue: bool}>, positions: list<array{personnage: string, lieu: int}>, quetes: list<array{lieu: int, titre: string}>}
+     * @return array{lieux: list<array<string, mixed>>, liens: list<array{de: int, vers: int, parcourue: bool}>, positions: list<array{personnage: string, lieu: int}>, quetes: list<array{lieu: int, titre: string}>, evoques: list<string>}
      */
     public function pour(Campaign $campagne): array
     {
@@ -270,11 +291,25 @@ class CarteDuMonde
         // des infobulles de la fiche.
         $descriptions = [];
 
-        foreach ($campagne->journalEntries()->where('type', JournalType::Lieu)->get(['title', 'content']) as $entree) {
+        // Les lieux dont on a seulement ENTENDU PARLER : au journal, mais
+        // jamais decouverts, donc sans position. La carte les liste en
+        // marge au lieu de leur inventer une place : entendre nommer une
+        // ville ne dit pas ou elle est (realisme du 8 decembre 2026).
+        $evoques = [];
+
+        foreach ($campagne->journalEntries()->where('type', JournalType::Lieu)->orderBy('id')->get(['title', 'content']) as $entree) {
             $cle = MapPlace::normaliser($entree->title);
 
-            if ($cle !== '' && ! isset($descriptions[$cle])) {
+            if ($cle === '') {
+                continue;
+            }
+
+            if (! isset($descriptions[$cle])) {
                 $descriptions[$cle] = $this->extrait($entree->content);
+            }
+
+            if (! $parCle->has($cle)) {
+                $evoques[$cle] = $entree->title;
             }
         }
 
@@ -334,6 +369,7 @@ class CarteDuMonde
                 ])
                 ->all(),
             'quetes' => $quetes,
+            'evoques' => array_values($evoques),
         ];
     }
 

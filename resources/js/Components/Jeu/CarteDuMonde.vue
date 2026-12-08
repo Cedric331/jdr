@@ -660,6 +660,21 @@ const meRetrouver = () => {
                                 {{ marqueur.lieuNom }}
                             </span>
                         </p>
+
+                        <!-- Les lieux dont on a seulement entendu parler :
+                             pas de point sur la toile, entendre nommer une
+                             ville ne dit pas où elle est. La marge le dit,
+                             et c'est une invitation à y aller. -->
+                        <p
+                            v-if="carte?.evoques?.length"
+                            class="mt-1 text-xs italic text-stone-500 dark:text-stone-400"
+                        >
+                            <span class="mention not-italic">
+                                Entendus en chemin
+                            </span>
+                            {{ carte.evoques.join(' · ') }}
+                            — nul ne sait encore où.
+                        </p>
                     </template>
 
                     <p
