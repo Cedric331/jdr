@@ -383,6 +383,49 @@ avec la dictée : les faux moteurs de reconnaissance se fabriquent bien en
 jsdom, et les deux comportements (fermeture à l'envoi, fermeture au
 silence) sont exactement le genre de chose qu'aucun test PHP ne voit.
 
+### 1 sexies. Le temps qu'il fait se voit, il ne se lit pas
+
+Idée de Cédric, 8 décembre : le bandeau du haut porte déjà la date, le
+moment du jour et la météo, mais sous forme d'une ligne de texte
+(« Nous sommes 14e jour depuis Bree · soir · pluie battante »). Une
+**icône**, tout en haut à gauche à côté du texte, donnerait l'information
+d'un coup d'œil, comme la barre de charge dit la surcharge sans qu'on ait
+à faire la soustraction.
+
+Le gisement est déjà là et ne coûte **pas un token** : `temps.moment` et
+`temps.meteo` arrivent par `cloturer_tour`, sont affichés par
+`EtatDeLaTable.vue`, et rien n'est à ajouter au prompt.
+
+**Le point à étudier est la correspondance**, et c'est tout le sujet : ces
+deux champs sont du **texte libre** écrit par le MJ, sans énumération. Deux
+chemins, et le premier est le bon :
+
+- **reconnaître des mots-clés côté navigateur** (pluie, averse, orage,
+  neige, brume, vent, soleil, nuage, gel), sans accents ni casse. Zéro
+  coût, zéro contrainte sur le MJ, et la nuance de sa prose est conservée.
+  **Un mot non reconnu ne donne AUCUNE icône**, jamais celle d'à côté :
+  c'est la règle des infobulles de la fiche, et elle vaut ici. Le texte
+  reste, il n'a jamais menti ;
+- contraindre le schéma par une énumération : coûte des tokens dans
+  `cloturer_tour` à chaque tour, et ferait écrire « pluie » là où le MJ
+  écrivait « une pluie fine qui ne cesse pas ». À écarter.
+
+**Les icônes sont dessinées en SVG dans le composant**, comme partout
+ailleurs : aucune police d'icônes, aucun fichier distant, une partie doit
+pouvoir se jouer sans Internet côté navigateur.
+
+Elles **doublent** un texte déjà présent : `aria-hidden`, et la ligne reste
+la source lisible par un lecteur d'écran.
+
+**Pour le moment du jour, rester sobre.** Un soleil et une lune se
+dessinent facilement, mais la tentation d'aller plus loin (teinter le
+bandeau de l'heure, un dégradé d'aube) est exactement celle que le projet a
+déjà refusée pour le lavis des répliques : on lit cet écran deux heures
+d'affilée. À trancher demain avec Cédric, en montrant les deux.
+
+Un test d'interface, dans `tests/Interface/` : « pluie battante » rend
+l'icône de pluie, un mot inconnu n'en rend aucune.
+
 ### 2. Le nombre de joueurs se choisit à la création
 
 Un plafond posé par l'hôte. Le moteur gère N joueurs sans limite depuis
