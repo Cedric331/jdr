@@ -224,11 +224,22 @@
        d'abord a été rejeté par Cédric (7 décembre 2026) : un fond sous du
        texte qu'on lit deux heures est une surcharge. La réplique garde la
        couleur et la taille du récit ; seule la ligne d'air au-dessus et
-       au-dessous la détache de la narration. */
+       au-dessous la détache de la narration.
+
+       Cette classe est réservée aux répliques SEULES SUR LEUR LIGNE (le
+       serveur le dit, drapeau `seule`). Posée sur une réplique enchâssée
+       dans une phrase, elle laissait l'incise orpheline à la ligne,
+       commençant par une virgule (bug du 8 décembre 2026). */
     .replique-du-mj {
         display: block;
         font-style: italic;
         margin: 1em 0;
+    }
+
+    /* La réplique enchâssée dans une phrase du récit (« ... », dit-il) :
+       l'italique seul, dans le fil du texte, sans marge. */
+    .replique-en-ligne {
+        font-style: italic;
     }
 
     /* Les gestes du récit (Écouter, Copier, Replier), sous chaque

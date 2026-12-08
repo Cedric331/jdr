@@ -50,7 +50,7 @@ it('sert le recit du MJ deja decoupe', function (): void {
         ->assertInertia(fn ($page) => $page
             ->where('messages.0.segments', [
                 ['texte' => 'Il pose la chope. ', 'dialogue' => false],
-                ['texte' => '« Ne montez pas ce soir. »', 'dialogue' => true],
+                ['texte' => '« Ne montez pas ce soir. »', 'dialogue' => true, 'seule' => false],
                 ['texte' => ' Il se détourne.', 'dialogue' => false],
             ]));
 });
@@ -83,7 +83,7 @@ it('decoupe aussi une reponse privee du MJ', function (): void {
     ]);
 
     expect($prive->segments())->toBe([
-        ['texte' => '« Personne ne t’a vue »', 'dialogue' => true],
+        ['texte' => '« Personne ne t’a vue »', 'dialogue' => true, 'seule' => false],
         ['texte' => ', souffle une voix derrière toi.', 'dialogue' => false],
     ]);
 });

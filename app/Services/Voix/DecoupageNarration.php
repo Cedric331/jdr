@@ -81,11 +81,17 @@ class DecoupageNarration
      * garantie qui permet de mettre les repliques en italique sans jamais
      * reecrire ce que le MJ a ecrit.
      *
-     * Les parties restent EN LIGNE, elles ne sont pas des paragraphes :
-     * couper « Bonjour », dit l'aubergiste. en deux blocs laisserait une
-     * virgule orpheline en tete de ligne et se lirait plus mal, pas mieux.
+     * Chaque replique porte en plus `seule` : vraie quand elle occupe sa
+     * ligne a elle, c'est-a-dire quand rien d'autre que du blanc ne la
+     * precede ni ne la suit jusqu'aux sauts de ligne voisins. C'est elle, et
+     * elle seule, que l'ecran detache en bloc avec sa ligne d'air. Une
+     * replique ENCHASSEE dans une phrase (« ... », dit-il, ou Il se
+     * pencha : « ... ») reste en ligne : la detacher laissait son incise
+     * orpheline, commencant par une virgule (bug du 8 decembre 2026). Pas
+     * de liste de verbes d'incise a entretenir : la mise en page du MJ dit
+     * deja ce qu'il voulait.
      *
-     * @return list<array{texte: string, dialogue: bool}>
+     * @return list<array{texte: string, dialogue: bool, seule?: bool}>
      */
     public function marquer(string $texte): array
     {
@@ -103,7 +109,15 @@ class DecoupageNarration
                 $parties[] = ['texte' => $recit, 'dialogue' => false];
             }
 
-            $parties[] = ['texte' => $replique['entier'], 'dialogue' => true];
+            $parties[] = [
+                'texte' => $replique['entier'],
+                'dialogue' => true,
+                'seule' => $this->seuleSurSaLigne(
+                    $texte,
+                    $replique['debut'],
+                    strlen($replique['entier']),
+                ),
+            ];
 
             $curseur = $replique['debut'] + strlen($replique['entier']);
         }
@@ -115,6 +129,21 @@ class DecoupageNarration
         }
 
         return $parties;
+    }
+
+    /**
+     * Une replique est seule sur sa ligne quand ce qui la precede jusqu'au
+     * saut de ligne precedent est vide, et de meme apres. Le calcul se fait
+     * sur le TEXTE ENTIER, pas sur la partie precedente : deux repliques qui
+     * se suivent sur une meme ligne ne sont seules ni l'une ni l'autre.
+     */
+    private function seuleSurSaLigne(string $texte, int $debut, int $longueur): bool
+    {
+        $avant = substr($texte, 0, $debut);
+        $apres = substr($texte, $debut + $longueur);
+
+        return preg_match('/(^|\n)[ \t]*$/D', $avant) === 1
+            && preg_match('/^[ \t]*(\n|$)/D', $apres) === 1;
     }
 
     /**

@@ -74,7 +74,7 @@ class Message extends Model
      * Seul le MJ est concerne : une action de joueur est courte, et rien
      * n'y tient le role du dialogue.
      *
-     * @return list<array{texte: string, dialogue: bool}>|null
+     * @return list<array{texte: string, dialogue: bool, seule?: bool}>|null
      */
     public function segments(): ?array
     {

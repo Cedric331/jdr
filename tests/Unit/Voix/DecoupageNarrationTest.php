@@ -158,7 +158,7 @@ it('garde les guillemets dans la partie affichee', function (): void {
 
     expect($parties)->toBe([
         ['texte' => 'Il souffle. ', 'dialogue' => false],
-        ['texte' => '« Partez. »', 'dialogue' => true],
+        ['texte' => '« Partez. »', 'dialogue' => true, 'seule' => false],
         ['texte' => ' Puis se tait.', 'dialogue' => false],
     ]);
 
@@ -174,7 +174,7 @@ it('laisse l attribution collee a la replique', function (): void {
     // En ligne, pas en blocs : couper ici laisserait une virgule orpheline
     // en tete de ligne, et se lirait plus mal, pas mieux.
     expect($this->decoupage->marquer('« Bonjour », dit l’aubergiste.'))->toBe([
-        ['texte' => '« Bonjour »', 'dialogue' => true],
+        ['texte' => '« Bonjour »', 'dialogue' => true, 'seule' => false],
         ['texte' => ', dit l’aubergiste.', 'dialogue' => false],
     ]);
 });
@@ -184,4 +184,65 @@ it('ne marque rien dans un recit sans replique', function (): void {
 
     expect($this->decoupage->marquer($texte))
         ->toBe([['texte' => $texte, 'dialogue' => false]]);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Seule sur sa ligne, ou enchassee dans la phrase
+|--------------------------------------------------------------------------
+|
+| Bug du 8 decembre 2026 : « Je suis le seul survivant. », dit-il, et
+| l'ecran detachait la replique en bloc, laissant « , dit-il » orphelin a
+| la ligne, commencant par une virgule. La regle : une replique ne prend sa
+| ligne que si elle est SEULE sur la sienne, et c'est la mise en page du MJ
+| qui le dit, pas une liste de verbes d'incise.
+|
+*/
+
+it('marque seule la replique qui occupe sa propre ligne', function (): void {
+    $texte = "Le garde se fige.\n\n« Personne ne passe cette nuit. »\n\nIl ne bouge plus.";
+
+    expect($this->decoupage->marquer($texte))->toBe([
+        ['texte' => "Le garde se fige.\n\n", 'dialogue' => false],
+        ['texte' => '« Personne ne passe cette nuit. »', 'dialogue' => true, 'seule' => true],
+        ['texte' => "\n\nIl ne bouge plus.", 'dialogue' => false],
+    ]);
+});
+
+it('marque seule une narration reduite a sa replique', function (): void {
+    expect($this->decoupage->marquer('« Partez. »'))->toBe([
+        ['texte' => '« Partez. »', 'dialogue' => true, 'seule' => true],
+    ]);
+});
+
+it('garde en ligne la replique enchassee, avant comme apres l incise', function (): void {
+    // L'incise suit (« ... », dit-il) ou precede (Il se pencha : « ... ») :
+    // dans les deux cas la replique appartient a sa phrase.
+    $avecIncise = $this->decoupage->marquer(
+        "« Je suis le seul survivant, à ce qu'il paraît. », dit-il d'une voix basse.",
+    );
+
+    $apresDeuxPoints = $this->decoupage->marquer(
+        'Il se pencha : « Ne montez pas ce soir. »',
+    );
+
+    expect($avecIncise[0])->toMatchArray(['dialogue' => true, 'seule' => false])
+        ->and($apresDeuxPoints[1])->toMatchArray(['dialogue' => true, 'seule' => false]);
+});
+
+it('ne marque seule aucune de deux repliques partageant une ligne', function (): void {
+    $parties = $this->decoupage->marquer('« Pars. » « Jamais. »');
+    $dialogues = array_values(array_filter($parties, fn (array $p): bool => $p['dialogue']));
+
+    expect($dialogues)->toHaveCount(2)
+        ->and($dialogues[0]['seule'])->toBeFalse()
+        ->and($dialogues[1]['seule'])->toBeFalse();
+});
+
+it('tolere le blanc residuel autour d une replique seule', function (): void {
+    // Un espace oublie en fin de ligne ne doit pas faire basculer la mise
+    // en page : seul un CARACTERE visible enchasse une replique.
+    $parties = $this->decoupage->marquer("Il entre.\n  « Dehors. »  \nIl sort.");
+
+    expect($parties[1])->toMatchArray(['dialogue' => true, 'seule' => true]);
 });
