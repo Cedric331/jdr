@@ -6,7 +6,6 @@ namespace App\Console\Commands;
 
 use App\Enums\AiPurpose;
 use App\Enums\CampaignRole;
-use App\Enums\CharacterKind;
 use App\Enums\JournalType;
 use App\Enums\MessageChannel;
 use App\Enums\TurnParticipationStatus;
@@ -46,16 +45,13 @@ use Illuminate\Support\Str;
  */
 class BancDEssaiCommand extends Command
 {
+    use Concerns\VerificationsDeBanc;
+
     protected $signature = 'jdr:banc
         {--modele=claude-haiku-5-5 : Le modele qui tient la table}
         {--systeme=dnd5e : Le jeu}';
 
     protected $description = 'Joue un scenario piege contre la vraie API et verifie chaque aspect du MJ (narration, fiches, des, inventaire, combat, temps, carte)';
-
-    /** @var list<array{tour: int, label: string, etat: string, detail: string}> */
-    private array $verdicts = [];
-
-    private bool $echecDur = false;
 
     public function handle(
         CampaignService $parties,
@@ -442,35 +438,6 @@ class BancDEssaiCommand extends Command
         ];
     }
 
-    /**
-     * @param  array<string, mixed>  $reponses
-     */
-    private function creerLaFiche(
-        CharacterService $personnages,
-        Campaign $campagne,
-        User $joueur,
-        array $reponses,
-    ): ?Character {
-        $nom = (string) $reponses['nom'];
-
-        $personnage = $personnages->demander($campagne, $joueur, $reponses);
-        // Repartition deleguee au MJ : c'est le chemin le plus exigeant
-        // pour lui, le capital a composer dans les bornes.
-        $personnage = $personnages->repartir($personnage, null);
-        $personnage->refresh();
-
-        if (! $personnage->estPrete()) {
-            $this->verif(0, "La fiche de {$nom} s'ecrit", false, 'dur',
-                'statut '.$personnage->sheet_status->value);
-
-            return null;
-        }
-
-        $this->verif(0, "La fiche de {$nom} s'ecrit", true, 'dur');
-
-        return $personnage;
-    }
-
     private function verifierLesFiches(Character $aldric, Character $lyra): void
     {
         $fa = $aldric->sheet;
@@ -540,101 +507,10 @@ class BancDEssaiCommand extends Command
         ];
     }
 
-    private function inventaireDe(Character $p): string
-    {
-        return implode(', ', $this->nomsDInventaire($p));
-    }
-
-    /** @return list<string> */
-    private function nomsDInventaire(Character $p): array
-    {
-        return collect((array) ($p->sheet['inventaire'] ?? []))
-            ->map(fn ($o) => mb_strtolower(trim(is_array($o) ? (string) ($o['nom'] ?? '') : (string) $o)))
-            ->filter()
-            ->values()
-            ->all();
-    }
-
-    private function argentDe(Character $p): int
-    {
-        return (int) ($p->sheet['argent_po'] ?? $p->sheet['argent_pa'] ?? 0);
-    }
-
-    private function pvDe(Character $p): int
-    {
-        return (int) data_get($p->sheet, 'pv.actuels', 0);
-    }
-
-    private function pvAdverses(Campaign $c): string
-    {
-        return collect((array) ($c->combatEnCours()['adversaires'] ?? []))
-            ->map(fn ($a) => ($a['nom'] ?? '?').':'.($a['pv'] ?? '?'))
-            ->implode(' ');
-    }
-
-    private function positionsDe(Campaign $c): string
-    {
-        return $c->characters()
-            ->where('kind', CharacterKind::Pj)
-            ->orderBy('name')
-            ->pluck('map_place_id', 'name')
-            ->map(fn ($v, $k) => "{$k}:{$v}")
-            ->implode(' ');
-    }
-
-    private function verif(int $tour, string $label, bool $ok, string $gravite, string $detail = ''): void
-    {
-        $etat = $ok ? 'ok' : ($gravite === 'dur' ? 'echec' : 'attendu');
-
-        if (! $ok && $gravite === 'dur') {
-            $this->echecDur = true;
-        }
-
-        $this->verdicts[] = compact('tour', 'label', 'etat', 'detail');
-
-        $this->line(match ($etat) {
-            'ok' => "  <info>✓</info> {$label}",
-            'attendu' => "  <comment>△</comment> {$label}".($detail !== '' ? " <comment>({$detail})</comment>" : ''),
-            default => "  <error>✗</error> {$label}".($detail !== '' ? " <error>({$detail})</error>" : ''),
-        });
-    }
-
-    private function section(string $titre): void
-    {
-        $this->newLine();
-        $this->line("<options=bold>— {$titre}</>");
-    }
-
     private function conclure(Campaign $campagne): int
     {
-        $appels = AiCall::query()->where('campaign_id', $campagne->id)->get();
+        $this->tableauDesCouts($campagne);
 
-        $this->newLine();
-        $this->line('<options=bold>— Bilan</>');
-        $this->table(
-            ['Usage', 'Appels', 'Sortie moy.', 'AR moy.', 'Coût total'],
-            $appels->groupBy('purpose')->map(fn ($g, $p) => [
-                $p,
-                $g->count(),
-                (int) $g->avg('output_tokens'),
-                round((float) $g->avg('allers_retours'), 1) ?: '—',
-                number_format((float) $g->sum('cost_usd'), 4).' $',
-            ])->values()->all(),
-        );
-
-        $durs = collect($this->verdicts)->where('etat', 'echec')->count();
-        $attendus = collect($this->verdicts)->where('etat', 'attendu')->count();
-        $oks = collect($this->verdicts)->where('etat', 'ok')->count();
-
-        $this->line(sprintf(
-            'Verifications : <info>%d ok</info>, <comment>%d attendues non tenues</comment>, <error>%d echecs durs</error>. Cout total : %s $.',
-            $oks,
-            $attendus,
-            $durs,
-            number_format((float) $appels->sum('cost_usd'), 4),
-        ));
-        $this->line("La partie du banc reste en base : {$campagne->slug} (make fresh pour nettoyer).");
-
-        return $this->echecDur ? self::FAILURE : self::SUCCESS;
+        return $this->syntheseEtCode($campagne);
     }
 }
