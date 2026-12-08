@@ -19,6 +19,7 @@ use App\Services\Ai\NarrationInterrompue;
 use App\Services\Gm\ContextBuilder;
 use App\Services\Gm\CostGuard;
 use App\Services\Gm\GardeDesAcquisitions;
+use App\Services\Gm\GardeDesJets;
 use App\Services\Gm\GardeDuSecret;
 use App\Services\Gm\GuardDecision;
 use App\Services\Gm\MemoryCompactor;
@@ -118,8 +119,14 @@ class ResoudreTourJob implements ShouldQueue
                 // corrige dans la meme boucle ; l'application finale
                 // filtrera ce qui resterait. Resolu ici plutot qu'injecte
                 // dans handle, pour la meme raison que GardeDuSecret.
-                validerCloture: fn (array $cloture): array => app(GardeDesAcquisitions::class)
-                    ->refus($tour, $cloture),
+                // Deux gardes au meme crochet : l'acquisition sans source,
+                // et la tentative tranchee sans de. La seconde ne regarde
+                // que les modeles prescriptifs, Opus lancant deja les
+                // siens et payant ses allers-retours bien plus cher.
+                validerCloture: fn (array $cloture): array => [
+                    ...app(GardeDesAcquisitions::class)->refus($tour, $cloture),
+                    ...app(GardeDesJets::class)->refus($tour, $cloture, $contexte->modele),
+                ],
             );
 
             $tampon->terminer();

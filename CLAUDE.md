@@ -469,14 +469,29 @@ consécutifs, et 64 % des tours portant le rappel non accentué contre
 sa sortie, puis se copie lui-même dans les tours récents. Les consignes
 du projet sont donc accentuées, même si le code autour ne l'est pas.
 
-**Ce qui ne se gagne pas par une consigne : les dés.** Haiku 5.5 lance
-0,8 à 1,5 dé par tour selon l'exécution, Opus 3,17, sur le même script.
-Une huitième règle impérative (« un jet n'est pas une option ») a été
-ajoutée et **n'a pas déplacé le chiffre au-delà de la variance** :
-quatre exécutions du même scénario donnent 0,78, 0,97, 1,32 et 1,45. Ce
-n'est ni l'effort (testé), ni la clôture allégée (testée) : c'est un
-trait du modèle, qui tranche dans la prose ce qu'un jet devait décider.
-Le combler demanderait un verrou côté serveur, pas une consigne de plus.
+**Les dés ne se gagnent pas par une consigne, mais par un verrou.**
+Haiku 5.5 tranchait dans la prose ce qu'un jet devait décider : **29 %
+de ses tours se résolvaient sans un seul dé**, contre 17 % chez Opus.
+Une huitième règle impérative n'a rien donné (quatre exécutions du même
+scénario : 0,78 / 0,97 / 1,32 / 1,45 jet par tour, la variance avale
+l'effet), pas plus que l'effort ou la clôture allégée, tous deux testés.
+
+`GardeDesJets` fait donc ce que le prompt ne savait pas faire : au même
+crochet que `GardeDesAcquisitions`, un tour qui se clôt **sans aucun
+jet** alors qu'un joueur a *tenté* quelque chose revient au MJ, l'action
+citée. Mesuré : **20 % de tours sans jet, le niveau d'Opus**, et les
+conséquences portées aux fiches montent de 0,20 à 0,30 par tour, parce
+qu'un jet de plus est un échec possible de plus.
+
+Trois bornes, et chacune évite un dégât. Elle ne regarde **que les
+modèles prescriptifs** : Opus lance déjà les siens et paie ses
+allers-retours bien plus cher (décision de Cédric). Elle ne se déclenche
+que sur un tour à **zéro jet**, jamais action par action : les règles
+disent « aucun jet pour une action banale ou sûre », et un MJ qui fait
+lancer pour traverser une pièce est pire qu'un MJ qui ne lance pas
+assez. Et c'est un **rappel, pas un veto** : le MJ peut clôturer à
+nouveau sans jet, c'est son arbitrage. On ne veut pas d'un modèle qui
+lance des dés pour se débarrasser du garde.
 
 Et trois verrous dans le code, parce qu'une règle qui dépend de la
 vigilance du modèle n'est pas une règle : **la réponse en texte seul est
@@ -1838,7 +1853,7 @@ se resynthétise à l'identique.
 
 **État : les quatre phases sont écrites et le parcours de jeu est complet,
 de la création d'une partie à son épilogue.**
-1 181 tests, 14 737 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
+1 188 tests, 14 748 assertions. `make check` (Pint, Prettier, PHPStan niveau 6,
 tests) passe. Aucun test n'appelle la vraie API : `FakeNarrationProvider` et
 `FakeSummaryProvider` sont liés en test et tant que `ANTHROPIC_API_KEY` est vide.
 
