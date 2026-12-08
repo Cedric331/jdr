@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\Gm\ContextBuilder;
 use App\Services\Gm\ToolRegistry;
 use App\Services\Gm\TurnOutcomeApplier;
+use App\Services\Jeu\CarteDuMonde;
 use App\Systemes\Registre;
 
 /**
@@ -206,6 +207,44 @@ it('rend l etat au MJ dans le bloc du tour courant', function (): void {
         // sauter le cache de tout ce qui le suit.
         ->and($systeme->contenu)->not->toContain('Initiative')
         ->and($tourCourant->cachable)->toBeFalse();
+});
+
+/**
+ * Les positions connues sont rappelees a CHAQUE tour, comme la date : le
+ * serveur les tient, le MJ ne declare que les changements. Sans ce rappel,
+ * il oubliait ou en etait chacun et les fanions de la carte ne bougeaient
+ * plus, et sur une table dispersee il ne savait plus qui est ou. Jamais
+ * dans le prefixe en cache, et pas une ligne quand personne n'est place.
+ */
+it('rappelle au MJ la position de chaque personnage, hors du cache', function (): void {
+    $autre = User::factory()->create(['name' => 'Thrain']);
+    $this->partie->members()->attach($autre->id, ['role' => CampaignRole::Joueur->value]);
+    Character::factory()->create([
+        'campaign_id' => $this->partie->id,
+        'user_id' => $autre->id,
+        'name' => 'Thrain',
+    ]);
+
+    // La compagnie est DISPERSEE : chaque personnage a sa ligne.
+    $carte = app(CarteDuMonde::class);
+    $carte->positionner($this->partie, 'Elwen', 'Bree');
+    $carte->positionner($this->partie, 'Thrain', 'Fondcombe');
+
+    $blocs = app(ContextBuilder::class)->construire($this->tour->fresh())->blocs;
+    $tourCourant = collect($blocs)->firstWhere('nom', 'tour_courant');
+    $systeme = collect($blocs)->firstWhere('nom', 'systeme');
+
+    expect($tourCourant->contenu)
+        ->toContain('Positions connues : Elwen — Bree ; Thrain — Fondcombe')
+        ->toContain('carte.positions')
+        ->and($systeme->contenu)->not->toContain('Positions connues');
+});
+
+it('ne dit rien des positions quand personne n est place', function (): void {
+    $blocs = app(ContextBuilder::class)->construire($this->tour->fresh())->blocs;
+
+    expect(collect($blocs)->firstWhere('nom', 'tour_courant')->contenu)
+        ->not->toContain('Positions connues');
 });
 
 /*

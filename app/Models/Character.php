@@ -82,6 +82,13 @@ class Character extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** Ou le personnage se trouve sur la carte du monde, si on le sait. */
+    /** @return BelongsTo<MapPlace, $this> */
+    public function mapPlace(): BelongsTo
+    {
+        return $this->belongsTo(MapPlace::class);
+    }
+
     /** @return HasMany<CharacterRevision, $this> */
     public function revisions(): HasMany
     {

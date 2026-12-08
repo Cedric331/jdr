@@ -1052,6 +1052,28 @@ class ContextBuilder
             ]));
         }
 
+        // Les positions connues, rappelees a CHAQUE tour comme la date : le
+        // serveur les tient, le MJ les corrige. Sans ce rappel, il oubliait
+        // ou en etait chacun, et les fanions de la carte ne bougeaient
+        // plus ; avec lui, il n'envoie que les CHANGEMENTS, jamais toute la
+        // carte. La compagnie peut etre dispersee, chaque personnage a sa
+        // ligne. Vide, pas un token, et ce bloc vit hors du prefixe cache.
+        $positions = $campagne->characters()
+            ->where('status', CharacterStatus::Vivant)
+            ->whereNotNull('map_place_id')
+            ->with('mapPlace:id,name')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Character $p): string => "{$p->name} — {$p->mapPlace?->name}")
+            ->filter()
+            ->all();
+
+        if ($positions !== []) {
+            $lignes[] = 'Positions connues : '.implode(' ; ', $positions)
+                .'. Si un personnage n\'y est plus, envoie sa nouvelle '
+                .'position dans `carte.positions` a la cloture.';
+        }
+
         $combat = $campagne->combatEnCours();
 
         // Le meme signal que pour le combat, mais hors combat, et seulement
