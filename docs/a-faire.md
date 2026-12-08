@@ -500,6 +500,56 @@ vides, c'est le marqueur qui est trop discret et il faut l'affirmer.
 Ne pas aller plus loin que ça : Cédric le dit lui-même pour les
 pointillés, « si c'est pas possible, ne va pas trop loin ».
 
+### 1 decies. Le canal privé doit se voir, et se reprendre
+
+Demande de Cédric le 8 décembre : il écrit au MJ en privé en croyant
+parler à la table. Trois gestes, et un quatrième qu'il faut nommer.
+
+**Le canal retombe en public après la validation.** Rien ne le remet
+aujourd'hui : l'onglet choisi au tour précédent est encore là au tour
+suivant, et c'est précisément là que le joueur ne regarde plus. Le
+composeur sait déjà réagir à la validation (`watch(jAiJoue)`, qui coupe
+le micro) : même crochet.
+
+**Le canal doit se voir sans qu'on le cherche.** Aujourd'hui il n'est
+marqué que par un filet de laiton sous l'onglet actif, « comme un signet »
+— discret par construction, et le bouton d'envoi est le même gris dans les
+trois canaux. À changer :
+
+- le **libellé du bouton** dit le destinataire : « Envoyer au MJ » en
+  privé, « Envoyer à la table » en public ;
+- et le **fond du champ de saisie** change avec le canal, dans la palette
+  de la maison (laiton, parchemin, encre), pas dans les ambres et les
+  rouges d'usine. Une teinte sourde suffit : on écrit là-dedans deux
+  heures.
+
+**Le message privé se retire tant que le tour n'est pas validé**, et c'est
+permis pour une raison précise qu'il faut écrire, sinon on le refusera
+demain au nom d'une autre règle. Le projet dit qu'« un message se lit et
+se masque, il ne se réécrit pas » — mais cette règle protège ce que le
+**MJ a déjà lu** et sur quoi il a pu bâtir un tour. Or un tour se résout
+en **un seul appel, à la fin** : avant la résolution, le MJ n'a rien lu,
+et rien n'a été bâti. Le message peut donc disparaître sans mentir à
+personne.
+
+Les bornes, elles, ne se négocient pas : **son** message, **`prive_mj`
+seulement**, et **avant** la validation et la résolution. Un message
+**public** est déjà parti à toute la table en direct, il ne se rattrape
+pas ; le hors-jeu non plus.
+
+**Retirer, pas modifier.** Supprimer puis réécrire fait le même service en
+un geste de plus et garde la grammaire du projet. Et une **vraie**
+suppression plutôt qu'un masquage : rien ne l'a consommé, et un message
+masqué qui resterait en base obligerait `ContextBuilder` à l'écarter — un
+filtre de plus sur le chemin du prompt est exactement là où les fuites se
+logent.
+
+**Le piège en miroir, à ne pas oublier** : la même étourderie existe dans
+l'autre sens, écrire son action dans le **hors-jeu**, où le MJ ne la lira
+jamais, puisque ce canal n'est pas chargé du tout. Les repères visuels
+doivent donc distinguer les **trois** canaux, pas seulement signaler le
+privé.
+
 ### 1 ter. Le MJ sert le monde, pas la commande du joueur
 
 **Constaté par Cédric le 8 décembre.** Il avait répondu « explorer le
