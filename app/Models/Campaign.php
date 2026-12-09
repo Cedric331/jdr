@@ -83,6 +83,15 @@ class Campaign extends Model
         // dollars par mois a raison de dix seances, ce qui ne justifie pas
         // de brider le recit.
         'longueur_narration' => 'long',   // sobre | court | moyen | long
+        // QUI PAIE les tours de cette table (9 decembre 2026).
+        //
+        // `tour_de_role` par defaut : le cout passe d'un joueur a l'autre,
+        // en sautant ceux qui n'ont plus de tours. Une table est une
+        // affaire commune, et faire porter une campagne entiere a l'hote
+        // le ferait renoncer a inviter. `hote` fait l'inverse : il assume
+        // tout, ce qui a son sens quand il invite des gens qui n'ont pas
+        // de bourse.
+        'paiement' => 'tour_de_role',   // tour_de_role | hote
         // PLAFOND, pas quota : on ne paie que ce que le MJ ecrit vraiment.
         //
         // UNE NARRATION NE SE TRONQUE JAMAIS, decision actee : si le MJ

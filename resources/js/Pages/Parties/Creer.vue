@@ -11,6 +11,9 @@ const props = defineProps({
     jeux: Array,
     defauts: Object,
     modeles: Array,
+    // L'économie tourne-t-elle, et ce compte est-il facturable ? Sinon le
+    // choix du payeur n'a rien à régler et ne s'affiche pas.
+    economieActive: { type: Boolean, default: false },
 });
 
 const form = useForm({
@@ -32,8 +35,24 @@ const form = useForm({
         voix_openai_enabled: true,
         // Éteint par défaut : chercher quoi faire fait partie du jeu.
         indices_mj: false,
+        // Le tour de rôle par défaut : une table est une affaire commune.
+        paiement: 'tour_de_role',
     },
 });
+
+/** Qui assume le coût des tours. Proposé seulement si l'économie tourne. */
+const PAIEMENTS = [
+    {
+        valeur: 'tour_de_role',
+        libelle: 'À tour de rôle',
+        aide: 'Le coût passe d’un joueur à l’autre, en sautant ceux qui n’ont plus de tours. La table joue tant qu’un seul peut payer.',
+    },
+    {
+        valeur: 'hote',
+        libelle: 'Vous assumez tout',
+        aide: 'Vous payez chaque tour. À choisir quand vous invitez des joueurs qui n’ont pas de bourse.',
+    },
+];
 
 const submit = () => form.post(route('parties.store'));
 
@@ -258,6 +277,40 @@ const reglesChoisies = computed(() => jeuChoisi.value?.regles ?? null);
                                 </p>
                             </div>
                         </div>
+
+                        <!-- QUI PAIE. Le tour de rôle par défaut : une
+                             table est une affaire commune, et faire porter
+                             une campagne entière à l'hôte le ferait
+                             renoncer à inviter. -->
+                        <fieldset
+                            v-if="economieActive"
+                            class="mt-6 border-t border-parchemin-200 pt-5 dark:border-encre-700"
+                        >
+                            <legend class="mention">Qui paie les tours</legend>
+
+                            <label
+                                v-for="choix in PAIEMENTS"
+                                :key="choix.valeur"
+                                class="mt-2 flex items-start gap-2"
+                            >
+                                <input
+                                    type="radio"
+                                    :value="choix.valeur"
+                                    v-model="form.settings.paiement"
+                                    class="mt-1 border-parchemin-200 text-amber-600 focus:ring-amber-500 dark:border-encre-700"
+                                />
+                                <span
+                                    class="text-sm text-stone-700 dark:text-stone-300"
+                                >
+                                    {{ choix.libelle }}
+                                    <span
+                                        class="block text-xs text-stone-500 dark:text-stone-400"
+                                    >
+                                        {{ choix.aide }}
+                                    </span>
+                                </span>
+                            </label>
+                        </fieldset>
 
                         <label class="mt-6 flex items-start gap-2">
                             <input

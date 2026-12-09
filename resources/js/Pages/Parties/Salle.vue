@@ -86,6 +86,10 @@ const props = defineProps({
 
     // Ce que SON personnage laisserait au monde, à confirmer.
     chronique: { type: Object, default: null },
+
+    // Qui paie les tours de cette table, et ce qu'elle peut encore jouer.
+    // Null quand rien n'est facturé : l'écran n'a alors rien à montrer.
+    paiement: { type: Object, default: null },
 });
 
 const page = usePage();
@@ -1553,36 +1557,93 @@ const copier = async () => {
                         </ul>
                     </div>
 
-                    <ul v-else class="space-y-1 p-4">
-                        <li
-                            v-for="joueur in joueurs"
-                            :key="joueur.id"
-                            class="flex items-center gap-2 text-sm"
-                        >
-                            <span
-                                class="h-2 w-2 rounded-full"
-                                :class="
-                                    store.estEnLigne(joueur.id)
-                                        ? 'bg-emerald-500'
-                                        : 'bg-stone-300'
-                                "
-                                :title="
-                                    store.estEnLigne(joueur.id)
-                                        ? 'En ligne'
-                                        : 'Hors ligne'
-                                "
-                            ></span>
-                            <span class="text-stone-800 dark:text-stone-200">{{
-                                joueur.nom
-                            }}</span>
-                            <span
-                                v-if="joueur.role === 'hote'"
-                                class="text-xs text-stone-400 dark:text-stone-500"
+                    <div v-else class="p-4">
+                        <ul class="space-y-1">
+                            <li
+                                v-for="joueur in joueurs"
+                                :key="joueur.id"
+                                class="flex items-center gap-2 text-sm"
                             >
-                                hôte
+                                <span
+                                    class="h-2 w-2 shrink-0 rounded-full"
+                                    :class="
+                                        store.estEnLigne(joueur.id)
+                                            ? 'bg-emerald-500'
+                                            : 'bg-stone-300'
+                                    "
+                                    :title="
+                                        store.estEnLigne(joueur.id)
+                                            ? 'En ligne'
+                                            : 'Hors ligne'
+                                    "
+                                ></span>
+                                <span
+                                    class="text-stone-800 dark:text-stone-200"
+                                    >{{ joueur.nom }}</span
+                                >
+                                <span
+                                    v-if="joueur.role === 'hote'"
+                                    class="text-xs text-stone-400 dark:text-stone-500"
+                                >
+                                    hôte
+                                </span>
+
+                                <!-- La bourse de chacun, en tours. Au tour
+                                     de rôle, la table joue sur une cagnotte
+                                     commune : savoir qui est à sec est ce
+                                     qui permet de décider de recharger. -->
+                                <template v-if="joueur.tours !== null">
+                                    <span
+                                        v-if="paiement?.prochain === joueur.id"
+                                        class="ml-auto shrink-0 rounded border border-laiton-400/60 px-1.5 text-[10px] uppercase tracking-wide text-laiton-700 dark:border-laiton-600/60 dark:text-laiton-400"
+                                        title="C'est lui qui paie le prochain tour"
+                                    >
+                                        paie
+                                    </span>
+                                    <span
+                                        class="shrink-0 font-mono text-xs tabular-nums"
+                                        :class="[
+                                            paiement?.prochain === joueur.id
+                                                ? ''
+                                                : 'ml-auto',
+                                            joueur.tours > 0
+                                                ? 'text-stone-500 dark:text-stone-400'
+                                                : 'text-cire-600 dark:text-cire-400',
+                                        ]"
+                                        :title="`${joueur.tours} tour(s) dans sa bourse`"
+                                    >
+                                        {{ joueur.tours }}
+                                    </span>
+                                </template>
+                            </li>
+                        </ul>
+
+                        <!-- Ce que la table peut encore jouer, et qui le
+                             paie. Sans cette ligne, le tour de rôle serait
+                             une mécanique invisible. -->
+                        <p
+                            v-if="paiement"
+                            class="mt-3 border-t border-parchemin-200 pt-2 text-xs leading-relaxed text-stone-500 dark:border-encre-700 dark:text-stone-400"
+                        >
+                            <template v-if="paiement.mode === 'hote'">
+                                L'hôte assume le coût de la table.
+                            </template>
+                            <template v-else>
+                                Le coût passe d'un joueur à l'autre, en sautant
+                                ceux qui n'ont plus de tours.
+                            </template>
+                            <span class="mt-1 block">
+                                Un tour coûte
+                                {{ paiement.prix }}
+                                {{ paiement.prix > 1 ? 'tours' : 'tour' }} ; la
+                                table en a
+                                <strong class="font-medium">{{
+                                    paiement.total
+                                }}</strong>
+                                devant elle.
                             </span>
-                        </li>
-                    </ul>
+                        </p>
+                    </div>
                 </div>
             </aside>
         </div>

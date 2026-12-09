@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Ai\Contracts\SpeechProvider;
 use App\Services\Economie\Bourse;
+use App\Services\Economie\PayeurDeLaTable;
 use App\Services\Gm\CostGuard;
 use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\CarteDuMonde;
@@ -165,6 +166,10 @@ class CampaignController extends Controller
                 ->filter()
                 ->values(),
             'defauts' => Campaign::REGLAGES_PAR_DEFAUT,
+            // Le choix du payeur ne se pose que si cette table sera
+            // facturee : economie allumee, et hote qui n'est pas
+            // administrateur (ses tables sont offertes).
+            'economieActive' => Bourse::active() && ! $admin,
             // Le choix du modele vient du registre, pas d'une liste en dur :
             // activer ou retirer un modele est un geste d'administration.
             'modeles' => AiModel::disponiblesPour(AiUsage::Narration)
@@ -204,6 +209,7 @@ class CampaignController extends Controller
             'settings.style_visuel' => ['nullable', 'string', 'max:300'],
             'settings.voix_openai_enabled' => ['nullable', 'boolean'],
             'settings.indices_mj' => ['nullable', 'boolean'],
+            'settings.paiement' => ['nullable', 'in:tour_de_role,hote'],
         ]);
 
         $partie = $this->parties->creer(Auth::user(), $donnees);
@@ -342,6 +348,7 @@ class CampaignController extends Controller
                         'tours' => app(Bourse::class)->solde($partie->owner),
                         'dotation' => (int) $partie->owner->jetons_dotation,
                     ] : null,
+                    'paiement' => (string) $partie->reglage('paiement'),
                     // Le budget de la seance, la ou le message de refus
                     // promet qu'il se regle : il n'existait que dans
                     // l'administration, et l'hote devait quitter la table
@@ -502,13 +509,27 @@ class CampaignController extends Controller
                     ->exists(),
             ],
             'joueurs' => $partie->members()
-                ->get(['users.id', 'users.name'])
-                ->map(fn ($u) => [
+                ->get(['users.id', 'users.name', 'users.is_admin',
+                    'users.jetons_mois', 'users.jetons_recharge'])
+                ->map(fn (User $u) => [
                     'id' => $u->id,
                     'nom' => $u->name,
                     'role' => $u->pivot->role,
                     'actif' => (bool) $u->pivot->active,
+                    // Ce qu'il reste dans sa bourse, en tours. Visible de
+                    // TOUTE la table, et c'est voulu : au tour de role, la
+                    // partie se joue sur une cagnotte commune, et personne
+                    // ne peut decider de recharger sans voir qui est a sec.
+                    // Null hors economie : pas une colonne de zeros.
+                    'tours' => $partie->facturee()
+                        ? app(Bourse::class)->solde($u)
+                        : null,
                 ]),
+            // Qui paie quoi a cette table. Null quand rien n'est facture :
+            // l'ecran n'a alors rien a montrer.
+            'paiement' => $partie->facturee()
+                ? app(PayeurDeLaTable::class)->etatDeLaTable($partie)
+                : null,
             // LE FIL, par fenetre de tours. Il se chargeait en entier,
             // ou presque : au vingt-neuvieme tour d'une vraie partie,
             // trois heures de recit arrivaient pour qu'on en lise le
@@ -741,6 +762,10 @@ class CampaignController extends Controller
             // seconde fois a la lecture, contre le catalogue du moteur en
             // service, qui peut avoir change depuis.
             'voix_imposee' => ['sometimes', 'nullable', 'string', 'max:40'],
+            // Qui paie les tours. Se change en pleine partie : une table
+            // dont la cagnotte s'epuise doit pouvoir basculer sur l'hote
+            // sans recreer la partie.
+            'paiement' => ['sometimes', 'in:tour_de_role,hote'],
         ]);
 
         $partie->update([

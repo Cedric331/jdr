@@ -265,14 +265,37 @@ it('refuse le tour quand la bourse est vide, et le dit a la table', function ():
 
     $tour = $tour->fresh();
 
+    // Au tour de role (le defaut), le refus parle de LA TABLE : dire
+    // « la bourse de l'hote » ferait chercher au mauvais endroit.
     expect($tour->budget_refused_at)->not->toBeNull()
         ->and(AiCall::where('status', AiCallStatus::Refuse)->first()->error_payload['motif'])
-        ->toContain('bourse');
+        ->toContain('Plus personne à la table');
 
     // Le message systeme previent la table, et aucun appel n'est parti.
     expect($partie->messages()->where('author_type', AuthorType::Systeme)
-        ->where('content', 'like', '%bourse%')->exists())->toBeTrue()
+        ->where('content', 'like', '%payer%')->exists())->toBeTrue()
         ->and(AiCall::where('status', AiCallStatus::Ok)->count())->toBe(0);
+});
+
+it('fait payer le tour par le joueur dont c est le tour, pas par l hote', function (): void {
+    allumerLEconomie();
+
+    $hote = User::factory()->create();
+
+    [$partie, $tour, $joueur] = tableFacturee($hote);
+
+    // L'hote est a sec, le joueur a de quoi : au tour de role, la table
+    // joue quand meme, et c'est lui qui paie.
+    $this->bourse->crediterMensualite($joueur, 10);
+
+    $this->mj->repondra(narration: 'La porte cede.');
+
+    resoudreLeTourFacture($tour->id, $this->mj);
+
+    expect(AiCall::where('status', AiCallStatus::Ok)->count())->toBe(1)
+        ->and($this->bourse->solde($joueur->fresh()))->toBe(9)
+        ->and($this->bourse->solde($hote->fresh()))->toBe(0)
+        ->and(JetonMouvement::where('motif', 'debit')->value('user_id'))->toBe($joueur->id);
 });
 
 it('avertit la table une seule fois quand il reste moins du cinquieme de la dotation', function (): void {

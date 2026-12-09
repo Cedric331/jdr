@@ -18,6 +18,7 @@ use App\Services\Ai\Pricing\CostCalculator;
 use App\Services\Ai\PromptContext;
 use App\Services\Ai\TokenEstimator;
 use App\Services\Economie\Bourse;
+use App\Services\Economie\PayeurDeLaTable;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -210,13 +211,21 @@ class CostGuard
         // La bourse se verifie AVANT l'appel, comme les plafonds : refuser
         // apres coup serait payer l'appel qu'on refuse. Le debit, lui,
         // n'a lieu qu'au succes, dans enregistrer().
+        //
+        // Qui paie depend du reglage de la table : l'hote, ou le joueur
+        // dont c'est le tour. Le refus n'arrive que lorsque PERSONNE ne
+        // peut payer (voir PayeurDeLaTable).
         if ($refus === null && $facturee && $objet->facturable()) {
             $prix = (int) $modele->cout_jetons;
 
-            if (! app(Bourse::class)->peutPayer($campagne->owner, $prix)) {
-                $refus = 'La bourse de la table est vide : il faut '
-                    .$prix.' jeton(s) pour ce geste. La boutique permet de '
-                    .'recharger, et l\'abonnement se renouvelle à sa date anniversaire.';
+            if (app(PayeurDeLaTable::class)->pour($campagne, $prix) === null) {
+                $refus = $campagne->reglage('paiement') === 'hote'
+                    ? 'La bourse de l\'hôte est vide : il faut '.$prix.' tour(s) '
+                        .'pour ce geste. La boutique permet de recharger, et '
+                        .'l\'abonnement se renouvelle à sa date anniversaire.'
+                    : 'Plus personne à la table n\'a de quoi payer ce geste ('
+                        .$prix.' tour(s)). La boutique permet de recharger, et '
+                        .'les abonnements se renouvellent à leur date anniversaire.';
             }
         }
 
@@ -398,13 +407,33 @@ class CostGuard
 
         $campagne = $trace->campaign;
 
-        if ($campagne === null || ! $campagne->facturee() || $campagne->owner === null) {
+        if ($campagne === null || ! $campagne->facturee()) {
             return;
         }
 
         $prix = (int) (AiModel::parIdentifiant($trace->model)?->cout_jetons ?? 1);
 
-        app(Bourse::class)->debiter($campagne->owner, $prix, $campagne, $trace);
+        // Le payeur se redesigne ici plutot que de voyager depuis la
+        // verification : entre les deux, personne n'a pu payer pour CETTE
+        // partie (le tour est en cours), donc la rotation rend le meme
+        // joueur. Et si sa bourse a fondu ailleurs entre-temps, c'est le
+        // suivant qui paie, ce qui est le comportement voulu.
+        $payeur = app(PayeurDeLaTable::class)->pour($campagne, $prix);
+
+        if ($payeur === null) {
+            // Personne ne peut plus payer un geste pourtant rendu : on ne
+            // fabrique pas une dette, on journalise. Le tour suivant sera
+            // refuse par la verification d'avant-appel.
+            Log::warning('Geste rendu sans payeur solvable', [
+                'campagne' => $campagne->id,
+                'appel' => $trace->id,
+                'prix_jetons' => $prix,
+            ]);
+
+            return;
+        }
+
+        app(Bourse::class)->debiter($payeur, $prix, $campagne, $trace);
     }
 
     /**

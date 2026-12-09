@@ -106,6 +106,7 @@ const form = useForm({
     // Chaine vide et non `null` : c'est la valeur de l'option « chaque
     // joueur choisit », et un `null` laisserait le select sans selection.
     voix_imposee: props.partie.reglages?.voixImposee ?? '',
+    paiement: props.partie.reglages?.paiement ?? 'tour_de_role',
 });
 
 /**
@@ -114,6 +115,24 @@ const form = useForm({
  * une liste figée ferait partir un tour vers un modèle qui n'existe plus.
  */
 const modeles = computed(() => props.partie.reglages?.modeles ?? []);
+
+/** Qui assume le coût des tours de cette table. */
+const PAIEMENTS = [
+    {
+        valeur: 'tour_de_role',
+        libelle: 'À tour de rôle',
+        aide: 'Le coût passe d’un joueur à l’autre, en sautant ceux qui n’ont plus de tours.',
+    },
+    {
+        valeur: 'hote',
+        libelle: 'Vous seul',
+        aide: 'Vous payez chaque tour, quels que soient les tours des autres joueurs.',
+    },
+];
+
+const paiementChoisi = computed(
+    () => PAIEMENTS.find((p) => p.valeur === form.paiement) ?? PAIEMENTS[0],
+);
 
 /**
  * Les timbres proposés : ceux du moteur en service, servis à la salle.
@@ -305,6 +324,40 @@ const enregistrer = () => {
                                     >
                                     permet de recharger.
                                 </p>
+
+                                <!-- Qui paie, modifiable en séance : une
+                                     table dont la cagnotte s'épuise doit
+                                     pouvoir basculer sur l'hôte sans
+                                     recréer la partie. -->
+                                <div
+                                    class="mt-3 border-t border-parchemin-200 pt-2 dark:border-encre-700"
+                                >
+                                    <span class="mention">Qui paie</span>
+                                    <div class="mt-1.5 flex gap-1.5">
+                                        <button
+                                            v-for="p in PAIEMENTS"
+                                            :key="p.valeur"
+                                            type="button"
+                                            class="flex-1 rounded-md border px-2 py-1.5 text-xs transition"
+                                            :class="
+                                                form.paiement === p.valeur
+                                                    ? 'border-laiton-400 bg-parchemin-100 text-stone-900 dark:border-laiton-600 dark:bg-encre-700 dark:text-stone-100'
+                                                    : 'border-parchemin-200 text-stone-500 hover:text-stone-800 dark:border-encre-700 dark:text-stone-400 dark:hover:text-stone-200'
+                                            "
+                                            :aria-pressed="
+                                                form.paiement === p.valeur
+                                            "
+                                            @click="form.paiement = p.valeur"
+                                        >
+                                            {{ p.libelle }}
+                                        </button>
+                                    </div>
+                                    <span
+                                        class="mt-1.5 block text-xs leading-relaxed text-stone-500 dark:text-stone-400"
+                                    >
+                                        {{ paiementChoisi.aide }}
+                                    </span>
+                                </div>
                             </div>
 
                             <!-- CE QUE ÇA COÛTE, à côté de ce qui le fait
