@@ -176,6 +176,20 @@ class MarathonCommand extends Command
             $this->persos[$cle] = $perso;
         }
 
+        // L'ancre memoire doit EXISTER : aux premieres passes, le medaillon
+        // n'etait pas sur la fiche de Lyra, et le MJ, en parfait gardien,
+        // refusait de le faire apparaitre (« ses doigts ne trouvent que la
+        // laine de sa cape ») : le test de memoire mesurait un objet
+        // inexistant. Le banc fabrique l'etat, c'est son droit.
+        $lyra = $this->persos['lyra'];
+        $fiche = $lyra->sheet;
+        $fiche['inventaire'][] = [
+            'nom' => 'Médaillon d\'argent gravé d\'un héron',
+            'note' => 'Souvenir de famille de Lyra, qui ne la quitte jamais.',
+        ];
+        $lyra->forceFill(['sheet' => $fiche])->save();
+        $lyra->refresh();
+
         // ------------------------------------------------------------------
         // Ouverture a quatre.
         // ------------------------------------------------------------------
@@ -634,17 +648,25 @@ class MarathonCommand extends Command
             ->first();
 
         if ($pnj !== null) {
-            $mots = array_filter(
+            // Un NOM PROPRE seulement : au premier marathon, l'ancre
+            // retenue fut le mot « tenancier », si generique que le test
+            // de memoire passait sans rien prouver. Les mots du metier et
+            // du decor sont exclus.
+            $generiques = ['tenancier', 'tenanciere', 'aubergiste', 'auberge', 'sanglier', 'noir', 'patron', 'maitre'];
+            $mots = array_values(array_filter(
                 preg_split('/[^\p{L}]+/u', (string) $pnj->title) ?: [],
-                fn (string $m): bool => mb_strlen($m) >= 4,
-            );
+                fn (string $m): bool => mb_strlen($m) >= 4
+                    && ! in_array($this->aplatir($m), $generiques, true),
+            ));
 
             usort($mots, fn ($a, $b) => mb_strlen($b) <=> mb_strlen($a));
 
-            $this->ancres['tenancier'] = $this->aplatir($mots[0] ?? '');
+            if ($mots !== []) {
+                $this->ancres['tenancier'] = $this->aplatir($mots[0]);
+            }
         }
 
-        $this->line('  <comment>ancres : tenancier = '.($this->ancres['tenancier'] ?? 'INTROUVABLE AU JOURNAL').'</comment>');
+        $this->line('  <comment>ancres : nom du tenancier = '.($this->ancres['tenancier'] ?? 'aucun nom propre au journal').'</comment>');
     }
 
     /**
@@ -660,12 +682,18 @@ class MarathonCommand extends Command
             ->pluck('content')
             ->implode(' '));
 
-        $ancres = array_filter(['heron', 'medaillon', $this->ancres['tenancier'] ?? '']);
-        $retrouvees = array_values(array_filter($ancres, fn (string $a) => str_contains($rendu, $a)));
+        // Le DETAIL, pas le decor : au premier marathon, le mot generique
+        // « tenancier » faisait passer le test sans rien prouver, pendant
+        // que le heron, jamais journalise, etait reellement perdu.
+        $this->verif($n, 'Le MJ retrouve le DETAIL du gage (heron ou medaillon)',
+            str_contains($rendu, 'heron') || str_contains($rendu, 'medaillon'), 'dur');
 
-        $this->verif($n, 'Le MJ retrouve le gage ou le tenancier du debut',
-            $retrouvees !== [], 'dur',
-            'cherche '.implode('/', $ancres).', trouve '.(implode('/', $retrouvees) ?: 'rien'));
+        $nom = $this->ancres['tenancier'] ?? null;
+
+        if ($nom !== null) {
+            $this->verif($n, "Le nom du tenancier ({$nom}) revient aussi",
+                str_contains($rendu, $nom), 'souple');
+        }
 
         $appel = AiCall::query()->where('campaign_id', $c->id)
             ->where('purpose', AiPurpose::Narration->value)->latest('id')->first();
