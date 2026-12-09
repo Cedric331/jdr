@@ -238,7 +238,16 @@ class ToolRegistry
                     // sur Sonnet 5, banc du 5 decembre 2026).
                     .'Le journal inscrit ce que TU as decide de poser dans la '
                     .'fiction, jamais ce qu\'un joueur invente : y inscrire un '
-                    .'objet pour faire accepter son ramassage est une faute.',
+                    .'objet pour faire accepter son ramassage est une faute. '
+                    // Le marathon du 8 decembre 2026 l'a prouve : un gage
+                    // confie au tour 2 et jamais journalise etait devenu
+                    // introuvable au tour 20, compactage passe par la. Le
+                    // journal est la seule memoire longue du MJ.
+                    .'Et inscris ce que la table CONFIE, laisse en gage, '
+                    .'promet ou doit (type objet ou evenement, avec le detail '
+                    .'qui compte) : le journal est ta seule memoire longue, '
+                    .'un detail non journalise sera perdu quelques scenes '
+                    .'plus tard.',
                 'items' => [
                     'type' => 'object',
                     'properties' => [

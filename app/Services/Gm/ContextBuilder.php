@@ -273,6 +273,15 @@ class ContextBuilder
         toi. Ce que tu ne déclares pas, la table ne le voit pas, et le
         serveur ne peut pas le tenir pour toi.
 
+        10. Le journal est ta SEULE mémoire longue : dans quelques scènes,
+        tout ce qui n'y est pas inscrit aura disparu de ta vue, résumés
+        compris. Inscris DÈS LE TOUR MÊME ce qui devra être retrouvé plus
+        tard : l'objet confié ou laissé en gage, avec son détail exact, la
+        promesse faite, la dette, le rendez-vous pris. Et quand on te
+        demande un détail du passé que tu ne vois plus, cherche-le avec
+        `rechercher_journal` AVANT de répondre : mieux vaut une ligne
+        relue qu'un à-peu-près.
+
         Rappel final, le plus important : tant que tu n'as pas appelé
         `cloturer_tour`, tu n'as pas répondu.
         TXT;
