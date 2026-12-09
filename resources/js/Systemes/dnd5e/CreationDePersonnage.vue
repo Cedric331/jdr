@@ -567,7 +567,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                         >
                             {{ r.nom
                             }}<template v-if="r.bonus">
-                                — {{ r.bonus }}</template
+                                ({{ r.bonus }})</template
                             >
                         </option>
                     </select>
@@ -633,7 +633,7 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                         >
                             {{ s.nom
                             }}<template v-if="s.bonus">
-                                — {{ s.bonus }}</template
+                                ({{ s.bonus }})</template
                             >
                         </option>
                     </select>
@@ -773,11 +773,6 @@ const rejoindre = () => router.get(route('parties.show', props.partie.slug));
                             :value="metier"
                         ></option>
                     </datalist>
-                    <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
-                        Ce qu'il faisait avant : le maître du jeu en tire ses
-                        compétences d'appoint, son équipement de départ et son
-                        passé.
-                    </p>
                 </div>
 
                 <div>

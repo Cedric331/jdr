@@ -1,5 +1,6 @@
 <script setup>
 import GuestLayout from '@/Layouts/GuestLayout.vue';
+import Checkbox from '@/Components/Checkbox.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
@@ -30,6 +31,8 @@ const form = useForm({
     email: props.email ?? '',
     password: '',
     password_confirmation: '',
+    cgu: false,
+    age_minimum: false,
 });
 
 const submit = () => {
@@ -145,6 +148,48 @@ const submit = () => {
                     class="mt-2"
                     :message="form.errors.password_confirmation"
                 />
+            </div>
+
+            <!-- Les deux engagements de l'inscription. Des cases, pas une
+                 ligne de bas de page : une acceptation qui ne se coche pas
+                 ne se prouve pas. Et la transparence voulue par le
+                 règlement IA se dit ici aussi, avant de créer le compte. -->
+            <div class="space-y-3 pt-2">
+                <label class="flex items-start gap-3">
+                    <Checkbox
+                        v-model:checked="form.cgu"
+                        name="cgu"
+                        class="mt-0.5"
+                    />
+                    <span class="text-sm text-stone-600 dark:text-stone-400">
+                        J'accepte les
+                        <Link
+                            :href="route('conditions-generales')"
+                            class="underline underline-offset-2"
+                            >conditions d'utilisation</Link
+                        >
+                        et la
+                        <Link
+                            :href="route('confidentialite')"
+                            class="underline underline-offset-2"
+                            >politique de confidentialité</Link
+                        >, et je sais que le maître du jeu est une intelligence
+                        artificielle.
+                    </span>
+                </label>
+                <InputError :message="form.errors.cgu" />
+
+                <label class="flex items-start gap-3">
+                    <Checkbox
+                        v-model:checked="form.age_minimum"
+                        name="age_minimum"
+                        class="mt-0.5"
+                    />
+                    <span class="text-sm text-stone-600 dark:text-stone-400">
+                        J'ai quinze ans ou plus.
+                    </span>
+                </label>
+                <InputError :message="form.errors.age_minimum" />
             </div>
 
             <div class="flex items-center justify-end pt-2">

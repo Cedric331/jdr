@@ -63,6 +63,58 @@ return [
 
     /*
     |---------------------------------------------------------------------
+    | Economie des abonnes (decisions du 9 decembre 2026, docs/offres.md)
+    |---------------------------------------------------------------------
+    |
+    | La monnaie du site est le jeton : 1 jeton = 1 tour de table avec le
+    | modele des abonnes. L'INTERRUPTEUR, lui, vit dans `app_settings`
+    | (`economie_active`, eteint par defaut) : tant qu'il est coupe, rien
+    | ne change pour personne. Les tables dont l'hote est administrateur
+    | ne sont jamais facturees et gardent le registre des modeles.
+    |
+    | Les identifiants Stripe (`price_...`) viennent du tableau de bord
+    | Stripe : un produit par palier et par recharge. Vides, la boutique
+    | s'affiche mais ne vend pas.
+    |
+    */
+    'economie' => [
+        // Le modele servi aux tables facturees, quel que soit le reglage
+        // de la partie. Introuvable ou inactif : le defaut du registre
+        // reprend la main, le jeu ne se bloque jamais pour un identifiant.
+        'modele_abonnes' => env('JDR_MODELE_ABONNES', 'claude-haiku-4-5'),
+
+        // L'essai gratuit : credite une fois, a la creation du compte.
+        'jetons_offerts_inscription' => (int) env('JDR_JETONS_OFFERTS', 30),
+
+        // L'avertissement part quand il reste moins que cette part de la
+        // derniere dotation mensuelle.
+        'alerte_restant_pourcent' => (int) env('JDR_ALERTE_RESTANT_POURCENT', 20),
+
+        // 1 EUR = 70 jetons en abonnement, 60 en recharge : la recharge
+        // depanne, l'abonnement reste le bon plan.
+        'paliers' => [
+            'feu_de_camp' => [
+                'nom' => 'Le Feu de camp',
+                'prix_eur' => 5,
+                'jetons' => 350,
+                'stripe_price' => env('STRIPE_PRIX_FEU_DE_CAMP'),
+            ],
+            'veillee' => [
+                'nom' => 'La Veillée',
+                'prix_eur' => 15,
+                'jetons' => 1050,
+                'stripe_price' => env('STRIPE_PRIX_VEILLEE'),
+            ],
+        ],
+        'recharges' => [
+            ['prix_eur' => 5, 'jetons' => 300, 'stripe_price' => env('STRIPE_PRIX_RECHARGE_5')],
+            ['prix_eur' => 10, 'jetons' => 600, 'stripe_price' => env('STRIPE_PRIX_RECHARGE_10')],
+            ['prix_eur' => 20, 'jetons' => 1200, 'stripe_price' => env('STRIPE_PRIX_RECHARGE_20')],
+        ],
+    ],
+
+    /*
+    |---------------------------------------------------------------------
     | Assemblage du prompt
     |---------------------------------------------------------------------
     |
@@ -298,6 +350,26 @@ return [
     // (site non professionnel, l'hebergeur repond de son identite), mais
     // un courriel de contact est du. A faire pointer vers une vraie boite.
     'contact' => env('JDR_CONTACT', 'contact@web-discovery.fr'),
+
+    // L'identite PROFESSIONNELLE de l'editeur. Tant que `nom` est vide,
+    // les mentions legales gardent l'anonymat de l'art. 6 III-2 LCEN
+    // (edition non professionnelle) : cet anonymat devient ILLEGAL au
+    // premier euro encaisse. Remplir ces champs (et designer un mediateur
+    // de la consommation) fait partie de l'ouverture de la boutique, au
+    // meme titre que les cles Stripe : c'est un reglage, pas un
+    // deploiement.
+    'editeur' => [
+        'nom' => env('JDR_EDITEUR_NOM'),
+        'statut' => env('JDR_EDITEUR_STATUT', 'Entrepreneur individuel'),
+        'siren' => env('JDR_EDITEUR_SIREN'),
+        'adresse' => env('JDR_EDITEUR_ADRESSE'),
+        // Le mediateur de la consommation, obligatoire pour vendre a des
+        // particuliers (art. L612-1 du code de la consommation) :
+        // l'adhesion se souscrit aupres d'un mediateur agree, puis son nom
+        // et son site s'inscrivent ici.
+        'mediateur_nom' => env('JDR_MEDIATEUR_NOM'),
+        'mediateur_site' => env('JDR_MEDIATEUR_SITE'),
+    ],
 
     // Au bout de combien d'heures de tour ouvert la table relance ses
     // absents par courriel. Une relance par joueur et par tour, jamais

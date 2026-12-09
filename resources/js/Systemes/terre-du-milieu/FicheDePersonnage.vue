@@ -175,7 +175,7 @@ const PROGRESSION = [
     {
         cle: 'defense',
         libelle: 'Défense',
-        valeur: () => sheet.value.defense ?? '—',
+        valeur: () => sheet.value.defense ?? '·',
     },
     { cle: 'niveau', libelle: 'Niveau', valeur: () => sheet.value.niveau ?? 1 },
     { cle: 'xp', libelle: 'XP', valeur: () => sheet.value.xp ?? 0 },
@@ -572,7 +572,7 @@ const gloseObjet = (objet) => {
                         <template v-else>{{ libelle }}</template>
                     </dt>
                     <dd class="font-mono text-stone-800 dark:text-stone-200">
-                        {{ sheet.caracteristiques?.[cle] ?? '—' }}
+                        {{ sheet.caracteristiques?.[cle] ?? '·' }}
                     </dd>
                 </div>
             </dl>

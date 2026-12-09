@@ -290,5 +290,40 @@ const erreur = computed(() => page.props.flash?.erreur ?? null);
         <main>
             <slot />
         </main>
+
+        <!-- Les pages légales n'étaient accessibles qu'aux visiteurs : un
+             joueur connecté ne repasse jamais par l'accueil, il doit pouvoir
+             relire ce qu'il a accepté sans se déconnecter. -->
+        <footer class="relative mx-auto px-4 pb-6 pt-10 sm:px-6 lg:px-8">
+            <p class="text-center text-xs text-stone-400 dark:text-stone-600">
+                <Link
+                    :href="route('mentions-legales')"
+                    class="rounded underline-offset-2 transition hover:underline"
+                >
+                    Mentions légales
+                </Link>
+                <span class="px-1" aria-hidden="true">·</span>
+                <Link
+                    :href="route('confidentialite')"
+                    class="rounded underline-offset-2 transition hover:underline"
+                >
+                    Confidentialité
+                </Link>
+                <span class="px-1" aria-hidden="true">·</span>
+                <Link
+                    :href="route('conditions-generales')"
+                    class="rounded underline-offset-2 transition hover:underline"
+                >
+                    Conditions d'utilisation
+                </Link>
+                <span class="px-1" aria-hidden="true">·</span>
+                <Link
+                    :href="route('conditions-de-vente')"
+                    class="rounded underline-offset-2 transition hover:underline"
+                >
+                    Conditions de vente
+                </Link>
+            </p>
+        </footer>
     </div>
 </template>

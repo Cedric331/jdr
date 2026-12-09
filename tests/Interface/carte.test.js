@@ -97,7 +97,7 @@ describe('CarteDuMonde', () => {
         expect(toile.querySelectorAll('path').length).toBeGreaterThan(0);
         // La légende dit les noms en entier : un fanion se repère, il ne
         // se lit pas.
-        expect(document.body.textContent).toContain('Aldric — Fondcombe');
+        expect(document.body.textContent).toContain('Aldric : Fondcombe');
     });
 
     it('s ouvre centrée sur mon fanion, et le bouton y ramène', async () => {

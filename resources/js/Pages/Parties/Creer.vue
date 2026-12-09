@@ -102,7 +102,7 @@ const reglesChoisies = computed(() => jeuChoisi.value?.regles ?? null);
                                 {{ jeu.nom
                                 }}{{
                                     jeu.reservee
-                                        ? ' — réservé à l’administration'
+                                        ? ' (réservé à l’administration)'
                                         : ''
                                 }}
                             </option>

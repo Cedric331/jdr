@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\Courrier\CourrierSortant;
+use App\Services\Jeu\ExportDeCompte;
 use App\Services\Jeu\PreferencesDeNotification;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\JsonResponse;
@@ -106,13 +108,48 @@ class ProfileController extends Controller
     {
         $request->user()->fill($request->validated());
 
-        if ($request->user()->isDirty('email')) {
+        // Sans transport, on ne retire pas une verification qu'on ne
+        // pourrait pas redonner : le compte resterait dans un entre-deux
+        // dont rien ne le sortirait (voir CourrierSortant).
+        $adresseChangee = $request->user()->isDirty('email')
+            && CourrierSortant::peutPartir();
+
+        if ($adresseChangee) {
             $request->user()->email_verified_at = null;
         }
 
         $request->user()->save();
 
+        // La verification remise a zero sans courriel laissait le compte
+        // dans un entre-deux muet : la nouvelle adresse recoit son lien
+        // tout de suite, c'est elle qu'il faut prouver desormais.
+        if ($adresseChangee) {
+            $request->user()->sendEmailVerificationNotification();
+        }
+
         return Redirect::route('profile.edit');
+    }
+
+    /**
+     * Tout ce que le site sait de ce compte, en un fichier JSON.
+     *
+     * La portabilite du compte entier, en libre service : l'identite, les
+     * preferences, les acceptations, et chaque partie ou le joueur a sa
+     * place, aux memes scopes que le fil. L'export par partie reste, c'est
+     * lui que pointe le courriel de corbeille ; celui-ci est la reponse a
+     * « donnez-moi tout », qui passait avant par un courriel au contact.
+     */
+    public function exporter(Request $request, ExportDeCompte $export): JsonResponse
+    {
+        return response()->json(
+            $export->pour($request->user()),
+            200,
+            [
+                'Content-Disposition' => 'attachment; filename="jdr-mes-donnees-'
+                    .now()->format('Y-m-d').'.json"',
+            ],
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        );
     }
 
     /**

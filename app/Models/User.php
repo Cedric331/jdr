@@ -10,6 +10,7 @@ use App\Services\Jeu\HospitaliteService;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,24 +20,31 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
+use Laravel\Cashier\Billable;
 
 /**
  * @property int $id
  * @property string $name
  * @property string $email
  * @property ?Carbon $email_verified_at
+ * @property ?Carbon $cgu_acceptees_at
+ * @property ?Carbon $age_minimum_declare_at
  * @property string $password
  * @property bool $is_admin
  * @property ?array<string, bool> $notifications
+ * @property int $jetons_mois
+ * @property int $jetons_recharge
+ * @property int $jetons_dotation
+ * @property ?Carbon $jetons_alerte_envoyee_at
  * @property ?Carbon $created_at
  * @property ?Carbon $updated_at
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use Billable, HasFactory, Notifiable;
 
     /**
      * Un compte qui part ne doit emporter ni la table des autres ni y
@@ -75,6 +83,10 @@ class User extends Authenticatable implements FilamentUser
     {
         return [
             'email_verified_at' => 'datetime',
+            // Les preuves de l'inscription : conditions acceptees, age
+            // minimum declare. Posees a la creation, jamais modifiees.
+            'cgu_acceptees_at' => 'datetime',
+            'age_minimum_declare_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
             // La copie de compte des preferences d'affichage (theme,
@@ -84,6 +96,7 @@ class User extends Authenticatable implements FilamentUser
             // Les familles de courriels que ce compte accepte. Null vaut
             // « toutes » : rejoindre une table ne demande aucun reglage.
             'notifications' => 'array',
+            'jetons_alerte_envoyee_at' => 'datetime',
         ];
     }
 

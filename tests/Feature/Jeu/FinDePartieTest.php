@@ -139,6 +139,35 @@ it('clot une partie en brouillon sans payer d epilogue', function (): void {
     Bus::assertNotDispatched(ConclurePartieJob::class);
 });
 
+it('dit a la salle que l epilogue s ecrit, puis que c est fini', function (): void {
+    Bus::fake([ConclurePartieJob::class]);
+
+    // Le clic pose le marqueur : entre lui et l'epilogue rendu, l'hote
+    // doit VOIR que son geste a pris, comme pour l'ouverture.
+    $this->actingAs($this->hote)
+        ->post(route('parties.terminer', $this->partie), ['motif' => 'Fin.']);
+
+    expect($this->partie->fresh()->conclusion_requested_at)->not->toBeNull();
+
+    $this->actingAs($this->joueur)
+        ->get(route('parties.show', $this->partie))
+        ->assertInertia(fn ($page) => $page->where('partie.conclusionEnCours', true));
+
+    // Et le job, quel que soit son chemin, le releve en fermant.
+    $this->mj->repondra(narration: 'Fin du voyage.');
+
+    (new ConclurePartieJob($this->partie->id, 'Fin.'))->handle(
+        app(ConclusionPromptBuilder::class),
+        app(CostGuard::class),
+        $this->mj,
+    );
+
+    $partie = $this->partie->fresh();
+
+    expect($partie->conclusion_requested_at)->toBeNull()
+        ->and($partie->status)->toBe(CampaignStatus::Terminee);
+});
+
 /*
 |--------------------------------------------------------------------------
 | L'epilogue

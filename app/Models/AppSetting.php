@@ -71,6 +71,7 @@ class AppSetting extends Model
             'images_enabled' => 'Illustrations (OpenAI)',
             'voix_openai_enabled' => 'Voix du MJ payante (OpenAI)',
             'inscription_publique' => 'Inscription publique',
+            'economie_active' => 'Économie des abonnés (jetons)',
             default => $this->cle,
         };
     }
@@ -87,6 +88,10 @@ class AppSetting extends Model
             'inscription_publique' => 'Active, n\'importe qui peut creer un compte '
                 .'depuis l\'accueil. Coupe, on n\'entre plus que par un lien '
                 .'d\'invitation, comme avant.',
+            'economie_active' => 'Active, les tables dont l\'hote n\'est pas '
+                .'administrateur jouent sur le modele des abonnes et chaque geste '
+                .'facturable debite la bourse de l\'hote. Coupe, rien n\'est '
+                .'facture et le registre des modeles s\'applique a tous.',
             default => '',
         };
     }

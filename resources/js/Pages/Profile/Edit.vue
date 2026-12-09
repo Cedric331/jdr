@@ -1,6 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import DeleteUserForm from './Partials/DeleteUserForm.vue';
+import MesDonnees from './Partials/MesDonnees.vue';
 import PreferencesLecture from './Partials/PreferencesLecture.vue';
 import PreferencesNotifications from './Partials/PreferencesNotifications.vue';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm.vue';
@@ -39,6 +40,7 @@ const SECTIONS = [
     { ancre: 'mot-de-passe', libelle: 'Mot de passe' },
     { ancre: 'lecture', libelle: 'Lecture et thème' },
     { ancre: 'notifications', libelle: 'Notifications' },
+    { ancre: 'donnees', libelle: 'Mes données' },
     { ancre: 'quitter', libelle: 'Quitter la table', grave: true },
 ];
 
@@ -144,6 +146,15 @@ const choisir = (ancre) => {
                                 props.notifications.incompressibles
                             "
                         />
+                    </section>
+
+                    <section
+                        v-show="ongletActif === 'donnees'"
+                        id="section-donnees"
+                        role="tabpanel"
+                        class="feuille grain-papier p-6 sm:p-9"
+                    >
+                        <MesDonnees />
                     </section>
 
                     <!-- La zone grave porte la cire dès sa bordure : on sait

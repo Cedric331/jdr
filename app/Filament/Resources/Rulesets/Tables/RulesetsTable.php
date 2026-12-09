@@ -84,7 +84,7 @@ class RulesetsTable
                     }),
                 TextColumn::make('source_path')
                     ->label('Fichier source')
-                    ->placeholder('—')
+                    ->placeholder('·')
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('created_at')
                     ->label('Importée')

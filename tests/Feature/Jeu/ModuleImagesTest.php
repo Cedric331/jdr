@@ -38,7 +38,10 @@ it('ne genere rien et ne coute rien', function (): void {
 it('exige les deux interrupteurs pour s allumer', function (bool $global, bool $partie, bool $attendu): void {
     interrupteurGlobal('images_enabled', $global);
 
+    // L'hote est administrateur : les images lui sont reservees depuis le
+    // 9 decembre 2026, et c'est InterrupteursTest qui teste la reservation.
     $campagne = Campaign::factory()->create([
+        'owner_id' => User::factory()->admin()->create()->id,
         'settings' => [...Campaign::REGLAGES_PAR_DEFAUT, 'images_enabled' => $partie],
     ]);
 
@@ -68,7 +71,9 @@ it('n ajoute pas demande_image au schema de cloturer_tour quand il est eteint', 
 it('ajoute demande_image seulement quand les deux interrupteurs sont actifs', function (): void {
     interrupteurGlobal('images_enabled', true);
 
-    $partie = Campaign::factory()->avecImages()->create();
+    $partie = Campaign::factory()->avecImages()->create([
+        'owner_id' => User::factory()->admin()->create()->id,
+    ]);
 
     expect(schemaCloturerTour($partie)['properties'])->toHaveKey('demande_image');
 });
@@ -190,6 +195,7 @@ it('traduit la qualite pour le modele demande', function (
     ]);
 
     $partie = Campaign::factory()->create([
+        'owner_id' => User::factory()->admin()->create()->id,
         'settings' => [...Campaign::REGLAGES_PAR_DEFAUT, 'images_enabled' => true],
     ]);
 

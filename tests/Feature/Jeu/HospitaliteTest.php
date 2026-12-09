@@ -7,9 +7,12 @@ use App\Enums\CampaignRole;
 use App\Enums\CampaignStatus;
 use App\Enums\CharacterKind;
 use App\Enums\CharacterStatus;
+use App\Enums\MessageChannel;
 use App\Mail\TableConfiee;
 use App\Models\Campaign;
 use App\Models\Character;
+use App\Models\Invitation;
+use App\Models\Message;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
 
@@ -142,6 +145,44 @@ it('ne touche ni au personnage ni au fil d une partie terminee', function (): vo
     expect($personnage->fresh()->kind)->toBe(CharacterKind::Pj)
         ->and($personnage->fresh()->status)->toBe(CharacterStatus::Vivant)
         ->and($partie->messages()->where('author_type', AuthorType::Systeme)->count())->toBe(0);
+});
+
+it('efface le nom du partant des messages systeme, et de la seulement', function (): void {
+    [$partie, $hote, $joueur] = tableADeux($this);
+
+    // Le message systeme d'une arrivee porte le nom du joueur en toutes
+    // lettres ; la prose d'un autre joueur peut le porter aussi, mais
+    // c'est sa parole, elle reste anonymisee sans etre reecrite.
+    $systeme = Message::factory()->for($partie)->create([
+        'author_type' => AuthorType::Systeme,
+        'channel' => MessageChannel::Public,
+        'user_id' => null,
+        'content' => 'Brenna rejoint la table et prépare son personnage.',
+    ]);
+    $prose = Message::factory()->for($partie)->create([
+        'user_id' => $hote->id,
+        'channel' => MessageChannel::Public,
+        'content' => 'Je fais signe à Brenna de me suivre.',
+    ]);
+
+    $joueur->delete();
+
+    expect($systeme->fresh()->content)
+        ->toBe('un joueur parti rejoint la table et prépare son personnage.')
+        ->and($prose->fresh()->content)
+        ->toBe('Je fais signe à Brenna de me suivre.');
+});
+
+it('supprime les invitations qui portent l adresse du compte supprime', function (): void {
+    [, , $joueur] = tableADeux($this);
+
+    $laSienne = Invitation::factory()->create(['email' => $joueur->email]);
+    $uneAutre = Invitation::factory()->create(['email' => 'autre@exemple.fr']);
+
+    $joueur->delete();
+
+    expect(Invitation::query()->whereKey($laSienne->id)->exists())->toBeFalse()
+        ->and(Invitation::query()->whereKey($uneAutre->id)->exists())->toBeTrue();
 });
 
 it('transfere aussi une partie terminee : les autres gardent leur lecture', function (): void {

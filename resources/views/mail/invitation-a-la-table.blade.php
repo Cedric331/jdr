@@ -5,9 +5,10 @@
 une partie de **{{ $jeu }}**.
 
 Chacun joue de chez soi, à son rythme ; le maître du jeu est tenu par
-Claude, qui décrit le monde, lance les dés et se souvient de tout. Vous
-créerez votre personnage en répondant à quelques questions, ou en
-laissant le maître du jeu s'en charger.
+Claude, une intelligence artificielle qui décrit le monde, arbitre les
+règles et se souvient de tout, pendant que les dés sont tirés par le
+serveur. Vous créerez votre personnage en répondant à quelques questions,
+ou en laissant le maître du jeu s'en charger.
 
 <x-mail::button :url="$lien">
 Rejoindre la table

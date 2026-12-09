@@ -1526,6 +1526,15 @@ tour courant (comme le combat et la date, jamais dans le préfixe en cache) :
 il ne déclare que les changements, jamais toute la carte. La modale (bouton
 « Carte ») demande son JSON à l'ouverture.
 
+**La carte est aussi un OBJET du jeu** (9 décembre 2026) : l'onglet
+« Carte » du panneau de droite ne montre la toile qu'au joueur qui
+possède une carte dans son inventaire (`Character::possedeUneCarte()`,
+le mot entier, sans casse ni accents), et le bouton de l'en-tête suit la
+même règle. Le serveur, lui, dresse la carte en arrière-plan dans tous
+les cas : cachée, jamais figée. La toile vit dans `ToileDeCarte`,
+partagée entre la modale et l'onglet ; un clic sur une ville épingle sa
+description EN ENTIER, le survol n'en montre que trois lignes.
+
 **Un lieu seulement évoqué n'entre pas sur la carte** (réalisme demandé le
 8 décembre 2026) : entendre nommer une ville ne dit pas où elle est. Un
 lieu ne gagne une position que **découvert** : la compagnie s'y trouve
@@ -1776,6 +1785,95 @@ en entrée de journal que toute la table voit. Opus, lui, refuse d'instinct.
 - Tout ce que `cloturer_tour` renvoie est **validé côté serveur** : schéma,
   bornes (PV entre 0 et le maximum), existence du personnage. Un changement
   invalide est rejeté et journalisé.
+
+## Conformité (RGPD, règlement IA), lot du 9 décembre 2026
+
+Construite en préalable à l'offre payante. Ce qui en tient le code :
+
+- **Trois pages légales publiques** : mentions, confidentialité, CGU
+  (`/conditions-generales`), liées aussi depuis le gabarit connecté. La
+  page de confidentialité décrit ce que le code FAIT (bases légales,
+  durées chiffrées, transferts par clauses contractuelles types) : quand
+  le code change, elle change, et `docs/registre-des-traitements.md`
+  (art. 30) avec elle. **Ni Anthropic ni OpenAI ne sont au Data Privacy
+  Framework** (vérifié le 9 décembre 2026) : ne jamais écrire DPF dans
+  ces pages.
+- **L'inscription prouve ce qu'elle fait accepter** : cases CGU et
+  « quinze ans ou plus », datées en base, exigées par les deux portes. Le
+  formulaire reste minimal, décision actée : pas d'adresse de facturation
+  à l'inscription, le prestataire de paiement la collectera au paiement.
+- **La porte publique vérifie l'adresse** (`MustVerifyEmail`, lien à la
+  création et au changement d'adresse) mais **aucune route ne porte
+  `verified`** : le compte joue sans attendre, la vérification est une
+  preuve, pas une barrière. L'invitation reste vérifiée d'office, le lien
+  est arrivé à cette adresse.
+- **La transparence IA (art. 50) se lit partout où un joueur entre** :
+  inscription, écran de première partie, en-tête de salle (« MJ : IA »),
+  courriel d'invitation, accueil. Une fonctionnalité neuve qui ouvre un
+  nouveau chemin d'entrée doit porter la mention.
+- **La portabilité est en libre service** : export par partie, et export
+  du compte entier (onglet « Mes données »), aux mêmes scopes que le fil.
+- **La suppression de compte tient sa promesse** : outre l'orphelinage des
+  clés, le nom du partant est retiré des messages système et les
+  invitations à son adresse partent (`HospitaliteService`, testé).
+- **Les durées se tiennent par le code, pas par la vigilance** : logs en
+  rotation 14 jours, `jdr:purger-journaux` chaque nuit (`error_payload`
+  d'`ai_calls` à 30 jours, sessions expirées), voix à 7 jours. Toute
+  nouvelle donnée personnelle doit recevoir sa durée et sa purge.
+- **Ce qui attend l'offre payante** (registre `docs/a-faire.md`) :
+  mentions légales professionnelles (identité, SIREN), CGV, TVA/OSS,
+  prestataire de paiement au registre des traitements.
+
+## L'économie des abonnés, construite le 9 décembre 2026
+
+Le chiffrage arrêté vit dans `docs/offres.md` (révision du 9 décembre), la
+liste d'ouverture dans `docs/a-faire.md`. Les décisions de Cédric : **seul
+Haiku est servi aux abonnés**, deux paliers (5 €/350 tours, 15 €/1 050,
+taux 70 jetons/€), recharges à 60 j/€, marge garantie même à 20 séances de
+3 heures par mois. Ce que le code en fait :
+
+- **Tout vit derrière l'interrupteur Filament `economie_active`, éteint
+  par défaut** : déployer ne change rien tant qu'il est coupé. Une table
+  est « facturée » (`Campaign::facturee()`) si l'économie est allumée ET
+  que son `owner_id` n'est pas admin : le payeur est le propriétaire,
+  jamais le rôle pivot.
+- **La bourse a deux poches et un grand livre.** `jetons_mois` expire au
+  renouvellement (remplacé, jamais additionné), `jetons_recharge` reste et
+  se dépense en dernier. Chaque mouvement s'inscrit dans
+  `jeton_mouvements` ; les crédits Stripe portent une `reference` unique,
+  c'est elle qui rend les webhooks rejoués inoffensifs. Tout passe par
+  `Services/Economie/Bourse`, qui verrouille la ligne du compte.
+- **Le prix est au registre** (`ai_models.cout_jetons`), le refus avant
+  l'appel (`CostGuard::trancher`), le débit après le succès et là
+  seulement (`CostGuard::enregistrer`, un échec ne se facture pas, une
+  relance de clôture non plus : même AiCall, même débit). Facturables :
+  tour, fiche, ouverture, épilogue. Offerts : compactage, résumés, récap.
+  Le plafond mensuel GLOBAL ne s'applique pas aux tables facturées : il
+  protège la dépense de l'exploitant, leur borne à elles est la bourse.
+- **Haiku est imposé aux tables facturées** par `Campaign::modelePour`
+  (`jdr.economie.modele_abonnes`), avec repli sur le défaut du registre si
+  l'identifiant est faux : le jeu ne se bloque jamais pour une config.
+- **Voix OpenAI et illustrations sont réservées aux tables d'un hôte
+  admin**, inconditionnellement (`VoixDeLaPartie`,
+  `Campaign::imagesActivees`) : une séance lue coûte ~0,80 $, trois fois
+  le MJ en Haiku, et mangerait la marge.
+- **Le client ne voit JAMAIS un dollar.** La bourse s'affiche en tours
+  (1 jeton = 1 tour Haiku) ; les dépenses en dollars du panneau de
+  réglages sont cachées aux tables facturées, parce que c'est notre coût
+  de revient : les montrer afficherait la marge.
+- **La boutique** (`/boutique`, Cashier/Stripe) vend deux abonnements et
+  trois recharges ; le renoncement au délai de rétractation se coche et se
+  valide côté serveur ; les webhooks créditent via `CrediterLaBourse`
+  (montants lus dans NOTRE config, jamais dans le payload). Sans clé
+  Stripe, la page s'affiche et ne vend pas. Le catalogue et les prix
+  vivent dans `config/jdr.php` (`economie`), les CGV lisent la même
+  config : un texte recopié divergerait.
+- **L'essai gratuit** : 30 tours à la création de compte (les deux
+  portes), crédités même économie éteinte.
+- **Les mentions légales ont deux régimes** : anonymat LCEN tant que
+  `JDR_EDITEUR_NOM` est vide, identité professionnelle (SIREN, médiateur
+  de la consommation) dès qu'il est rempli : l'ouverture de la boutique
+  est un réglage, pas un déploiement.
 
 ## Conventions
 

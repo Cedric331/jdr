@@ -24,10 +24,14 @@ class PurgerPartiesCommand extends Command
 
     public function handle(): int
     {
+        // L'echeance depend de la table : sept jours quand d'autres joueurs
+        // doivent etre prevenus et exporter, une heure quand l'hote est
+        // seul et ne condamne que lui-meme. C'est le modele qui tranche,
+        // pas une soustraction de dates ici.
         $echues = Campaign::query()
             ->whereNotNull('pending_deletion_at')
-            ->where('pending_deletion_at', '<=', now()->subDays(Campaign::JOURS_DE_CORBEILLE))
-            ->get();
+            ->get()
+            ->filter(fn (Campaign $partie) => $partie->suppressionPrevueLe()->isPast());
 
         foreach ($echues as $partie) {
             $titre = $partie->title;

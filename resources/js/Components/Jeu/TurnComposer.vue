@@ -561,11 +561,15 @@ watch(jAiJoue, (fini) => {
 
                     <!-- Valider n'a de sens qu'après avoir parlé : le bouton
                      reste inerte tant que rien n'a été écrit ce tour-ci. -->
+                    <!-- Qui a parlé en public sans valider fait patienter
+                         toute la table : le bouton le rappelle d'une lueur
+                         et d'une respiration douce, jamais d'un cri. -->
                     <button
                         v-if="peutValider && !jAiJoue"
                         type="button"
                         :disabled="!jAiParle || !peutEcrire || envoiEnCours"
                         class="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-amber-700 dark:hover:bg-amber-600"
+                        :class="{ 'rappel-validation': jAiParlePublic }"
                         :title="
                             jAiParle
                                 ? 'Le MJ résoudra le tour quand tout le monde aura validé'
@@ -611,3 +615,34 @@ watch(jAiJoue, (fini) => {
         />
     </div>
 </template>
+
+<style scoped>
+/* Le rappel de validation : une lueur ambrée qui respire, assez pour
+   accrocher l'œil en vision périphérique, jamais assez pour déranger la
+   lecture. Celui qui a parlé en public sans valider fait patienter toute
+   la table, et c'est le moment où il faut le lui dire. */
+.rappel-validation {
+    animation: respiration-validation 2.6s ease-in-out infinite;
+}
+
+@keyframes respiration-validation {
+    0%,
+    100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(217, 119, 6, 0);
+    }
+    50% {
+        transform: scale(1.04);
+        box-shadow: 0 0 14px 2px rgba(217, 119, 6, 0.45);
+    }
+}
+
+/* Le mouvement réduit garde la lueur, qui suffit à rappeler, et retire la
+   pulsation : c'est précisément ce que cette préférence demande. */
+@media (prefers-reduced-motion: reduce) {
+    .rappel-validation {
+        animation: none;
+        box-shadow: 0 0 10px 1px rgba(217, 119, 6, 0.35);
+    }
+}
+</style>

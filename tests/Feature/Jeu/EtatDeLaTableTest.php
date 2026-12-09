@@ -236,7 +236,7 @@ it('rappelle au MJ la position de chaque personnage, hors du cache', function ()
     $systeme = collect($blocs)->firstWhere('nom', 'systeme');
 
     expect($tourCourant->contenu)
-        ->toContain('Positions connues : Elwen — Bree ; Thrain — Fondcombe')
+        ->toContain('Positions connues : Elwen : Bree ; Thrain : Fondcombe')
         ->toContain('carte.positions')
         ->and($systeme->contenu)->not->toContain('Positions connues');
 });

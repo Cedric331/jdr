@@ -17,6 +17,9 @@ const props = defineProps({
     // Les dernieres lignes publiees de la Chronique du monde (section 12),
     // la seule histoire qui franchit la frontiere d'une partie.
     chronique: { type: Array, default: () => [] },
+    // La bourse de jetons, en tours. Null : economie eteinte, ou compte
+    // administrateur, qui ne paie pas.
+    bourse: { type: Object, default: null },
 });
 
 /**
@@ -31,16 +34,24 @@ const props = defineProps({
 const confirmation = useConfirmation();
 
 const supprimer = async (partie) => {
+    // Seul à sa table, l'hôte ne condamne que lui-même : une heure pour se
+    // raviser suffit, et le texte ne doit promettre ni courriels ni sept
+    // jours qui n'existeront pas.
     const accorde = await confirmation.demander({
         titre: `Supprimer « ${partie.titre} » ?`,
-        texte:
-            'La partie attendra sept jours à la corbeille, puis le fil, ' +
-            'les personnages, le journal et les résumés seront effacés, ' +
-            'pour tous les joueurs.',
-        detail:
-            'Chaque joueur est prévenu par courriel et peut télécharger ' +
-            'ses données d’ici là. Vous pourrez restaurer la partie ' +
-            'jusqu’au dernier jour.',
+        texte: partie.suppressionRapide
+            ? 'Vous êtes seul à cette table : elle attendra une heure à ' +
+              'la corbeille, puis le fil, les personnages, le journal et ' +
+              'les résumés seront effacés.'
+            : 'La partie attendra sept jours à la corbeille, puis le fil, ' +
+              'les personnages, le journal et les résumés seront effacés, ' +
+              'pour tous les joueurs.',
+        detail: partie.suppressionRapide
+            ? 'Vous pouvez la restaurer d’ici là, et télécharger vos ' +
+              'données avant.'
+            : 'Chaque joueur est prévenu par courriel et peut télécharger ' +
+              'ses données d’ici là. Vous pourrez restaurer la partie ' +
+              'jusqu’au dernier jour.',
         action: 'Supprimer',
         danger: true,
     });
@@ -101,30 +112,45 @@ const ONGLETS = [
     { cle: 'actives', libelle: 'En cours', statuts: ['en_cours', 'en_pause'] },
     { cle: 'brouillons', libelle: 'Brouillons', statuts: ['brouillon'] },
     { cle: 'terminees', libelle: 'Terminées', statuts: ['terminee'] },
+    // La corbeille ne se mélange plus au registre : une table qu'on vient
+    // de condamner n'a rien à faire sous les yeux à chaque visite. Son
+    // onglet n'existe que si quelque chose s'y trouve.
+    { cle: 'corbeille', libelle: 'Corbeille', statuts: null },
 ];
 
 const filtre = ref('toutes');
 
+const enCorbeille = computed(() => props.parties.filter((p) => p.enCorbeille));
+
 /**
  * Les onglets n'apparaissent que s'ils trient vraiment : avec un seul
  * état représenté, une rangée de filtres est du décor qui ne filtre rien.
+ * La corbeille fait exception : dès qu'elle contient quelque chose, son
+ * onglet doit exister, sinon ces parties seraient introuvables.
  */
 const ongletsUtiles = computed(() => {
-    const presents = new Set(props.parties.map((p) => p.statutCle));
+    const vivantes = props.parties.filter((p) => !p.enCorbeille);
+    const presents = new Set(vivantes.map((p) => p.statutCle));
 
-    if (presents.size < 2) return [];
+    if (presents.size < 2 && enCorbeille.value.length === 0) return [];
 
-    return ONGLETS.filter(
-        (o) => o.statuts === null || o.statuts.some((s) => presents.has(s)),
-    );
+    return ONGLETS.filter((o) => {
+        if (o.cle === 'corbeille') return enCorbeille.value.length > 0;
+
+        return o.statuts === null || o.statuts.some((s) => presents.has(s));
+    });
 });
 
 const partiesVisibles = computed(() => {
+    if (filtre.value === 'corbeille') return enCorbeille.value;
+
+    // Par défaut, la corbeille est masquée partout, « Toutes » comprise.
+    const vivantes = props.parties.filter((p) => !p.enCorbeille);
     const onglet = ONGLETS.find((o) => o.cle === filtre.value);
 
-    if (!onglet || onglet.statuts === null) return props.parties;
+    if (!onglet || onglet.statuts === null) return vivantes;
 
-    return props.parties.filter((p) => onglet.statuts.includes(p.statutCle));
+    return vivantes.filter((p) => onglet.statuts.includes(p.statutCle));
 });
 
 /**
@@ -135,8 +161,10 @@ const partiesVisibles = computed(() => {
  */
 const aReprendre = computed(() =>
     props.parties.length > 1
-        ? props.parties.find((p) =>
-              ['en_cours', 'en_pause'].includes(p.statutCle),
+        ? props.parties.find(
+              (p) =>
+                  ['en_cours', 'en_pause'].includes(p.statutCle) &&
+                  !p.enCorbeille,
           )
         : null,
 );
@@ -158,15 +186,32 @@ const DESTINS = {
         <template #header>
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h1 class="titre-ouvrage text-2xl">Mes parties</h1>
-                <!-- Le sceau de laiton : la même identité que tous les
-                     « Créer » de l'application, là où vivait un bouton gris
-                     d'avant La Veillée. -->
-                <Link
-                    :href="route('parties.create')"
-                    class="inline-flex items-center justify-center rounded-md border border-laiton-600 bg-gradient-to-b from-laiton-500 to-laiton-600 px-4 py-2 text-sm font-semibold text-parchemin-50 shadow-sm transition hover:from-laiton-400 hover:to-laiton-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 active:from-laiton-600 active:to-laiton-700 dark:border-laiton-500 dark:from-laiton-400 dark:to-laiton-500 dark:text-encre-950 dark:hover:from-laiton-300 dark:hover:to-laiton-400"
-                >
-                    Créer une partie
-                </Link>
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- La bourse, en tours et non en jetons : 1 jeton =
+                         1 tour avec le modèle des abonnés, et « 320 tours »
+                         se comprend sans mode d'emploi. Elle mène à la
+                         boutique. -->
+                    <Link
+                        v-if="bourse"
+                        :href="route('boutique')"
+                        class="mention inline-flex items-center gap-1.5 rounded-md border border-laiton-400/50 px-3 py-1.5 transition hover:border-laiton-400 hover:bg-parchemin-50 dark:border-laiton-600/50 dark:hover:bg-encre-800"
+                        title="Votre bourse : chaque tour de table en dépense un. La boutique permet de recharger."
+                    >
+                        {{ bourse.tours }}
+                        {{ bourse.tours > 1 ? 'tours' : 'tour' }}
+                        <span aria-hidden="true">·</span>
+                        Boutique
+                    </Link>
+                    <!-- Le sceau de laiton : la même identité que tous les
+                         « Créer » de l'application, là où vivait un bouton
+                         gris d'avant La Veillée. -->
+                    <Link
+                        :href="route('parties.create')"
+                        class="inline-flex items-center justify-center rounded-md border border-laiton-600 bg-gradient-to-b from-laiton-500 to-laiton-600 px-4 py-2 text-sm font-semibold text-parchemin-50 shadow-sm transition hover:from-laiton-400 hover:to-laiton-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 active:from-laiton-600 active:to-laiton-700 dark:border-laiton-500 dark:from-laiton-400 dark:to-laiton-500 dark:text-encre-950 dark:hover:from-laiton-300 dark:hover:to-laiton-400"
+                    >
+                        Créer une partie
+                    </Link>
+                </div>
             </div>
         </template>
 

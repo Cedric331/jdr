@@ -24,9 +24,9 @@ const aucuneVoix = computed(() => (voix?.voix.value.length ?? 0) === 0);
  * deux générations, et une seule prend vraiment la direction de jeu.
  */
 const NIVEAUX = {
-    superieure: ' — qualité supérieure',
-    moyenne: ' — qualité moyenne',
-    gratuite: ' — gratuite',
+    superieure: ' (qualité supérieure)',
+    moyenne: ' (qualité moyenne)',
+    gratuite: ' (gratuite)',
 };
 
 const niveau = (qualite) => NIVEAUX[qualite] ?? '';

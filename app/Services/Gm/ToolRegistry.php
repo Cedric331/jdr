@@ -618,7 +618,20 @@ class ToolRegistry
                         'description' => 'Depuis le debut de la partie. Sert a '
                             .'decompter les rations (section 15).',
                     ],
-                    'meteo' => ['type' => 'string'],
+                    'meteo' => [
+                        'type' => 'string',
+                        // Vocabulaire ferme : c'est lui qui choisit l'icone
+                        // de la pendule, et un mot hors liste n'en donne
+                        // aucune. Le MJ nuance dans sa narration, pas ici.
+                        'enum' => [
+                            'soleil', 'nuages', 'vent', 'brume',
+                            'pluie', 'orage', 'neige', 'gel',
+                        ],
+                        'description' => 'Le ciel du moment, parmi ces huit '
+                            .'mots : c\'est l\'icone de la pendule de la '
+                            .'table. Pose-le a CHAQUE changement de temps, '
+                            .'et des que ta narration en parle.',
+                    ],
                 ],
             ],
 
@@ -630,7 +643,12 @@ class ToolRegistry
                     .'un deplacement de personnage. Reprends les noms EXACTS '
                     .'des lieux du journal, et n\'y mets que ce que les '
                     .'joueurs SAVENT : un lieu secret n\'entre pas sur une '
-                    .'carte (section 16).',
+                    .'carte (section 16). Dans la fiction, la carte est un '
+                    .'OBJET : un personnage ne la consulte que s\'il en '
+                    .'possede une dans son inventaire, et elle s\'achete '
+                    .'chez un marchand ou se trouve en chemin. Toi, tu '
+                    .'declares la geographie dans tous les cas : le serveur '
+                    .'la dessine, qu\'on la tienne en main ou pas.',
                 'properties' => [
                     'liens' => [
                         'type' => 'array',

@@ -182,7 +182,7 @@ class ConclurePartieJob implements ShouldQueue
             $resultat?->cloture['narration'] ?? $resultat?->narration ?? ''
         ));
 
-        DB::transaction(function () use ($campagne, $resultat, $epilogue): void {
+        DB::transaction(function () use ($campagne, $resultat, $epilogue, $avertissement): void {
             // Un tour encore ouvert n'attend plus personne. Un tour EN
             // RESOLUTION non plus : son worker, s'il vit encore, terminera
             // sur le meme statut, et `liberer()` refuse de toute facon de
@@ -204,6 +204,10 @@ class ConclurePartieJob implements ShouldQueue
             $campagne->forceFill([
                 'status' => CampaignStatus::Terminee,
                 'last_played_at' => now(),
+                // L'attente est finie, quel que soit le chemin : la salle
+                // peut cesser d'afficher « le MJ rédige l'épilogue ».
+                'conclusion_requested_at' => null,
+                'conclusion_error' => $avertissement,
             ])->save();
 
             if ($epilogue !== '') {

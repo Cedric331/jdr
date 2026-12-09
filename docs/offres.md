@@ -1,5 +1,46 @@
 # Les offres, premier chiffrage du 7 décembre 2026
 
+## RÉVISION DU 9 DÉCEMBRE 2026 : décisions de Cédric, grille arrêtée
+
+Quatre décisions prises le 9 décembre, qui remplacent la grille du §3
+ci-dessous (le reste du document, les coûts mesurés et la mécanique du
+jeton, reste la référence) :
+
+1. **Seul Haiku est proposé aux abonnés.** Plus de choix de modèle dans
+   l'offre : l'exigence « pas de limitation de modèle » du 7 décembre est
+   retirée. Les tables dont l'hôte est administrateur gardent le registre
+   (Opus). Conséquence d'interface : la bourse s'affiche en **tours**,
+   puisque 1 jeton = 1 tour Haiku, et le joueur n'a plus d'arbitrage de
+   modèle à faire.
+2. **Deux paliers seulement**, calibrés sur l'exigence « une marge même à
+   20 séances de 3 heures par mois » (900 tours). Taux inchangé,
+   70 jetons/€ ; une séance de 3 heures fait 45 tours.
+
+   | | Le Feu de camp | La Veillée |
+   |---|---|---|
+   | Prix | **5 €/mois** | **15 €/mois** |
+   | Tours par mois | **350** (≈ 7 séances de 3 h) | **1 050** (≈ 23 séances de 3 h) |
+   | Net après URSSAF 25 % + Stripe | 3,43 € | 10,78 € |
+   | API si la bourse est vidée | 1,75 € | 5,25 € |
+   | **Marge plancher** | **1,68 € (34 %)** | **5,53 € (37 %)** |
+   | Marge au cas dimensionnant (900 tours) | — | **6,28 €** |
+
+   Les recharges restent à **60 jetons/€** (5 € = 300 tours, 10 € = 600,
+   20 € = 1 200), consommées après l'enveloppe du mois, sans expiration.
+   L'essai gratuit reste **30 tours** à l'inscription. Les quatre règles
+   de la bourse (§3) restent telles quelles.
+3. **Les images restent réservées à l'administrateur**, comme la voix
+   payante : module fermé aux tables dont l'hôte n'est pas admin.
+4. **La voix payante est réservée par une condition de rôle** dans
+   `VoixDeLaPartie` : les tables d'un hôte admin gardent OpenAI, les
+   autres ont Piper. C'est la décision du 7 décembre rendue effective.
+
+La garantie de rentabilité est triple : l'enveloppe est bornée (une
+bourse vidée coûte au plus la moitié du net), le modèle est le moins cher
+du registre, et la boutique vend la suite au lieu de laisser déborder.
+
+---
+
 Document de travail, pas une décision. Il pose les **coûts réels mesurés**,
 puis une monnaie du site, le **jeton**, qui garantit une marge quel que
 soit le modèle choisi par le client, sans jamais lui parler d'euros ni de

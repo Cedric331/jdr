@@ -156,7 +156,7 @@ class LancerDes implements OutilDeLecture
         $raison = trim((string) ($entree['raison'] ?? ''));
 
         if ($detail !== null) {
-            $raison = $raison === '' ? $detail : $raison.' — '.$detail;
+            $raison = $raison === '' ? $detail : $raison.' : '.$detail;
         }
 
         try {

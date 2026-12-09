@@ -49,7 +49,10 @@ beforeEach(function (): void {
     ]);
 
     $this->joueur = User::factory()->create();
+    // Les images sont reservees aux tables d'un hote administrateur
+    // (9 decembre 2026) : la table d'essai en a un.
     $this->partie = Campaign::factory()->avecImages()->create([
+        'owner_id' => User::factory()->admin()->create()->id,
         'session_started_at' => now(),
     ]);
     $this->partie->members()->attach($this->joueur->id);

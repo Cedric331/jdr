@@ -88,8 +88,14 @@ it('detecte une blessure grave au quart des points de vie', function (): void {
 it('garde le module images eteint tant que les deux interrupteurs ne sont pas actifs', function (): void {
     config()->set('jdr.images.enabled', false);
 
-    $sansRien = Campaign::factory()->create();
-    $avecPartie = Campaign::factory()->avecImages()->create();
+    // Hote administrateur : les images lui sont reservees, et c'est bien
+    // les DEUX interrupteurs qu'on teste ici.
+    $sansRien = Campaign::factory()->create([
+        'owner_id' => User::factory()->admin()->create()->id,
+    ]);
+    $avecPartie = Campaign::factory()->avecImages()->create([
+        'owner_id' => User::factory()->admin()->create()->id,
+    ]);
 
     expect($sansRien->imagesActivees())->toBeFalse()
         ->and($avecPartie->imagesActivees())->toBeFalse();

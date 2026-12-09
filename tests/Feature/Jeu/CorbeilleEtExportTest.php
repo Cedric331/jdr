@@ -98,6 +98,28 @@ it('purge une partie dont le sejour a la corbeille est echu, et pas avant', func
         'owner_id' => $this->hote->id,
         'pending_deletion_at' => now()->subDays(2),
     ]);
+    // Un autre joueur a la table : les sept jours s'appliquent.
+    $recente->members()->attach($this->joueur->id, ['role' => CampaignRole::Joueur->value]);
+
+    $this->artisan('jdr:purger-parties')->assertSuccessful();
+
+    expect(Campaign::find($echue->id))->toBeNull()
+        ->and(Campaign::find($recente->id))->not->toBeNull();
+});
+
+it('purge en une heure la table ou l hote est seul, pas avant', function (): void {
+    // Seul a sa table, l'hote ne condamne que lui-meme : une heure pour se
+    // raviser d'un clic malheureux, pas sept jours d'attente.
+    $seul = User::factory()->create();
+
+    $echue = Campaign::factory()->create([
+        'owner_id' => $seul->id,
+        'pending_deletion_at' => now()->subMinutes(90),
+    ]);
+    $recente = Campaign::factory()->create([
+        'owner_id' => $seul->id,
+        'pending_deletion_at' => now()->subMinutes(30),
+    ]);
 
     $this->artisan('jdr:purger-parties')->assertSuccessful();
 
@@ -173,4 +195,33 @@ it('refuse l export a qui n est pas a la table', function (): void {
     $this->actingAs($etranger)
         ->get(route('parties.export', $this->partie))
         ->assertForbidden();
+});
+
+it('exporte le compte entier : identite, preferences, et chaque table du joueur', function (): void {
+    // Une table ou le joueur n'a pas sa place : elle ne doit pas entrer.
+    $autre = Campaign::factory()->create(['title' => 'La table des autres']);
+
+    Message::factory()->for($this->partie)->create([
+        'user_id' => $this->joueur->id,
+        'channel' => MessageChannel::Public,
+        'content' => 'Je pousse la porte de la crypte.',
+    ]);
+
+    $reponse = $this->actingAs($this->joueur)
+        ->get(route('profile.export'))
+        ->assertOk()
+        ->assertDownload();
+
+    $contenu = $reponse->getContent();
+
+    expect($contenu)
+        ->toContain($this->joueur->name)
+        ->toContain($this->joueur->email)
+        ->toContain($this->partie->title)
+        ->toContain('Je pousse la porte de la crypte.')
+        ->not->toContain('La table des autres');
+});
+
+it('reserve l export du compte aux joueurs connectes', function (): void {
+    $this->get(route('profile.export'))->assertRedirect(route('login'));
 });

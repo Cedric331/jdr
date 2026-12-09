@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\AmbianceController;
+use App\Http\Controllers\BoutiqueController;
 use App\Http\Controllers\CampaignController;
 use App\Http\Controllers\CharacterController;
 use App\Http\Controllers\ChroniqueController;
@@ -37,11 +38,47 @@ Route::get('/', function () {
 */
 Route::get('/mentions-legales', fn () => Inertia::render('Legal/MentionsLegales', [
     'contact' => config('jdr.contact'),
+    // L'identite professionnelle, quand elle est remplie : l'anonymat de
+    // l'art. 6 III-2 LCEN ne survit pas au premier euro encaisse.
+    'editeur' => [
+        'nom' => config('jdr.editeur.nom'),
+        'statut' => config('jdr.editeur.statut'),
+        'siren' => config('jdr.editeur.siren'),
+        'adresse' => config('jdr.editeur.adresse'),
+    ],
 ]))->name('mentions-legales');
 
 Route::get('/confidentialite', fn () => Inertia::render('Legal/Confidentialite', [
     'contact' => config('jdr.contact'),
 ]))->name('confidentialite');
+
+Route::get('/conditions-generales', fn () => Inertia::render('Legal/ConditionsGenerales', [
+    'contact' => config('jdr.contact'),
+]))->name('conditions-generales');
+
+Route::get('/conditions-de-vente', fn () => Inertia::render('Legal/ConditionsDeVente', [
+    'contact' => config('jdr.contact'),
+    'editeur' => [
+        'nom' => config('jdr.editeur.nom'),
+        'statut' => config('jdr.editeur.statut'),
+        'siren' => config('jdr.editeur.siren'),
+        'adresse' => config('jdr.editeur.adresse'),
+        'mediateurNom' => config('jdr.editeur.mediateur_nom'),
+        'mediateurSite' => config('jdr.editeur.mediateur_site'),
+    ],
+    // La grille vient de la MEME configuration que la boutique : un texte
+    // recopie divergerait un jour, et une CGV qui ment est un litige.
+    'paliers' => collect((array) config('jdr.economie.paliers', []))
+        ->map(fn (array $p, string $cle) => [
+            'cle' => $cle,
+            'nom' => $p['nom'],
+            'prix' => $p['prix_eur'],
+            'tours' => $p['jetons'],
+        ])->values(),
+    'recharges' => collect((array) config('jdr.economie.recharges', []))
+        ->map(fn (array $r) => ['prix' => $r['prix_eur'], 'tours' => $r['jetons']])
+        ->values(),
+]))->name('conditions-de-vente');
 
 /*
 |--------------------------------------------------------------------------
@@ -82,9 +119,25 @@ Route::middleware('auth')->group(function (): void {
     Route::patch('/profil/lecture', [ProfileController::class, 'lecture'])
         ->middleware('throttle:60,1')
         ->name('profile.lecture');
+    // L'export du compte entier : la portabilite en libre service, meme
+    // throttle que l'export d'une partie, le fichier peut etre lourd.
+    Route::get('/profil/export', [ProfileController::class, 'exporter'])
+        ->middleware('throttle:notes')
+        ->name('profile.export');
     Route::delete('/profil', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     Route::get('/parties', [CampaignController::class, 'index'])->name('parties.index');
+
+    // La boutique : abonnements et recharges de jetons. Les webhooks
+    // Stripe, eux, arrivent sur /stripe/webhook, route posee par Cashier.
+    Route::get('/boutique', [BoutiqueController::class, 'index'])->name('boutique');
+    Route::post('/boutique/abonnement/{palier}', [BoutiqueController::class, 'abonner'])
+        ->name('boutique.abonner');
+    Route::post('/boutique/recharge/{recharge}', [BoutiqueController::class, 'recharger'])
+        ->whereNumber('recharge')
+        ->name('boutique.recharger');
+    Route::get('/boutique/portail', [BoutiqueController::class, 'portail'])
+        ->name('boutique.portail');
 
     // La Chronique du monde entiere : le registre n'en montre que les
     // dernieres lignes.
@@ -238,6 +291,9 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/recap', [CampaignController::class, 'recap'])
             ->middleware('throttle:messages')
             ->name('parties.recap');
+        // L'effacer est gratuit et appartient au meme hote.
+        Route::delete('/recap', [CampaignController::class, 'supprimerRecap'])
+            ->name('parties.recap.supprimer');
     });
 });
 

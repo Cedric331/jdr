@@ -10,6 +10,7 @@ use App\Enums\CharacterKind;
 use App\Enums\MemoryLevel;
 use App\Enums\SceneStatus;
 use App\Enums\TurnStatus;
+use App\Services\Economie\Bourse;
 use Database\Factories\CampaignFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -39,6 +40,8 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $session_started_at
  * @property ?Carbon $opening_requested_at
  * @property ?string $opening_error
+ * @property ?Carbon $conclusion_requested_at
+ * @property ?string $conclusion_error
  * @property ?Carbon $opening_claimed_at
  * @property ?Carbon $conclusion_claimed_at
  */
@@ -167,6 +170,7 @@ class Campaign extends Model
             'opening_requested_at' => 'datetime',
             'opening_claimed_at' => 'datetime',
             'conclusion_claimed_at' => 'datetime',
+            'conclusion_requested_at' => 'datetime',
         ];
     }
 
@@ -305,13 +309,29 @@ class Campaign extends Model
     }
 
     /**
+     * L'hote est-il seul a sa table ?
+     *
+     * C'est lui qui decide du sort de la corbeille : les sept jours
+     * existent pour que LES AUTRES soient prevenus et exportent. Seul, il
+     * n'attend qu'une heure, le temps de se raviser d'un clic malheureux.
+     */
+    public function hoteSeulALaTable(): bool
+    {
+        return ! $this->members()->whereKeyNot($this->owner_id)->exists();
+    }
+
+    /**
      * La date a laquelle la purge effacera la partie pour de bon.
      */
     public function suppressionPrevueLe(): ?Carbon
     {
-        return $this->pending_deletion_at
-            ?->copy()
-            ->addDays(self::JOURS_DE_CORBEILLE);
+        if ($this->pending_deletion_at === null) {
+            return null;
+        }
+
+        return $this->hoteSeulALaTable()
+            ? $this->pending_deletion_at->copy()->addHour()
+            : $this->pending_deletion_at->copy()->addDays(self::JOURS_DE_CORBEILLE);
     }
 
     public function sceneCourante(): ?Scene
@@ -359,6 +379,20 @@ class Campaign extends Model
      */
     public function modelePour(AiUsage $usage): ?AiModel
     {
+        // Une table facturee joue sur le modele des abonnes, quel que soit
+        // le reglage de la partie : seul Haiku est propose aux abonnes
+        // (decision du 9 decembre 2026), et un reglage qui laisserait
+        // choisir Opus ferait payer 25 jetons un tour vendu 1.
+        if ($usage === AiUsage::Narration && $this->facturee()) {
+            $impose = AiModel::parIdentifiant(
+                (string) config('jdr.economie.modele_abonnes', ''),
+            );
+
+            if ($impose?->actif === true && $impose->sertA($usage)) {
+                return $impose;
+            }
+        }
+
         $cle = match ($usage) {
             AiUsage::Narration => 'modele_narration',
             AiUsage::Resume => 'modele_resume',
@@ -376,6 +410,20 @@ class Campaign extends Model
         }
 
         return AiModel::defautPour($usage);
+    }
+
+    /**
+     * La table est-elle facturee en jetons ?
+     *
+     * Deux conditions, et les deux se lisent d'un cote : l'economie est
+     * allumee (interrupteur d'administration), et l'hote PROPRIETAIRE
+     * n'est pas administrateur. Le payeur est `owner_id`, jamais le role
+     * pivot : deux personnes peuvent etre « hote », une seule paie.
+     */
+    public function facturee(): bool
+    {
+        return Bourse::active()
+            && ($this->owner?->is_admin ?? false) === false;
     }
 
     public function modeleNarration(): ?AiModel
@@ -438,6 +486,15 @@ class Campaign extends Model
      */
     public function imagesActivees(): bool
     {
+        // Les illustrations sont reservees aux tables d'un hote
+        // administrateur (decision du 9 decembre 2026), comme la voix
+        // payante : une image se facture au token et mangerait la marge
+        // d'un abonnement. Le jour ou elles s'ouvrent aux abonnes, elles
+        // auront leur prix en jetons.
+        if (($this->owner?->is_admin ?? false) === false) {
+            return false;
+        }
+
         // DEUX interrupteurs : le global, en base et pilote depuis Filament,
         // et celui de la partie, aux mains de l'hote. Il suffit qu'un seul
         // manque pour que rien ne parte, pas meme un token dans le prompt.

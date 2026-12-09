@@ -66,7 +66,7 @@ class ImporterPackCommand extends Command
         $entrees = fn () => DB::table('rule_sections')->where('ruleset_id', $ruleset->id);
 
         $this->components->info(
-            "{$ruleset->nomComplet()} — {$entrees()->count()} entrees importees"
+            "{$ruleset->nomComplet()} : {$entrees()->count()} entrees importees"
             .($ruleset->published_at === null ? ' (brouillon)' : '')
         );
 

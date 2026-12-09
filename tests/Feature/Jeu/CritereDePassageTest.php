@@ -88,6 +88,8 @@ it('fait jouer deux joueurs ensemble, de l invitation a l echange', function ():
         'email' => 'elwen@exemple.fr',
         'password' => 'motdepasse-solide',
         'password_confirmation' => 'motdepasse-solide',
+        'cgu' => true,
+        'age_minimum' => true,
     ])->assertRedirect(route('parties.show', $partie));
 
     $joueur = User::firstWhere('email', 'elwen@exemple.fr');

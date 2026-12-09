@@ -22,6 +22,7 @@ import { useConfirmation } from '@/Composables/useConfirmation';
 import PoigneeDeColonne from '@/Components/Jeu/PoigneeDeColonne.vue';
 import ReglagesAffichage from '@/Components/Jeu/ReglagesAffichage.vue';
 import CarteDuMonde from '@/Components/Jeu/CarteDuMonde.vue';
+import CarteEnPanneau from '@/Components/Jeu/CarteEnPanneau.vue';
 import LecteurDAmbiance from '@/Components/Jeu/LecteurDAmbiance.vue';
 import SommaireDeLaPartie from '@/Components/Jeu/SommaireDeLaPartie.vue';
 import StoryFeed from '@/Components/Jeu/StoryFeed.vue';
@@ -523,7 +524,30 @@ watch(() => props.partie.ouvertureEnCours, surveillerLOuverture, {
     immediate: true,
 });
 
-onUnmounted(() => clearInterval(veilleOuverture));
+/**
+ * Même veille pour l'épilogue : entre le clic sur « Terminer » et la fin
+ * du job, il peut s'écouler une minute, et rien ne bougeait à l'écran.
+ */
+let veilleConclusion = null;
+
+const surveillerLaConclusion = () => {
+    clearInterval(veilleConclusion);
+
+    if (!props.partie.conclusionEnCours) return;
+
+    veilleConclusion = setInterval(() => {
+        router.reload({ only: ['partie', 'messages', 'chronique'] });
+    }, 3000);
+};
+
+watch(() => props.partie.conclusionEnCours, surveillerLaConclusion, {
+    immediate: true,
+});
+
+onUnmounted(() => {
+    clearInterval(veilleOuverture);
+    clearInterval(veilleConclusion);
+});
 
 watch(
     () => store.messagesDuFil.length,
@@ -687,6 +711,14 @@ const ONGLETS = computed(() =>
             cle: 'notes',
             libelle: 'Notes',
             visible: true,
+        },
+        // La carte est un objet du jeu : l'onglet existe pour tous (on
+        // doit pouvoir découvrir qu'une carte s'achète), mais la toile ne
+        // s'affiche qu'à qui en possède une dans son inventaire.
+        {
+            cle: 'carte',
+            libelle: 'Carte',
+            visible: !props.partie.enMiseEnPlace,
         },
         // Le privé a sa page : noyé dans le fil, il ne se distinguait que
         // par une bordure, et rien ne disait assez fort que personne
@@ -875,6 +907,16 @@ const copier = async () => {
                 <span class="mention hidden shrink-0 lg:inline">
                     · {{ partie.regles }}
                 </span>
+
+                <!-- La transparence du règlement IA, en permanence et non
+                     au seul écran d'accueil : qui rejoint une table en
+                     cours doit pouvoir le lire sans chercher. -->
+                <span
+                    class="mention hidden shrink-0 sm:inline"
+                    title="Le maître du jeu est une intelligence artificielle : ses récits sont de la fiction, les dés sont tirés par le serveur."
+                >
+                    · MJ&nbsp;: IA
+                </span>
             </div>
 
             <!-- TROIS GROUPES, et non dix boutons alignés.
@@ -908,9 +950,14 @@ const copier = async () => {
                         @sauter-au-tour="sauterAuTour"
                     />
 
+                    <!-- La carte est un objet du jeu : le bouton de
+                         l'en-tête suit la même règle que l'onglet, il ne
+                         sert qu'à qui tient une carte. -->
                     <CarteDuMonde
                         :partie="partie.slug"
-                        :disponible="partie.carteDisponible"
+                        :disponible="
+                            partie.carteDisponible && partie.carteEnMain
+                        "
                         :mon-personnage="maFiche?.name"
                     />
 
@@ -958,9 +1005,23 @@ const copier = async () => {
 
                     <!-- La table se ferme au lever de rideau : le bouton
                          disparaît au lieu de rester là et d'échouer en
-                         silence. Teinté, parce qu'il ne se défait pas. -->
+                         silence. Teinté, parce qu'il ne se défait pas.
+                         Pendant que le MJ rédige, il laisse place à un
+                         indicateur : cliquer sans retour pendant une
+                         minute ressemblait à une panne. -->
+                    <span
+                        v-if="partie.conclusionEnCours"
+                        class="inline-flex items-center gap-1.5 rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-500 dark:border-encre-700 dark:text-stone-400"
+                        role="status"
+                    >
+                        <span
+                            class="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-laiton-500"
+                            aria-hidden="true"
+                        ></span>
+                        Le MJ rédige l'épilogue…
+                    </span>
                     <button
-                        v-if="partie.peutTerminer && !partie.enMiseEnPlace"
+                        v-else-if="partie.peutTerminer && !partie.enMiseEnPlace"
                         type="button"
                         class="rounded border border-parchemin-200 px-2.5 py-1 text-xs text-stone-700 transition hover:border-red-300 hover:bg-red-50 hover:text-red-800 dark:border-encre-700 dark:text-stone-300 dark:hover:border-red-900 dark:hover:bg-red-950/40 dark:hover:text-red-300"
                         title="Le MJ écrira un épilogue, et la partie sera close. Coûte un appel."
@@ -1155,6 +1216,8 @@ const copier = async () => {
                 <BandeauRecap
                     v-if="store.recapRecu ?? recap"
                     :recap="store.recapRecu ?? recap"
+                    :partie="partie.slug"
+                    :est-hote="partie.estHote"
                 />
 
                 <TurnBanner
@@ -1237,6 +1300,22 @@ const copier = async () => {
                     :partie="partie"
                     :chronique="chronique"
                 />
+                <!-- Entre le clic sur « Terminer » et l'épilogue rendu, le
+                     composeur n'a plus de sens : on dit ce qui se passe au
+                     lieu de laisser écrire dans le vide. -->
+                <div
+                    v-else-if="partie.conclusionEnCours"
+                    class="border-t border-parchemin-200 bg-parchemin-50 px-4 py-6 text-center dark:border-encre-700 dark:bg-encre-900 sm:px-6"
+                    role="status"
+                >
+                    <p class="font-serif text-stone-700 dark:text-stone-300">
+                        Le maître du jeu rédige l'épilogue…
+                    </p>
+                    <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                        Cela prend parfois une minute. La page se mettra à jour
+                        toute seule.
+                    </p>
+                </div>
                 <TurnComposer
                     v-else
                     :partie="partie"
@@ -1411,6 +1490,16 @@ const copier = async () => {
                         v-else-if="ongletActif === 'notes'"
                         :partie="partie.slug"
                         :contenu="notes"
+                    />
+
+                    <!-- La carte, pour qui en tient une : montée à
+                         l'ouverture de l'onglet, elle recharge l'état du
+                         moment à chaque visite. -->
+                    <CarteEnPanneau
+                        v-else-if="ongletActif === 'carte'"
+                        :partie="partie.slug"
+                        :en-main="partie.carteEnMain"
+                        :mon-personnage="maFiche?.name"
                     />
 
                     <!-- Le hors-jeu a son propre fil : il n'est jamais envoyé au MJ

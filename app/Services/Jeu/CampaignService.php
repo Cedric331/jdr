@@ -168,6 +168,13 @@ class CampaignService
             return;
         }
 
+        // Comme l'ouverture : entre le clic et l'epilogue rendu, il peut
+        // s'ecouler une minute, et l'hote doit VOIR que son geste a pris.
+        $campagne->forceFill([
+            'conclusion_requested_at' => now(),
+            'conclusion_error' => null,
+        ])->save();
+
         ConclurePartieJob::dispatch($campagne->id, $motif);
     }
 

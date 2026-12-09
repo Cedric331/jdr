@@ -391,18 +391,36 @@ class SystemeDnd5e implements SystemeDeJeu
             }
         }
 
+        // Les sorts aussi, et sans l'echappatoire de la note : la fiche
+        // n'affiche pas de note sur un sort, donc un sort hors pack est
+        // definitivement muet. Constate en vraie partie le 9 decembre
+        // 2026 : « Murmure dissonant » (hors SRD) et « Feu feerique »
+        // (le pack dit « Lueurs feeriques ») ne repondaient pas au survol.
+        foreach (['mineurs', 'prepares'] as $rangee) {
+            foreach ((array) data_get($fiche, "sorts.{$rangee}", []) as $sort) {
+                $nom = trim((string) (is_array($sort) ? ($sort['nom'] ?? '') : $sort));
+
+                if ($nom !== '' && ! isset($notices[$nom])) {
+                    $muettes[] = "le sort « {$nom} »";
+                }
+            }
+        }
+
         if ($muettes === []) {
             return [];
         }
 
         return [sprintf(
             'Ces lignes ne correspondent a AUCUNE entree du pack et ne portent '
-            .'aucune note : %s. Pour chacune, soit tu reprends le nom EXACT du '
-            .'pack (verifie l\'orthographe et la traduction du SRD), soit tu '
+            .'aucune note : %s. Pour une aptitude ou un objet, soit tu reprends '
+            .'le nom EXACT du pack (verifie l\'orthographe et la traduction du '
+            .'SRD : « Lueurs feeriques », pas « Feu feerique »), soit tu '
             .'fournis une `note` qui dit ce que c\'est, son effet en jeu, et '
-            .'son prix si l\'objet a une valeur. Sans cela, la ligne reste '
-            .'muette au survol et le joueur devra te demander en pleine partie '
-            .'ce que fait son propre materiel.',
+            .'son prix si l\'objet a une valeur. Pour un SORT, il n\'y a pas de '
+            .'note : reprends le nom exact du pack, ou remplace-le par un sort '
+            .'du pack a l\'effet proche. Sans cela, la ligne reste muette au '
+            .'survol et le joueur devra te demander en pleine partie ce que '
+            .'fait son propre materiel.',
             implode(', ', $muettes),
         )];
     }

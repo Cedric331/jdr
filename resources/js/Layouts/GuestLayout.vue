@@ -103,6 +103,13 @@ import TourDeGuet from '@/Components/Gravures/TourDeGuet.vue';
                 >
                     Confidentialité
                 </Link>
+                <span class="px-1" aria-hidden="true">·</span>
+                <Link
+                    :href="route('conditions-generales')"
+                    class="rounded underline-offset-2 transition hover:underline"
+                >
+                    Conditions
+                </Link>
             </p>
         </div>
     </div>

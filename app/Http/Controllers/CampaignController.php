@@ -21,6 +21,7 @@ use App\Models\Ruleset;
 use App\Models\User;
 use App\Services\Ai\Contracts\ImageProvider;
 use App\Services\Ai\Contracts\SpeechProvider;
+use App\Services\Economie\Bourse;
 use App\Services\Gm\CostGuard;
 use App\Services\Jeu\CampaignService;
 use App\Services\Jeu\CarteDuMonde;
@@ -59,6 +60,12 @@ class CampaignController extends Controller
         $utilisateur = Auth::user();
 
         return Inertia::render('Parties/Index', [
+            // La bourse de jetons, en tours : seulement quand l'economie
+            // est allumee et que ce compte est facturable. L'admin ne paie
+            // pas, il n'a pas de jauge.
+            'bourse' => Bourse::active() && ! $utilisateur->is_admin ? [
+                'tours' => app(Bourse::class)->solde($utilisateur),
+            ] : null,
             // Les familles de courriels, nommees par le serveur : le
             // registre et l'ecran du compte doivent proposer les memes.
             'famillesDeNotification' => $preferences->familles(),
@@ -112,8 +119,11 @@ class CampaignController extends Controller
                     // La corbeille se voit de tous : chaque joueur doit
                     // savoir que ses donnees ont une echeance.
                     'enCorbeille' => $partie->enCorbeille(),
+                    // L'hote seul a sa table n'attend qu'une heure : la
+                    // date seule mentirait, il faut l'heure avec.
+                    'suppressionRapide' => $partie->members_count <= 1,
                     'suppressionLe' => $partie->suppressionPrevueLe()
-                        ?->translatedFormat('j F'),
+                        ?->translatedFormat($partie->members_count <= 1 ? 'j F \à H\hi' : 'j F'),
                     'peutRestaurer' => $partie->enCorbeille()
                         && $utilisateur->can('restaurer', $partie),
                     // Les courriels que CE joueur accepte pour CETTE
@@ -273,6 +283,11 @@ class CampaignController extends Controller
                 // un lieu : un bouton qui ouvre une toile vide est un
                 // bouton mort.
                 'carteDisponible' => app(CarteDuMonde::class)->existePour($partie),
+                // La carte est un OBJET du jeu (9 decembre 2026) : elle ne
+                // se consulte qu'avec une carte dans l'inventaire de SA
+                // fiche. Le serveur continue de la dresser en arriere-plan
+                // dans tous les cas : cachee, jamais figee.
+                'carteEnMain' => $maFiche?->possedeUneCarte() ?? false,
                 // Mise en place : tant que la partie est en brouillon, la
                 // salle affiche qui manque plutot qu'un fil vide.
                 'enMiseEnPlace' => $partie->status === CampaignStatus::Brouillon,
@@ -307,15 +322,33 @@ class CampaignController extends Controller
                 // deux-la, l'hote clique et ne voit plus rien bouger.
                 'ouvertureEnCours' => $partie->opening_requested_at !== null,
                 'ouvertureErreur' => $partie->opening_error,
+                // Meme besoin pour l'epilogue : entre le clic sur
+                // « Terminer » et la fin du job, l'hote doit voir que son
+                // geste a pris. Borne a dix minutes : un worker tue net ne
+                // passe par aucun catch, et une attente eternelle serait
+                // pire que pas d'indicateur.
+                'conclusionEnCours' => $partie->conclusion_requested_at !== null
+                    && $partie->conclusion_requested_at->gt(now()->subMinutes(10)),
                 // Les reglages que l'hote peut basculer en pleine partie,
                 // avec, pour chacun, si l'administration l'autorise : un
                 // interrupteur grise vaut mieux qu'un interrupteur menteur.
                 'reglages' => $utilisateur->estHoteDe($partie) ? [
+                    // Une table facturee se pilote en TOURS, jamais en
+                    // dollars : les chiffres d'API sont notre cout de
+                    // revient, et les montrer a un abonne reviendrait a
+                    // afficher la marge. Les cles en dollars passent a
+                    // null, le panneau les tait, la bourse les remplace.
+                    'bourse' => $partie->facturee() ? [
+                        'tours' => app(Bourse::class)->solde($partie->owner),
+                        'dotation' => (int) $partie->owner->jetons_dotation,
+                    ] : null,
                     // Le budget de la seance, la ou le message de refus
                     // promet qu'il se regle : il n'existait que dans
                     // l'administration, et l'hote devait quitter la table
                     // pour debloquer sa propre partie.
-                    'budgetSeance' => (float) $partie->reglage('budget_seance_usd', 5),
+                    'budgetSeance' => $partie->facturee()
+                        ? null
+                        : (float) $partie->reglage('budget_seance_usd', 5),
                     'images' => (bool) $partie->reglage('images_enabled', false),
                     'imagesQuotaPartie' => (int) $partie->reglage('images_quota_partie', 40),
                     'imagesFaites' => $partie->images()
@@ -341,15 +374,19 @@ class CampaignController extends Controller
                     // trop longue, ou qu'elle veut un modele plus fin, et
                     // elle n'allait pas recreer la partie pour cela.
                     'longueurNarration' => (string) $partie->reglage('longueur_narration', 'long'),
-                    'modeleNarration' => $partie->reglage('modele_narration'),
+                    // Table facturee : le modele est impose (celui des
+                    // abonnes), le choix disparait au lieu de mentir.
+                    'modeleNarration' => $partie->facturee()
+                        ? null
+                        : $partie->reglage('modele_narration'),
                     // CE QUE LA PARTIE A COUTE, la ou l'hote regle ce qui
                     // le fait couter. Le chiffre n'existait que dans
                     // l'administration : on reglait la longueur du recit
                     // et le modele du MJ sans voir ce qu'ils produisent.
-                    'depenseSeance' => round(
+                    'depenseSeance' => $partie->facturee() ? null : round(
                         app(CostGuard::class)->depenseSeance($partie), 2,
                     ),
-                    'depensePartie' => round(
+                    'depensePartie' => $partie->facturee() ? null : round(
                         (float) $partie->aiCalls()->sum('cost_usd'), 2,
                     ),
                     'toursJoues' => $partie->turns()
@@ -360,16 +397,18 @@ class CampaignController extends Controller
                     // joueurs sur deux timbres paient deux syntheses du
                     // MEME texte.
                     'voixImposee' => $partie->reglage('voix_imposee'),
-                    'modeles' => AiModel::disponiblesPour(AiUsage::Narration)
-                        ->map(fn (AiModel $m) => [
-                            'id' => $m->model_id,
-                            'nom' => $m->label,
-                            'defaut' => in_array(
-                                AiUsage::Narration->value,
-                                $m->defaut_pour ?? [],
-                                true,
-                            ),
-                        ])->values(),
+                    'modeles' => $partie->facturee()
+                        ? collect()
+                        : AiModel::disponiblesPour(AiUsage::Narration)
+                            ->map(fn (AiModel $m) => [
+                                'id' => $m->model_id,
+                                'nom' => $m->label,
+                                'defaut' => in_array(
+                                    AiUsage::Narration->value,
+                                    $m->defaut_pour ?? [],
+                                    true,
+                                ),
+                            ])->values(),
                 ] : null,
             ],
 
@@ -651,6 +690,27 @@ class CampaignController extends Controller
      * consigne entrent dans le schema de `cloturer_tour` au tour suivant,
      * des que le module est actif pour la partie.
      */
+    /**
+     * Effacer le recapitulatif affiche en tete du fil.
+     *
+     * Le bandeau n'avait que « Replier » : un recap perime restait en tete
+     * du fil pour toute la table. L'effacer est gratuit (aucun appel), et
+     * c'est le geste de l'hote, comme le demander ; en redemander un
+     * nouveau reste possible a tout moment.
+     */
+    public function supprimerRecap(Campaign $partie): RedirectResponse
+    {
+        $this->authorize('demanderRecap', $partie);
+
+        $reglages = $partie->settings ?? [];
+
+        unset($reglages['recap_seance'], $reglages['recap_seance_le'], $reglages['recap_seance_titre']);
+
+        $partie->forceFill(['settings' => $reglages])->save();
+
+        return back()->with('succes', 'Le récapitulatif est effacé.');
+    }
+
     public function reglages(Request $request, Campaign $partie): RedirectResponse
     {
         $this->authorize('update', $partie);
@@ -835,6 +895,16 @@ class CampaignController extends Controller
                         lienPartie: route('parties.show', $partie->slug),
                     ),
                 ));
+        }
+
+        // Seul a sa table, l'hote ne condamne que lui-meme : une heure pour
+        // se raviser d'un clic malheureux, pas sept jours d'attente.
+        if ($partie->hoteSeulALaTable()) {
+            return redirect()
+                ->route('parties.index')
+                ->with('succes', "« {$partie->title} » est à la corbeille : vous êtes seul à "
+                    .'cette table, la suppression devient définitive dans une heure. '
+                    .'Vous pouvez la restaurer d\'ici là.');
         }
 
         return redirect()

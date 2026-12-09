@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Models\Ruleset;
+use App\Services\Rules\PackImporter;
 use App\Systemes\Dnd5e\NormaliseurDnd5e;
 use App\Systemes\Registre;
 
@@ -22,7 +22,15 @@ use App\Systemes\Registre;
  */
 beforeEach(function (): void {
     $this->dnd = app(Registre::class)->pour('dnd5e');
-    $this->rulesetId = Ruleset::factory()->create()->id;
+    // Un pack avec de vrais sorts : depuis le 9 decembre 2026, un sort qui
+    // ne resout aucune entree est refuse par la garde des lignes muettes,
+    // et ce fichier ne teste QUE les emplacements par niveau.
+    $this->rulesetId = app(PackImporter::class)->importer(
+        dossier: base_path('tests/Fixtures/pack'),
+        slug: 'pack-incantation',
+        label: 'Pack du test',
+        systeme: 'dnd5e',
+    )->id;
 });
 
 it('refuse les emplacements d un rodeur de niveau 1', function (): void {
@@ -32,8 +40,8 @@ it('refuse les emplacements d un rodeur de niveau 1', function (): void {
             'niveau' => 1,
             'sorts' => [
                 'caracteristique' => 'sagesse',
-                'mineurs' => ['Prestidigitation'],
-                'prepares' => ['Marque du chasseur', 'Soins'],
+                'mineurs' => ['Lumière'],
+                'prepares' => ['Boule de feu', 'Main du mage'],
                 'emplacements' => ['1' => 2],
             ],
         ],
@@ -70,7 +78,7 @@ it('laisse au rodeur de niveau 1 son tour de magie racial, sans emplacement', fu
             'niveau' => 1,
             // Le trait « Sort mineur » du haut-elfe : un tour de magie,
             // aucun emplacement, aucun sort prepare. Rien a refuser.
-            'sorts' => ['caracteristique' => 'intelligence', 'mineurs' => ['Prestidigitation']],
+            'sorts' => ['caracteristique' => 'intelligence', 'mineurs' => ['Lumière']],
         ],
         tirage: [],
         reponses: ['repartition' => ['force' => 10]],
@@ -87,7 +95,7 @@ it('laisse ses emplacements a un magicien de niveau 1', function (): void {
             'niveau' => 1,
             'sorts' => [
                 'caracteristique' => 'intelligence',
-                'prepares' => ['Projectile magique'],
+                'prepares' => ['Boule de feu'],
                 'emplacements' => ['1' => 2],
             ],
         ],

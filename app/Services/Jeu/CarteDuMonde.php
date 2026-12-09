@@ -374,20 +374,18 @@ class CarteDuMonde
     }
 
     /**
-     * Le debut d'une entree de journal, taille pour une infobulle : le
-     * premier paragraphe, borne. Le panneau du journal porte le reste.
+     * Le premier paragraphe d'une entree de journal, EN ENTIER.
+     *
+     * Il etait coupe a 240 signes avec des points de suspension, et la
+     * suite ne se lisait nulle part sur la carte (constate le 9 decembre
+     * 2026) : c'est l'ecran qui ecourte desormais au survol, et le clic
+     * sur le lieu epingle le texte complet.
      */
     private function extrait(string $contenu): ?string
     {
         $premier = trim((string) strtok(trim($contenu), "\n"));
 
-        if ($premier === '') {
-            return null;
-        }
-
-        return mb_strlen($premier) > 240
-            ? rtrim(mb_substr($premier, 0, 239)).'…'
-            : $premier;
+        return $premier === '' ? null : $premier;
     }
 
     public function existePour(Campaign $campagne): bool

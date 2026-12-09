@@ -20,6 +20,11 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
+        // Les webhooks Stripe arrivent sans jeton CSRF, et c'est normal :
+        // leur authenticite est verifiee par la signature du webhook
+        // (middleware de Cashier), pas par la session.
+        $middleware->validateCsrfTokens(except: ['stripe/*']);
+
         // Derriere nginx, toutes les requetes semblent venir du conteneur du
         // serveur web. Sans cette confiance, les limitations par adresse IP
         // rangent toute la table dans le meme seau : un joueur qui se trompe

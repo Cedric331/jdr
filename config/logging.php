@@ -54,7 +54,10 @@ return [
 
         'stack' => [
             'driver' => 'stack',
-            'channels' => explode(',', (string) env('LOG_STACK', 'single')),
+            // `daily` et non `single` : un journal sans rotation grossit
+            // sans fin et garde pour toujours ce que la page de
+            // confidentialite promet de ne conserver que brievement.
+            'channels' => explode(',', (string) env('LOG_STACK', 'daily')),
             'ignore_exceptions' => false,
         ],
 

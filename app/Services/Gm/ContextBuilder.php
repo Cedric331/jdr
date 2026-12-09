@@ -247,10 +247,13 @@ class ContextBuilder
         le journal. Relis-toi avant de clôturer.
 
         7. Remplis `temps` à CHAQUE clôture, en entier : la date du
-        calendrier, le moment de la journée, et `jours_ecoules` dès que le
-        temps passe. Les règles font décompter les jours (rations, repos,
+        calendrier, le moment de la journée, la météo (`temps.meteo`, un
+        des huit mots du schéma), et `jours_ecoules` dès que le temps
+        passe. Les règles font décompter les jours (rations, repos,
         délais) : une pendule à moitié remplie fait perdre le compte à
-        toute la table.
+        toute la table. Si ta narration parle du ciel (une pluie qui
+        cesse, un orage qui monte), `temps.meteo` doit le dire aussi :
+        c'est lui que la table voit.
 
         8. UN JET N'EST PAS UNE OPTION. Dès qu'une action peut échouer, tu
         appelles `lancer_des` AVANT d'en raconter le résultat : fouiller,
@@ -1109,7 +1112,7 @@ class ContextBuilder
             ->with('mapPlace:id,name')
             ->orderBy('name')
             ->get()
-            ->map(fn (Character $p): string => "{$p->name} — {$p->mapPlace?->name}")
+            ->map(fn (Character $p): string => "{$p->name} : {$p->mapPlace?->name}")
             ->filter()
             ->all();
 

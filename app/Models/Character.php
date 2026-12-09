@@ -159,6 +159,32 @@ class Character extends Model
     }
 
     /**
+     * Le personnage possede-t-il une carte dans son inventaire ?
+     *
+     * La carte du monde est un OBJET du jeu (decision du 9 decembre 2026) :
+     * elle s'achete ou se trouve, et l'onglet « Carte » de la salle ne
+     * s'ouvre qu'a qui en tient une. La comparaison est sur le MOT entier,
+     * sans casse ni accents : « Carte de la region », « carte marine »,
+     * mais jamais « pancarte ».
+     */
+    public function possedeUneCarte(): bool
+    {
+        foreach ((array) data_get($this->sheet, 'inventaire', []) as $objet) {
+            $nom = (string) (is_array($objet) ? ($objet['nom'] ?? '') : $objet);
+
+            $plat = mb_strtolower(
+                (string) preg_replace('/\p{Mn}/u', '', \Normalizer::normalize($nom, \Normalizer::FORM_D)),
+            );
+
+            if (preg_match('/\bcartes?\b/u', $plat) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * La fiche telle que le joueur la voit.
      *
      * Ce que le jeu en DEDUIT y est ajoute a l'affichage, jamais en base :

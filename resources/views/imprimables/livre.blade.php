@@ -320,7 +320,7 @@
                         @php $premiereNarration = false; @endphp
                     @elseif ($entree['type'] === 'action')
                         <p class="action">
-                            <strong>{{ $entree['personnage'] }}</strong> —
+                            <strong>{{ $entree['personnage'] }}</strong> ·
                             {{ $entree['texte'] }}
                         </p>
                     @elseif ($entree['type'] === 'image')

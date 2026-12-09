@@ -47,7 +47,7 @@ trait VerificationsDeBanc
     private function section(string $titre): void
     {
         $this->newLine();
-        $this->line("<options=bold>— {$titre}</>");
+        $this->line("<options=bold>· {$titre}</>");
     }
 
     /**
@@ -86,14 +86,14 @@ trait VerificationsDeBanc
         $appels = AiCall::query()->where('campaign_id', $campagne->id)->get();
 
         $this->newLine();
-        $this->line('<options=bold>— Bilan</>');
+        $this->line('<options=bold>· Bilan</>');
         $this->table(
             ['Usage', 'Appels', 'Sortie moy.', 'AR moy.', 'Coût total'],
             $appels->groupBy('purpose')->map(fn ($g, $p) => [
                 $p,
                 $g->count(),
                 (int) $g->avg('output_tokens'),
-                round((float) $g->avg('allers_retours'), 1) ?: '—',
+                round((float) $g->avg('allers_retours'), 1) ?: '·',
                 number_format((float) $g->sum('cost_usd'), 4).' $',
             ])->values()->all(),
         );

@@ -95,7 +95,7 @@ class AiCallsTable
                         $part = $record->partDuRecit();
 
                         return $part === null
-                            ? '—'
+                            ? '·'
                             : number_format($part * 100, 0, ',', ' ').' %';
                     })
                     ->description(fn (AiCall $record): ?string => $record->recit_signes === null
@@ -115,7 +115,7 @@ class AiCallsTable
                 TextColumn::make('stop_reason')
                     ->label('Arrêt')
                     ->formatStateUsing(fn (?string $state): string => match ($state) {
-                        null => '—',
+                        null => '·',
                         'max_tokens' => 'Coupée',
                         'end_turn', 'stop_sequence' => 'Terminée',
                         'tool_use' => 'Outil',

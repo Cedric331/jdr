@@ -60,6 +60,16 @@ const fermer = () => {
                     </li>
                 </ol>
 
+                <!-- La transparence du règlement IA : un joueur qui entre
+                     par un lien d'invitation ne voit jamais l'accueil, cet
+                     écran est le premier qui peut le lui dire. -->
+                <p class="mt-2 text-xs text-stone-500 dark:text-stone-400">
+                    Le maître du jeu est une
+                    <strong>intelligence artificielle</strong> : il décrit,
+                    arbitre et se souvient, mais ses récits sont de la fiction,
+                    et les dés sont toujours tirés par le serveur.
+                </p>
+
                 <p class="mt-2 text-xs text-stone-500 dark:text-stone-400">
                     Trois canaux : <strong>Public</strong> est vu de tous,
                     <strong>Privé au MJ</strong> sert aux actions discrètes et

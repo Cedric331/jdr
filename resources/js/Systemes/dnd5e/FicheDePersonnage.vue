@@ -378,36 +378,40 @@ const sacVide = computed(() => groupes.value.length === 0);
                  faire. Elle vivait repliée sous « Magie », alors qu'un
                  lanceur la consulte plus souvent que sa liste de sorts.
                  Vide, pas une ligne : un guerrier ne la voit jamais. -->
-            <div
-                v-for="e in emplacements"
-                :key="`rang-${e.rang}`"
-                class="flex items-baseline gap-2"
-            >
-                <span class="mention w-16 shrink-0">
+            <!-- Même présentation que les points de vie et les dés de vie :
+                 le libellé au-dessus, la barre en dessous. Sur une ligne,
+                 cette réserve ne se lisait pas comme ses deux voisines. Et
+                 « Sorts de niveau N » plutôt que « Rang N » : le rang ne
+                 disait pas de quoi il était le rang. -->
+            <div v-for="e in emplacements" :key="`rang-${e.rang}`">
+                <div class="flex items-baseline justify-between gap-3">
                     <Infobulle
                         v-if="glose('emplacements')"
                         :titre="glose('emplacements').titre"
                         :texte="glose('emplacements').texte"
                         :source="glose('emplacements').section"
+                        class="mention"
                     >
-                        Rang {{ e.rang }}
+                        Sorts de niveau {{ e.rang }}
                     </Infobulle>
-                    <template v-else>Rang {{ e.rang }}</template>
-                </span>
+                    <span v-else class="mention">
+                        Sorts de niveau {{ e.rang }}
+                    </span>
+                    <span
+                        class="font-mono tabular-nums text-stone-800 dark:text-stone-200"
+                    >
+                        {{ e.restants
+                        }}<span class="text-stone-400 dark:text-stone-500"
+                            >/{{ e.max }}</span
+                        >
+                    </span>
+                </div>
                 <Barre
-                    class="flex-1"
+                    class="mt-1"
                     :pourcentage="pourcentage(e.restants, e.max)"
                     couleur="bg-indigo-500"
-                    :libelle="`${e.restants} emplacements de rang ${e.rang} sur ${e.max}`"
+                    :libelle="`${e.restants} emplacements de sorts de niveau ${e.rang} sur ${e.max}`"
                 />
-                <span
-                    class="w-10 shrink-0 text-right font-mono tabular-nums text-stone-800 dark:text-stone-200"
-                >
-                    {{ e.restants
-                    }}<span class="text-stone-400 dark:text-stone-500"
-                        >/{{ e.max }}</span
-                    >
-                </span>
             </div>
 
             <!-- L'autre réserve, et elle se lit comme la première : c'est

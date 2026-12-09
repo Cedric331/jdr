@@ -34,9 +34,19 @@ Schedule::command('jdr:relancer-absents')
     ->withoutOverlapping();
 
 // La corbeille des parties : sept jours pour se raviser ou exporter ses
-// donnees, puis la purge efface pour de bon. De nuit, comme la voix.
+// donnees, mais UNE HEURE seulement quand l'hote est seul a sa table
+// (personne d'autre n'est concerne). D'ou la cadence horaire : une purge
+// nocturne ferait attendre un jour ce qui en promettait une.
 Schedule::command('jdr:purger-parties')
-    ->dailyAt('04:45')
+    ->hourly()
+    ->withoutOverlapping();
+
+// Les restes techniques ont une echeance, comme la page de confidentialite
+// le promet : les details d'erreur d'ai_calls (du JSON libre qui peut citer
+// du texte de jeu) partent apres un mois, les sessions expirees (adresse IP,
+// navigateur) ne trainent pas derriere la loterie du ramasse-miettes.
+Schedule::command('jdr:purger-journaux')
+    ->dailyAt('05:00')
     ->withoutOverlapping();
 
 // La facture reelle d'Anthropic contre notre estimation, chaque matin :

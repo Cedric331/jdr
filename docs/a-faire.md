@@ -156,10 +156,15 @@ site public (courrier sortant, pages légales, og:image) et le confort
       hôte : structurant pour tout le reste (quotas, salon, voix payante
       par table). La couture est prévue côté voix (`VoixDeLaPartie`) et le
       registre des modèles est déjà pilotable par l'administration.
-- [ ] **La vérification d'email à l'inscription publique.** Décision du
-      6 décembre : vérifié d'office pour l'instant. Le point de
-      branchement est `RegisteredUserController::creerLeCompte()`, et il
-      attend que le courrier sortant soit branché en production.
+- [x] **La vérification d'email à l'inscription publique.** *(Branchée le
+      9 décembre 2026, dans le lot de conformité.)* La porte publique ne
+      vérifie plus d'office : `User` déclare `MustVerifyEmail`, le lien
+      part à la création et au changement d'adresse, aucune route ne porte
+      le middleware `verified` (le compte joue sans attendre, la bannière
+      du profil rappelle). L'invitation garde son privilège : vérifiée
+      d'office, le lien est arrivé à cette adresse. PRÉREQUIS de
+      production : un transport SMTP réel (docs/deploiement.md § 8 bis),
+      sinon le lien de confirmation s'écrit dans le journal.
 
 ### À trancher : la suppression de compte en pleine partie
 
@@ -215,8 +220,181 @@ Politique ARBITRÉE par Cédric puis construite le jour même
       n'y touche pas, et on ne rouvre pas. Le levier est la réflexion
       (`ai_models.effort`, déjà à medium sur Haiku 5.5) et la taille des
       formulaires de clôture (déjà allégés sur les petits modèles).
-- [ ] **La liste des « petits bugs » de Cédric**, annoncée début décembre,
-      toujours attendue.
+- [x] **La liste des « petits bugs » de Cédric**, arrivée et traitée le
+      9 décembre 2026 : voir la section dédiée plus bas.
+
+## La mise en conformité du 9 décembre 2026, construite le jour même
+
+Demandée par Cédric en préalable à l'offre payante : « RGPD, AI Act, et
+le formulaire d'inscription ». Le lot construit (lot A, tout ce qui ne
+dépend pas de l'offre) :
+
+- [x] **CGU** (`/conditions-generales`), liées depuis l'accueil, le Seuil
+      et, nouveauté, un pied de page du gabarit connecté : les pages
+      légales étaient invisibles une fois connecté.
+- [x] **L'inscription fait accepter et le prouve** : case CGU +
+      confidentialité, case « quinze ans ou plus » (l'âge du consentement
+      numérique français), datées en base (`cgu_acceptees_at`,
+      `age_minimum_declare_at`, jamais modifiées ensuite). Le formulaire
+      reste minimal, décision actée : PAS d'adresse de facturation à
+      l'inscription (minimisation, et Stripe la collectera au paiement le
+      jour venu).
+- [x] **Vérification d'email** branchée (voir l'entrée cochée plus haut).
+- [x] **Transparence IA (art. 50 du règlement IA)** : « le MJ est une
+      intelligence artificielle » se lit désormais à l'inscription, dans
+      l'écran de première partie, en permanence dans l'en-tête de la
+      salle (« MJ : IA », infobulle), dans le courriel d'invitation et
+      sur l'accueil. Un invité pouvait jouer des heures sans le lire
+      nulle part.
+- [x] **Export du compte entier** (`ExportDeCompte`, onglet « Mes
+      données » du profil, `GET /profil/export`) : l'export par partie
+      restait cinq téléchargements pour cinq tables, sans l'identité.
+- [x] **Anonymisation réelle à la suppression** : le nom du partant est
+      retiré des messages SYSTÈME de ses tables (« X rejoint la table »),
+      et les invitations portant son adresse partent avec lui. Les
+      messages des joueurs restent anonymisés sans réécriture : c'est
+      leur parole.
+- [x] **Durées de conservation tenues par le code** : logs en rotation
+      quotidienne 14 jours (`LOG_STACK=daily`), `jdr:purger-journaux`
+      chaque nuit (détails d'erreur `ai_calls.error_payload` au-delà de
+      30 jours, sessions expirées de la table `sessions`).
+- [x] **Confidentialité enrichie** : bases légales, âge minimum, durées
+      chiffrées, et transferts hors UE par **clauses contractuelles
+      types**. Vérifié en ligne le 9 décembre : ni Anthropic ni OpenAI ne
+      sont au Data Privacy Framework, contrairement à ce que beaucoup de
+      résumés affirment ; écrire DPF aurait été faux.
+- [x] **Registre des traitements** (art. 30) : `docs/registre-des-traitements.md`,
+      à tenir à jour quand le code change (le fournisseur SMTP retenu
+      doit s'y inscrire, § 5).
+
+Ce qui attend l'offre payante (lot B, rien à coder aujourd'hui) : la fin
+de l'anonymat LCEN des mentions légales (une activité professionnelle
+affiche identité et SIREN, donc il faut une structure), des CGV
+(rétractation du contenu numérique, médiateur de la consommation), la TVA
+sur services électroniques (OSS, Stripe Tax), et Stripe au registre des
+sous-traitants. Rien de la salle de jeu n'en dépend.
+
+## L'économie des abonnés, construite le 9 décembre 2026 (lot B)
+
+Décisions de Cédric le jour même : **seul Haiku est proposé aux abonnés**
+(fin du « pas de limitation de modèle »), deux paliers calibrés pour
+garder une marge jusqu'à 20 séances de 3 heures par mois, une boutique de
+recharges. Le chiffrage arrêté vit en tête de `docs/offres.md`.
+
+Ce qui est construit, tout derrière l'interrupteur Filament
+**`economie_active`, éteint par défaut** (déployer ne change rien tant
+qu'il est coupé) :
+
+- [x] **La bourse à deux poches** (`users.jetons_mois` / `jetons_recharge`)
+      avec grand livre (`jeton_mouvements`) : le mois se vide d'abord et
+      expire au renouvellement, la recharge reste et passe en dernier.
+      Chaque mouvement s'explique, référence Stripe comprise (idempotence
+      des webhooks).
+- [x] **Le prix au registre** (`ai_models.cout_jetons` : Haiku 1, Sonnet
+      10, Opus 25) ; le débit vit dans `CostGuard::enregistrer()`, le seul
+      endroit où un coût réel est connu, et seulement pour les gestes
+      facturables (tour, fiche, ouverture, épilogue ; résumés offerts).
+      Un échec ne se facture pas.
+- [x] **Le refus à bourse vide** dans `CostGuard::trancher()`, avant
+      l'appel ; le plafond mensuel GLOBAL ne s'applique pas aux tables
+      facturées (il protège la dépense de l'exploitant, pas la leur).
+      Avertissement en salle sous 20 % de la dotation, une fois par cycle.
+- [x] **Haiku imposé** aux tables facturées (`Campaign::modelePour`,
+      `jdr.economie.modele_abonnes`), repli sur le défaut du registre si
+      l'identifiant est faux. Les tables d'un hôte **admin** gardent tout :
+      registre, voix OpenAI, images. **Voix et images sont désormais
+      réservées aux tables d'un hôte admin**, inconditionnellement.
+- [x] **L'essai gratuit** : 30 tours à la création de compte, par les deux
+      portes.
+- [x] **La boutique** (`/boutique`) : deux abonnements (5 €/350,
+      15 €/1 050), trois recharges (60 j/€), renoncement à la rétractation
+      exigé côté serveur, Stripe Checkout via Cashier, webhooks qui
+      créditent (`CrediterLaBourse`), portail Stripe pour factures et
+      résiliation. Sans clé Stripe, la page s'affiche et ne vend pas.
+- [x] **L'interface en tours, jamais en dollars** : pastille au registre,
+      jauge dans les réglages de la partie. Les chiffres en dollars
+      (dépense séance/partie/tour) sont **cachés aux tables facturées** :
+      c'est notre coût de revient, les montrer afficherait la marge.
+- [x] **Le légal commercial** : CGV (`/conditions-de-vente`, grille lue
+      dans la MÊME config que la boutique), mentions légales
+      professionnelles configurables (`JDR_EDITEUR_*`, l'anonymat LCEN
+      reste tant que c'est vide), Stripe au registre des traitements et à
+      la page de confidentialité.
+
+### L'ouverture de la boutique, la liste de Cédric
+
+Rien de tout cela n'est du code ; tout est un réglage :
+
+1. Compte **Stripe** : deux produits d'abonnement (5 € et 15 €/mois, EUR)
+   et trois produits de recharge (5/10/20 €), puis les six `price_...`
+   dans le `.env` (`STRIPE_PRIX_*`), avec `STRIPE_KEY`, `STRIPE_SECRET`,
+   et le webhook `https://<domaine>/stripe/webhook`
+   (`STRIPE_WEBHOOK_SECRET`, événements `invoice.payment_succeeded` et
+   `checkout.session.completed` au minimum).
+2. **Identité professionnelle** : `JDR_EDITEUR_NOM/SIREN/ADRESSE`
+   (micro-entreprise), et l'adhésion à un **médiateur de la consommation**
+   (`JDR_MEDIATEUR_*`), obligatoire pour vendre à des particuliers.
+3. **SMTP de production** branché (les reçus et les courriels de sécurité
+   doivent partir).
+4. Allumer **`economie_active`** dans Filament, et vérifier le taux URSSAF
+   exact auprès d'un comptable (21,2 à 25 % selon le classement, quatre
+   points qui pèsent plus que le taux de change).
+5. Un **paiement d'essai** avec une clé de test Stripe, de bout en bout :
+   abonnement, bourse créditée, tour débité, résiliation.
+
+## La liste de Cédric du 9 décembre 2026, traitée le jour même
+
+Quatorze points, tous construits ; les arbitrages pris en route :
+
+- [x] **Épilogue avec indicateur** : `conclusion_requested_at` /
+      `conclusion_error` (même motif que l'ouverture), « Le MJ rédige
+      l'épilogue… » dans l'en-tête ET à la place du composeur, veille de
+      3 s, borné à dix minutes (un worker tué net ne passe par aucun
+      catch, une attente éternelle serait pire que rien).
+- [x] **Chronique expliquée** : infobulles sur les deux boutons + un
+      paragraphe qui dit qu'« Inscrire » publie pour toutes les tables et
+      que « Garder » EFFACE, sans seconde chance.
+- [x] **Corbeille masquée au registre** : onglet « Corbeille » qui
+      n'existe que peuplé, les parties condamnées sortent de « Toutes ».
+- [x] **Suppression solo en 1 h** : `Campaign::hoteSeulALaTable()` décide
+      de l'échéance (1 h contre 7 jours), la purge passe à l'heure, les
+      textes de la modale et du flash suivent. Les sept jours restent la
+      règle dès qu'un autre joueur est à la table.
+- [x] **Récap effaçable** : `DELETE /parties/{slug}/recap`, bouton
+      « Effacer » de l'hôte sur le bandeau, gratuit.
+- [x] **Météo systématique** : `temps.meteo` passe sous ENUM (les huit
+      mots que la pendule sait dessiner : soleil, nuages, vent, brume,
+      pluie, orage, neige, gel), description qui l'exige à chaque
+      changement, et la règle 7 du bloc système la nomme : une narration
+      qui parle du ciel doit remplir `temps.meteo`.
+- [x] **Sorts muets refusés** : la garde des lignes muettes boucle aussi
+      sur `sorts.mineurs`/`prepares` ; un sort sans entrée au pack revient
+      au MJ (pas d'échappatoire note : la fiche n'affiche pas de note sur
+      un sort), avec l'exemple dans le message (« Lueurs féeriques », pas
+      « Feu féerique » ; « Murmure dissonant » est hors SRD). Le champ
+      `sorts_prepares` de la clôture de tour porte la même consigne. Les
+      fiches EXISTANTES qui portent un sort muet ne sont pas réécrites :
+      une retouche (qui rejoue l'appel sur les mêmes dés) les corrige.
+- [x] **Rappel « Valider mon tour »** : lueur ambrée + pulsation douce
+      (scale 1,04, 2,6 s) quand on a parlé en public sans valider ;
+      `prefers-reduced-motion` garde la lueur et retire le mouvement.
+- [x] **Onglet « Carte »** dans le panneau de droite, gagé sur l'objet :
+      voir la section carte de CLAUDE.md. La toile a été extraite dans
+      `ToileDeCarte` (modale + onglet), le JSON reste servi à tout membre
+      (c'est l'affichage qui est gagé, jamais la collecte), et le schéma
+      de clôture dit au MJ que la carte s'achète ou se trouve.
+- [x] **Description de ville entière au clic** : le serveur ne tronque
+      plus (`extrait()` rend le premier paragraphe entier), le survol
+      écourte à trois lignes (line-clamp), le clic épingle le tout, le
+      clic suivant replie.
+- [x] **Fiche D&D** : les emplacements de sorts se présentent comme PV et
+      Dés de vie (libellé au-dessus, barre en dessous) et « Rang N »
+      devient « Sorts de niveau N ».
+- [x] **Tirets cadratins retirés** de tout le visible (interface, admin,
+      console, courriers du prompt) ; les placeholders « valeur absente »
+      deviennent « · ». Seuls les commentaires de code et les classes de
+      regex en gardent.
+- [x] **Phrase « Ce qu'il faisait avant… » retirée** de la création D&D.
 
 ## À garder pour plus tard, relevé du 8 décembre 2026
 

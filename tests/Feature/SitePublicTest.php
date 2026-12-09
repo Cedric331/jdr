@@ -28,6 +28,36 @@ it('sert les pages legales a tout le monde, avec l adresse de contact', function
     $this->get(route('confidentialite'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page->component('Legal/Confidentialite'));
+
+    $this->get(route('conditions-generales'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Legal/ConditionsGenerales')
+            ->where('contact', 'bonjour@exemple.fr'));
+
+    // Les CGV portent la grille de la boutique, depuis la MEME
+    // configuration : un texte recopie divergerait un jour.
+    $this->get(route('conditions-de-vente'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Legal/ConditionsDeVente')
+            ->where('paliers.0.prix', 5)
+            ->where('paliers.1.tours', 1050)
+            ->has('recharges', 3));
+});
+
+it('affiche l editeur professionnel des que son identite est configuree', function (): void {
+    // Tant que le nom est vide : l'anonymat LCEN du site non professionnel.
+    $this->get(route('mentions-legales'))
+        ->assertInertia(fn ($page) => $page->where('editeur.nom', null));
+
+    // Rempli (ouverture de la boutique) : l'identite s'affiche.
+    config(['jdr.editeur.nom' => 'Cédric Exemple', 'jdr.editeur.siren' => '123 456 789']);
+
+    $this->get(route('mentions-legales'))
+        ->assertInertia(fn ($page) => $page
+            ->where('editeur.nom', 'Cédric Exemple')
+            ->where('editeur.siren', '123 456 789'));
 });
 
 it('refuse d essayer le courrier quand le transport n envoie rien', function (): void {

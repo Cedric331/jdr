@@ -32,6 +32,21 @@ enum AiPurpose: string
         return $this === self::RecapSeance;
     }
 
+    /**
+     * Les gestes que la bourse debite : ceux que le joueur DEMANDE. Le
+     * compactage et les resumes sont du menage que le serveur fait pour
+     * lui-meme, ils sont offerts (docs/offres.md §2). La voix et les
+     * images sont reservees a l'administrateur et ne se facturent pas.
+     */
+    public function facturable(): bool
+    {
+        return match ($this) {
+            self::Narration, self::CreationFiche,
+            self::OuvertureScene, self::Conclusion => true,
+            default => false,
+        };
+    }
+
     public function libelle(): string
     {
         return match ($this) {

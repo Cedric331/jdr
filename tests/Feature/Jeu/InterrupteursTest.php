@@ -23,7 +23,10 @@ use App\Services\Voix\VoixDeLaPartie;
  * parte.
  */
 beforeEach(function (): void {
-    $this->hote = User::factory()->create();
+    // Illustrations et voix payante sont reservees aux tables d'un hote
+    // administrateur depuis le 9 decembre 2026 : l'hote d'essai l'est,
+    // les tests de la reservation elle-meme vivent plus bas.
+    $this->hote = User::factory()->admin()->create();
     $this->joueur = User::factory()->create();
 
     $this->partie = Campaign::factory()->create(['owner_id' => $this->hote->id]);
@@ -132,6 +135,45 @@ it('sert la voix payante a la table qui l accepte', function (): void {
     // Le defaut : proposee tant que l'hote ne la coupe pas.
     expect(app(VoixDeLaPartie::class)->pour($this->partie))
         ->toBeInstanceOf(OpenAiSpeechProvider::class);
+});
+
+/*
+|--------------------------------------------------------------------------
+| La reservation a l'administrateur (9 decembre 2026)
+|--------------------------------------------------------------------------
+|
+| Une seance lue par OpenAI coute ~0,80 $, trois fois le prix du MJ en
+| Haiku, et une image se facture au token : inclus dans un abonnement, ces
+| deux postes mangeraient la marge. Les tables d'un hote ordinaire ont
+| Piper et pas d'images, quels que soient leurs reglages.
+*/
+
+it('reserve la voix payante aux tables d un hote administrateur', function (): void {
+    config(['services.openai.key' => 'cle-de-test', 'jdr.voix.url' => 'http://tts:5000']);
+    $this->app->singleton(SpeechProvider::class, fn () => new OpenAiSpeechProvider);
+
+    $ordinaire = Campaign::factory()->create([
+        'owner_id' => User::factory()->create()->id,
+    ]);
+
+    // Le reglage de la partie dit oui, le role de l'hote dit non : la
+    // marche gratuite sert, comme si la payante n'existait pas.
+    expect($ordinaire->voixOpenAiActivee())->toBeTrue()
+        ->and(app(VoixDeLaPartie::class)->pour($ordinaire))
+        ->toBeInstanceOf(PiperSpeechProvider::class);
+});
+
+it('reserve les illustrations aux tables d un hote administrateur', function (): void {
+    interrupteurGlobal('images_enabled', true);
+
+    $ordinaire = Campaign::factory()->create([
+        'owner_id' => User::factory()->create()->id,
+    ]);
+    $ordinaire->update([
+        'settings' => [...$ordinaire->settings, 'images_enabled' => true],
+    ]);
+
+    expect($ordinaire->fresh()->imagesActivees())->toBeFalse();
 });
 
 /*

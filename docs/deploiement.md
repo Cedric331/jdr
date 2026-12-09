@@ -299,11 +299,15 @@ ls -lh sauvegardes/
 
 ## 8 bis. Le courrier sortant, obligatoire depuis l'inscription publique
 
-**Par défaut, rien ne part.** `MAIL_MAILER=log` écrit les courriels dans le
-journal au lieu de les envoyer : « mot de passe oublié » annonce un lien
+**En `MAIL_MAILER=log`, rien ne part.** Les courriels sont écrits dans le
+journal au lieu d'être envoyés : « mot de passe oublié » annonce un lien
 envoyé que personne ne recevra, et c'est le genre de panne qu'on ne
 découvre qu'au premier joueur qui se plaint. Constaté en production le
-6 décembre 2026.
+6 décembre 2026. Depuis le 9 décembre, la porte publique envoie en plus un
+courriel de **vérification d'adresse** à chaque compte neuf : le transport
+SMTP n'est plus une option, et `.env.prod.example` part désormais sur
+`smtp` avec des identifiants à remplir. Le fournisseur retenu devient un
+sous-traitant : l'inscrire dans `docs/registre-des-traitements.md` (§ 5).
 
 Il faut un transport SMTP. Deux options raisonnables :
 

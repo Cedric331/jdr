@@ -20,12 +20,12 @@ class VerifyEmailController extends Controller
             return redirect()->intended(route('dashboard', absolute: false).'?verified=1');
         }
 
-        // `User` n'annonce pas le contrat MustVerifyEmail, le declarer
-        // rendrait la verification d'adresse OBLIGATOIRE, ce que cette
-        // application sur invitation ne veut pas. Les methodes existent
-        // bien : Authenticatable en porte le trait.
+        // `User` declare MustVerifyEmail depuis le 9 decembre 2026 : la
+        // porte publique doit prouver son adresse (elle recoit les
+        // courriels de securite). Aucune route ne porte le middleware
+        // `verified` : le compte joue sans attendre, la verification est
+        // une preuve, pas une barriere.
         if ($utilisateur->markEmailAsVerified()) {
-            /** @phpstan-ignore argument.type */
             event(new Verified($utilisateur));
         }
 

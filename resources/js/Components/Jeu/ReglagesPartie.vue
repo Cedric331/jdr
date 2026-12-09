@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { router, useForm, usePage } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import ModaleDeConfirmation from '@/Components/ModaleDeConfirmation.vue';
 import { useConfirmation } from '@/Composables/useConfirmation';
 
@@ -131,7 +131,7 @@ const coutParTour = computed(() => {
     const tours = props.partie.reglages?.toursJoues ?? 0;
     const total = props.partie.reglages?.depensePartie ?? 0;
 
-    return tours > 0 ? (total / tours).toFixed(3) : '—';
+    return tours > 0 ? (total / tours).toFixed(3) : '·';
 });
 
 const LONGUEURS = [
@@ -252,12 +252,68 @@ const enregistrer = () => {
                                 tour.
                             </p>
 
+                            <!-- Une table facturée se pilote en TOURS : les
+                                 dollars sont notre coût de revient, pas une
+                                 information de jeu. La jauge dit ce qui
+                                 reste, et où recharger. -->
+                            <div
+                                v-if="reglages.bourse"
+                                class="mt-4 rounded-md border border-parchemin-200 bg-parchemin-100/50 p-3 dark:border-encre-700 dark:bg-encre-800/50"
+                            >
+                                <div
+                                    class="flex items-baseline justify-between gap-2"
+                                >
+                                    <span class="mention">Bourse</span>
+                                    <span
+                                        class="font-mono tabular-nums text-stone-900 dark:text-stone-100"
+                                    >
+                                        {{ reglages.bourse.tours }}
+                                        {{
+                                            reglages.bourse.tours > 1
+                                                ? 'tours'
+                                                : 'tour'
+                                        }}
+                                    </span>
+                                </div>
+                                <div
+                                    v-if="reglages.bourse.dotation > 0"
+                                    class="mt-2 h-1.5 overflow-hidden rounded-full bg-parchemin-200 dark:bg-encre-700"
+                                >
+                                    <div
+                                        class="h-full rounded-full bg-laiton-500"
+                                        :style="{
+                                            width:
+                                                Math.min(
+                                                    100,
+                                                    (reglages.bourse.tours /
+                                                        reglages.bourse
+                                                            .dotation) *
+                                                        100,
+                                                ) + '%',
+                                        }"
+                                    ></div>
+                                </div>
+                                <p
+                                    class="mt-2 text-xs leading-relaxed text-stone-500 dark:text-stone-400"
+                                >
+                                    Chaque tour de table en dépense un, la fiche
+                                    et l'ouverture aussi.
+                                    <Link
+                                        :href="route('boutique')"
+                                        class="underline underline-offset-2"
+                                        >La boutique</Link
+                                    >
+                                    permet de recharger.
+                                </p>
+                            </div>
+
                             <!-- CE QUE ÇA COÛTE, à côté de ce qui le fait
                                  coûter. Le chiffre n'existait que dans
                                  l'administration : on réglait la longueur
                                  du récit et le modèle du MJ sans jamais
                                  voir ce qu'ils produisent. -->
                             <div
+                                v-else
                                 class="mt-4 grid grid-cols-3 gap-2 rounded-md border border-parchemin-200 bg-parchemin-100/50 p-2 text-center dark:border-encre-700 dark:bg-encre-800/50"
                             >
                                 <div>
@@ -286,6 +342,7 @@ const enregistrer = () => {
                                 </div>
                             </div>
                             <p
+                                v-if="!reglages.bourse"
                                 class="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400"
                             >
                                 La séance repart à zéro après chaque pause.
@@ -368,8 +425,13 @@ const enregistrer = () => {
 
                             <!-- Le budget AVANT les interrupteurs : c'est le seul
                  réglage d'ici qui débloque une table arrêtée, et le
-                 message de refus promet qu'il s'ajuste là. -->
-                            <label class="mt-4 block">
+                 message de refus promet qu'il s'ajuste là. Une table
+                 facturée n'a pas de budget en dollars : sa borne est la
+                 bourse. -->
+                            <label
+                                v-if="reglages.budgetSeance !== null"
+                                class="mt-4 block"
+                            >
                                 <span
                                     class="text-xs text-stone-700 dark:text-stone-300"
                                 >

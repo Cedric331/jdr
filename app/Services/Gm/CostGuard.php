@@ -17,6 +17,7 @@ use App\Services\Ai\NarrationResult;
 use App\Services\Ai\Pricing\CostCalculator;
 use App\Services\Ai\PromptContext;
 use App\Services\Ai\TokenEstimator;
+use App\Services\Economie\Bourse;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -193,10 +194,31 @@ class CostGuard
         ?string $promptVersion = null,
         ?string $cacheTtl = null,
     ): GuardDecision {
+        $facturee = $campagne->facturee();
+
+        // Le plafond mensuel global protege la depense de l'EXPLOITANT :
+        // une table facturee est bornee par sa bourse, pas par lui. Le
+        // laisser s'appliquer refuserait, a l'echelle, des clients qui ont
+        // paye leur enveloppe. Le plafond de seance reste : c'est un
+        // reglage de la table.
         $refus = $this->motifDeRefus(
             $depenseSeance + $estimation, $plafondSeance,
-            $depenseMois + $estimation, $plafondMois,
+            $facturee ? 0 : $depenseMois + $estimation,
+            $facturee ? 0 : $plafondMois,
         );
+
+        // La bourse se verifie AVANT l'appel, comme les plafonds : refuser
+        // apres coup serait payer l'appel qu'on refuse. Le debit, lui,
+        // n'a lieu qu'au succes, dans enregistrer().
+        if ($refus === null && $facturee && $objet->facturable()) {
+            $prix = (int) $modele->cout_jetons;
+
+            if (! app(Bourse::class)->peutPayer($campagne->owner, $prix)) {
+                $refus = 'La bourse de la table est vide : il faut '
+                    .$prix.' jeton(s) pour ce geste. La boutique permet de '
+                    .'recharger, et l\'abonnement se renouvelle à sa date anniversaire.';
+            }
+        }
 
         $trace = AiCall::create([
             'campaign_id' => $campagne->id,
@@ -288,6 +310,12 @@ class CostGuard
             'stop_reason' => $resultat->stopReason,
         ])->save();
 
+        // Le geste a abouti : la bourse de l'hote se debite ICI, et nulle
+        // part ailleurs. Un appel relance pour cloture manquante reste le
+        // meme AiCall, donc le meme debit : un tour resolu vaut un prix,
+        // pas un prix par tentative.
+        $this->debiterLaBourse($trace);
+
         // Un tour anormalement cher se SIGNALE : boucle d'outils qui
         // fouille, sortie geante. C'est la rentabilite par client qui se
         // joue, et une derive silencieuse ne se decouvre qu'a la facture.
@@ -352,6 +380,31 @@ class CostGuard
         $trace->forceFill($champs)->save();
 
         return $trace;
+    }
+
+    /**
+     * Debite la bourse de l'hote pour un geste facturable abouti.
+     *
+     * Un echec ne se facture pas : le client paie un tour resolu, une
+     * fiche ecrite, une scene ouverte, un epilogue rendu, jamais une
+     * erreur de notre cote. Le prix est celui du modele DEMANDE, le meme
+     * que la facturation en dollars.
+     */
+    private function debiterLaBourse(AiCall $trace): void
+    {
+        if (! $trace->purpose->facturable()) {
+            return;
+        }
+
+        $campagne = $trace->campaign;
+
+        if ($campagne === null || ! $campagne->facturee() || $campagne->owner === null) {
+            return;
+        }
+
+        $prix = (int) (AiModel::parIdentifiant($trace->model)?->cout_jetons ?? 1);
+
+        app(Bourse::class)->debiter($campagne->owner, $prix, $campagne, $trace);
     }
 
     /**

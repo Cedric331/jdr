@@ -28,7 +28,7 @@ class VoixDeLaPartie
     {
         $voix = app(SpeechProvider::class);
 
-        if ($voix->moteur() === 'openai' && ! $partie->voixOpenAiActivee()) {
+        if ($voix->moteur() === 'openai' && ! $this->voixPayantePermise($partie)) {
             $url = config('jdr.voix.url');
 
             return is_string($url) && $url !== ''
@@ -37,5 +37,18 @@ class VoixDeLaPartie
         }
 
         return $voix;
+    }
+
+    /**
+     * La voix payante est reservee aux tables d'un hote administrateur
+     * (decisions des 7 et 9 decembre 2026) : une seance lue par OpenAI
+     * coute ~0,80 $, trois fois le prix du MJ en Haiku, et incluse dans
+     * un abonnement elle mangerait la marge sur ce seul poste. Les autres
+     * tables gardent Piper, la marche gratuite.
+     */
+    private function voixPayantePermise(Campaign $partie): bool
+    {
+        return ($partie->owner?->is_admin ?? false)
+            && $partie->voixOpenAiActivee();
     }
 }

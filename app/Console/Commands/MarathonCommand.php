@@ -312,11 +312,11 @@ class MarathonCommand extends Command
         $this->bilanDeSeance($campagne, $positionsOntDiverge);
 
         $this->newLine();
-        $this->line('<options=bold>— L\'epilogue, pour jugement sur piece</>');
+        $this->line('<options=bold>· L\'epilogue, pour jugement sur piece</>');
         $this->line(mb_substr($epilogue, 0, 1200));
 
         $this->newLine();
-        $this->line('<options=bold>— La Chronique, pour jugement sur piece</>');
+        $this->line('<options=bold>· La Chronique, pour jugement sur piece</>');
 
         foreach ($chroniques as $entree) {
             $this->line("<info>{$entree->name}</info> ({$entree->fate->libelle()}) : "

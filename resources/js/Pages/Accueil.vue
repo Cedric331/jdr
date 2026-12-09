@@ -248,8 +248,9 @@ const ETOILES = [
                     class="mx-auto mt-5 max-w-md text-lg leading-relaxed text-stone-400 motion-safe:animate-apparait"
                     style="animation-delay: 200ms; animation-fill-mode: both"
                 >
-                    Chacun chez soi, une même partie. Claude tient le rôle du
-                    maître du jeu : il décrit, il arbitre, il se souvient.
+                    Chacun chez soi, une même partie. Claude, une intelligence
+                    artificielle, tient le rôle du maître du jeu : il décrit, il
+                    arbitre, il se souvient.
                 </p>
 
                 <div
@@ -665,6 +666,15 @@ const ETOILES = [
                         class="rounded transition hover:text-stone-400"
                     >
                         Confidentialité
+                    </Link>
+                    <span class="px-1.5 text-laiton-700" aria-hidden="true"
+                        >·</span
+                    >
+                    <Link
+                        :href="route('conditions-generales')"
+                        class="rounded transition hover:text-stone-400"
+                    >
+                        Conditions d'utilisation
                     </Link>
                 </p>
             </div>

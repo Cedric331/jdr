@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Services\Jeu;
 
+use App\Enums\AuthorType;
 use App\Enums\CampaignRole;
 use App\Enums\CampaignStatus;
 use App\Enums\CharacterKind;
 use App\Enums\CharacterStatus;
 use App\Mail\TableConfiee;
 use App\Models\Campaign;
+use App\Models\Invitation;
+use App\Models\Message;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -101,6 +104,18 @@ class HospitaliteService
      */
     public function avantSuppressionDuCompte(User $joueur): void
     {
+        // La promesse de la page de confidentialite est « votre nom
+        // disparait », et les cles etrangeres a NULL n'y suffisent pas :
+        // des messages SYSTEME l'ont ecrit en toutes lettres (« X rejoint
+        // la table », « X devient l'hote »). On ne touche qu'a eux : les
+        // messages des joueurs sont leur parole, pas la notre, et la
+        // conserver anonymisee est exactement ce que la page annonce.
+        $this->effacerLeNomDesMessagesSysteme($joueur);
+
+        // Les invitations qui portent son adresse : une adresse supprimee
+        // ne doit pas survivre dans une table d'invitations.
+        Invitation::query()->where('email', $joueur->email)->delete();
+
         foreach ($joueur->campaigns()->get() as $partie) {
             $this->confierLePersonnageAuMj($partie, $joueur);
         }
@@ -127,6 +142,36 @@ class HospitaliteService
                 );
             }
         }
+    }
+
+    /**
+     * Retire le nom du partant des messages systeme de ses tables.
+     *
+     * Seulement le nom COMPLET, et seulement dans les messages systeme :
+     * un prenom commun remplace a l'aveugle dans la prose des joueurs
+     * abimerait des phrases qui ne parlent pas de lui. Le remplacant est
+     * neutre et lisible : le recit garde son sens, le nom n'y est plus.
+     */
+    private function effacerLeNomDesMessagesSysteme(User $joueur): void
+    {
+        $parties = Campaign::query()
+            ->where('owner_id', $joueur->id)
+            ->orWhereHas('members', fn ($q) => $q->whereKey($joueur->id))
+            ->pluck('id');
+
+        if ($parties->isEmpty()) {
+            return;
+        }
+
+        Message::query()
+            ->whereIn('campaign_id', $parties)
+            ->where('author_type', AuthorType::Systeme)
+            ->where('content', 'like', '%'.$joueur->name.'%')
+            ->each(function (Message $message) use ($joueur): void {
+                $message->updateQuietly([
+                    'content' => str_replace($joueur->name, 'un joueur parti', $message->content),
+                ]);
+            });
     }
 
     /**

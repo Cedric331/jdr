@@ -87,6 +87,7 @@ const repondre = (confirme) =>
                     type="button"
                     class="rounded-md bg-stone-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-stone-700 disabled:opacity-50 dark:bg-parchemin-100 dark:text-encre-900 dark:hover:bg-parchemin-50"
                     :disabled="enCours"
+                    title="Le texte ci-dessus devient une légende du monde : les prochaines parties pourront y faire référence."
                     @click="repondre(true)"
                 >
                     Inscrire à la Chronique
@@ -95,11 +96,25 @@ const repondre = (confirme) =>
                     type="button"
                     class="rounded-md border border-parchemin-200 px-3 py-1.5 text-xs text-stone-700 transition hover:bg-parchemin-100 disabled:opacity-50 dark:border-encre-700 dark:text-stone-300 dark:hover:bg-encre-700"
                     :disabled="enCours"
+                    title="Le texte ci-dessus est effacé : votre personnage ne laisse aucune trace hors de cette table."
                     @click="repondre(false)"
                 >
                     Garder son histoire à cette table
                 </button>
             </div>
+
+            <!-- Ce que chaque bouton FAIT, dit avant de cliquer : la
+                 Chronique est partagée entre parties, et refuser efface.
+                 Un choix qu'on découvre après coup n'est pas un choix. -->
+            <p
+                class="texte-fiche mt-2 text-xs text-stone-500 dark:text-stone-400"
+            >
+                <strong>Inscrire</strong> publie ce récit dans la Chronique du
+                monde, l'histoire commune que toutes les tables peuvent lire et
+                dont les prochaines parties héritent.
+                <strong>Garder</strong> l'efface : {{ chronique.nom }} ne vivra
+                que dans le fil de cette table, et ce choix ne se repropose pas.
+            </p>
         </template>
 
         <!-- Le souvenir qu'on emporte : l'histoire reliée, prête pour le

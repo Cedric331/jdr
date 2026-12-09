@@ -8,6 +8,8 @@ use App\Http\Controllers\Controller;
 use App\Mail\BienvenueAuSeuil;
 use App\Models\AppSetting;
 use App\Models\User;
+use App\Services\Courrier\CourrierSortant;
+use App\Services\Economie\Bourse;
 use App\Services\Invitations\InvitationService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -48,8 +50,20 @@ class RegisteredUserController extends Controller
     {
         abort_unless(self::inscriptionOuverte(), 404);
 
+        // La porte publique ne verifie plus d'office (9 decembre 2026) :
+        // personne n'a prouve que l'adresse existe, et elle recevra les
+        // courriels de securite. L'evenement Registered fait partir le
+        // lien de confirmation ; le compte joue sans attendre, seule la
+        // banniere du profil le lui rappelle.
+        //
+        // Sauf si le transport ne peut rien envoyer : on ne cree pas un
+        // compte non verifiable en lui annoncant un courriel qui n'existera
+        // pas. Voir CourrierSortant.
+        $courrier = CourrierSortant::peutPartir();
+
         $utilisateur = $this->creerLeCompte(
-            $request->validate(self::reglesDuCompte()),
+            $request->validate(self::reglesDuCompte(), self::messagesDuCompte()),
+            adresseVerifiee: ! $courrier,
         );
 
         event(new Registered($utilisateur));
@@ -65,7 +79,11 @@ class RegisteredUserController extends Controller
 
         // Pas de partie a rejoindre : le registre vide fait l'accueil, et
         // son etat vide invite a creer sa premiere table.
-        return redirect()->route('parties.index');
+        return redirect()
+            ->route('parties.index')
+            ->with('succes', $courrier
+                ? 'Votre compte est créé. Un courriel vous attend pour confirmer votre adresse.'
+                : 'Votre compte est créé. Bienvenue à la table.');
     }
 
     public function create(string $token): Response
@@ -99,7 +117,7 @@ class RegisteredUserController extends Controller
             ]);
         }
 
-        $donnees = $request->validate(self::reglesDuCompte());
+        $donnees = $request->validate(self::reglesDuCompte(), self::messagesDuCompte());
 
         // Une invitation nominative ne sert qu'a la personne visee.
         if ($invitation->email !== null && $invitation->email !== $donnees['email']) {
@@ -108,7 +126,9 @@ class RegisteredUserController extends Controller
             ]);
         }
 
-        $utilisateur = $this->creerLeCompte($donnees);
+        // L'invitation vaut verification : le lien est arrive a cette
+        // adresse, elle existe et son titulaire l'a ouverte.
+        $utilisateur = $this->creerLeCompte($donnees, adresseVerifiee: true);
 
         $refus = null;
 
@@ -148,6 +168,12 @@ class RegisteredUserController extends Controller
     /**
      * Les memes regles pour les deux portes : un compte est un compte.
      *
+     * Les deux cases ne sont pas des formalites : l'acceptation des CGU est
+     * ce qui lie le joueur aux regles du site, et la declaration d'age est
+     * le seuil du consentement numerique francais (quinze ans). Leurs
+     * messages sont rediges, parce que « Le champ cgu doit etre accepte »
+     * n'apprend rien a personne.
+     *
      * @return array<string, array<int, mixed>>
      */
     private static function reglesDuCompte(): array
@@ -156,13 +182,26 @@ class RegisteredUserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
+            'cgu' => ['accepted'],
+            'age_minimum' => ['accepted'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function messagesDuCompte(): array
+    {
+        return [
+            'cgu.accepted' => 'Pour créer un compte, acceptez les conditions d\'utilisation et la politique de confidentialité.',
+            'age_minimum.accepted' => 'Le jeu est ouvert à partir de quinze ans.',
         ];
     }
 
     /**
      * @param  array{name: string, email: string, password: string}  $donnees
      */
-    private function creerLeCompte(array $donnees): User
+    private function creerLeCompte(array $donnees, bool $adresseVerifiee): User
     {
         $utilisateur = new User([
             'name' => $donnees['name'],
@@ -170,15 +209,23 @@ class RegisteredUserController extends Controller
             'password' => $donnees['password'],
         ]);
 
-        // `email_verified_at` n'est pas assignable en masse, a juste titre :
-        // passe a `create()`, il etait jete EN SILENCE et les comptes
-        // naissaient non verifies. L'invitation vaut verification, et
-        // l'inscription publique nait verifiee d'office aussi, decision du
-        // 6 decembre 2026 : le site n'exige pas encore l'envoi de courriel,
-        // et l'interrupteur permet de refermer la porte. Le jour ou la
-        // verification par courriel devient necessaire, c'est ici qu'elle
-        // se branche.
-        $utilisateur->forceFill(['email_verified_at' => now()])->save();
+        // Ces champs ne sont pas assignables en masse, a juste titre :
+        // passes a `create()`, ils seraient jetes EN SILENCE. L'invitation
+        // vaut verification d'adresse ; la porte publique, elle, doit la
+        // prouver par le courriel (9 decembre 2026). Les deux dates
+        // d'acceptation sont la preuve de ce que le formulaire a fait
+        // cocher : elles se posent ici et ne se modifient jamais.
+        $utilisateur->forceFill([
+            'email_verified_at' => $adresseVerifiee ? now() : null,
+            'cgu_acceptees_at' => now(),
+            'age_minimum_declare_at' => now(),
+        ])->save();
+
+        // L'essai gratuit : trente tours sur le modele des abonnes, le
+        // seul moyen de montrer ce que le produit fait. Credite meme si
+        // l'economie est encore eteinte : le jour ou elle s'allume, les
+        // comptes existants ont leur essai comme les autres.
+        app(Bourse::class)->crediterEssai($utilisateur);
 
         return $utilisateur;
     }

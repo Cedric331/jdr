@@ -80,6 +80,45 @@ it('tolere la parenthese du pack et le trait d union', function (): void {
         ->and($notices)->toHaveKey('Style de combat');
 });
 
+it('refuse un sort qui ne resout aucune entree du pack', function (): void {
+    // Constate en vraie partie le 9 decembre 2026 : « Murmure dissonant »
+    // (hors SRD) et « Feu feerique » (le pack dit « Lueurs feeriques »)
+    // restaient muets au survol. Un sort n'a pas l'echappatoire de la
+    // note : le nom du pack, ou un sort du pack a l'effet proche.
+    $refus = $this->dnd->refusDeFiche(
+        fiche: [
+            'sorts' => [
+                'mineurs' => ['Lumière', 'Morsure du givre'],
+                'prepares' => ['Boule de feu', 'Murmure dissonant'],
+            ],
+        ],
+        tirage: [],
+        reponses: ['repartition' => ['force' => 10]],
+        rulesetId: $this->regles->id,
+    );
+
+    expect($refus)->toHaveCount(1)
+        ->and($refus[0])->toContain('Morsure du givre')
+        ->and($refus[0])->toContain('Murmure dissonant')
+        ->and($refus[0])->not->toContain('Boule de feu');
+});
+
+it('accepte les sorts que le pack connait, nom francais ou anglais', function (): void {
+    $refus = $this->dnd->refusDeFiche(
+        fiche: [
+            'sorts' => [
+                'mineurs' => ['Main du mage'],
+                'prepares' => ['Fireball'],
+            ],
+        ],
+        tirage: [],
+        reponses: ['repartition' => ['force' => 10]],
+        rulesetId: $this->regles->id,
+    );
+
+    expect($refus)->toBe([]);
+});
+
 it('mesure le silence d un objet selon le jeu', function (): void {
     expect($this->dnd->objetEstMuet(['nom' => 'Arc long'], $this->regles->id))->toBeFalse()
         ->and($this->dnd->objetEstMuet(['nom' => 'Breloque etrange'], $this->regles->id))->toBeTrue()

@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property array<array-key, mixed> $usages
  * @property ?array<array-key, mixed> $defaut_pour
  * @property bool $actif
+ * @property int $cout_jetons
  * @property int $ordre
  * @property ?int $context_window
  * @property int $max_output_default

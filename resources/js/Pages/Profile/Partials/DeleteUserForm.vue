@@ -55,7 +55,8 @@ const closeModal = () => {
                 l'histoire, et les parties que vous hébergez passent à un autre
                 joueur de la table ; celles où vous jouez seul disparaissent. Ce
                 que la table a déjà lu de vous reste, anonymisé : l'histoire des
-                autres ne se troue pas.
+                autres ne se troue pas. Pour emporter vos données avant de
+                partir, passez par l'onglet « Mes données ».
             </p>
         </header>
 

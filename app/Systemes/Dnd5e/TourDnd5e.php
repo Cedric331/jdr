@@ -132,7 +132,10 @@ class TourDnd5e
             'sorts_prepares' => [
                 'type' => 'array',
                 'description' => 'La liste COMPLETE des sorts prepares apres ce tour, '
-                    .'si elle change.',
+                    .'si elle change. Noms EXACTS du pack, jamais inventes : un sort '
+                    .'hors pack n\'a pas d\'infobulle, le joueur ne saura jamais ce '
+                    .'qu\'il fait. Si le sort voulu n\'y est pas, prends-en un du '
+                    .'pack a l\'effet proche, et decris son effet dans ta narration.',
                 'items' => ['type' => 'string'],
             ],
         ];

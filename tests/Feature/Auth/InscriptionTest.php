@@ -8,7 +8,9 @@ use App\Models\AppSetting;
 use App\Models\Campaign;
 use App\Models\Invitation;
 use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * L'inscription a deux portes : la publique, gouvernee par un interrupteur
@@ -53,23 +55,32 @@ it('fait disparaitre le formulaire public quand l interrupteur est coupe', funct
 
 it('cree un compte par la porte publique, sans partie a rejoindre', function (): void {
     Mail::fake();
+    Notification::fake();
 
     $this->post(route('inscription.ouverte.store'), [
         'name' => 'Baldric',
         'email' => 'baldric@exemple.fr',
         'password' => 'motdepasse-solide',
         'password_confirmation' => 'motdepasse-solide',
+        'cgu' => true,
+        'age_minimum' => true,
     ])->assertRedirect(route('parties.index'));
 
     $this->assertAuthenticated();
 
     $compte = User::where('email', 'baldric@exemple.fr')->first();
 
-    // Verifie d'office, decision du 6 decembre 2026 : le site n'exige pas
-    // encore l'envoi de courriel, et l'interrupteur referme la porte.
+    // Plus de verification d'office par cette porte (9 decembre 2026) :
+    // personne n'a prouve que l'adresse existe, le lien de confirmation
+    // part tout de suite, et le compte joue sans attendre. Les deux
+    // acceptations du formulaire sont datees : c'est la preuve.
     expect($compte)->not->toBeNull()
-        ->and($compte->email_verified_at)->not->toBeNull()
+        ->and($compte->email_verified_at)->toBeNull()
+        ->and($compte->cgu_acceptees_at)->not->toBeNull()
+        ->and($compte->age_minimum_declare_at)->not->toBeNull()
         ->and($compte->campaigns()->count())->toBe(0);
+
+    Notification::assertSentTo($compte, VerifyEmail::class);
 
     // Celui qui arrive de lui-meme n'a recu aucun courriel : le mot de
     // bienvenue est le premier, et il dit par ou commencer.
@@ -78,6 +89,40 @@ it('cree un compte par la porte publique, sans partie a rejoindre', function ():
 
         return $courriel->hasTo($compte->email);
     });
+});
+
+it('verifie d office quand le transport de courrier n envoie rien', function (): void {
+    // Le cas de la production du 9 decembre 2026 : MAIL_MAILER=log. Un
+    // compte non verifie avec un lien qui n'arrive jamais serait un compte
+    // coince, et le message d'accueil un mensonge.
+    config(['mail.default' => 'log']);
+    Notification::fake();
+
+    $this->post(route('inscription.ouverte.store'), [
+        'name' => 'Baldric',
+        'email' => 'baldric@exemple.fr',
+        'password' => 'motdepasse-solide',
+        'password_confirmation' => 'motdepasse-solide',
+        'cgu' => true,
+        'age_minimum' => true,
+    ]);
+
+    expect(User::firstWhere('email', 'baldric@exemple.fr')->email_verified_at)
+        ->not->toBeNull();
+
+    Notification::assertNothingSent();
+});
+
+it('refuse un compte sans acceptation des conditions ou sans l age minimum', function (): void {
+    $this->post(route('inscription.ouverte.store'), [
+        'name' => 'Baldric',
+        'email' => 'baldric@exemple.fr',
+        'password' => 'motdepasse-solide',
+        'password_confirmation' => 'motdepasse-solide',
+    ])->assertSessionHasErrors(['cgu', 'age_minimum']);
+
+    $this->assertGuest();
+    expect(User::where('email', 'baldric@exemple.fr')->exists())->toBeFalse();
 });
 
 /**
@@ -94,11 +139,18 @@ it('n envoie pas le mot de bienvenue a qui entre par une invitation', function (
         'email' => 'berwen@exemple.fr',
         'password' => 'motdepasse-solide',
         'password_confirmation' => 'motdepasse-solide',
+        'cgu' => true,
+        'age_minimum' => true,
     ]);
 
     $this->assertAuthenticated();
 
     Mail::assertNothingQueued();
+
+    // L'invitation garde son privilege : le lien est arrive a cette
+    // adresse, elle est donc prouvee, aucun courriel de verification.
+    expect(User::firstWhere('email', 'berwen@exemple.fr')->email_verified_at)
+        ->not->toBeNull();
 });
 
 it('refuse la soumission publique quand l interrupteur est coupe', function (): void {
@@ -109,6 +161,8 @@ it('refuse la soumission publique quand l interrupteur est coupe', function (): 
         'email' => 'baldric@exemple.fr',
         'password' => 'motdepasse-solide',
         'password_confirmation' => 'motdepasse-solide',
+        'cgu' => true,
+        'age_minimum' => true,
     ])->assertNotFound();
 
     $this->assertGuest();
@@ -124,6 +178,8 @@ it('borne le debit de la porte publique', function (): void {
             'email' => "essai-{$i}@exemple.fr",
             'password' => 'motdepasse-solide',
             'password_confirmation' => 'motdepasse-solide',
+            'cgu' => true,
+            'age_minimum' => true,
         ]);
 
         // Chaque inscription reussie connecte : on ressort pour que la
@@ -136,6 +192,8 @@ it('borne le debit de la porte publique', function (): void {
         'email' => 'un-de-trop@exemple.fr',
         'password' => 'motdepasse-solide',
         'password_confirmation' => 'motdepasse-solide',
+        'cgu' => true,
+        'age_minimum' => true,
     ])->assertTooManyRequests();
 });
 
@@ -167,6 +225,8 @@ it('cree le compte et consomme l invitation', function (): void {
         'email' => 'elwen@exemple.fr',
         'password' => 'motdepasse-solide',
         'password_confirmation' => 'motdepasse-solide',
+        'cgu' => true,
+        'age_minimum' => true,
     ])->assertRedirect(route('parties.index'));
 
     $this->assertAuthenticated();
@@ -186,6 +246,8 @@ it('fait entrer directement dans la partie quand l invitation en porte une', fun
         'email' => 'durbak@exemple.fr',
         'password' => 'motdepasse-solide',
         'password_confirmation' => 'motdepasse-solide',
+        'cgu' => true,
+        'age_minimum' => true,
     ])->assertRedirect(route('parties.show', $partie));
 
     $joueur = User::where('email', 'durbak@exemple.fr')->first();
@@ -201,6 +263,8 @@ it('reserve une invitation nominative a la personne visee', function (): void {
         'email' => 'autre@exemple.fr',
         'password' => 'motdepasse-solide',
         'password_confirmation' => 'motdepasse-solide',
+        'cgu' => true,
+        'age_minimum' => true,
     ])->assertSessionHasErrors('email');
 
     $this->assertGuest();

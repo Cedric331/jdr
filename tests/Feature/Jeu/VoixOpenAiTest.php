@@ -47,7 +47,12 @@ beforeEach(function (): void {
 
     $this->joueur = User::factory()->create(['name' => 'Elwen']);
 
-    $this->partie = Campaign::factory()->create();
+    // La voix payante est reservee aux tables d'un hote administrateur
+    // (9 decembre 2026) : la table d'essai en a un, sinon tout ce fichier
+    // testerait le repli Piper au lieu d'OpenAI.
+    $this->partie = Campaign::factory()->create([
+        'owner_id' => User::factory()->admin()->create()->id,
+    ]);
     $this->partie->members()->attach($this->joueur->id, ['role' => CampaignRole::Joueur->value]);
 });
 

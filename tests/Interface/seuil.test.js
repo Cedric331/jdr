@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
+import Boutique from '@/Pages/Boutique.vue';
 import Index from '@/Pages/Parties/Index.vue';
 import Register from '@/Pages/Auth/Register.vue';
 import Edit from '@/Pages/Profile/Edit.vue';
@@ -255,6 +256,94 @@ describe('Le compte en onglets', () => {
         expect(estAffichee(page, '#section-lecture')).toBe(true);
         expect(estAffichee(page, '#section-profil')).toBe(false);
     });
+
+    it('porte l onglet Mes donnees, et son telechargement', async () => {
+        window.history.replaceState(null, '', '#profil');
+        const page = mount(Edit, coquillesCompte);
+
+        await page
+            .findAll('[role="tab"]')
+            .find((o) => o.text() === 'Mes données')
+            .trigger('click');
+
+        expect(estAffichee(page, '#section-donnees')).toBe(true);
+        // Un vrai lien, pas un bouton Inertia : c'est un telechargement.
+        expect(page.get('#section-donnees').text()).toContain(
+            'Télécharger mes données',
+        );
+    });
+});
+
+describe('La boutique', () => {
+    const propsBoutique = {
+        solde: { tours: 42, mois: 30, recharge: 12 },
+        paliers: [
+            {
+                cle: 'feu_de_camp',
+                nom: 'Le Feu de camp',
+                prix: 5,
+                tours: 350,
+                disponible: true,
+            },
+            {
+                cle: 'veillee',
+                nom: 'La Veillée',
+                prix: 15,
+                tours: 1050,
+                disponible: true,
+            },
+        ],
+        recharges: [{ index: 0, prix: 5, tours: 300, disponible: true }],
+        abonnement: null,
+        boutiquePrete: false,
+        economieActive: true,
+    };
+
+    it('montre le solde en tours, le catalogue, et le renoncement a cocher', () => {
+        const page = mount(Boutique, {
+            ...coquilles,
+            props: propsBoutique,
+        });
+
+        expect(page.text()).toContain('42 tours');
+        expect(page.text()).toContain('Le Feu de camp');
+        expect(page.text()).toContain('La Veillée');
+        expect(page.find('input[name="renoncement"]').exists()).toBe(true);
+        // Rétractation : le texte légal doit être là, pas seulement la case.
+        expect(page.text()).toContain('rétractation');
+    });
+
+    it('desarme les boutons tant que Stripe n est pas branche, et le dit', () => {
+        const page = mount(Boutique, {
+            ...coquilles,
+            props: propsBoutique,
+        });
+
+        expect(page.text()).toContain('ouvre bientôt');
+
+        const boutons = page
+            .findAll('button')
+            .filter((b) => b.text().includes("S'abonner"));
+
+        expect(boutons.length).toBe(2);
+        boutons.forEach((b) =>
+            expect(b.attributes('disabled')).toBeDefined(),
+        );
+    });
+
+    it('marque l abonnement en cours au lieu de proposer de le reprendre', () => {
+        const page = mount(Boutique, {
+            ...coquilles,
+            props: {
+                ...propsBoutique,
+                boutiquePrete: true,
+                abonnement: 'veillee',
+            },
+        });
+
+        expect(page.text()).toContain('Votre abonnement en cours');
+        expect(page.text()).toContain('gérer mon abonnement');
+    });
 });
 
 describe('La chandelle', () => {
@@ -318,6 +407,18 @@ describe("Le formulaire d'inscription", () => {
         // La coquille d'origine, revenue d'entre les morts un jour de
         // copier-coller : qu'elle reste morte.
         expect(page.text()).not.toContain('Confirmerer');
+    });
+
+    it('fait cocher les conditions et l age, et dit que le MJ est une IA', () => {
+        // Les deux cases sont exigees par le serveur : si l'une disparait
+        // du gabarit, PLUS PERSONNE ne peut s'inscrire, et aucun test PHP
+        // ne le voit. La transparence IA de l'inscription vit ici aussi.
+        const page = mount(Register, coquilles);
+
+        expect(page.find('input[name="cgu"]').exists()).toBe(true);
+        expect(page.find('input[name="age_minimum"]').exists()).toBe(true);
+        expect(page.text()).toContain('intelligence artificielle');
+        expect(page.text()).toContain('quinze ans');
     });
 
     it("scelle l'invitation : la partie, le parrain, l'email fige", () => {
