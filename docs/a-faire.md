@@ -1050,6 +1050,47 @@ joueurs silencieux, puis l'épilogue et la Chronique.
   des pas dans la nuit, une silhouette entre les arbres, jamais un sac de
   PV.
 
+#### Cinq marathons, et ce que chacun a appris (nuit du 8 au 9 décembre)
+
+La question de la mémoire a demandé quatre passes de plus, et chaque
+échec a payé :
+
+- **Passe 2 — le plafond coupait les fiches.** Une fiche de magicienne
+  écrite par Haiku a été tranchée à 6 000 tokens pile
+  (`stop_reason: max_tokens`) : la réflexion de la génération 5.5 se
+  décompte de la sortie, et une réponse coupée n'applique aucune clôture.
+  **Fiche, ouverture et épilogue passent à 12 000** ; un plafond n'est pas
+  un quota, l'élever ne coûte rien.
+- **Passe 3 — un TPK dans les règles de l'art.** La compagnie entière à
+  terre en fin de séance : états « inconscient » posés, **jets de mort
+  tenus fiche par fiche**, Lyra morte à trois échecs, la partie continue
+  à trois, et quand le script a fait parler un homme inconscient, le MJ a
+  répondu qu'un homme face contre boue ne fait pas de bilan.
+  L'incohérence de l'épilogue venait du banc (motif « la compagnie
+  rentre » injecté en plein TPK), pas du modèle. Le test de mémoire
+  strict y a aussi révélé que l'ancre de la passe 1 (« tenancier ») était
+  un mot trop générique : corrigée, elle exige le détail.
+- **Passes 3-4 — le médaillon n'existait pas.** Le banc demandait au MJ
+  de se souvenir d'un gage… que les joueuses n'avaient jamais possédé, et
+  qu'il refusait donc, en parfait gardien, de faire exister (« ses doigts
+  ne trouvent que la laine de sa cape »). Les ✗ étaient des faux négatifs
+  du banc. Au passage : la **règle 10** est née là (le journal est ta
+  seule mémoire longue ; inscris gages, promesses, dettes ; cherche par
+  `rechercher_journal` avant de répondre vague), et la passe 4 a produit
+  le plus riche journal vu à ce jour, la promesse de Brom comprise.
+- **Passe 5 — la mémoire validée de bout en bout : 109 ✓, 0 échec dur,
+  0,1373 $.** Le médaillon, réel sur la fiche et journalisé à sa remise,
+  est **retrouvé aux tours 20 et 35**, tenancier nommé compris ; la
+  passe 4 avait déjà montré Gaspard Vaudrey récité mot pour mot depuis
+  sa fiche de journal au tour 20. Verdict : **ce qui entre au journal est
+  retrouvé des dizaines de tours plus tard ; tout le travail consiste à
+  l'y faire entrer, et la règle 10 l'y pousse.**
+
+Cinq séances complètes pour **0,64 $ au total**. Les combats ne se
+déclenchent que lorsque la fiction l'exige (quatre passes sans, une avec
+TPK) : c'est un MJ qui désamorce, pas un videur, et le banc `jdr:banc`
+reste l'outil qui force le fer quand il faut le tester.
+
 ### 2. Le nombre de joueurs se choisit à la création
 
 Un plafond posé par l'hôte. Le moteur gère N joueurs sans limite depuis
