@@ -33,8 +33,15 @@ class SheetPromptBuilder
      * utile est donc toujours inferieur a la valeur posee ici. Et comme un
      * plafond n'est pas un quota, l'elever ne coute rien tant que le modele
      * n'ecrit pas plus.
+     *
+     * 12 000 depuis le 9 decembre 2026 : au marathon, une fiche de
+     * magicienne ecrite par Haiku 5.5 a ete COUPEE a 6 000 tokens pile
+     * (`stop_reason: max_tokens`), reflexion comprise, et une reponse
+     * coupee n'applique aucune cloture, l'appel etait paye pour rien. La
+     * generation 5.5 pense trois fois plus que la precedente, et cette
+     * pensee se decompte d'ici.
      */
-    public const MAX_TOKENS = 6000;
+    public const MAX_TOKENS = 12000;
 
     public const SORTIE = 'rendre_fiche';
 

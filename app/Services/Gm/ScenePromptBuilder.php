@@ -36,8 +36,12 @@ class ScenePromptBuilder
      * n'est pas un quota : l'elever ne coute rien tant que le MJ ecrit
      * court, et evite le seul cas vraiment cher, une reponse tronquee qui
      * n'applique aucune cloture et se paie pour rien.
+     *
+     * 12 000 depuis le 9 decembre 2026 : la reflexion de la generation 5.5
+     * se decompte de ce plafond, les ouvertures de Haiku frolaient les
+     * 6 000, et une fiche a ete coupee pile au plafond au marathon.
      */
-    public const MAX_TOKENS = 6000;
+    public const MAX_TOKENS = 12000;
 
     public function __construct(
         private readonly TokenEstimator $estimateur,

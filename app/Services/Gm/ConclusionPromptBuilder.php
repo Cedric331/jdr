@@ -31,8 +31,13 @@ class ConclusionPromptBuilder
 {
     public const SORTIE = 'conclure_partie';
 
-    /** Un epilogue est plus long qu'un tour, et c'est le dernier. */
-    public const MAX_TOKENS = 6000;
+    /**
+     * Un epilogue est plus long qu'un tour, et c'est le dernier. 12 000
+     * comme la fiche et l'ouverture (9 decembre 2026) : la reflexion de la
+     * generation 5.5 se decompte de ce plafond, et une fiche a ete coupee
+     * a 6 000 pile au marathon. Un plafond n'est pas un quota.
+     */
+    public const MAX_TOKENS = 12000;
 
     public function __construct(
         private readonly TokenEstimator $estimateur,
